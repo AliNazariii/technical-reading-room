@@ -1,0 +1,926 @@
+<article><section class="pagenumrestart" data-type="chapter" id="block-24a3b1ff55a3553b" data-anchor=""><div id="ch_tradeoffs" class="chapter" data-anchor="">
+<h1 id="block-c2cf1c202bb4b013" data-anchor=""><span class="label">فصل <bdi dir="ltr">1</bdi>. </span>مصالحه‌ها در معماری data systems</h1>
+
+<blockquote data-type="epigraph" id="block-7990fb5bf9eb929f" data-anchor="">
+  <p id="block-942fc83ce583b631" data-anchor=""><em>راه‌حل قطعی در کار نیست؛ فقط بده‌بستان وجود دارد. […] سعی می‌کنید بهترین بده‌بستان ممکن را پیدا کنید و بیش از این هم نمی‌شود انتظار داشت.</em></p>
+  <p data-type="attribution" id="block-155b8841cd6a41c8" data-anchor=""><a href="https://www.youtube.com/watch?v=2YUtKr8-_Fg">Thomas Sowell</a>، در گفت‌وگو با Fred Barnes (<bdi dir="ltr">2005</bdi>)</p>
+</blockquote>
+
+<p id="block-9832cfc7034478ee" data-anchor=""><span id="id597" data-type="indexterm" data-anchor=""></span><span id="id598" data-type="indexterm" data-anchor=""></span> <span id="id599" data-type="indexterm" data-anchor=""></span><span id="tradeoffsds" data-type="indexterm" data-anchor=""></span>امروزه داده در قلب توسعهٔ بسیاری از برنامه‌ها جای دارد. با رواج برنامه‌های وب و موبایل، نرم‌افزار به‌عنوان سرویس (SaaS) و خدمات ابری، ذخیره‌کردن دادهٔ کاربران مختلف در یک زیرساخت دادهٔ مشترکِ مبتنی بر سرور به امری عادی تبدیل شده است. داده‌های حاصل از فعالیت کاربران، <bdi dir="ltr" lang="en">transactions</bdi> تجاری، دستگاه‌ها و حسگرها باید ذخیره شوند و برای تحلیل در دسترس باشند. کاربران هنگام کار با برنامه هم داده‌های ذخیره‌شده را می‌خوانند و هم داده‌های بیشتری تولید می‌کنند.</p>
+
+<p id="block-cc7d312118f7af50" data-anchor="">کار با حجم کمی از داده که می‌توان آن را روی یک ماشین ذخیره و پردازش کرد، معمولاً نسبتاً آسان است. اما وقتی حجم داده یا نرخ پرس‌وجوها بالا می‌رود، لازم است داده را میان چند ماشین توزیع کنیم و این کار چالش‌های زیادی به همراه دارد. با پیچیده‌تر شدن نیازهای برنامه، ذخیره‌کردن همه‌چیز در یک سامانه دیگر کافی نیست. شاید لازم باشد چند سامانهٔ ذخیره‌سازی یا پردازش را که قابلیت‌های متفاوتی دارند، با هم ترکیب کنیم.</p>
+
+<p id="block-7c62eec6871c3b27" data-anchor=""><span id="id600" data-type="indexterm" data-anchor=""></span><span id="id601" data-type="indexterm" data-anchor=""></span> اگر مدیریت داده یکی از چالش‌های اصلی توسعهٔ یک برنامه باشد، آن را <em>داده‌محور (data-intensive)</em> می‌نامیم [<a id="Kouzes2009-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Kouzes2009" data-fragment="Kouzes2009" role="doc-noteref" data-anchor="">1</a>]. در سامانه‌های <em>محاسبه‌محور (compute-intensive)</em> چالش، موازی‌سازی یک محاسبهٔ بسیار بزرگ است. در برنامه‌های داده‌محور معمولاً بیشتر درگیر ذخیره و پردازش حجم زیادی از داده، مدیریت تغییرات داده، تضمین <bdi dir="ltr" lang="en">consistency</bdi> هنگام خرابی و اجرای هم‌زمان، و حفظ دسترس‌پذیری بالای سرویس‌ها هستیم.</p>
+
+<p class="pagebreak-before less_space" id="block-fb17cbe1c589b27b" data-anchor="">این برنامه‌ها معمولاً از اجزای استانداردی ساخته می‌شوند که قابلیت‌های پرکاربرد را فراهم می‌کنند. برای مثال، بسیاری از برنامه‌ها به این کارها نیاز دارند:</p>
+
+<ul id="block-94b48490f4fe8b05" data-anchor="">
+<li id="block-ea5d36beac038c67" data-anchor="">
+<p id="block-cf41279121436fbf" data-anchor="">داده را ذخیره کنند تا بعداً خودشان یا برنامه‌ای دیگر بتوانند آن را پیدا کنند (<em>پایگاه داده</em>).</p>
+</li>
+<li id="block-af70e38008b6062b" data-anchor="">
+<p id="block-a2420bfb0db2c277" data-anchor="">نتیجهٔ عملیاتی پرهزینه را نگه دارند تا خواندن سریع‌تر شود (<em>حافظهٔ نهان</em>).</p>
+</li>
+<li id="block-eab62ed64434f501" data-anchor="">
+<p id="block-76e5b286073fd54c" data-anchor="">به کاربران اجازه دهند داده را با کلیدواژه پیدا کنند یا از راه‌های مختلف فیلتر کنند (<em>نمایهٔ جست‌وجو</em>).</p>
+</li>
+<li id="block-a697da314185c02e" data-anchor="">
+<p id="block-6bed55e109edf5ad" data-anchor="">رویدادها و تغییرات داده را به‌محض وقوع پردازش کنند (<em><bdi dir="ltr" lang="en">stream processing</bdi></em>).</p>
+</li>
+<li id="block-eac7d3dcbb6ea6ea" data-anchor="">
+<p id="block-35084d5eb00fc2c0" data-anchor="">هر چند وقت یک‌بار حجم زیادی از دادهٔ انباشته را پردازش کنند (<em><bdi dir="ltr" lang="en">batch processing</bdi></em>).</p>
+</li>
+</ul>
+
+<p id="block-523776b6221c9538" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In building an application we typically take several software systems or services, such as databases or APIs, and glue them together with application code. If you are doing exactly what the data systems were designed for, this process can be quite easy.</span></p>
+
+<p id="block-8e08ac02fa468503" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">However, as your application becomes more ambitious, challenges arise. There are many database systems with different characteristics, suitable for different purposes—how do you choose which one to use? There are various approaches to caching, several ways of building search indexes, and so on—how do you reason about their trade-offs? You need to figure out which tools and which approaches are the most appropriate for the task at hand, and it can be difficult to combine tools when you need to do something that a single tool cannot do alone.</span></p>
+
+<p id="block-af8db1e5d8f0e016" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">This book is a guide to help you make decisions about which technologies to use and how to combine them. As you will see, no one approach is fundamentally better than others; everything has pros and cons. With this book, you will learn to ask the right questions to evaluate and compare data systems so that you can figure out which approach will best serve the needs of your particular application.</span></p>
+
+<p id="block-59edf1ba8a81e794" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id602" data-type="indexterm" data-anchor=""></span><span id="id603" data-type="indexterm" data-anchor=""></span> We will start our journey by looking at some of the ways that data is typically used in organizations today. Many of the ideas here have their origin in <em>enterprise software</em> (i.e., the software needs and engineering practices of large organizations, such as big corporations and governments), since historically, only large organizations had the large data volumes that required sophisticated technical solutions. If your data volume is small enough, you can simply keep it in a spreadsheet! However, more recently it has also become common for smaller companies and startups to manage large data volumes and build data-intensive systems.</span></p>
+
+<p id="block-3faab476d6f40ccc" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id604" data-type="indexterm" data-anchor=""></span> One of the key challenges with data systems is that different people need to do very different things with data. If you are working at a company, you and your team will have one set of priorities, while another team may have entirely different goals, even though you might be working with the same dataset! Moreover, those goals might not be explicitly articulated, which can lead to misunderstandings and disagreement about the right approach.</span></p>
+
+<p id="block-5ab18a3214dbb058" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">To help you understand your choices, this chapter compares several contrasting concepts and explores their trade-offs. We will consider the following topics:</span></p>
+
+<ul id="block-0d26762011fc9ed9" data-anchor="">
+<li id="block-39c2c4dea740870b" data-anchor="">
+<p id="block-4cbe6ed90541e7d5" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The difference between operational and analytical systems (<a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_analytics" data-fragment="sec_introduction_analytics">“Operational Versus Analytical Systems”</a>)</span></p>
+</li>
+<li id="block-f9af20c0136ab257" data-anchor="">
+<p id="block-981b14829cac35d8" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The pros and cons of cloud services and self-hosted systems (<a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_cloud" data-fragment="sec_introduction_cloud">“Cloud Versus Self-Hosting”</a>)</span></p>
+</li>
+<li id="block-b14c3593505f645d" data-anchor="">
+<p id="block-5979e422cf488dd0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">When to move from single-node systems to distributed systems (<a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_distributed" data-fragment="sec_introduction_distributed">“Distributed Versus Single-Node Systems”</a>)</span></p>
+</li>
+<li id="block-b9428586223385d4" data-anchor="">
+<p id="block-3a2b31d0cf57eb68" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Balancing the needs of the business and the rights of the user (<a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_compliance" data-fragment="sec_introduction_compliance">“Data Systems, Law, and Society”</a>)</span></p>
+</li>
+</ul>
+
+<p id="block-f27eabddb7a53a87" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">This chapter also defines terminology that you will need for the rest of the book.</span></p>
+<aside data-type="sidebar" id="block-ae91180e726dabae" data-anchor=""><div id="sidebar_backend" class="sidebar" data-anchor="">
+<h1 id="block-2faeffab2f8633dc" data-anchor="">اصطلاحات: فرانت‌اند و بک‌اند</h1>
+<p id="block-f62c9b5f20409e60" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id605" data-type="indexterm" data-anchor=""></span><span id="id606" data-type="indexterm" data-anchor=""></span><span id="id607" data-type="indexterm" data-anchor=""></span> Much of what we will discuss in this book relates to <em>backend development</em>. To explain that term: for web applications, the client-side code (which runs in a web browser) is called the <em>frontend</em>, and the server-side code that handles user requests is known as the <em>backend</em>. Mobile apps are similar to frontends in that they provide user interfaces, which often communicate over the internet with a server-side backend. Frontends sometimes manage data locally on the user’s device [<a id="Kleppmann2019_ch1-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Kleppmann2019_ch1" data-fragment="Kleppmann2019_ch1" role="doc-noteref" data-anchor="">2</a>], but the greatest data infrastructure challenges commonly lie in the backend: a frontend needs to handle only one user’s data, whereas the backend manages data on behalf of <em>all</em> the users.</span></p>
+
+<p class="fix_tracking" id="block-1a4f1bfc458672a3" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id608" data-type="indexterm" data-anchor=""></span><span id="id609" data-type="indexterm" data-anchor=""></span> A backend service is often reachable via HTTP (or sometimes WebSocket); it usually consists of application code that reads and writes data in one or more databases and sometimes interfaces with additional data systems, such as caches or message queues (which we might collectively call <em>data infrastructure</em>). The application code is often <em>stateless</em> (i.e., when it finishes handling one HTTP request, it forgets everything about that request), and any information that needs to persist from one request to another needs to be stored either on the client or in the server-side data infrastructure.</span></p>
+</div></aside>
+
+
+
+
+
+
+<section data-type="sect1" id="block-909c7d357a10c14c" data-anchor=""><div id="sec_introduction_analytics" class="sect1" data-anchor="">
+<h1 id="block-a4448f017ef8a38e" data-anchor="">سیستم‌های عملیاتی در مقابل سیستم‌های تحلیلی</h1>
+
+<p id="block-709ad83236b48872" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If <span id="asos" data-type="indexterm" data-anchor=""></span><span id="osas" data-type="indexterm" data-anchor=""></span>you are working on data systems in an enterprise, you are likely to encounter several different types of people who work with data. The first type are <em>backend engineers</em> who build services that handle requests for reading and updating data; these services often serve external users, either directly or indirectly via other services (see <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_microservices" data-fragment="sec_introduction_microservices">“Microservices and Serverless”</a>). Sometimes services are for internal use by other parts of the organization.</span></p>
+
+<p id="block-2bc9b83e32bd858c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_analytics" data-type="indexterm" data-anchor=""></span> <span id="id610" data-type="indexterm" data-anchor=""></span> <span id="id611" data-type="indexterm" data-anchor=""></span> <span id="id612" data-type="indexterm" data-anchor=""></span> <span id="id613" data-type="indexterm" data-anchor=""></span> In addition to the teams managing backend services, two other groups of people typically require access to an organization’s data: <em>business analysts</em>, who generate reports about the activities of the organization to help management make better <span id="id614" data-type="indexterm" data-anchor=""></span><span id="id615" data-type="indexterm" data-anchor=""></span>decisions (<em>business intelligence</em>, or BI), and <em>data scientists</em>, who look for novel insights in data or who create user-facing product features that are enabled by data analysis and machine learning (ML)/AI (e.g., “people who bought <em>X</em> also bought <em>Y</em>" recommendations on an ecommerce website, predictive analytics such as risk scoring or spam filtering, and ranking of search results).</span></p>
+
+<p id="block-bac876afce36d213" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Although business analysts and <span id="id616" data-type="indexterm" data-anchor=""></span>data scientists tend to use different tools and operate in different ways, they have some practices in common. First, both perform <em>analytics</em>, which means they look at the data that the users and backend services have generated. Second, they generally do not modify this data (except perhaps for fixing mistakes), although they might create derived datasets in which the original data has been processed in some way.</span></p>
+
+<p id="block-073218a6e4fd26a4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">This has led to a split between two types of systems—a distinction that we will use throughout this book:</span></p>
+
+<ul id="block-8d5e31eb2a0a71cf" data-anchor="">
+<li id="block-61f2f08a35bfa33e" data-anchor="">
+<p id="block-92f0653197cc0260" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id617" data-type="indexterm" data-anchor=""></span> <em>Operational systems</em> consist of the backend services and data infrastructure where data is created—for example, by serving external users. Here, the application code both reads and modifies the data in its databases, based on the actions performed by the users.</span></p>
+</li>
+<li id="block-e7bf1a2aabe125b7" data-anchor="">
+<p id="block-854511e83c243c23" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id618" data-type="indexterm" data-anchor=""></span> <em>Analytical systems</em> serve the needs of business analysts and data scientists. They contain a read-only copy of the data from the operational systems, and they are optimized for the types of data processing that are needed for analytics.</span></p>
+</li>
+</ul>
+
+<p id="block-5d2a7b97f4e7a823" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">As we shall see in the next section, operational and analytical systems are often kept separate, for good reasons. As these systems have matured, two new <span id="id619" data-type="indexterm" data-anchor=""></span>specialized roles have emerged: data engineers and analytics engineers. <em>Data engineers</em> <span id="id620" data-type="indexterm" data-anchor=""></span>are the people who know how to integrate the operational and analytical systems and who take responsibility for the organization’s data infrastructure more widely [<a id="Reis2022-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Reis2022" data-fragment="Reis2022" role="doc-noteref" data-anchor="">3</a>]. <em>Analytics engineers</em> model and transform data to make it more useful for the business analysts and data scientists in an organization [<a id="Machado2023-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Machado2023" data-fragment="Machado2023" role="doc-noteref" data-anchor="">4</a>].</span></p>
+
+<p id="block-fd268d9ee8fedf01" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Many engineers specialize in either the operational or the analytical side. However, this book covers both operational and analytical data systems, since both play an important role in the lifecycle of data within an organization. We will explore in depth the data infrastructure that is used to deliver services to both internal and external users so that you can work better with your colleagues on the other side of this divide.</span></p>
+
+
+
+
+
+
+
+
+<section class="pagebreak-before less_space" data-type="sect2" id="block-d6ddbb28d8f28dc9" data-anchor=""><div id="sec_introduction_oltp" class="sect2" data-anchor="">
+<h2 id="block-de5ca469f92a348a" data-anchor="">ویژگی‌پردازی پردازش <bdi dir="ltr" lang="en">transaction</bdi> و تحلیل</h2>
+
+<p id="block-f50417e661894a5c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_transactions" data-type="indexterm" data-anchor=""></span> <span id="id621" data-type="indexterm" data-anchor=""></span> In the early days of business data processing, a write to the database typically corresponded to a commercial transaction taking place: making a sale, placing an order with a supplier, paying an employee’s salary, etc. As databases expanded into areas that didn’t involve money changing hands, the term <em>transaction</em> nevertheless stuck, referring to a group of reads and writes that form a logical unit.</span></p>
+<div data-type="note" id="block-d7768801fbdc11c6" data-anchor=""><h6 id="block-219275545339bc84" data-anchor="">یادداشت</h6>
+<p id="block-cff641a3bb2e217d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><a data-type="xref" data-chapter="ch08" href="#/read/ddia-2e/ch08/ch_transactions" data-fragment="ch_transactions">Chapter <bdi dir="ltr">8</bdi></a> explores in detail what we mean by a transaction. This chapter uses the term loosely to refer to low-latency reads and writes.</span></p>
+</div>
+
+<p id="block-ce4be421614348ba" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id622" data-type="indexterm" data-anchor=""></span> <span id="id623" data-type="indexterm" data-anchor=""></span> Even though databases started being used for many kinds of data—posts on social media, moves in a game, contacts in an address book, and much, much more—the basic access pattern remained similar to processing business transactions. An operational system typically looks up a small number of records by a key (this is called a <em>point query</em>). Records are inserted, updated, or deleted based on the user’s input. Because these applications are interactive, this access pattern became known as <em>online transaction processing</em> (OLTP).</span></p>
+
+<p id="block-de26feb4d35ca90e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">However, databases also started being increasingly used for analytics, which has very different access patterns compared to OLTP. Usually, an analytical query scans over a huge number of records and calculates aggregate statistics (such as count, sum, or average) rather than returning the individual records to the user. For example, a business analyst at a supermarket chain may want to answer analytical queries such as these:</span></p>
+
+<ul id="block-f4ae38d0567093c5" data-anchor="">
+<li id="block-e298d3e930adaeeb" data-anchor="">
+<p id="block-8ea4e256b6b76eeb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">What was the total revenue of each of our stores in January?</span></p>
+</li>
+<li id="block-43986c0b5dccb24b" data-anchor="">
+<p id="block-0b834d0d862895cb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">How many more bananas than usual did we sell during our latest promotion?</span></p>
+</li>
+<li id="block-7caca9ed09af7682" data-anchor="">
+<p id="block-a8a2c528e2c885ef" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Which brand of baby food is most often purchased together with brand <em>X</em> <span class="keep-together">diapers?</span></span></p>
+</li>
+</ul>
+
+<p id="block-ed23f70777a648be" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id624" data-type="indexterm" data-anchor=""></span> <span id="id625" data-type="indexterm" data-anchor=""></span> <span id="id626" data-type="indexterm" data-anchor=""></span> The <span id="id627" data-type="indexterm" data-anchor=""></span>reports that result from these types of queries are important for BI, helping management decide what to do next. To differentiate this pattern of using databases from transaction processing, it has been called <em>online analytical processing</em> (OLAP) [<a id="Codd1993-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Codd1993" data-fragment="Codd1993" role="doc-noteref" data-anchor="">5</a>]. The difference between OLTP and analytics is not always clear-cut, but some typical characteristics are listed in <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/tab_oltp_vs_olap" data-fragment="tab_oltp_vs_olap">Table <bdi dir="ltr">1-1</bdi></a>.</span></p>
+<table id="tab_oltp_vs_olap" class="pagebreak-before less_space" data-anchor="">
+<caption id="block-d12294a1672d6180" data-anchor=""><span class="label">جدول <bdi dir="ltr">1-1</bdi>. </span>مقایسهٔ ویژگی‌های operational systems و analytical systems</caption>
+<thead>
+<tr>
+<th id="block-118002ff1546fa7a" data-anchor="">ویژگی</th>
+<th id="block-70cf8e8afd445240" data-anchor="">Operational systems (<bdi dir="ltr" lang="en">OLTP</bdi>)</th>
+<th id="block-a2b68012f874c735" data-anchor="">Analytical systems (<bdi dir="ltr" lang="en">OLAP</bdi>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-9c1838790de39aa0" data-anchor=""><p id="block-96f3b7be81e74116" data-anchor="">الگوی اصلی خواندن</p></td>
+<td id="block-0877eda2f0e1e6b9" data-anchor=""><p id="block-c0daca8f5da2f0ba" data-anchor="">Point queries (گرفتن هر record بر اساس key)</p></td>
+<td id="block-1a4c8cee26642e5f" data-anchor=""><p id="block-707a59e6e40e2e33" data-anchor="">اجرای aggregation روی تعداد زیادی record</p></td>
+</tr>
+<tr>
+<td id="block-fd6e30a7ac23ca81" data-anchor=""><p id="block-9add23c53eb436a8" data-anchor="">الگوی اصلی نوشتن</p></td>
+<td id="block-4f136a7620868648" data-anchor=""><p id="block-242613a634b322b0" data-anchor="">ایجاد، به‌روزرسانی و حذف recordهای منفرد</p></td>
+<td id="block-fd0fcc1a5e3deb28" data-anchor=""><p id="block-8eebb2b4c2389d6d" data-anchor="">Bulk import (<bdi dir="ltr" lang="en">ETL</bdi>) یا event stream</p></td>
+</tr>
+<tr>
+<td id="block-f7cede4a0d4cd958" data-anchor=""><p id="block-b8ce59ef6392c7d9" data-anchor="">نمونهٔ کاربر انسانی</p></td>
+<td id="block-21991125888beeaa" data-anchor=""><p id="block-3ebcb86f3234d6c4" data-anchor="">کاربر نهایی اپ وب یا موبایل</p></td>
+<td id="block-9775de7f98954f15" data-anchor=""><p id="block-ca305fc1920d46f3" data-anchor="">تحلیل‌گر داخلی، برای پشتیبانی از تصمیم‌گیری</p></td>
+</tr>
+<tr>
+<td id="block-81af93822ed4303e" data-anchor=""><p id="block-e80a816139b6faf2" data-anchor="">نمونهٔ کاربرد ماشینی</p></td>
+<td id="block-596172c3b8c030d3" data-anchor=""><p id="block-ddaa44933e7777a8" data-anchor="">بررسی مجاز بودن یک اقدام</p></td>
+<td id="block-c22fe95635de953b" data-anchor=""><p id="block-4bdc85416fa33486" data-anchor="">شناسایی الگوهای تقلب یا سوءاستفاده</p></td>
+</tr>
+<tr>
+<td id="block-fb23eda4122fc00e" data-anchor=""><p id="block-d708c37b46d9fd44" data-anchor="">نوع query</p></td>
+<td id="block-c9205070e41d0889" data-anchor=""><p id="block-cc61ada15fa71008" data-anchor="">ثابت و از پیش تعیین‌شده به‌وسیلهٔ برنامه</p></td>
+<td id="block-395e3e47f6101c09" data-anchor=""><p id="block-2be728dfd205cdb1" data-anchor="">جست‌وجوی داده از راه ad hoc queries تحلیل‌گران</p></td>
+</tr>
+<tr>
+<td id="block-db64da804b7420c9" data-anchor=""><p id="block-393c147090baa33a" data-anchor="">حجم queryها</p></td>
+<td id="block-2cdc82dba4e986c4" data-anchor=""><p id="block-5325bc18f6322350" data-anchor="">تعداد زیادی query کوچک</p></td>
+<td id="block-f163cdcceffe8e77" data-anchor=""><p id="block-8aad2f3e42e6a1dc" data-anchor="">تعداد کمی query که هرکدام پیچیده‌اند</p></td>
+</tr>
+<tr>
+<td id="block-bcb5a1686a253b3b" data-anchor=""><p id="block-98fd75d6ceaa16fd" data-anchor="">داده نمایانگر چیست</p></td>
+<td id="block-04f3f47b4dc4ea4d" data-anchor=""><p id="block-3c4b09d538d0bbd8" data-anchor="">آخرین data state (در همین لحظه)</p></td>
+<td id="block-5426ebc29e962b14" data-anchor=""><p id="block-ffde35ebfb5c5432" data-anchor="">تاریخچهٔ رویدادهای رخ‌داده در گذر زمان</p></td>
+</tr>
+<tr>
+<td id="block-3eb6e737d17dafea" data-anchor=""><p id="block-f9f9ce93ba015890" data-anchor="">اندازهٔ dataset</p></td>
+<td id="block-82a4a0253c8c0511" data-anchor=""><p id="block-84096298a7b42977" data-anchor="">از گیگابایت تا ترابایت</p></td>
+<td id="block-cc9f8624484a39d1" data-anchor=""><p id="block-4e37bf024c2e170a" data-anchor="">از ترابایت تا پتابایت</p></td>
+</tr>
+</tbody>
+</table>
+<div data-type="note" id="block-867ebc2830745872" data-anchor=""><h6 id="block-d73012f4e30a235f" data-anchor="">یادداشت</h6>
+<p id="block-be044fe0f91f4cd6" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The meaning of <em>online</em> in <em>OLAP</em> is unclear; it probably indicates that queries are not just for predefined reports, but that analysts use the OLAP system interactively for explorative queries.</span></p>
+</div>
+
+<p id="block-a59db3addc08cee9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id628" data-type="indexterm" data-anchor=""></span> <span id="id629" data-type="indexterm" data-anchor=""></span> <span id="id630" data-type="indexterm" data-anchor=""></span><span id="id631" data-type="indexterm" data-anchor=""></span> <span id="id632" data-type="indexterm" data-anchor=""></span> With operational systems, users are generally not allowed to construct custom SQL queries and run them on the database, since that would potentially allow them to read or modify data that they do not have permission to access. They might also write queries that are expensive to execute and hence affect the database performance for other users. For these reasons, OLTP systems mostly run fixed sets of queries that are baked into the application code, with one-off custom queries used only occasionally for maintenance or troubleshooting. On the other hand, analytical databases usually give their users the freedom to write arbitrary SQL queries by hand, or to generate queries automatically using a data visualization or dashboard tool such as Tableau, Looker, or Microsoft Power BI.</span></p>
+
+<p id="block-332a6c42b002d34a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id633" data-type="indexterm" data-anchor=""></span><span id="id634" data-type="indexterm" data-anchor=""></span> <span id="id635" data-type="indexterm" data-anchor=""></span><span id="id636" data-type="indexterm" data-anchor=""></span> <span id="id637" data-type="indexterm" data-anchor=""></span><span id="id638" data-type="indexterm" data-anchor=""></span> <span id="id639" data-type="indexterm" data-anchor=""></span> Another type of system is designed for analytical workloads (queries that aggregate over many records) but embedded into user-facing products. Systems designed for this type of use, known as <em>product analytics</em> or <em>real-time analytics</em>, include Pinot, Druid, and ClickHouse [<a id="Soman2023-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Soman2023" data-fragment="Soman2023" role="doc-noteref" data-anchor="">6</a>]. Such systems ingest data in real time and are optimized for low-latency query responses. In contrast, traditional OLAP systems typically ingest data in batches and are optimized for high-throughput query processing. <span id="id640" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section class="pagebreak-before less_space" data-type="sect2" id="block-b76092a3f15fb4a5" data-anchor=""><div id="sec_introduction_dwh" class="sect2" data-anchor="">
+<h2 id="block-68d43e0f65f8f4d6" data-anchor="">خزانه‌داری داده</h2>
+
+<p id="block-7dab14a4f5fd2195" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id641" data-type="indexterm" data-anchor=""></span> At first, the same databases were used for both transaction processing and analytical queries. SQL turned out to be quite flexible in this regard; it works well for both types of queries. In the late 1980s and early 1990s, however, a trend arose for companies to stop using their OLTP systems for analytics purposes and to run the analytics on a separate database system instead. This separate database was called a <em>data warehouse</em>.</span></p>
+
+<p id="block-677060357a4ba55d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id642" data-type="indexterm" data-anchor=""></span> <span id="id643" data-type="indexterm" data-anchor=""></span> A large enterprise may have dozens, even hundreds, of OLTP systems: systems powering the customer-facing website, controlling point-of-sale (checkout) systems in physical stores, tracking inventory in warehouses, planning routes for vehicles, managing suppliers, administering employees, and performing many other tasks. Each of these systems is complex and needs a team of people to maintain it, so they end up operating mostly independently from one another.</span></p>
+
+<p id="block-d11e60e06e570d54" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">It is usually undesirable for business analysts and data scientists to directly query these OLTP systems, for several reasons:</span></p>
+
+<ul id="block-4734f4c0d3423716" data-anchor="">
+<li id="block-f0e098e5eff117a8" data-anchor="">
+<p id="block-d770bafebc18a9da" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id644" data-type="indexterm" data-anchor=""></span><span id="id645" data-type="indexterm" data-anchor=""></span> The data of interest may be spread across multiple operational systems, making it difficult to combine those datasets in a single query (a problem known as <em>data silos</em>).</span></p>
+</li>
+<li id="block-5542f7a169eb9446" data-anchor="">
+<p id="block-2d2f5f67e14b17b4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The kinds of schemas and data layouts that are good for OLTP are less well suited for analytics (see <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_analytics" data-fragment="sec_datamodels_analytics">“Stars and Snowflakes: Schemas for Analytics”</a>).</span></p>
+</li>
+<li id="block-7676c2f7e5d4a05d" data-anchor="">
+<p id="block-1179f2061471c85c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Analytical queries can be quite expensive, and running them on an OLTP database would impact the performance for other users.</span></p>
+</li>
+<li id="block-162bed9b61056a48" data-anchor="">
+<p id="block-1351f8aa9ab5a85c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The OLTP systems might reside in a separate network that users are not allowed to directly access, for security or compliance reasons.</span></p>
+</li>
+</ul>
+
+<p id="block-90c4a12f7771d027" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id646" data-type="indexterm" data-anchor=""></span> <span id="id647" data-type="indexterm" data-anchor=""></span> <span id="id648" data-type="indexterm" data-anchor=""></span> <span id="id649" data-type="indexterm" data-anchor=""></span> <span id="id650" data-type="indexterm" data-anchor=""></span> A <em>data warehouse</em>, by <span id="id651" data-type="indexterm" data-anchor=""></span>contrast, is a separate database that analysts can query to their hearts’ content, without affecting OLTP operations [<a id="Chaudhuri1997-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Chaudhuri1997" data-fragment="Chaudhuri1997" role="doc-noteref" data-anchor="">7</a>]. As we shall see in <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/ch_storage" data-fragment="ch_storage">Chapter <bdi dir="ltr">4</bdi></a>, data warehouses often store data very differently from OLTP databases, to optimize for the types of queries that are common in analytics.</span></p>
+
+<p id="block-bec21a7a265a940e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The data warehouse contains a read-only copy of the data from all the various OLTP systems in the company. Data is extracted from OLTP databases (using either a periodic data dump or a continuous stream of updates), transformed into an analysis-friendly schema, cleaned up, and then loaded into the data warehouse. This process of getting data into the data warehouse is known as <em>extract–transform–load</em> (ETL) and is illustrated in <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/fig_dwh_etl" data-fragment="fig_dwh_etl">Figure <bdi dir="ltr">1-1</bdi></a>. Sometimes the order of the <em>transform</em> and <em>load</em> steps is swapped (i.e., the transformation is done in the data warehouse, after loading), <span id="id652" data-type="indexterm" data-anchor=""></span>resulting in <em>ELT</em>.</span></p>
+
+<figure id="fig_dwh_etl" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0101-f2b5f0dc94e3.png" alt="Diagram showing the ETL process where data is extracted from various operational databases, transformed, and loaded into a central data warehouse for analytical querying by business analysts." width="600" height="426" id="block-04876a572199234d" data-anchor="">
+<figcaption id="block-7f2103c22c2a8588" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span class="label">Figure <bdi dir="ltr">1-1</bdi>. </span>A simplified outline of ETL into a data warehouse</span></figcaption>
+</figure>
+
+<p id="block-c2835032d435f0ee" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id653" data-type="indexterm" data-anchor=""></span><span id="id654" data-type="indexterm" data-anchor=""></span><span id="id655" data-type="indexterm" data-anchor=""></span><span id="id656" data-type="indexterm" data-anchor=""></span> <span id="id657" data-type="indexterm" data-anchor=""></span> In some cases, the data sources of the ETL processes are external SaaS products such as customer relationship management (CRM), email marketing, or credit card processing systems. In those cases, you do not have direct access to the original database, since it is accessible only via the software vendor’s API. Bringing the data from these external systems into your own data warehouse can enable analyses that are not possible via the SaaS API. ETL for SaaS APIs is often implemented by specialist data connector services such as Fivetran, Singer, or Airbyte.</span></p>
+
+<p id="block-ede7d01861471a80" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id658" data-type="indexterm" data-anchor=""></span> <span id="id659" data-type="indexterm" data-anchor=""></span> Some database systems offer <em>hybrid transactional/analytical processing</em> (HTAP), which aims to enable OLTP and analytics in a single system without requiring ETL from one system into another [<a id="Ozcan2017-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Ozcan2017" data-fragment="Ozcan2017" role="doc-noteref" data-anchor="">8</a>, <a id="Prout2022_ch1-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Prout2022_ch1" data-fragment="Prout2022_ch1" role="doc-noteref" data-anchor="">9</a>]. However, many HTAP systems internally consist of an OLTP system coupled with a separate analytical system, hidden behind a common interface—so the distinction between the two remains important for understanding how these systems work.</span></p>
+
+<p id="block-cd159794f60e9da7" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Moreover, even though HTAP exists, it is common to have a separation between transactional and analytical systems because of their different goals and requirements. In particular, it is considered good practice for each operational system to have its own database (see <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_microservices" data-fragment="sec_introduction_microservices">“Microservices and Serverless”</a>), leading to potentially hundreds of separate operational databases; on the other hand, an enterprise usually has a single data warehouse, so that business analysts can combine data from several operational systems in a single query.</span></p>
+
+<p id="block-08e144b971befbb9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">HTAP, therefore, does not replace data warehouses. Rather, it is useful when the same application needs to both perform analytical queries that scan a large number of rows and read and update individual records with low latency. Fraud detection can involve such workloads, for example [<a id="Zhang2024-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Zhang2024" data-fragment="Zhang2024" role="doc-noteref" data-anchor="">10</a>].</span></p>
+
+<p id="block-94200d3aaf143ec2" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The separation between operational and analytical systems is part of a wider trend. As workloads have become more demanding, systems have become more specialized and optimized for particular workloads. General-purpose systems can handle small data volumes comfortably, but the greater the scale, the more specialized systems tend to become [<a id="Stonebraker2005fitsall-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Stonebraker2005fitsall" data-fragment="Stonebraker2005fitsall" role="doc-noteref" data-anchor="">11</a>].</span></p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-e48529022269d7aa" data-anchor=""><div id="id5" class="sect3" data-anchor="">
+<h3 id="block-1ae0e661c0c399f2" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">From data warehouse to data lake</span></h3>
+
+<p id="block-0d2e33812d8aa9b9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id660" data-type="indexterm" data-anchor=""></span> <span id="id661" data-type="indexterm" data-anchor=""></span> <span id="id662" data-type="indexterm" data-anchor=""></span> A data warehouse often uses a <em>relational</em> data model that is queried through SQL (see <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/ch_datamodels" data-fragment="ch_datamodels">Chapter <bdi dir="ltr">3</bdi></a>), perhaps using specialized BI software. This model works well for the types of queries that business analysts need to make, but it is less well suited to the needs of data scientists performing tasks such as these:</span></p>
+
+<ul id="block-d8acbb496d1a961d" data-anchor="">
+<li id="block-d9a83ea0fc8611b0" data-anchor="">
+<p id="block-44a3b612522cc02a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id663" data-type="indexterm" data-anchor=""></span> <span id="id664" data-type="indexterm" data-anchor=""></span> <span id="id665" data-type="indexterm" data-anchor=""></span> Transforming data into a form that is suitable for training an ML model. This often requires turning the rows and columns of a database table into a vector or matrix of numerical values called <em>features</em>. The process of performing this transformation in a way that maximizes the performance of the trained model is called <em>feature engineering</em>, and it commonly requires custom code that is difficult to express using SQL.</span></p>
+</li>
+<li id="block-cfb562be6d3da375" data-anchor="">
+<p id="block-d6412adae14c07da" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id666" data-type="indexterm" data-anchor=""></span> Using natural language processing (NLP) <span id="id667" data-type="indexterm" data-anchor=""></span>techniques on textual data (e.g., reviews of a product) to try to extract structured information from it (e.g., the sentiment of the author, or which topics they mention). Similarly, data scientists might need to extract structured information from photos by using computer vision techniques.</span></p>
+</li>
+</ul>
+
+<p class="fix_tracking" id="block-519488284f98c301" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id668" data-type="indexterm" data-anchor=""></span> <span id="id669" data-type="indexterm" data-anchor=""></span> <span id="id670" data-type="indexterm" data-anchor=""></span> <span id="id671" data-type="indexterm" data-anchor=""></span> Although there have been efforts to add ML operators to a SQL data model [<a id="Cohen2009-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Cohen2009" data-fragment="Cohen2009" role="doc-noteref" data-anchor="">12</a>] and to build efficient ML systems on top of a relational foundation [<a id="Olteanu2020-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Olteanu2020" data-fragment="Olteanu2020" role="doc-noteref" data-anchor="">13</a>], many data scientists prefer not to work in a relational database such as a data warehouse. Instead, many prefer to use Python data analysis libraries such as Pandas and scikit-learn, statistical analysis languages such as R, and distributed analytics frameworks such as Spark [<a id="Bornstein2020-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Bornstein2020" data-fragment="Bornstein2020" role="doc-noteref" data-anchor="">14</a>]. We discuss these further in <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_dataframes" data-fragment="sec_datamodels_dataframes">“DataFrames, Matrices, and Arrays”</a>.</span></p>
+
+<p id="block-15758b1ecc1ddc9f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id672" data-type="indexterm" data-anchor=""></span> Consequently, organizations face a need to make data available in a form that is suitable for use by data scientists. The answer is a <em>data lake</em>: a centralized data repository that holds a copy of any data that might be useful for analysis, obtained from operational systems via ETL processes. The difference from a data warehouse is that a data lake simply contains files, without imposing any particular file format, data model, or schema [<a id="Hai2023-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Hai2023" data-fragment="Hai2023" role="doc-noteref" data-anchor="">15</a>]. Files in a data lake might be collections of database records, encoded using a file format such as <span id="id673" data-type="indexterm" data-anchor=""></span><span id="id674" data-type="indexterm" data-anchor=""></span>Avro or Parquet (see <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/ch_encoding" data-fragment="ch_encoding">Chapter <bdi dir="ltr">5</bdi></a>), but a data lake can equally well contain text, images, videos, sensor readings, sparse matrices, feature vectors, genome sequences, or any other kind of data [<a id="Fowler2015-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Fowler2015" data-fragment="Fowler2015" role="doc-noteref" data-anchor="">16</a>]. <span id="id675" data-type="indexterm" data-anchor=""></span> Besides being more flexible, a data lake is also often cheaper than relational data storage, since it can use commoditized file storage such as object stores (see <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_cloud_native" data-fragment="sec_introduction_cloud_native">“Cloud Native System Architecture”</a>).</span></p>
+
+<p id="block-1a7714c0a46c17ac" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id676" data-type="indexterm" data-anchor=""></span> <span id="id677" data-type="indexterm" data-anchor=""></span> ETL processes have been generalized to <em>data pipelines</em>, and in some cases the data lake has become an intermediate stop on the path from the operational systems to the data warehouse. The data lake contains data in the “raw” form produced by the operational systems, without the transformation into a relational data warehouse schema. This approach has the advantage that each consumer of the data can transform the raw data into the form that best suits their needs. It’s sometimes called the <em>sushi principle</em>: “raw data is better” [<a id="Johnson2015-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Johnson2015" data-fragment="Johnson2015" role="doc-noteref" data-anchor="">17</a>].</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-4f2f307aad651d12" data-anchor=""><div id="id6" class="sect3" data-anchor="">
+<h3 id="block-627f1641bf363d6f" data-anchor="">فراتر از دریاچه داده</h3>
+
+<p id="block-e8d6c4fa6f4abb80" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id678" data-type="indexterm" data-anchor=""></span><span id="id679" data-type="indexterm" data-anchor=""></span> As analytics practices have matured, organizations have been increasingly paying attention to the management and operations of analytical systems and data pipelines, as captured, for example, in the DataOps Manifesto [<a id="DataOps-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/DataOps" data-fragment="DataOps" role="doc-noteref" data-anchor="">18</a>]. This has been driven partly by issues of governance, privacy, and compliance with regulations such as the General Data Protection Regulation (GDPR) and California Consumer Privacy Act (CCPA), which we discuss in <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_compliance" data-fragment="sec_introduction_compliance">“Data Systems, Law, and Society”</a> and in <a data-type="xref" data-chapter="ch14" href="#/read/ddia-2e/ch14/ch_ethics" data-fragment="ch_ethics">Chapter <bdi dir="ltr">14</bdi></a>.</span></p>
+
+<p id="block-d3733fc3e06c10f0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Another important factor is that data for analytics is increasingly made available not only as files and relational tables, but as streams of events (see <a data-type="xref" data-chapter="ch12" href="#/read/ddia-2e/ch12/ch_stream" data-fragment="ch_stream">Chapter <bdi dir="ltr">12</bdi></a>). With file-based data analysis, you can rerun the analysis periodically (e.g., daily) to respond to changes in the data, but stream processing allows analytical systems to respond to events much faster, on the order of seconds. Depending on the application and its time-sensitivity, a stream processing approach can be valuable, for example, to identify and block potentially fraudulent or abusive activity.</span></p>
+
+<p id="block-af5f0e0da2b2fe61" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id680" data-type="indexterm" data-anchor=""></span> <span id="id681" data-type="indexterm" data-anchor=""></span> In some cases the outputs of analytical systems are made available to operational systems (a process sometimes known as <em>reverse ETL</em> [<a id="Manohar2021-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Manohar2021" data-fragment="Manohar2021" role="doc-noteref" data-anchor="">19</a>]). For example, an ML model that was trained on data in an analytical system may be deployed to production so that it can generate recommendations for end users, such as “people who bought <em>X</em> also bought <em>Y</em>.” Machine learning models can be deployed to operational systems by using specialized tools such as TFX, Kubeflow, or MLflow.</span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ebb20ae43adbc7de" data-anchor=""><div id="sec_introduction_derived" class="sect2" data-anchor="">
+<h2 id="block-addbc0a7aab68e46" data-anchor="">سیستم‌های ثبت و داده‌های مشتق‌شده</h2>
+
+<p id="block-4a9d46f07919813b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Related to the distinction between operational and analytical systems, this book also distinguishes between <em>systems of record</em> and <em>derived data systems</em>. These terms are useful because they help clarify the flow of data through a system:</span></p>
+<dl id="block-4e774f314e8566de" data-anchor="">
+<dt id="block-885e249722b793d3" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Systems of record</span></dt>
+<dd id="block-813feb5d42f350d8" data-anchor="">
+<p id="block-14b691a16745f3ef" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id682" data-type="indexterm" data-anchor=""></span> <span id="id683" data-type="indexterm" data-anchor=""></span> <span id="id684" data-type="indexterm" data-anchor=""></span> <span id="id685" data-type="indexterm" data-anchor=""></span> A system of record, also known as a <em>source of truth</em>, holds the authoritative or <em>canonical</em> version of data. When new data comes in—for example, as user input—it is first written here. Each fact is represented exactly once (the representation is typically <em>normalized</em>; see <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_normalization" data-fragment="sec_datamodels_normalization">“Normalization, Denormalization, and Joins”</a>). If there is any discrepancy between another system and the system of record, the value in the system of record is (by definition) the correct one.</span></p>
+</dd>
+<dt id="block-bfe9dfb061f7f7c7" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Derived data systems</span></dt>
+<dd id="block-a490a2649363bdde" data-anchor="">
+<p id="block-525ae58ccff5aec2" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id686" data-type="indexterm" data-anchor=""></span> <span id="id687" data-type="indexterm" data-anchor=""></span> <span id="id688" data-type="indexterm" data-anchor=""></span> <span id="id689" data-type="indexterm" data-anchor=""></span> <span id="id690" data-type="indexterm" data-anchor=""></span> Data in a derived system is the result of taking existing data from another system and transforming or processing it in some way. If you lose derived data, you can re-create it from the original source. A classic example is a cache: data can be served from the cache if present, but if the cache doesn’t contain what you need, you can fall back to the underlying database. Denormalized values, indexes, materialized views, transformed data representations, and models trained on a dataset also fall into this category.</span></p>
+</dd>
+</dl>
+
+<p id="block-f95ca00f9ec1d2be" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id691" data-type="indexterm" data-anchor=""></span> Technically speaking, derived data is <em>redundant</em>, in the sense that it duplicates existing information. However, this data is often essential for getting good performance on read queries. You can derive several datasets from a single source, enabling you to look at the data from different points of view.</span></p>
+
+<p id="block-dedf5c8c0c0ef68e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id692" data-type="indexterm" data-anchor=""></span> <span id="id693" data-type="indexterm" data-anchor=""></span> Analytical systems are usually derived data systems, because they are consumers of data created elsewhere. Operational services may contain a mixture of systems of record and derived data systems. The systems of record are the primary databases to which data is first written, whereas the derived data systems are the indexes and caches that speed up common read operations, especially for queries that the system of record cannot answer efficiently.</span></p>
+
+<p id="block-05887051c2c0b389" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Most databases, storage engines, and query languages are not inherently systems of record or derived systems. A database is just a tool; how you use it is up to you. The distinction between a system of record and a derived data system depends not on the tool, but on the way you use it in your application. By being clear about which data is derived from which other data, you can bring clarity to an otherwise confusing system architecture.</span></p>
+
+<p id="block-562223d212eb5940" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id694" data-type="indexterm" data-anchor=""></span> <span id="id695" data-type="indexterm" data-anchor=""></span> <span id="id696" data-type="indexterm" data-anchor=""></span> When the data in one system is derived from the data in another, you need a process for updating the derived data when the original in the system of record changes. Unfortunately, many databases are designed based on the assumption that your application will always need to use only that one database, and they do not make it easy to integrate multiple systems in order to propagate such updates. In <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/ch_batch" data-fragment="ch_batch">Chapter <bdi dir="ltr">11</bdi></a> we will discuss data pipelines as an approach to <em>data integration</em>, which allows us to compose multiple data systems to achieve things that one system alone cannot do.</span></p>
+
+<p id="block-b71b4a2230690a45" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">That brings us to the end of our comparison of analytics and transaction processing. In the next section we will examine another trade-off that you might have already seen <span id="id697" data-type="indexterm" data-anchor=""></span><span id="id698" data-type="indexterm" data-anchor=""></span>debated multiple times. <span id="id699" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-a3668b2ff38f3c87" data-anchor=""><div id="sec_introduction_cloud" class="sect1" data-anchor="">
+<h1 id="block-8e5236c8547cd6cc" data-anchor="">ابر در برابر میزبانی خودکار</h1>
+
+<p class="fix_tracking" id="block-7af2077d2637edbb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_cloud" data-type="indexterm" data-anchor=""></span> <span id="id700" data-type="indexterm" data-anchor=""></span><span id="id701" data-type="indexterm" data-anchor=""></span> With anything that an organization needs to do, one of the first questions is whether it should be done in-house or outsourced. That is, should you build or should you buy?</span></p>
+
+<p id="block-bf58b5e83d9aedf0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Ultimately, this is a question about business priorities. A common rule of thumb is that things that are a core competency or a competitive advantage of your organization should be done in-house, whereas things that are non-core, routine, or commonplace should be left to a vendor [<a id="Fournier2021-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Fournier2021" data-fragment="Fournier2021" role="doc-noteref" data-anchor="">20</a>]. To give an extreme example, most companies do not fabricate their own CPUs, since it is cheaper to buy them from the semiconductor manufacturers.</span></p>
+
+<p id="block-9107bc96ee7a8068" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id702" data-type="indexterm" data-anchor=""></span> With software, two important decisions to be made are who builds the software and who deploys it. The spectrum of possibilities is illustrated in <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/fig_cloud_spectrum" data-fragment="fig_cloud_spectrum">Figure <bdi dir="ltr">1-2</bdi></a>. At one extreme is bespoke software that you write and run in-house; at the other extreme are widely used cloud services or SaaS products that are implemented and operated by an external vendor and that you access only through a web interface or API.</span></p>
+
+<figure id="fig_cloud_spectrum" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0102-a5e49b7a9d5a.png" alt="نموداری که طیف گزینه‌های استقرار و عملیات نرم‌افزار را نشان می‌دهد؛ از نرم‌افزار و عملیات داخلی با کنترل و سرمایه‌گذاری بیشتر، تا نرم‌افزار آماده‌به‌فروش با عملیات برون‌سپاری‌شده مانند SaaS که کنترل و سرمایه‌گذاری کمتری ارائه می‌دهند." width="600" height="112" id="block-a2e52d758d8e1494" data-anchor="">
+<figcaption id="block-32affe084a8ef832" data-anchor=""><span class="label">شکل <bdi dir="ltr">1-2</bdi>. </span>طیف تصمیم‌گیری‌ها در مورد برون‌سپاری نرم‌افزار و عملیات آن</figcaption>
+</figure>
+
+<p id="block-7aa24cb79f6432e4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id703" data-type="indexterm" data-anchor=""></span><span id="id704" data-type="indexterm" data-anchor=""></span> <span id="id705" data-type="indexterm" data-anchor=""></span><span id="id706" data-type="indexterm" data-anchor=""></span> The middle ground is off-the-shelf software (open source or commercial) that you <em>self-host</em>, or deploy yourself—for example, if you download MySQL and install it on a server you control. This could be on your own hardware (often called <em>on premises</em>, even if the server is in a rented datacenter rack and not literally on your own premises), or on a virtual machine (VM) in the cloud (<em>infrastructure as a service</em>, or IaaS). There are more points along this spectrum, such as taking open source software and running a modified version of it.</span></p>
+
+<p id="block-54d7f506c7310dcd" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id707" data-type="indexterm" data-anchor=""></span> <span id="id708" data-type="indexterm" data-anchor=""></span> A related question is <em>how</em> you deploy services, either in the cloud or on premises—for example, whether you use an orchestration framework such as Kubernetes. However, choice of deployment tooling is beyond the scope for this book, since other factors have a greater influence on the architecture of data systems.</span></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-fcb39c500c214560" data-anchor=""><div id="sec_introduction_cloud_tradeoffs" class="sect2" data-anchor="">
+<h2 id="block-4a209dd1fdca8367" data-anchor="">مزایا و معایب خدمات ابری</h2>
+
+<p id="block-1f20d562f03e4bed" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_cloudprocon" data-type="indexterm" data-anchor=""></span> Using a cloud service, rather than running comparable software yourself, essentially outsources the operation of that software to the cloud provider. There are good arguments for and against this approach. Cloud providers claim that using their services saves you time and money and allows you to move faster compared to setting up your own infrastructure.</span></p>
+
+<p id="block-8b94e484c68c01bc" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Whether using a cloud service is actually cheaper and easier than self-hosting depends very much on your skills and the workload on your systems, however. If you already have experience setting up and operating the systems you need, and if your load is quite predictable (i.e., the number of machines you need does not fluctuate wildly), then it’s often cheaper to buy your own machines and run the software on them yourself [<a id="HeinemeierHansson2022-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/HeinemeierHansson2022" data-fragment="HeinemeierHansson2022" role="doc-noteref" data-anchor="">21</a>, <a id="Badizadegan2022-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Badizadegan2022" data-fragment="Badizadegan2022" role="doc-noteref" data-anchor="">22</a>].</span></p>
+
+<p id="block-2bfd7fdcb7da6cad" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">On the other hand, if you need a system that you don’t already know how to deploy and operate, adopting a cloud service is often easier and quicker than learning to manage the system. Hiring and training staff specifically to maintain and operate the system can get very expensive. You still need an operations team when you’re using the cloud (see <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_operations" data-fragment="sec_introduction_operations">“Operations in the Cloud Era”</a>), but outsourcing the basic system administration can free up your team to focus on higher-level concerns.</span></p>
+
+<p id="block-5e3734a330a7c699" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Outsourcing the operation of a system to a company that specializes in running it can potentially result in better service, since the provider gains operational expertise from providing the service to many customers. On the other hand, if you run the service, you can configure and tune it to perform well on your particular workload. A cloud service would not likely be willing to make such customizations on your behalf.</span></p>
+
+<p id="block-fcf381de2a5c300f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Cloud services are particularly valuable if the load on your systems varies a lot over time. If you provision your machines to be able to handle peak load, but those computing resources are idle most of the time, the system becomes less cost-effective. In this situation, cloud services have the advantage that they can make it easier to scale your computing resources up or down in response to changes in demand.</span></p>
+
+<p id="block-f378dbe01fc68c13" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">For example, analytical systems often have extremely variable load. Running a large analytical query quickly requires a lot of computing resources in parallel, but once the query completes, those resources sit idle until a user makes the next query. Predefined queries (e.g., for daily reports) can be enqueued and scheduled to smooth out the load, but for interactive queries, the faster you want them to complete, the more variable the workload becomes. If your dataset is so large that querying it quickly requires significant computing resources, using the cloud can save money, since you can return unused resources to the provider rather than leaving them idle. For smaller datasets, this difference is less significant.</span></p>
+
+<p class="pagebreak-before less_space" id="block-823243a782a00adc" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The biggest downside of a cloud service is that you have no control over it:</span></p>
+
+<ul id="block-13247cdf144c85dc" data-anchor="">
+<li id="block-7bbfdf72dce72737" data-anchor="">
+<p id="block-3d63289b9156bbcb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If it is lacking a feature you need, all you can do is politely ask the vendor whether they will add it; you generally cannot implement it yourself.</span></p>
+</li>
+<li id="block-995703dc5c98b27a" data-anchor="">
+<p id="block-cc3bf6daa56c4dea" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If the service goes down, all you can do is to wait for it to recover.</span></p>
+</li>
+<li id="block-ae934ec90c9aa5e1" data-anchor="">
+<p id="block-5610252a0bfd2253" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If you are using the service in a way that triggers a bug or causes performance problems, diagnosing the issue will be difficult. With software that you run yourself, you can get performance metrics and debugging information from the operating system to help you understand its behavior, and you can look at the server logs. With a service hosted by a vendor, you usually do not have access to these internals.</span></p>
+</li>
+<li id="block-ede78863201a8bba" data-anchor="">
+<p id="block-ad742f6fddb094cb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If the service shuts down or becomes unacceptably expensive, or if the vendor changes their product in a way you don’t like, you are at their mercy; continuing to run an old version of the software is usually not an option, so you’ll be forced to migrate to an alternative service [<a id="Yegge2020-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Yegge2020" data-fragment="Yegge2020" role="doc-noteref" data-anchor="">23</a>]. <span id="id709" data-type="indexterm" data-anchor=""></span><span id="id710" data-type="indexterm" data-anchor=""></span> This risk is mitigated if alternative services expose a compatible API, but for many cloud services there are no standard APIs, which raises the cost of switching, making vendor lock-in a problem.</span></p>
+</li>
+<li id="block-4c22ba9c4e57d17c" data-anchor="">
+<p id="block-f779373180bcac66" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If the cloud provider is in another country and a political conflict arises between that country and your own, you risk being locked out of the service due to imposed sanctions.</span></p>
+</li>
+<li id="block-20b64760ed469b14" data-anchor="">
+<p id="block-c9227a72e0f5d26c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The cloud provider needs to be trusted to keep the data secure, which can complicate the process of complying with privacy and security regulations.</span></p>
+</li>
+</ul>
+
+<p id="block-c049d5d288d1b4b0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Despite all these risks, it has become more and more popular for organizations to build new applications on top of cloud services, or to adopt a hybrid approach in which cloud services are used for some aspects of a system. However, cloud services will not subsume all in-house data systems. Many older systems predate the cloud, and for any services that have specialist requirements that existing cloud services cannot meet, in-house systems remain necessary. For example, very latency-sensitive applications such as high-frequency trading require full control of the hardware. <span id="id711" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-929b0b990c561db8" data-anchor=""><div id="sec_introduction_cloud_native" class="sect2" data-anchor="">
+<h2 id="block-cba5b7c6611f5304" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Cloud Native System Architecture</span></h2>
+
+<p id="block-b9856c6b73e88e3f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_cloudnative" data-type="indexterm" data-anchor=""></span> Besides having a different economic model (subscribing to a service instead of buying hardware and licensing software to run on it), the rise of the cloud has also had a profound effect on how data systems are implemented on a technical level. The term <em>cloud native</em> is used to describe an architecture that is designed to take advantage of cloud services.</span></p>
+
+<p id="block-4e9d237ccc0607ca" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In principle, almost any software that you can self-host could also be provided as a cloud service, and indeed such managed services are now available for many popular data systems. However, systems that have been designed from the ground up to be cloud native have been shown to have several advantages: better performance on the same hardware, faster recovery from failures, being able to quickly scale computing resources to match the load, and supporting larger datasets [<a id="Verbitski2017-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Verbitski2017" data-fragment="Verbitski2017" role="doc-noteref" data-anchor="">24</a>, <a id="Antonopoulos2019_ch1-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Antonopoulos2019_ch1" data-fragment="Antonopoulos2019_ch1" role="doc-noteref" data-anchor="">25</a>, <a id="Vuppalapati2020-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Vuppalapati2020" data-fragment="Vuppalapati2020" role="doc-noteref" data-anchor="">26</a>]. <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/tab_cloud_native_dbs" data-fragment="tab_cloud_native_dbs">Table <bdi dir="ltr">1-2</bdi></a> lists some examples of both types of systems. <span id="id712" data-type="indexterm" data-anchor=""></span><span id="id713" data-type="indexterm" data-anchor=""></span><span id="id714" data-type="indexterm" data-anchor=""></span> <span id="id715" data-type="indexterm" data-anchor=""></span><span id="id716" data-type="indexterm" data-anchor=""></span> <span id="id717" data-type="indexterm" data-anchor=""></span><span id="id718" data-type="indexterm" data-anchor=""></span> <span id="id719" data-type="indexterm" data-anchor=""></span> <span id="id720" data-type="indexterm" data-anchor=""></span><span id="id721" data-type="indexterm" data-anchor=""></span><span id="id722" data-type="indexterm" data-anchor=""></span> <span id="id723" data-type="indexterm" data-anchor=""></span> <span id="id724" data-type="indexterm" data-anchor=""></span><span id="id725" data-type="indexterm" data-anchor=""></span> <span id="id726" data-type="indexterm" data-anchor=""></span><span id="id727" data-type="indexterm" data-anchor=""></span></span></p>
+<table id="tab_cloud_native_dbs" data-anchor="">
+<caption id="block-9ce8d1b581eea589" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span class="label">Table <bdi dir="ltr">1-2</bdi>. </span>Examples of self-hosted and cloud native database systems</span></caption>
+<thead>
+<tr>
+<th id="block-9d9881f86106cccc" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Category</span></th>
+<th id="block-ed95ba15345f5848" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Self-hosted systems</span></th>
+<th id="block-b49ba36d8824b100" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Cloud native systems</span></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-fb19947879ed3568" data-anchor=""><p id="block-a66748610ad2b62d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Operational/OLTP</span></p></td>
+<td id="block-06a1f44491b363ff" data-anchor=""><p id="block-f155d193972eaabb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">MySQL, PostgreSQL, MongoDB</span></p></td>
+<td id="block-a2eb9e4be0b5d362" data-anchor=""><p id="block-a79216cea9ef6b28" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">AWS Aurora [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Verbitski2017" data-fragment="Verbitski2017" role="doc-noteref">24</a>], Azure SQL DB Hyperscale [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Antonopoulos2019_ch1" data-fragment="Antonopoulos2019_ch1" role="doc-noteref">25</a>], Google Cloud Spanner</span></p></td>
+</tr>
+<tr>
+<td id="block-71525d82ef15adfa" data-anchor=""><p id="block-46be90e274b1af9d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Analytical/OLAP</span></p></td>
+<td id="block-dfbba965eb164bbb" data-anchor=""><p id="block-72b34e468f192eba" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Teradata, ClickHouse, Spark</span></p></td>
+<td id="block-cf39de0d0df290ee" data-anchor=""><p id="block-649617494d8aa47c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Snowflake [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Vuppalapati2020" data-fragment="Vuppalapati2020" role="doc-noteref">26</a>], Google BigQuery, Azure Synapse Analytics</span></p></td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-fd4d99f6581d8052" data-anchor=""><div id="id11" class="sect3" data-anchor="">
+<h3 id="block-6fb3a5819b6b5532" data-anchor="">لایه‌بندی خدمات ابری</h3>
+
+<p id="block-f0b9480d9d14eb82" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id728" data-type="indexterm" data-anchor=""></span><span id="id729" data-type="indexterm" data-anchor=""></span> <span id="id730" data-type="indexterm" data-anchor=""></span> Many self-hosted data systems have simple system requirements; they run on a conventional operating system such as Linux or Windows, they store their data as files on the filesystem, and they communicate via standard network protocols such as TCP/IP. A few systems depend on special hardware such as <span id="id731" data-type="indexterm" data-anchor=""></span>GPUs (for ML) or <span id="id732" data-type="indexterm" data-anchor=""></span>remote direct memory access (RDMA) network interfaces, but on the whole, self-hosted software tends to use generic computing resources: CPUs, RAM, a filesystem, and an IP network.</span></p>
+
+<p id="block-ba139e8cf1e98924" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id733" data-type="indexterm" data-anchor=""></span> <span id="id734" data-type="indexterm" data-anchor=""></span><span id="id735" data-type="indexterm" data-anchor=""></span> In a cloud, this type of software can be run in an <span id="id736" data-type="indexterm" data-anchor=""></span>IaaS environment, using one or more VMs (or <em>instances</em>) with a certain allocation of CPUs, memory, disk, and network bandwidth. Compared to physical machines, cloud instances can be provisioned faster and come in a greater variety of sizes, but otherwise they are similar to traditional computers: you can run any software you like on them, but you are responsible for administering it yourself.</span></p>
+
+<p id="block-53d9f24fd3d34b63" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id737" data-type="indexterm" data-anchor=""></span> In contrast, the key idea of cloud native services is not only to use the computing resources managed by your operating system, but also to build upon lower-level cloud services to create higher-level services. For example:</span></p>
+
+<ul class="fix_tracking" id="block-997fed460f49e9f9" data-anchor="">
+<li id="block-b5c5af4439a3843d" data-anchor="">
+<p id="block-1025116c863f2c6e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id738" data-type="indexterm" data-anchor=""></span><span id="id739" data-type="indexterm" data-anchor=""></span> <span id="id740" data-type="indexterm" data-anchor=""></span> <span id="id741" data-type="indexterm" data-anchor=""></span><span id="id742" data-type="indexterm" data-anchor=""></span> <span id="id743" data-type="indexterm" data-anchor=""></span><span id="id744" data-type="indexterm" data-anchor=""></span> Object storage services such as Amazon S3, Azure Blob Storage, and Cloudflare R2 store large files. They provide more limited APIs than a typical filesystem (basic file reads and writes), but they have the advantage that they hide the underlying physical machines; the service automatically distributes the data across many machines so that you don’t have to worry about running out of disk space on any one machine. Even if some machines or their disks fail entirely, no data is lost.</span></p>
+</li>
+<li id="block-01e32a29d5bec2c2" data-anchor="">
+<p id="block-331c328f5aeaeceb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Many other services are, in turn, built upon object storage and other cloud services. For instance, Snowflake is a cloud-based analytical database (data warehouse) that relies on S3 for data storage [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Vuppalapati2020" data-fragment="Vuppalapati2020" role="doc-noteref">26</a>], and some other services, in turn, build upon Snowflake.</span></p>
+</li>
+</ul>
+
+<p id="block-13c5cfa25d7c30e9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id745" data-type="indexterm" data-anchor=""></span> As always with abstractions in computing, there is no one right answer to what you should use. As a general rule, higher-level abstractions tend to be more oriented toward particular use cases. If your needs match the situations for which a higher-level system is designed, using the existing higher-level system will probably meet your needs with much less hassle than building it yourself from lower-level systems. On the other hand, if no high-level system meets your needs, building it yourself from lower-level components is the only option.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-480293b1b1b7315f" data-anchor=""><div id="sec_introduction_storage_compute" class="sect3" data-anchor="">
+<h3 id="block-6615083cb27542d0" data-anchor="">جداسازی ذخیره‌سازی و محاسبات</h3>
+
+<p id="block-0d670c78ae234a21" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id746" data-type="indexterm" data-anchor=""></span> In traditional computing, disk storage is regarded as durable (we assume that once something is written to disk, it will not be lost). To tolerate the failure of an individual hard disk, <span id="id747" data-type="indexterm" data-anchor=""></span>RAID (redundant array of independent disks) is often used to maintain copies of the data on several disks attached to the same machine. RAID can be implemented either in hardware or in software by the operating system, and it is transparent to the applications accessing the filesystem.</span></p>
+
+<p id="block-16daaf711af5dc96" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id748" data-type="indexterm" data-anchor=""></span><span id="id749" data-type="indexterm" data-anchor=""></span> In the cloud, compute instances (VMs) may also have local disks attached, but cloud native systems typically treat these disks more like an ephemeral cache and less like long-term storage. This is because the local disk becomes inaccessible if the associated instance fails, or if the instance is replaced with a bigger or a smaller one (on a different physical machine) to adapt to changes in load.</span></p>
+
+<p id="block-5518899e2a4b6704" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id750" data-type="indexterm" data-anchor=""></span> <span id="id751" data-type="indexterm" data-anchor=""></span><span id="id752" data-type="indexterm" data-anchor=""></span><span id="id753" data-type="indexterm" data-anchor=""></span> <span id="id754" data-type="indexterm" data-anchor=""></span> <span id="id755" data-type="indexterm" data-anchor=""></span><span id="id756" data-type="indexterm" data-anchor=""></span> As <span id="id757" data-type="indexterm" data-anchor=""></span>an alternative to local disks, cloud services also offer virtual disk storage that can be detached from one instance and attached to a different one (e.g., Amazon EBS, Azure managed disks, and persistent disks in Google Cloud). Such a virtual disk is not a physical disk, but rather a cloud service provided by a separate set of machines that emulates the behavior of a disk (a <em>block device</em>, where each block is typically <bdi dir="ltr">4 KiB</bdi> in size). This technology makes it possible to run traditional disk-based software in the cloud, but the block device emulation introduces overheads that can be avoided in systems that are designed from the ground up for the cloud [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Verbitski2017" data-fragment="Verbitski2017" role="doc-noteref">24</a>]. The use of virtual disks also makes the application very sensitive to network glitches, since every I/O operation on the virtual block device is a network call [<a id="NickVanWiggeren2025-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/NickVanWiggeren2025" data-fragment="NickVanWiggeren2025" role="doc-noteref" data-anchor="">27</a>].</span></p>
+
+<p id="block-bef10d5e302cace4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id758" data-type="indexterm" data-anchor=""></span> <span id="id759" data-type="indexterm" data-anchor=""></span> To address this problem, cloud native services generally avoid using virtual disks and instead build on dedicated storage services that are optimized for particular workloads. Object storage services such as S3 are designed for long-term storage of fairly large files, ranging from hundreds of kilobytes to several gigabytes in size. The individual rows or values stored in a database are typically much smaller than this; cloud databases therefore typically manage smaller values in a separate service and store larger data blocks (containing many individual values) in an object store [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Antonopoulos2019_ch1" data-fragment="Antonopoulos2019_ch1" role="doc-noteref">25</a>, <a id="Breck2024-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Breck2024" data-fragment="Breck2024" role="doc-noteref" data-anchor="">28</a>]. We will see ways of doing this in <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/ch_storage" data-fragment="ch_storage">Chapter <bdi dir="ltr">4</bdi></a>.</span></p>
+
+<p class="pagebreak-before less_space" id="block-197e71666b50b818" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id760" data-type="indexterm" data-anchor=""></span> In a traditional systems architecture, the same computer is responsible for both storage (disk) and computation (CPU and RAM), but in cloud native systems, these two responsibilities have become somewhat separated, or <em>disaggregated</em> [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Prout2022_ch1" data-fragment="Prout2022_ch1" role="doc-noteref">9</a>, <a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Vuppalapati2020" data-fragment="Vuppalapati2020" role="doc-noteref">26</a>, <a id="Shapira2023separation-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Shapira2023separation" data-fragment="Shapira2023separation" role="doc-noteref" data-anchor="">29</a>, <a id="Murthy2022-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Murthy2022" data-fragment="Murthy2022" role="doc-noteref" data-anchor="">30</a>]: for example, S3 only stores files, and if you want to analyze that data, you will have to run the analysis code somewhere outside of S3. This implies transferring the data over the network, which we will discuss further in <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_distributed" data-fragment="sec_introduction_distributed">“Distributed Versus Single-Node Systems”</a>.</span></p>
+
+<p id="block-6eb5a03d05d43cda" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id761" data-type="indexterm" data-anchor=""></span> Furthermore, cloud native systems are often <em>multitenant</em>, which means that rather than having a separate machine for each customer, data and computation from several customers are handled on the same shared hardware by the same service [<a id="Vanlightly2023serverless-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Vanlightly2023serverless" data-fragment="Vanlightly2023serverless" role="doc-noteref" data-anchor="">31</a>]. Multitenancy can enable better hardware utilization, easier scalability, and easier management by the cloud provider, but it also requires careful engineering to ensure that one customer’s activity does not affect the performance or security of the system for other customers [<a id="Jonas2019-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Jonas2019" data-fragment="Jonas2019" role="doc-noteref" data-anchor="">32</a>].</span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4090680c50faf62d" data-anchor=""><div id="sec_introduction_operations" class="sect2" data-anchor="">
+<h2 id="block-aff0d9f7f6a6c336" data-anchor="">عملیات در عصر ابر</h2>
+
+<p id="block-3cc011baa5513242" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id762" data-type="indexterm" data-anchor=""></span><span id="id763" data-type="indexterm" data-anchor=""></span> <span id="id764" data-type="indexterm" data-anchor=""></span> <span id="id765" data-type="indexterm" data-anchor=""></span> <span id="id766" data-type="indexterm" data-anchor=""></span><span id="id767" data-type="indexterm" data-anchor=""></span> Traditionally, the people managing an organization’s server-side data infrastructure were known as <em>database administrators</em> (DBAs) or <em>system administrators</em> (sysadmins). More recently, many organizations have tried to integrate the roles of software development and operations into teams with a shared responsibility for both backend services and data infrastructure; the <em>DevOps</em> philosophy has guided this trend. <em>Site reliability engineers</em> (SREs) are Google’s implementation of this idea [<a id="Beyer2016-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Beyer2016" data-fragment="Beyer2016" role="doc-noteref" data-anchor="">33</a>].</span></p>
+
+<p id="block-81eec16a5358f01c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id768" data-type="indexterm" data-anchor=""></span><span id="id769" data-type="indexterm" data-anchor=""></span><span id="id770" data-type="indexterm" data-anchor=""></span> The role of operations is to ensure that services are reliably delivered to users (including configuring infrastructure and deploying applications) and to ensure a stable production environment (including monitoring and diagnosing any problems that may affect reliability). For self-hosted systems, operations traditionally involves a significant amount of work at the level of individual machines, such as capacity planning (e.g., monitoring available disk space and adding more disks before you run out of space), provisioning new machines, moving services from one machine to another, and installing operating system patches.</span></p>
+
+<p id="block-2dc0d97d9dae9984" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id771" data-type="indexterm" data-anchor=""></span> Many cloud services present an API that hides the individual machines implementing the service. For example, cloud storage replaces fixed-size disks with <em>metered billing</em>, where you can store data without planning your capacity needs in advance, and you are then charged based on the space used. Moreover, many cloud services remain highly available, even when individual machines have failed (see <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_reliability" data-fragment="sec_introduction_reliability">“Reliability and Fault Tolerance”</a>).</span></p>
+
+<p id="block-3f3bb53cb91e50d3" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">This shift in emphasis from individual machines to services has been accompanied by a change in the role of operations. The high-level goal of providing a reliable service remains the same, but the processes and tools have evolved.</span></p>
+
+<p class="pagebreak-before less_space" id="block-25c7efbb84064bd7" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The DevOps/SRE philosophy places greater emphasis on the following:</span></p>
+
+<ul id="block-e06a5b966b5564cb" data-anchor="">
+<li id="block-a471b5db31e10c6b" data-anchor="">
+<p id="block-aed45941b505e405" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Setting up automation, preferring repeatable processes over manual one-off jobs</span></p>
+</li>
+<li id="block-22398e47952fc1ae" data-anchor="">
+<p id="block-961e4fe176015416" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Using ephemeral VMs and services rather than long-running servers</span></p>
+</li>
+<li id="block-adf28163a84b329c" data-anchor="">
+<p id="block-d6edd3f1157bd036" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Enabling frequent application updates</span></p>
+</li>
+<li id="block-0a6baeca453ed2ef" data-anchor="">
+<p id="block-a9c6f502e8b19394" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Learning from incidents</span></p>
+</li>
+<li id="block-72f723314230cd31" data-anchor="">
+<p id="block-52aba9a9a5d9eeb0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Preserving the organization’s knowledge about the system, even as individual people come and go [<a id="Limoncelli2020-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Limoncelli2020" data-fragment="Limoncelli2020" role="doc-noteref" data-anchor="">34</a>]</span></p>
+</li>
+</ul>
+
+<p id="block-a4d937a9ccdc0f30" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">With the rise of cloud services, a bifurcation of roles has occurred. Operations teams at infrastructure companies specialize in the details of providing a reliable service to a large number of customers, while the customers of the service spend as little time and effort as possible on infrastructure [<a id="Majors2020-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Majors2020" data-fragment="Majors2020" role="doc-noteref" data-anchor="">35</a>].</span></p>
+
+<p id="block-d72758904b76ff8b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id772" data-type="indexterm" data-anchor=""></span><span id="id773" data-type="indexterm" data-anchor=""></span><span id="id774" data-type="indexterm" data-anchor=""></span> Customers of cloud services still require operations, but they focus on different aspects, such as choosing the most appropriate service for a given task, integrating services with each other, and migrating from one service to another. Even though metered billing removes the need for capacity planning in the traditional sense, it’s still important to know what resources you are using for which purpose so that you don’t waste money on cloud resources that are not needed. Capacity planning becomes financial planning, and performance optimization becomes cost optimization [<a id="Cherkasky2021-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Cherkasky2021" data-fragment="Cherkasky2021" role="doc-noteref" data-anchor="">36</a>]. Additionally, cloud services do have resource limits or <em>quotas</em> (such as the maximum number of processes you can run concurrently), which you need to know about and plan for before you run into them [<a id="Kushchi2023-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Kushchi2023" data-fragment="Kushchi2023" role="doc-noteref" data-anchor="">37</a>].</span></p>
+
+<p id="block-b7c62ac993a6033c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Adopting a cloud service can be easier and quicker than provisioning and running your own infrastructure, although you still have to learn how to use the cloud service and perhaps work around its limitations. Integration among services becomes a particular challenge as a growing number of vendors offer an ever broader range of cloud services targeting different use cases [<a id="Bernhardsson2021-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Bernhardsson2021" data-fragment="Bernhardsson2021" role="doc-noteref" data-anchor="">38</a>, <a id="Stancil2021-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Stancil2021" data-fragment="Stancil2021" role="doc-noteref" data-anchor="">39</a>]. ETL (see <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_dwh" data-fragment="sec_introduction_dwh">“Data Warehousing”</a>) is only part of the story; operational cloud services also need to be integrated with each other. At present, we lack standards to facilitate this sort of integration, so it often involves significant manual effort.</span></p>
+
+<p id="block-b02a0ef3c86f8292" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Other operational aspects that cannot fully be outsourced to cloud services include maintaining the security of an application and the libraries it uses, managing the interactions between your own services, monitoring the load on your services, and tracking down the cause of problems such as performance degradations or outages. While the cloud is changing the role of operations, the need for operations is as great as ever. <span id="id775" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section class="pagebreak-before less_space" data-type="sect1" id="block-674c4af461175167" data-anchor=""><div id="sec_introduction_distributed" class="sect1" data-anchor="">
+<h1 id="block-8c070a73f6b4a39d" data-anchor="">سیستم‌های توزیع‌شده در برابر سیستم‌های تک‌گره</h1>
+
+<p id="block-733b31dcb13e537b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id776" data-type="indexterm" data-anchor=""></span> <span id="id777" data-type="indexterm" data-anchor=""></span> <span id="id778" data-type="indexterm" data-anchor=""></span> A system that involves several machines communicating via a network is called a <em>distributed system</em>. Each of the processes participating in a distributed system is called a <em>node</em>. You might want to use this type of system for various reasons:</span></p>
+<dl id="block-faf135c13cbff563" data-anchor="">
+<dt id="block-a69fdfa257f7e030" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Inherent distribution</span></dt>
+<dd id="block-013385b8401da816" data-anchor="">
+<p id="block-54efb6704cb8023f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If an application involves two or more interacting users, each using their own device, then the system is unavoidably distributed: the communication between the devices will have to occur via a network.</span></p>
+</dd>
+<dt id="block-59208053d552d522" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Requests between cloud services</span></dt>
+<dd id="block-5f7b2cc360a84e9a" data-anchor="">
+<p id="block-5da01c90ca946947" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If data is stored in one service but processed in another, that data must be transferred over the network from one service to the other. Cloud native systems and microservices (see <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_microservices" data-fragment="sec_introduction_microservices">“Microservices and Serverless”</a>) are therefore distributed.</span></p>
+</dd>
+<dt id="block-0b0a0141e317d128" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Fault tolerance/high availability</span></dt>
+<dd id="block-d57abc04936166fc" data-anchor="">
+<p id="block-9dea1952a4630015" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If <span id="id779" data-type="indexterm" data-anchor=""></span>your application needs to continue working even if one machine (or several machines, or the network, or an entire datacenter) goes down, you can use multiple machines to give you redundancy. When one fails, another one can take over. See <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_reliability" data-fragment="sec_introduction_reliability">“Reliability and Fault Tolerance”</a> and <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/ch_replication" data-fragment="ch_replication">Chapter <bdi dir="ltr">6</bdi></a>.</span></p>
+</dd>
+<dt id="block-51575f65f009b6f8" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Scalability</span></dt>
+<dd id="block-99bcb1ff18e91db9" data-anchor="">
+<p id="block-53e6837e7c1d34bb" data-anchor="">اگر <span id="id780" data-type="indexterm" data-anchor=""></span>حجم داده‌های شما یا نیازمندی‌های محاسباتی از توان یک دستگاه فراتر رود، می‌توانید به‌طور بالقوه بار را بین چندین دستگاه پخش کنید. به «مقیاس‌پذیری»<a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_scalability" data-fragment="sec_introduction_scalability"></a>. مراجعه کنید.</p>
+</dd>
+<dt id="block-2b3cc7fc533b034b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Latency</span></dt>
+<dd id="block-8e58d4fddf01813a" data-anchor="">
+<p id="block-503929ca42de503f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id781" data-type="indexterm" data-anchor=""></span> <span id="id782" data-type="indexterm" data-anchor=""></span> If you have users around the world, you might want to have servers in various regions worldwide so that each user can be served from a server that is geographically close to them. That avoids the users having to wait for network packets to travel halfway around the world to answer their requests. See <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_percentiles" data-fragment="sec_introduction_percentiles">“Describing Performance”</a>.</span></p>
+</dd>
+<dt id="block-5a511b83d3eb1166" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Elasticity</span></dt>
+<dd id="block-93c24a77c8fd1f07" data-anchor="">
+<p id="block-376ba07c0f2d7322" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id783" data-type="indexterm" data-anchor=""></span> If your application is busy at some times and idle at others, a cloud deployment can scale up or down to meet the demand so that you pay only for resources you are actively using. This is more difficult on a single machine, which needs to be provisioned to handle the maximum load, even at times when it is barely used.</span></p>
+</dd>
+<dt id="block-af01d966b799891a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Specialized <span id="id784" data-type="indexterm" data-anchor=""></span> hardware</span></dt>
+<dd id="block-c962b77e56fd7360" data-anchor="">
+<p id="block-f684192385120f81" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id785" data-type="indexterm" data-anchor=""></span> <span id="id786" data-type="indexterm" data-anchor=""></span> Different parts of the system can take advantage of different types of hardware to match their workload. For example, an object store may use machines with many disks but few CPUs, whereas a data analysis system may use machines with lots of CPU and memory but no disks, and a machine learning system may use machines with <span id="id787" data-type="indexterm" data-anchor=""></span>GPUs (which are much more efficient than CPUs for training deep neural networks and other ML tasks).</span></p>
+</dd>
+<dt id="block-7450fbd0f75f6e52" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Legal compliance</span></dt>
+<dd id="block-71fc62c2ffb7dba3" data-anchor="">
+<p id="block-b1b799c181f4f540" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id788" data-type="indexterm" data-anchor=""></span><span id="id789" data-type="indexterm" data-anchor=""></span><span id="id790" data-type="indexterm" data-anchor=""></span> Some countries have data residency laws that require data about people in their jurisdiction to be stored and processed geographically within that country [<a id="Korolov2022-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Korolov2022" data-fragment="Korolov2022" role="doc-noteref" data-anchor="">40</a>]. The scope of these rules varies—for example, in some cases it applies only to medical or financial data, while other cases are broader. A service with users in several such jurisdictions will therefore have to distribute their data across servers in several locations.</span></p>
+</dd>
+<dt id="block-8f0f8cd8954415cc" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Sustainability</span></dt>
+<dd id="block-b679528460d969d8" data-anchor="">
+<p id="block-d34c35a40bbc5ffc" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id791" data-type="indexterm" data-anchor=""></span><span id="id792" data-type="indexterm" data-anchor=""></span><span id="id793" data-type="indexterm" data-anchor=""></span> If you have flexibility on where and when to run your jobs, you might be able to run them at a time and in a place where plenty of renewable electricity is available and avoid running them when the power grid is under strain. This can reduce your carbon emissions and allow you to take advantage of cheap power when it is available [<a id="Borenstein2025-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Borenstein2025" data-fragment="Borenstein2025" role="doc-noteref" data-anchor="">41</a>, <a id="Acun2023-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Acun2023" data-fragment="Acun2023" role="doc-noteref" data-anchor="">42</a>].</span></p>
+</dd>
+</dl>
+
+<p id="block-97b130fb81b62557" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">These reasons apply to both services that you write yourself (application code) and services consisting of off-the-shelf software (such as databases).</span></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7b2f375ec4a29d5c" data-anchor=""><div id="sec_introduction_dist_sys_problems" class="sect2" data-anchor="">
+<h2 id="block-d61fc0d864f0aa7e" data-anchor="">مشکلات <bdi dir="ltr" lang="en">distributed systems</bdi></h2>
+
+<p id="block-bc08691f4b5e4140" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id794" data-type="indexterm" data-anchor=""></span> Distributed systems also have downsides. Every request and API call that traverses the network needs to deal with the possibility of failure. The network may be interrupted, or the service may be overloaded or crash, and therefore any request may time out without receiving a response. In this case, we don’t know whether the service received the request, and simply retrying it might not be safe. We will discuss these problems in detail in <a data-type="xref" data-chapter="ch09" href="#/read/ddia-2e/ch09/ch_distributed" data-fragment="ch_distributed">Chapter <bdi dir="ltr">9</bdi></a>.</span></p>
+
+<p id="block-28b7fc974e55769a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Although datacenter networks are fast, making a call to another service is still vastly slower than calling a function in the same process [<a id="Nath2019-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Nath2019" data-fragment="Nath2019" role="doc-noteref" data-anchor="">43</a>]. When operating on large volumes of data, rather than transferring the data from storage to a separate machine that processes it, it can be faster to bring the computation to the machine that already has the data [<a id="Hellerstein2019-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Hellerstein2019" data-fragment="Hellerstein2019" role="doc-noteref" data-anchor="">44</a>]. More nodes are not always faster; in some cases, a simple single-threaded program on one computer can perform significantly better than a cluster with over <bdi dir="ltr">100</bdi> CPU cores [<a id="McSherry2015_ch1-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/McSherry2015_ch1" data-fragment="McSherry2015_ch1" role="doc-noteref" data-anchor="">45</a>].</span></p>
+
+<p id="block-aa5d6dddb1a537a7" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id795" data-type="indexterm" data-anchor=""></span><span id="id796" data-type="indexterm" data-anchor=""></span> Troubleshooting a distributed system is often difficult—if the system is slow to respond, how do you figure out where the problem lies? Techniques for diagnosing problems in distributed systems are developed under the heading of <em>observability</em> [<a id="Sridharan2018-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Sridharan2018" data-fragment="Sridharan2018" role="doc-noteref" data-anchor="">46</a>, <a id="Majors2019-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Majors2019" data-fragment="Majors2019" role="doc-noteref" data-anchor="">47</a>], which involves collecting data about the execution of a system and allowing that data to be queried in ways that allow both high-level metrics and individual events to be analyzed. <em>Tracing</em> tools such as <span id="id797" data-type="indexterm" data-anchor=""></span>OpenTelemetry, <span id="id798" data-type="indexterm" data-anchor=""></span>Zipkin, and <span id="id799" data-type="indexterm" data-anchor=""></span>Jaeger allow you to track which client called which server for which operation and how long each call took [<a id="Sigelman2010-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Sigelman2010" data-fragment="Sigelman2010" role="doc-noteref" data-anchor="">48</a>].</span></p>
+
+<p id="block-eb2da1f099f4e6c7" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id800" data-type="indexterm" data-anchor=""></span> Databases provide various mechanisms for ensuring data consistency, as we shall see in Chapters <a data-chapter="ch06" href="#/read/ddia-2e/ch06/ch_replication" data-fragment="ch_replication">6</a> and <a data-chapter="ch08" href="#/read/ddia-2e/ch08/ch_transactions" data-fragment="ch_transactions">8</a>. However, when each service has its own database, maintaining consistency of data across those different services becomes the application’s problem. Distributed transactions, which we explore in <a data-type="xref" data-chapter="ch08" href="#/read/ddia-2e/ch08/ch_transactions" data-fragment="ch_transactions">Chapter <bdi dir="ltr">8</bdi></a>, are a possible technique for ensuring consistency, but they are rarely used in a microservices context because they run counter to the goal of making services independent from each other, and many databases don’t support them [<a id="Laigner2021-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Laigner2021" data-fragment="Laigner2021" role="doc-noteref" data-anchor="">49</a>].</span></p>
+
+<p id="block-e2b0f4dd51106791" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id801" data-type="indexterm" data-anchor=""></span> <span id="id802" data-type="indexterm" data-anchor=""></span> <span id="id803" data-type="indexterm" data-anchor=""></span> For all these reasons, performing a task on a single machine is often much simpler and cheaper than setting up a distributed system [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Badizadegan2022" data-fragment="Badizadegan2022" role="doc-noteref">22</a>, <a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/McSherry2015_ch1" data-fragment="McSherry2015_ch1" role="doc-noteref">45</a>, <a id="Tigani2023-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Tigani2023" data-fragment="Tigani2023" role="doc-noteref" data-anchor="">50</a>]. CPUs, memory, and disks have grown larger, faster, and more reliable. When combined with single-node databases such as DuckDB, SQLite, and KùzuDB, many workloads can now run on a single node. We will explore this topic further in <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/ch_storage" data-fragment="ch_storage">Chapter <bdi dir="ltr">4</bdi></a>.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4fdbf774c99f7c21" data-anchor=""><div id="sec_introduction_microservices" class="sect2" data-anchor="">
+<h2 id="block-b4153ab0a783233b" data-anchor="">میکروسرویس‌ها و سرورلس</h2>
+
+<p id="block-6b9497e89393033e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The most common way of distributing a system across multiple machines is to divide them into clients and servers and let the clients make requests to the servers. Most commonly, HTTP is used for this communication, as we will discuss in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_dataflow_rpc" data-fragment="sec_encoding_dataflow_rpc">“Dataflow Through Services: REST and RPC”</a>. The same process may be both a server (handling incoming requests) and a client (making outbound requests to other services).</span></p>
+
+<p id="block-3484bed07a5526ae" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id804" data-type="indexterm" data-anchor=""></span> <span id="id805" data-type="indexterm" data-anchor=""></span> <span id="id806" data-type="indexterm" data-anchor=""></span> This way of building applications has traditionally been <span id="id807" data-type="indexterm" data-anchor=""></span>called a <em>service-oriented architecture</em> (SOA); more recently, the idea has been refined into a <em>microservices architecture</em> [<a id="Newman2021_ch1-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Newman2021_ch1" data-fragment="Newman2021_ch1" role="doc-noteref" data-anchor="">51</a>, <a id="Richardson2014-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Richardson2014" data-fragment="Richardson2014" role="doc-noteref" data-anchor="">52</a>]. In a microservices architecture, a service has one well-defined purpose (e.g., in the case of S3, this is file storage); each service exposes an API that can be called by clients via the network, and each service has one team that is responsible for its maintenance. A complex application can thus be decomposed into multiple interacting services, each managed by a separate team. Cloud native systems make heavy use of decomposition into services, but on-premises systems can use a service-oriented approach too.</span></p>
+
+<p id="block-40509bf650067b01" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Dividing a complex piece of software into multiple services has several advantages: each service can be updated independently, reducing coordination effort among teams; each service can be assigned the hardware resources it needs; and hiding the implementation details behind an API means the service owners are free to change the implementation without affecting clients. In terms of data storage, it is common for each service to have its own databases and not to share databases between services. Sharing a database would effectively make the entire database structure a part of the service’s API, and then that structure would be difficult to change. Shared databases could also cause one service’s queries to negatively impact the performance of other services.</span></p>
+
+<p id="block-ad5bd13c8989ce85" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id808" data-type="indexterm" data-anchor=""></span> <span id="id809" data-type="indexterm" data-anchor=""></span> On the other hand, having many services can itself breed complexity. Testing a service during development can be complicated, since you also need to run all the other services that it depends on. What’s more, each service requires infrastructure for deploying new releases, adjusting the allocated hardware resources to match the load, collecting logs, monitoring service health, and alerting an on-call engineer in the case of a problem. Orchestration frameworks such as Kubernetes have become a popular way of deploying services, since they provide a foundation for this infrastructure.</span></p>
+
+<p id="block-5ce5e930da8245c6" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id810" data-type="indexterm" data-anchor=""></span> <span id="id811" data-type="indexterm" data-anchor=""></span> In addition, microservice APIs can be challenging to evolve. Clients that call an API expect it to have certain fields. Developers might wish to add or remove fields in an API as business needs change, but doing so can cause clients to fail. Worse still, such failures are often not discovered until late in the development cycle, when the updated service API is deployed to a staging or production environment. API description standards such as OpenAPI and gRPC help manage the relationship between client and server APIs; we discuss these further in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/ch_encoding" data-fragment="ch_encoding">Chapter <bdi dir="ltr">5</bdi></a>.</span></p>
+
+<p id="block-4954e2fe8fe906bb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Microservices are primarily a technical solution to a people problem: allowing different teams to make progress independently without having to coordinate with each other. This is valuable in a large company, but in a small company with fewer teams, using microservices is likely to be unnecessary overhead, and implementing the application in the simplest way possible is preferable [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Newman2021_ch1" data-fragment="Newman2021_ch1" role="doc-noteref">51</a>].</span></p>
+
+<p id="block-9b07fc50743ad755" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id812" data-type="indexterm" data-anchor=""></span><span id="id813" data-type="indexterm" data-anchor=""></span><span id="id814" data-type="indexterm" data-anchor=""></span> <em>Serverless</em>, <span id="id815" data-type="indexterm" data-anchor=""></span>or <em>function as a service</em> (FaaS), is another approach to deploying services, in which the management of the infrastructure is outsourced to a cloud vendor [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Jonas2019" data-fragment="Jonas2019" role="doc-noteref">32</a>]. When using VMs, you have to explicitly choose when to start up or shut down an instance; in contrast, with the serverless model, the cloud provider automatically allocates and frees hardware resources as needed, based on the incoming requests to your service [<a id="Shahrad2020-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Shahrad2020" data-fragment="Shahrad2020" role="doc-noteref" data-anchor="">53</a>]. <span id="id816" data-type="indexterm" data-anchor=""></span> Just as cloud storage replaced capacity planning (deciding in advance how many disks to buy) with a metered billing model, the serverless approach is bringing metered billing to code execution: you pay only for the time that your application code is running rather than having to provision resources in advance.</span></p>
+
+<p id="block-5121887a030c7289" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">To offer such benefits, many serverless infrastructure providers impose a time limit on function execution and limit runtime environments, and services might suffer from slow start times when a function is first invoked. The term “serverless” can also be misleading; each serverless function execution still runs on a server, but subsequent executions might run on a different one. What’s more, infrastructure services such as BigQuery and various Kafka offerings have adopted “serverless” terminology to signal that their services autoscale and that they bill by usage rather than machine instances.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7e0cc9d7f5db2d2c" data-anchor=""><div id="id17" class="sect2" data-anchor="">
+<h2 id="block-933f69031ff798e3" data-anchor="">رایانش ابری در مقابل رایانش ابررسانا</h2>
+
+<p id="block-bcf57df8dbae44ab" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id817" data-type="indexterm" data-anchor=""></span> <span id="id818" data-type="indexterm" data-anchor=""></span> <span id="id819" data-type="indexterm" data-anchor=""></span> Cloud computing is not the only way of building large-scale computing systems; an alternative <span id="id820" data-type="indexterm" data-anchor=""></span>is <em>high-performance computing</em> (HPC), also known as <em>supercomputing</em>. Although there are overlaps, HPC often has different priorities and uses different techniques than cloud computing and enterprise datacenter systems. Here are some of the main differences:</span></p>
+
+<ul id="block-fa8c063b339c83ba" data-anchor="">
+<li id="block-048010b14187ac10" data-anchor="">
+<p id="block-09a179421cf7b53d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id821" data-type="indexterm" data-anchor=""></span><span id="id822" data-type="indexterm" data-anchor=""></span> Supercomputers are typically used for computationally intensive scientific computing tasks, such as weather forecasting, climate modeling, molecular dynamics (simulating the movement of atoms and molecules), complex optimization problems, and solving partial differential equations. On the other hand, cloud computing tends to be used for online services, business data systems, and similar systems that need to serve user requests with high availability.</span></p>
+</li>
+<li id="block-b3d4449bb3dd4aef" data-anchor="">
+<p id="block-dcb9d067a2b21a36" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id823" data-type="indexterm" data-anchor=""></span> <span id="id824" data-type="indexterm" data-anchor=""></span> A supercomputer typically runs large batch jobs that checkpoint the state of their computation to disk from time to time. If a node fails, a common solution is to simply stop the entire cluster workload, repair the faulty node, and then restart the computation from the last checkpoint [<a id="Barroso2018-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Barroso2018" data-fragment="Barroso2018" role="doc-noteref" data-anchor="">54</a>, <a id="Fiala2012-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Fiala2012" data-fragment="Fiala2012" role="doc-noteref" data-anchor="">55</a>]. With cloud services, stopping the entire cluster is usually not desirable, since the services need to continually serve users with minimal interruptions.</span></p>
+</li>
+<li id="block-f63898438f9eb860" data-anchor="">
+<p id="block-ed929dbaf17b5054" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id825" data-type="indexterm" data-anchor=""></span> <span id="id826" data-type="indexterm" data-anchor=""></span> Supercomputer nodes typically communicate through shared memory and <span id="id827" data-type="indexterm" data-anchor=""></span>RDMA, which support high bandwidth and low latency but assume a high level of trust among the users of the system [<a id="KornfeldSimpson2020-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/KornfeldSimpson2020" data-fragment="KornfeldSimpson2020" role="doc-noteref" data-anchor="">56</a>]. In cloud computing, the network and the machines are often shared by mutually untrusting organizations, requiring stronger security mechanisms such as resource isolation (e.g., virtual machines), encryption, and authentication.</span></p>
+</li>
+<li id="block-2fc1b0b227ea2818" data-anchor="">
+<p id="block-ecae9ff8b6cc400f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id828" data-type="indexterm" data-anchor=""></span> <span id="id829" data-type="indexterm" data-anchor=""></span> <span id="id830" data-type="indexterm" data-anchor=""></span> Cloud datacenter networks are often based on IP and Ethernet, arranged in Clos topologies to provide high bisection bandwidth—a commonly used measure of a network’s overall performance [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Barroso2018" data-fragment="Barroso2018" role="doc-noteref">54</a>, <a id="Singh2015-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Singh2015" data-fragment="Singh2015" role="doc-noteref" data-anchor="">57</a>]. Supercomputers often use specialized network topologies, such as multidimensional meshes and toruses [<a id="Lockwood2014-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Lockwood2014" data-fragment="Lockwood2014" role="doc-noteref" data-anchor="">58</a>], which yield better performance for HPC workloads with known communication <span class="keep-together">patterns</span>.</span></p>
+</li>
+<li id="block-0fe81a4c87a324a9" data-anchor="">
+<p id="block-557b2a785d9b3ed4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Cloud computing allows nodes to be distributed across multiple geographic regions, whereas supercomputers generally assume that all their nodes are close together.</span></p>
+</li>
+</ul>
+
+<p class="fix_tracking" id="block-fd0f2658b09d425d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Large-scale analytical systems sometimes share some characteristics with supercomputing, which is why it can be worth knowing about these techniques if you are working in this area. However, this book is mostly concerned with services that need to be continually available, as discussed in <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_reliability" data-fragment="sec_introduction_reliability">“Reliability and Fault Tolerance”</a>. <span id="id831" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d80415cea3b247be" data-anchor=""><div id="sec_introduction_compliance" class="sect1" data-anchor="">
+<h1 id="block-5a810fabee8557bd" data-anchor="">سیستم‌های داده، قانون و جامعه</h1>
+
+<p id="block-4916f2dd3fe0d3fd" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id832" data-type="indexterm" data-anchor=""></span> As you’ve seen in this chapter, the architecture of data systems is influenced not only by technical goals and requirements, but also by the human needs of the organizations that they support. Increasingly, data systems engineers are realizing that serving the needs of their own business is not enough; we also have a responsibility toward society at large.</span></p>
+
+<p id="block-098742a8e3c467d5" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id833" data-type="indexterm" data-anchor=""></span> <span id="id834" data-type="indexterm" data-anchor=""></span> <span id="id835" data-type="indexterm" data-anchor=""></span><span id="id836" data-type="indexterm" data-anchor=""></span> <span id="id837" data-type="indexterm" data-anchor=""></span><span id="id838" data-type="indexterm" data-anchor=""></span> <span id="ix_legal" data-type="indexterm" data-anchor=""></span><span id="id839" data-type="indexterm" data-anchor=""></span><span id="id840" data-type="indexterm" data-anchor=""></span> <span id="id841" data-type="indexterm" data-anchor=""></span><span id="id842" data-type="indexterm" data-anchor=""></span> One particular concern is systems that store data about people and their behavior. Since <bdi dir="ltr">2018</bdi>, the GDPR has given residents of many European countries greater control and legal rights over their personal data, and similar privacy regulations have been adopted in various other countries and states around the <span id="id843" data-type="indexterm" data-anchor=""></span>world (including, for example, the CCPA). Regulations around AI, such as the EU AI Act, place further restrictions on how personal data can be used.</span></p>
+
+<p id="block-0299ae5b1629de4d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Moreover, even in areas that are not directly subject to regulation, there is increasing recognition of the effects that computer systems have on people and society. Social media has changed how individuals consume news, which influences their political opinions and hence may affect the outcome of elections. Automated systems increasingly make decisions that have profound consequences for individuals, such as who should be given a loan or insurance coverage, who should be invited to a job interview, or who should be suspected of a crime [<a id="ONeil2016_ch1-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/ONeil2016_ch1" data-fragment="ONeil2016_ch1" role="doc-noteref" data-anchor="">59</a>].</span></p>
+
+<p id="block-29e89abad9bcd44e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Everyone who works on such systems shares a responsibility for considering the ethical impact of their decisions and ensuring that they comply with relevant laws. Not everyone needs to become an expert in law and ethics, but a basic awareness of legal and ethical principles is just as important as, say, some foundational knowledge in distributed systems.</span></p>
+
+<p id="block-d300edd6429d5af5" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id844" data-type="indexterm" data-anchor=""></span><span id="id845" data-type="indexterm" data-anchor=""></span> <span id="id846" data-type="indexterm" data-anchor=""></span> <span id="id847" data-type="indexterm" data-anchor=""></span> <span id="id848" data-type="indexterm" data-anchor=""></span> <span id="id849" data-type="indexterm" data-anchor=""></span> Legal considerations are influencing the very foundations of data system design [<a id="Shastri2020-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Shastri2020" data-fragment="Shastri2020" role="doc-noteref" data-anchor="">60</a>]. For example, the GDPR grants individuals the right to have their data erased on request (sometimes known as the <em>right to be forgotten</em>). However, as we shall see in this book, many data systems rely on immutable constructs such as append-only logs as part of their design. How can we ensure deletion of some data in the middle of a file that is supposed to be immutable? How do we handle deletion of data that has been incorporated into derived datasets (see <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_derived" data-fragment="sec_introduction_derived">“Systems of Record and Derived Data”</a>), such as training data for ML models? Answering these questions creates new engineering challenges.</span></p>
+
+<p id="block-3e2733f7313296a2" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">At present, we don’t have clear guidelines on which particular technologies or system architectures should be considered GDPR compliant. The regulation deliberately does not mandate particular technologies, because these may quickly change as technology progresses. Instead, the legal texts set out high-level principles that are subject to interpretation. Therefore, how to comply with privacy regulations has no simple answer, but we will look at some of the technologies through this lens.</span></p>
+
+<p id="block-dade190b2cd5bd33" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In general, we store data because we think that its value is greater than the costs of storing it. However, it is worth remembering that the costs of storage extend beyond the bill you pay for S3 or another service. The cost-benefit calculation should also take into account the risks of liability and reputational damage if the data were to be leaked or compromised by adversaries, and the risk of legal costs and fines if the storage and processing of the data is found not to be compliant with the law [<a data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Tigani2023" data-fragment="Tigani2023" role="doc-noteref">50</a>].</span></p>
+
+<p id="block-91ecfef39629527c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Governments or police forces might also compel companies to hand over data. When data could reveal criminalized behaviors (e.g., homosexuality in several Middle Eastern and African countries, or seeking an abortion in several states in the United States), storing that data creates real safety risks for users. Travel to an abortion clinic, for example, could easily be revealed by location data, or perhaps even by a log of the user’s IP addresses over time (which indicate approximate location).</span></p>
+
+<p id="block-ce648901f98da369" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id850" data-type="indexterm" data-anchor=""></span><span id="id851" data-type="indexterm" data-anchor=""></span><span id="id852" data-type="indexterm" data-anchor=""></span> Once all the risks are taken into account, it might be reasonable to decide that some data is simply not worth storing, and that it should therefore be deleted. This principle of <em>data minimization</em> (sometimes known by the German term <em>Datensparsamkeit</em>) runs counter to the “big data” philosophy of storing lots of data speculatively in case it turns out to be useful in the future [<a id="Datensparsamkeit-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/Datensparsamkeit" data-fragment="Datensparsamkeit" role="doc-noteref" data-anchor="">61</a>]. But data minimization fits with the GDPR, which mandates that personal data may be collected only for a specified, explicit purpose; cannot later be used for any other purpose; and must not be kept for longer than necessary for the purposes for which it was collected [<a id="GDPR-marker" data-type="noteref" data-chapter="ch01" href="#/read/ddia-2e/ch01/GDPR" data-fragment="GDPR" role="doc-noteref" data-anchor="">62</a>].</span></p>
+
+<p id="block-b91c4f2dad751c4f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id853" data-type="indexterm" data-anchor=""></span> <span id="id854" data-type="indexterm" data-anchor=""></span> <span id="id855" data-type="indexterm" data-anchor=""></span> Businesses have also taken notice of privacy and safety concerns. Credit card companies require payment processing businesses to adhere to strict Payment Card Industry (PCI) standards. Processors undergo frequent evaluations from independent auditors to verify continued compliance. Software vendors have also seen increased scrutiny. Many buyers now require their vendors to comply with Service Organization Control (SOC) Type <bdi dir="ltr">2</bdi> standards. As with PCI compliance, vendors undergo third-party audits to verify adherence.</span></p>
+
+<p id="block-fd769cc43ca6d61e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Generally, <span id="id856" data-type="indexterm" data-anchor=""></span>it is important to balance the needs of your business against the needs of the people whose data you are collecting and processing. There is much more to this topic; in <a data-type="xref" data-chapter="ch14" href="#/read/ddia-2e/ch14/ch_ethics" data-fragment="ch_ethics">Chapter <bdi dir="ltr">14</bdi></a> we will go deeper into ethics and legal compliance, including the problems of bias and discrimination. <span id="id857" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-003f3c498c258942" data-anchor=""><div id="id592" class="sect1" data-anchor="">
+<h1 id="block-6c8691823fc8cc6c" data-anchor="">خلاصه</h1>
+
+<p id="block-3876213052718605" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The theme of this chapter has been to understand trade-offs—that is, to recognize that many questions do not have one right answer, but several possibilities that each have pros and cons. We explored some of the most important choices that affect the architecture of data systems, and we introduced terminology that will be used throughout the rest of this book.</span></p>
+
+<p id="block-7c948a59b59b22fe" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">We started by making a distinction between operational (transaction processing, OLTP) and analytical (OLAP) systems and exploring how they differ, not only in managing different types of data with different access patterns, but also in serving different audiences. Along the way, we encountered the concepts of a data warehouse and data lake, which receive data feeds from operational systems via ETL. In <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/ch_storage" data-fragment="ch_storage">Chapter <bdi dir="ltr">4</bdi></a> we will see that operational and analytical systems often use very different internal data layouts because of the different types of queries they need to serve.</span></p>
+
+<p id="block-c6874b0b5db22790" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">We then compared cloud services, a comparatively recent development, to the traditional paradigm of self-hosted software that has previously dominated data systems architecture. Which of these approaches is more cost-effective depends a lot on your particular situation, but it’s undeniable that cloud native approaches are bringing big changes to the way data systems are architected—for example, in the way they separate storage and compute.</span></p>
+
+<p id="block-508f9f5e7c845c58" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Cloud systems are intrinsically distributed, and we briefly examined some of the trade-offs of distributed systems compared to using a single machine. In some situations you can’t avoid going distributed, but it’s advisable not to rush into making a system distributed if it’s possible to keep it on a single machine. In <a data-type="xref" data-chapter="ch09" href="#/read/ddia-2e/ch09/ch_distributed" data-fragment="ch_distributed">Chapter <bdi dir="ltr">9</bdi></a> we will cover the challenges with distributed systems in more detail.</span></p>
+
+<p id="block-aacd293cbf2b0ddd" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Finally, we saw that a data system’s architecture is determined not only by the needs of the business deploying the system, but also by privacy regulations that protect the rights of the people whose data is being processed—an aspect that many engineers are prone to ignoring. How we translate legal requirements into technical implementations has not yet been formalized, but it’s important to keep this question in mind as we move through the rest of this book.</span></p>
+</div></section>
+<div data-type="footnotes" id="block-8bd8c8c06bd26064" data-anchor=""><h5 id="block-215241fe15d03033" data-anchor="">پانویس‌ها</h5></div><div data-type="footnotes" id="block-fbf4b5f1f25e9209" data-anchor=""><h5 id="block-1d96e65770751798" data-anchor="">منابع</h5><p id="Kouzes2009" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Kouzes2009-marker" data-fragment="Kouzes2009-marker">1</a>] Richard T. Kouzes,
+Gordon A. Anderson, Stephen T. Elbert, Ian Gorton, and Deborah K. Gracio.
+<a href="http://www2.ic.uff.br/~boeres/slides_AP/papers/TheChanginParadigmDataIntensiveComputing_2009.pdf">“The
+Changing Paradigm of Data-Intensive Computing.”</a> <em>IEEE Computer</em>, volume 42, issue 1, pages 26–34,
+January 2009. <a href="https://doi.org/10.1109/MC.2009.26"><em>doi:10.1109/MC.2009.26</em></a></p><p id="Kleppmann2019_ch1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Kleppmann2019_ch1-marker" data-fragment="Kleppmann2019_ch1-marker">2</a>] Martin Kleppmann, Adam Wiggins, Peter van
+Hardenberg, and Mark McGranaghan. <a href="https://www.inkandswitch.com/local-first/">“Local-First Software: You Own Your Data, in Spite of the Cloud.”</a> At <em>2019 ACM SIGPLAN International
+Symposium on New Ideas, New Paradigms, and Reflections on Programming and Software</em> (Onward!),
+October 2019. <a href="https://doi.org/10.1145/3359591.3359737"><em>doi:10.1145/3359591.3359737</em></a></p><p id="Reis2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Reis2022-marker" data-fragment="Reis2022-marker">3</a>] Joe Reis and Matt Housley.
+<a href="https://www.oreilly.com/library/view/fundamentals-of-data/9781098108298/"><em>Fundamentals
+of Data Engineering</em></a>. O’Reilly Media, 2022. ISBN: 9781098108304</p><p id="Machado2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Machado2023-marker" data-fragment="Machado2023-marker">4</a>] Rui Pedro Machado and Helder Russa.
+<a href="https://www.oreilly.com/library/view/analytics-engineering-with/9781098142377/"><em>Analytics
+Engineering with SQL and dbt</em></a>. O’Reilly Media, 2023. ISBN: 9781098142384</p><p id="Codd1993" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Codd1993-marker" data-fragment="Codd1993-marker">5</a>] Edgar F. Codd, S. B. Codd, and C. T. Salley.
+<a href="https://scispace.com/pdf/providing-olap-to-user-analysts-an-it-mandate-1klqncel3i.pdf">“Providing
+OLAP to User-Analysts: An IT Mandate.”</a> E. F. Codd Associates, 1993.
+Archived at <a href="https://perma.cc/RKX8-2GEE"><em>perma.cc/RKX8-2GEE</em></a></p><p id="Soman2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Soman2023-marker" data-fragment="Soman2023-marker">6</a>] Chinmay Soman and Neha Pawar.
+<a href="https://startree.ai/blog/a-tale-of-three-real-time-olap-databases">“Comparing Three
+Real-Time OLAP Databases: Apache Pinot, Apache Druid, and ClickHouse.”</a> <em>startree.ai</em>,
+April 2023. Archived at <a href="https://perma.cc/8BZP-VWPA"><em>perma.cc/8BZP-VWPA</em></a></p><p id="Chaudhuri1997" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Chaudhuri1997-marker" data-fragment="Chaudhuri1997-marker">7</a>] Surajit Chaudhuri and Umeshwar Dayal.
+<a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2016/02/sigrecord.pdf">“An Overview of Data
+Warehousing and OLAP Technology.”</a> <em>ACM SIGMOD Record</em>, volume 26, issue 1, pages 65–74,
+March 1997. <a href="https://doi.org/10.1145/248603.248616"><em>doi:10.1145/248603.248616</em></a></p><p id="Ozcan2017" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Ozcan2017-marker" data-fragment="Ozcan2017-marker">8</a>] Fatma Özcan, Yuanyuan Tian, and Pinar Tözün.
+<a href="https://humming80.github.io/papers/sigmod-htaptut.pdf">“Hybrid Transactional/Analytical
+Processing: A Survey.”</a> At <em>ACM International Conference on Management of Data</em> (SIGMOD), May 2017.
+<a href="https://doi.org/10.1145/3035918.3054784"><em>doi:10.1145/3035918.3054784</em></a></p><p id="Prout2022_ch1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Prout2022_ch1-marker" data-fragment="Prout2022_ch1-marker">9</a>] Adam Prout, Szu-Po Wang, Joseph Victor, Zhou Sun, Yongzhu
+Li, Jack Chen, Evan Bergeron, Eric Hanson, Robert Walzer, Rodrigo Gomes, and Nikita Shamgunov.
+<a href="https://dl.acm.org/doi/abs/10.1145/3514221.3526055">“Cloud-Native Transactions and Analytics
+in SingleStore.”</a> At <em>International Conference on Management of Data</em> (SIGMOD), June 2022.
+<a href="https://doi.org/10.1145/3514221.3526055"><em>doi:10.1145/3514221.3526055</em></a></p><p id="Zhang2024" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Zhang2024-marker" data-fragment="Zhang2024-marker">10</a>] Chao Zhang, Guoliang Li, Jintao Zhang,
+Xinning Zhang, and Jianhua Feng.
+<a href="https://arxiv.org/pdf/2404.15670">“HTAP Databases: A Survey.”</a>
+<em>IEEE Transactions on Knowledge and Data Engineering</em>, volume 36, issue 11, pages 6410–6429, April 2024.
+<a href="https://doi.org/10.1109/TKDE.2024.3389693"><em>doi:10.1109/TKDE.2024.3389693</em></a></p><p id="Stonebraker2005fitsall" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Stonebraker2005fitsall-marker" data-fragment="Stonebraker2005fitsall-marker">11</a>] Michael Stonebraker and Uğur Çetintemel.
+<a href="https://pages.cs.wisc.edu/~shivaram/cs744-readings/fits_all.pdf">“‘One Size Fits All’: An
+Idea Whose Time Has Come and Gone.”</a> At <em>21st International Conference on Data Engineering</em>
+(ICDE), April 2005. <a href="https://doi.org/10.1109/ICDE.2005.1"><em>doi:10.1109/ICDE.2005.1</em></a></p><p id="Cohen2009" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Cohen2009-marker" data-fragment="Cohen2009-marker">12</a>] Jeffrey Cohen, Brian Dolan, Mark Dunlap, Joseph M.
+Hellerstein, and Caleb Welton. <a href="https://www.vldb.org/pvldb/vol2/vldb09-219.pdf">“MAD Skills:
+New Analysis Practices for Big Data.”</a> <em>Proceedings of the VLDB Endowment</em>, volume 2,
+issue 2, pages 1481–1492, August 2009.
+<a href="https://doi.org/10.14778/1687553.1687576"><em>doi:10.14778/1687553.1687576</em></a></p><p id="Olteanu2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Olteanu2020-marker" data-fragment="Olteanu2020-marker">13</a>] Dan Olteanu.
+<a href="https://www.vldb.org/pvldb/vol13/p3502-olteanu.pdf">“The Relational Data Borg Is Learning.”</a>
+<em>Proceedings of the VLDB Endowment</em>, volume 13, issue 12, pages 3502–3515, August 2020.
+<a href="https://doi.org/10.14778/3415478.3415572"><em>doi:10.14778/3415478.3415572</em></a></p><p id="Bornstein2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Bornstein2020-marker" data-fragment="Bornstein2020-marker">14</a>] Matt Bornstein, Martin Casado, and Jennifer Li.
+<a href="https://future.a16z.com/emerging-architectures-for-modern-data-infrastructure-2020/">“Emerging
+Architectures for Modern Data Infrastructure: 2020.”</a> <em>future.a16z.com</em>, October 2020.
+Archived at <a href="https://perma.cc/LF8W-KDCC"><em>perma.cc/LF8W-KDCC</em></a></p><p id="Hai2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Hai2023-marker" data-fragment="Hai2023-marker">15</a>] Rihan Hai, Christos Koutras, Christoph Quix, and Matthias Jarke.
+<a href="https://pure.tudelft.nl/ws/portalfiles/portal/168102346/Data_Lakes_A_Survey_of_Functions_and_Systems.pdf">“Data
+Lakes: A Survey of Functions and Systems.”</a> <em>IEEE Transactions on Knowledge and Data
+Engineering</em> (TKDE), volume 35, issue 12, pages 12571–12590, December 2023.
+<a href="https://doi.org/10.1109/TKDE.2023.3270101"><em>doi:10.1109/TKDE.2023.3270101</em></a></p><p id="Fowler2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Fowler2015-marker" data-fragment="Fowler2015-marker">16</a>] Martin Fowler.
+<a href="https://www.martinfowler.com/bliki/DataLake.html">“Data Lake.”</a>
+<em>martinfowler.com</em>, February 2015.
+Archived at <a href="https://perma.cc/4WKN-CZUK"><em>perma.cc/4WKN-CZUK</em></a></p><p id="Johnson2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Johnson2015-marker" data-fragment="Johnson2015-marker">17</a>] Bobby Johnson and Joseph Adler.
+<a href="https://learning.oreilly.com/videos/strata-hadoop/9781491924143/9781491924143-video210840/">“The
+Sushi Principle: Raw Data Is Better.”</a> At <em>Strata+Hadoop World</em>, February 2015.</p><p id="DataOps" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/DataOps-marker" data-fragment="DataOps-marker">18</a>] DataKitchen, Inc.
+<a href="https://dataopsmanifesto.org/en/">“The DataOps Manifesto.”</a> <em>dataopsmanifesto.org</em>, 2017.
+Archived at <a href="https://perma.cc/3F5N-FUQ4"><em>perma.cc/3F5N-FUQ4</em></a></p><p id="Manohar2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Manohar2021-marker" data-fragment="Manohar2021-marker">19</a>] Tejas Manohar.
+<a href="https://hightouch.io/blog/reverse-etl/">“What Is Reverse ETL: A Definition &amp; Why It’s
+Taking Off.”</a> <em>hightouch.io</em>, November 2021.
+Archived at <a href="https://perma.cc/A7TN-GLYJ"><em>perma.cc/A7TN-GLYJ</em></a></p><p id="Fournier2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Fournier2021-marker" data-fragment="Fournier2021-marker">20</a>] Camille Fournier.
+<a href="https://skamille.medium.com/why-is-it-so-hard-to-decide-to-buy-d86fee98e88e">“Why Is It So
+Hard to Decide to Buy?”</a> <em>skamille.medium.com</em>, July 2021.
+Archived at <a href="https://perma.cc/6VSG-HQ5X"><em>perma.cc/6VSG-HQ5X</em></a></p><p id="HeinemeierHansson2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/HeinemeierHansson2022-marker" data-fragment="HeinemeierHansson2022-marker">21</a>] David Heinemeier Hansson.
+<a href="https://world.hey.com/dhh/why-we-re-leaving-the-cloud-654b47e0">“Why We’re Leaving the Cloud.”</a>
+<em>world.hey.com</em>, October 2022.
+Archived at <a href="https://perma.cc/82E6-UJ65"><em>perma.cc/82E6-UJ65</em></a></p><p id="Badizadegan2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Badizadegan2022-marker" data-fragment="Badizadegan2022-marker">22</a>] Nima Badizadegan.
+<a href="https://specbranch.com/posts/one-big-server/">“Use One Big Server.”</a>
+<em>specbranch.com</em>, August 2022.
+Archived at <a href="https://perma.cc/M8NB-95UK"><em>perma.cc/M8NB-95UK</em></a></p><p id="Yegge2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Yegge2020-marker" data-fragment="Yegge2020-marker">23</a>] Steve Yegge.
+<a href="https://steve-yegge.medium.com/dear-google-cloud-your-deprecation-policy-is-killing-you-ee7525dc05dc">“Dear
+Google Cloud: Your Deprecation Policy Is Killing You.”</a> <em>steve-yegge.medium.com</em>, August 2020.
+Archived at <a href="https://perma.cc/KQP9-SPGU"><em>perma.cc/KQP9-SPGU</em></a></p><p id="Verbitski2017" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Verbitski2017-marker" data-fragment="Verbitski2017-marker">24</a>] Alexandre Verbitski, Anurag Gupta, Debanjan
+Saha, Murali Brahmadesam, Kamal Gupta, Raman Mittal, Sailesh Krishnamurthy, Sandor Maurice, Tengiz
+Kharatishvili, and Xiaofeng Bao.
+<a href="https://media.amazonwebservices.com/blog/2017/aurora-design-considerations-paper.pdf">“Amazon
+Aurora: Design Considerations for High Throughput Cloud-Native Relational Databases.”</a>
+At <em>ACM International Conference on Management of Data</em> (SIGMOD), May 2017.
+<a href="https://doi.org/10.1145/3035918.3056101"><em>doi:10.1145/3035918.3056101</em></a></p><p id="Antonopoulos2019_ch1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Antonopoulos2019_ch1-marker" data-fragment="Antonopoulos2019_ch1-marker">25</a>] Panagiotis Antonopoulos, Alex Budovski, Cristian
+Diaconu, Alejandro Hernandez Saenz, Jack Hu, Hanuma Kodavalla, Donald Kossmann, Sandeep Lingam, Umar
+Farooq Minhas, Naveen Prakash, Vijendra Purohit, Hugh Qu, Chaitanya Sreenivas Ravella, Krystyna
+Reisteter, Sheetal Shrotri, Dixin Tang, and Vikram Wakade.
+<a href="https://www.microsoft.com/en-us/research/uploads/prod/2019/05/socrates.pdf">“Socrates: The
+New SQL Server in the Cloud.”</a> At <em>ACM International Conference on Management of Data</em>
+(SIGMOD), June 2019.
+<a href="https://doi.org/10.1145/3299869.3314047"><em>doi:10.1145/3299869.3314047</em></a></p><p id="Vuppalapati2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Vuppalapati2020-marker" data-fragment="Vuppalapati2020-marker">26</a>] Midhul Vuppalapati, Justin Miron, Rachit Agarwal,
+Dan Truong, Ashish Motivala, and Thierry Cruanes.
+<a href="https://www.usenix.org/system/files/nsdi20-paper-vuppalapati.pdf">“Building an Elastic Query
+Engine on Disaggregated Storage.”</a> At <em>17th USENIX Symposium on Networked Systems Design and
+Implementation</em> (NSDI), February 2020.</p><p id="NickVanWiggeren2025" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/NickVanWiggeren2025-marker" data-fragment="NickVanWiggeren2025-marker">27</a>] Nick Van Wiggeren.
+<a href="https://planetscale.com/blog/the-real-fail-rate-of-ebs">“The Real Failure Rate of EBS.”</a>
+<em>planetscale.com</em>, March 2025.
+Archived at <a href="https://perma.cc/43CR-SAH5"><em>perma.cc/43CR-SAH5</em></a></p><p id="Breck2024" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Breck2024-marker" data-fragment="Breck2024-marker">28</a>] Colin Breck.
+<a href="https://blog.colinbreck.com/predicting-the-future-of-distributed-systems/">“Predicting the
+Future of Distributed Systems.”</a> <em>blog.colinbreck.com</em>, August 2024.
+Archived at <a href="https://perma.cc/K5FC-4XX2"><em>perma.cc/K5FC-4XX2</em></a></p><p id="Shapira2023separation" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Shapira2023separation-marker" data-fragment="Shapira2023separation-marker">29</a>] Gwen Shapira.
+<a href="https://www.thenile.dev/blog/storage-compute-separation">“Compute-Storage Separation Explained.”</a>
+<em>thenile.dev</em>, January 2023. Archived at
+<a href="https://perma.cc/QCV3-XJNZ">perma.cc/QCV3-XJNZ</a></p><p id="Murthy2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Murthy2022-marker" data-fragment="Murthy2022-marker">30</a>] Ravi Murthy and Gurmeet Goindi.
+<a href="https://cloud.google.com/blog/products/databases/alloydb-for-postgresql-intelligent-scalable-storage">“AlloyDB
+for PostgreSQL Under the Hood: Intelligent, Database-Aware Storage.”</a> <em>cloud.google.com</em>,
+May 2022. Archived at
+<a href="https://web.archive.org/web/20220514021120/https://cloud.google.com/blog/products/databases/alloydb-for-postgresql-intelligent-scalable-storage">archive.org</a></p><p id="Vanlightly2023serverless" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Vanlightly2023serverless-marker" data-fragment="Vanlightly2023serverless-marker">31</a>] Jack Vanlightly.
+<a href="https://jack-vanlightly.com/blog/2023/11/14/the-architecture-of-serverless-data-systems">“The
+Architecture of Serverless Data Systems.”</a> <em>jack-vanlightly.com</em>, November 2023.
+Archived at <a href="https://perma.cc/UDV4-TNJ5"><em>perma.cc/UDV4-TNJ5</em></a></p><p id="Jonas2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Jonas2019-marker" data-fragment="Jonas2019-marker">32</a>] Eric Jonas, Johann Schleier-Smith, Vikram
+Sreekanti, Chia-Che Tsai, Anurag Khandelwal, Qifan Pu, Vaishaal Shankar, Joao Carreira, Karl Krauth,
+Neeraja Yadwadkar, Joseph E. Gonzalez, Raluca Ada Popa, Ion Stoica, and David A. Patterson.
+<a href="https://arxiv.org/abs/1902.03383">“Cloud Programming Simplified: A Berkeley View on
+Serverless Computing.”</a> <em>arXiv:1902.03383</em>, February 2019.</p><p id="Beyer2016" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Beyer2016-marker" data-fragment="Beyer2016-marker">33</a>] Betsy Beyer, Jennifer Petoff, Chris
+Jones, and Niall Richard Murphy.
+<a href="https://www.oreilly.com/library/view/site-reliability-engineering/9781491929117/"><em>Site
+Reliability Engineering: How Google Runs Production Systems</em></a>.
+O’Reilly Media, 2016. ISBN: 9781491929124</p><p id="Limoncelli2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Limoncelli2020-marker" data-fragment="Limoncelli2020-marker">34</a>] Thomas Limoncelli.
+<a href="https://queue.acm.org/detail.cfm?id=3434773">“The Time I Stole $10,000 from Bell Labs.”</a>
+<em>ACM Queue</em>, volume 18, issue 5, November 2020.
+<a href="https://doi.org/10.1145/3434571.3434773"><em>doi:10.1145/3434571.3434773</em></a></p><p id="Majors2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Majors2020-marker" data-fragment="Majors2020-marker">35</a>] Charity Majors.
+<a href="https://acloudguru.com/blog/engineering/the-future-of-ops-jobs">“The Future of Ops Jobs.”</a>
+<em>acloudguru.com</em>, August 2020.
+Archived at <a href="https://perma.cc/GRU2-CZG3"><em>perma.cc/GRU2-CZG3</em></a></p><p id="Cherkasky2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Cherkasky2021-marker" data-fragment="Cherkasky2021-marker">36</a>] Boris Cherkasky.
+<a href="https://medium.com/riskified-technology/over-pay-as-you-go-for-your-datastore-11a29ae49a8b">“(Over)Pay
+as You Go for Your Datastore.”</a> <em>medium.com</em>, September 2021.
+Archived at <a href="https://perma.cc/Q8TV-2AM2"><em>perma.cc/Q8TV-2AM2</em></a></p><p id="Kushchi2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Kushchi2023-marker" data-fragment="Kushchi2023-marker">37</a>] Shlomi Kushchi.
+<a href="https://thenewstack.io/serverless-doesnt-mean-devopsless-or-noops/">“Serverless Doesn’t Mean
+DevOpsLess or NoOps.”</a> <em>thenewstack.io</em>, February 2023.
+Archived at <a href="https://perma.cc/3NJR-AYYU"><em>perma.cc/3NJR-AYYU</em></a></p><p id="Bernhardsson2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Bernhardsson2021-marker" data-fragment="Bernhardsson2021-marker">38</a>] Erik Bernhardsson.
+<a href="https://erikbern.com/2021/11/30/storm-in-the-stratosphere-how-the-cloud-will-be-reshuffled.html">“Storm
+in the Stratosphere: How the Cloud Will Be Reshuffled.”</a> <em>erikbern.com</em>, November 2021.
+Archived at <a href="https://perma.cc/SYB2-99P3"><em>perma.cc/SYB2-99P3</em></a></p><p id="Stancil2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Stancil2021-marker" data-fragment="Stancil2021-marker">39</a>] Benn Stancil.
+<a href="https://benn.substack.com/p/the-data-os">“The Data OS.”</a> <em>benn.substack.com</em>,
+September 2021. Archived at <a href="https://perma.cc/WQ43-FHS6"><em>perma.cc/WQ43-FHS6</em></a></p><p id="Korolov2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Korolov2022-marker" data-fragment="Korolov2022-marker">40</a>] Maria Korolov.
+<a href="https://www.csoonline.com/article/3647761/data-residency-laws-pushing-companies-toward-residency-as-a-service.html">“Data
+Residency Laws Pushing Companies Toward Residency as a Service.”</a> <em>csoonline.com</em>,
+January 2022. Archived at <a href="https://perma.cc/CHE4-XZZ2"><em>perma.cc/CHE4-XZZ2</em></a></p><p id="Borenstein2025" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Borenstein2025-marker" data-fragment="Borenstein2025-marker">41</a>] Severin Borenstein.
+<a href="https://energyathaas.wordpress.com/2025/04/14/can-data-centers-flex-their-power-demand/">“Can
+Data Centers Flex Their Power Demand?”</a> <em>energyathaas.wordpress.com</em>, April 2025.
+Archived at <a href="https://perma.cc/MUD3-A6FF"><em>perma.cc/MUD3-A6FF</em></a></p><p id="Acun2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Acun2023-marker" data-fragment="Acun2023-marker">42</a>] Bilge Acun, Benjamin Lee, Fiodar Kazhamiaka, Aditya
+Sundarrajan, Kiwan Maeng, Manoj Chakkaravarthy, David Brooks, and Carole-Jean Wu.
+<a href="https://hotcarbon.org/assets/2022/pdf/hotcarbon22-acun.pdf">“Carbon Dependencies in
+Datacenter Design and Management.”</a>
+<em>ACM SIGENERGY Energy Informatics Review</em>, volume 3, issue 3, pages 21–26, October 2023.
+<a href="https://doi.org/10.1145/3630614.3630619"><em>doi:10.1145/3630614.3630619</em></a></p><p id="Nath2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Nath2019-marker" data-fragment="Nath2019-marker">43</a>] Kousik Nath.
+<a href="https://www.freecodecamp.org/news/must-know-numbers-for-every-computer-engineer/">“These Are
+the Numbers Every Computer Engineer Should Know.”</a> <em>freecodecamp.org</em>, September 2019.
+Archived at <a href="https://perma.cc/RW73-36RL"><em>perma.cc/RW73-36RL</em></a></p><p id="Hellerstein2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Hellerstein2019-marker" data-fragment="Hellerstein2019-marker">44</a>] Joseph M. Hellerstein, Jose Faleiro, Joseph E.
+Gonzalez, Johann Schleier-Smith, Vikram Sreekanti, Alexey Tumanov, and Chenggang Wu.
+<a href="https://arxiv.org/abs/1812.03651">“Serverless Computing: One Step Forward, Two Steps Back.”</a> <em>arXiv:1812.03651</em>, December 2018.</p><p id="McSherry2015_ch1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/McSherry2015_ch1-marker" data-fragment="McSherry2015_ch1-marker">45</a>] Frank McSherry, Michael Isard, and Derek G. Murray.
+<a href="https://www.usenix.org/system/files/conference/hotos15/hotos15-paper-mcsherry.pdf">“Scalability!
+But at What COST?”</a> At <em>15th USENIX Workshop on Hot Topics in Operating Systems</em> (HotOS),
+May 2015.</p><p id="Sridharan2018" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Sridharan2018-marker" data-fragment="Sridharan2018-marker">46</a>] Cindy Sridharan.
+<em><a href="https://unlimited.humio.com/rs/756-LMY-106/images/Distributed-Systems-Observability-eBook.pdf">Distributed
+Systems Observability: A Guide to Building Robust Systems</a></em>. Report, O’Reilly Media, 2018.
+Archived at <a href="https://perma.cc/M6JL-XKCM"><em>perma.cc/M6JL-XKCM</em></a></p><p id="Majors2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Majors2019-marker" data-fragment="Majors2019-marker">47</a>] Charity Majors.
+<a href="https://thenewstack.io/observability-a-3-year-retrospective/">“Observability—A 3-Year
+Retrospective.”</a> <em>thenewstack.io</em>, August 2019.
+Archived at <a href="https://perma.cc/CG62-TJWL"><em>perma.cc/CG62-TJWL</em></a></p><p id="Sigelman2010" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Sigelman2010-marker" data-fragment="Sigelman2010-marker">48</a>] Benjamin H. Sigelman, Luiz André Barroso, Mike
+Burrows, Pat Stephenson, Manoj Plakal, Donald Beaver, Saul Jaspan, and Chandan Shanbhag.
+<a href="https://research.google/pubs/pub36356/">“Dapper, a Large-Scale Distributed Systems Tracing
+Infrastructure.”</a> Google Technical Report dapper-2010-1, April 2010.
+Archived at <a href="https://perma.cc/K7KU-2TMH"><em>perma.cc/K7KU-2TMH</em></a></p><p id="Laigner2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Laigner2021-marker" data-fragment="Laigner2021-marker">49</a>] Rodrigo Laigner, Yongluan Zhou, Marcos Antonio
+Vaz Salles, Yijian Liu, and Marcos Kalinowski.
+<a href="https://www.vldb.org/pvldb/vol14/p3348-laigner.pdf">“Data Management in Microservices: State
+of the Practice, Challenges, and Research Directions.”</a> <em>Proceedings of the VLDB Endowment</em>,
+volume 14, issue 13, pages 3348–3361, September 2021.
+<a href="https://doi.org/10.14778/3484224.3484232"><em>doi:10.14778/3484224.3484232</em></a></p><p id="Tigani2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Tigani2023-marker" data-fragment="Tigani2023-marker">50</a>] Jordan Tigani.
+<a href="https://motherduck.com/blog/big-data-is-dead/">“Big Data Is Dead.”</a>
+<em>motherduck.com</em>, February 2023.
+Archived at <a href="https://perma.cc/HT4Q-K77U"><em>perma.cc/HT4Q-K77U</em></a></p><p id="Newman2021_ch1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Newman2021_ch1-marker" data-fragment="Newman2021_ch1-marker">51</a>] Sam Newman.
+<a href="https://www.oreilly.com/library/view/building-microservices-2nd/9781492034018/"><em>Building
+Microservices</em>, 2nd edition</a>. O’Reilly Media, 2021. ISBN: 9781492034025</p><p id="Richardson2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Richardson2014-marker" data-fragment="Richardson2014-marker">52</a>] Chris Richardson.
+<a href="https://www.infoq.com/articles/microservices-intro/">“Microservices: Decomposing
+Applications for Deployability and Scalability.”</a> <em>infoq.com</em>, May 2014.
+Archived at <a href="https://perma.cc/CKN4-YEQ2"><em>perma.cc/CKN4-YEQ2</em></a></p><p id="Shahrad2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Shahrad2020-marker" data-fragment="Shahrad2020-marker">53</a>] Mohammad Shahrad, Rodrigo Fonseca, Íñigo Goiri,
+Gohar Chaudhry, Paul Batum, Jason Cooke, Eduardo Laureano, Colby Tresness, Mark Russinovich, and Ricardo Bianchini.
+<a href="https://www.usenix.org/system/files/atc20-shahrad.pdf">“Serverless in the Wild:
+Characterizing and Optimizing the Serverless Workload at a Large Cloud Provider.”</a>
+At <em>USENIX Annual Technical Conference</em> (ATC), July 2020.</p><p id="Barroso2018" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Barroso2018-marker" data-fragment="Barroso2018-marker">54</a>] Luiz André Barroso, Urs Hölzle, and Parthasarathy Ranganathan.
+<a href="https://link.springer.com/book/10.1007/978-3-031-01761-2"><em>The Datacenter as a
+Computer: Designing Warehouse-Scale Machines</em></a>, 3rd edition. Springer Nature, 2019.
+<a href="https://doi.org/10.2200/S00874ED3V01Y201809CAC046">ISBN: 9783031017612</a></p><p id="Fiala2012" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Fiala2012-marker" data-fragment="Fiala2012-marker">55</a>] David Fiala, Frank Mueller, Christian Engelmann, Rolf
+Riesen, Kurt Ferreira, and Ron Brightwell.
+<a href="https://arcb.csc.ncsu.edu/~mueller/ftp/pub/mueller/papers/sc12.pdf">“Detection and
+Correction of Silent Data Corruption for Large-Scale High-Performance Computing.”</a> At
+<em>International Conference for High Performance Computing, Networking, Storage and
+Analysis</em> (SC), November 2012.
+<a href="https://doi.org/10.1109/SC.2012.49"><em>doi:10.1109/SC.2012.49</em></a></p><p id="KornfeldSimpson2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/KornfeldSimpson2020-marker" data-fragment="KornfeldSimpson2020-marker">56</a>] Anna Kornfeld
+Simpson, Adriana Szekeres, Jacob Nelson, and Irene Zhang.
+<a href="https://www.usenix.org/conference/hotcloud20/presentation/kornfeld-simpson">“Securing RDMA
+for High-Performance Datacenter Storage Systems.”</a> At <em>12th USENIX Workshop on Hot Topics in
+Cloud Computing</em> (HotCloud), July 2020.</p><p id="Singh2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Singh2015-marker" data-fragment="Singh2015-marker">57</a>] Arjun Singh, Joon Ong, Amit Agarwal, Glen Anderson,
+Ashby Armistead, Roy Bannon, Seb Boving, Gaurav Desai, Bob Felderman, Paulie Germano, Anand Kanagala,
+Jeff Provost, Jason Simmons, Eiichi Tanda, Jim Wanderer, Urs Hölzle, Stephen Stuart, and Amin Vahdat.
+<a href="https://conferences.sigcomm.org/sigcomm/2015/pdf/papers/p183.pdf">“Jupiter Rising: A
+Decade of Clos Topologies and Centralized Control in Google’s Datacenter Network.”</a> At
+<em>Annual Conference of the ACM Special Interest Group on Data Communication</em> (SIGCOMM), August 2015.
+<a href="https://doi.org/10.1145/2785956.2787508"><em>doi:10.1145/2785956.2787508</em></a></p><p id="Lockwood2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Lockwood2014-marker" data-fragment="Lockwood2014-marker">58</a>] Glenn K. Lockwood.
+<a href="https://blog.glennklockwood.com/2014/05/hadoops-uncomfortable-fit-in-hpc.html">“Hadoop’s
+Uncomfortable Fit in HPC.”</a> <em>glennklockwood.blogspot.co.uk</em>, May 2014.
+Archived at <a href="https://perma.cc/S8XX-Y67B"><em>perma.cc/S8XX-Y67B</em></a></p><p id="ONeil2016_ch1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/ONeil2016_ch1-marker" data-fragment="ONeil2016_ch1-marker">59</a>] Cathy O’Neil. <em>Weapons of Math Destruction:
+How Big Data Increases Inequality and Threatens Democracy</em>. Crown Publishing, 2016.
+ISBN: 9780553418811</p><p id="Shastri2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Shastri2020-marker" data-fragment="Shastri2020-marker">60</a>] Supreeth Shastri, Vinay Banakar, Melissa
+Wasserman, Arun Kumar, and Vijay Chidambaram.
+<a href="https://www.vldb.org/pvldb/vol13/p1064-shastri.pdf">“Understanding and Benchmarking the
+Impact of GDPR on Database Systems.”</a> <em>Proceedings of the VLDB Endowment</em>, volume 13, issue
+7, pages 1064–1077, March 2020.
+<a href="https://doi.org/10.14778/3384345.3384354"><em>doi:10.14778/3384345.3384354</em></a></p><p id="Datensparsamkeit" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/Datensparsamkeit-marker" data-fragment="Datensparsamkeit-marker">61</a>] Martin Fowler.
+<a href="https://www.martinfowler.com/bliki/Datensparsamkeit.html">“Datensparsamkeit.”</a>
+<em>martinfowler.com</em>, December 2013.
+Archived at <a href="https://perma.cc/R9QX-CME6"><em>perma.cc/R9QX-CME6</em></a></p><p id="GDPR" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch01" href="#/read/ddia-2e/ch01/GDPR-marker" data-fragment="GDPR-marker">62</a>] <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679&amp;from=EN">“Regulation
+(EU) 2016/679 of the European Parliament and of the Council of 27 April 2016 (General Data
+Protection Regulation).”</a> <em>Official Journal of the European Union</em> L 119/1, May 2016.</p></div></div></section></article>

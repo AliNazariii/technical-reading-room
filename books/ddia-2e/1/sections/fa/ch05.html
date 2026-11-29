@@ -1,0 +1,1123 @@
+<article><section data-type="chapter" id="block-5a329e6d2de3f63e" data-anchor=""><div id="ch_encoding" class="chapter" data-anchor="">
+<h1 id="block-c05a0e495ab4259b" data-anchor=""><span class="label">فصل <bdi dir="ltr">5</bdi>. </span>Encoding و تکامل داده</h1>
+
+<blockquote data-type="epigraph" id="block-c2f97ee5fd909fd6" data-anchor="">
+  <p id="block-5c6d8f19331a0f27" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><em>Everything changes and nothing stands still.</em></span></p>
+  <p data-type="attribution" id="block-3303898275da2488" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Heraclitus of Ephesus, as quoted by Plato in <em>Cratylus</em> (<bdi dir="ltr">360</bdi> BCE)</span></p>
+</blockquote>
+
+<p id="block-d686ed5f3a78cbc1" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_encode" data-type="indexterm" data-anchor=""></span> <span id="id1698" data-type="indexterm" data-anchor=""></span> Applications inevitably change over time. Features are added or modified as new products are launched, user requirements become better understood, or business circumstances change. In <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/ch_nonfunctional" data-fragment="ch_nonfunctional">Chapter <bdi dir="ltr">2</bdi></a> we introduced the idea of <em>evolvability</em>: we should aim to build systems that make it easy to adapt to change (see <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_evolvability" data-fragment="sec_introduction_evolvability">“Evolvability: Making Change Easy”</a>).</span></p>
+
+<p id="block-767a380a2116acd8" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In most cases, a change to an application’s features also requires a change to data that it stores. Perhaps a new field or record type needs to be captured, or existing data needs to be presented in a new way.</span></p>
+
+<p id="block-d01ff577c343f1eb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1699" data-type="indexterm" data-anchor=""></span> <span id="id1700" data-type="indexterm" data-anchor=""></span> The data models we discussed in <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/ch_datamodels" data-fragment="ch_datamodels">Chapter <bdi dir="ltr">3</bdi></a> have different ways of coping with such change. Relational databases generally assume that all data in the database conforms to one schema. Although that schema can be changed (through schema migrations; i.e., <code translate="no" dir="ltr">ALTER</code> statements), exactly one schema is in force at any one point in time. By contrast, schema-on-read (“schemaless”) databases don’t enforce a schema, so the database can contain a mixture of older and newer data formats written at different times (see <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_schema_flexibility" data-fragment="sec_datamodels_schema_flexibility">“Schema flexibility in the document model”</a>).</span></p>
+
+<p id="block-615efc1c3fa93566" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1701" data-type="indexterm" data-anchor=""></span> When a data format or schema changes, a corresponding change to application code often needs to happen (e.g., you add a new field to a record, and the application code starts reading and writing that field). However, in a large application, code changes often cannot happen instantaneously, for various reasons. For example:</span></p>
+
+<ul id="block-535830f6f3cd46bb" data-anchor="">
+<li id="block-ad27bb83b4f391bb" data-anchor="">
+<p id="block-b292ad864b5dd0f9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1702" data-type="indexterm" data-anchor=""></span> <span id="id1703" data-type="indexterm" data-anchor=""></span> <span id="id1704" data-type="indexterm" data-anchor=""></span> With server-side applications you may want to perform a <em>rolling upgrade</em> (also known as a <em>staged rollout</em>), deploying the new version to a few nodes at a time, monitoring whether it runs smoothly, and gradually working your way through all the nodes. This allows new versions to be deployed without service downtime and thus encourages more frequent releases and better evolvability.</span></p>
+</li>
+<li id="block-b021a219fe63b5dc" data-anchor="">
+<p id="block-858f419030ae75ba" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">With client-side applications you’re at the mercy of the user, who may not install the update for some time.</span></p>
+</li>
+</ul>
+
+<p id="block-79491d48a0bd314c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1705" data-type="indexterm" data-anchor=""></span> This means that old and new versions of the code, and old and new data formats, may potentially coexist in the system at the same time. For the system to continue running smoothly, you need to maintain compatibility in both directions:</span></p>
+<dl id="block-6f2b356c0335a3c7" data-anchor="">
+<dt id="block-f687a692da31c8b9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Backward compatibility</span></dt>
+<dd id="block-2fc952b410d7e908" data-anchor="">
+<p id="block-52ffca535ff57153" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1706" data-type="indexterm" data-anchor=""></span> <span id="id1707" data-type="indexterm" data-anchor=""></span>Ensures that newer code can read data written by older code</span></p>
+</dd>
+<dt id="block-2835a8cad882385d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Forward compatibility</span></dt>
+<dd id="block-d69fe5f78f1d4d9d" data-anchor="">
+<p id="block-ee6be9af10a77d7b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1708" data-type="indexterm" data-anchor=""></span> Ensures that older code can read data written by newer code</span></p>
+</dd>
+</dl>
+
+<p id="block-b1258660e7a32f6c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In the context of APIs, if you want an older client to be able to successfully call a newer service, you need backward compatibility on the request and forward compatibility on the response. For a newer client to call an older service, you need forward compatibility on the request and backward compatibility on the response.</span></p>
+
+<p id="block-72e46641c4fe24c4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Backward compatibility is normally not hard to achieve. As the author of the newer code, you know the format of data written by older code, so you can explicitly handle it (if necessary, by simply keeping the old code to read the old data). Forward compatibility can be trickier, because it requires older code to ignore additions made by a newer version of the code.</span></p>
+
+<p id="block-59ee75117540a1b9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Another challenge with forward compatibility is illustrated in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_preserve_field" data-fragment="fig_encoding_preserve_field">Figure <bdi dir="ltr">5-1</bdi></a>. Say you add a field to a record schema, and the newer code creates a record containing that new field and stores it in a database. Subsequently, an older version of the code (which doesn’t yet know about the new field) reads the record, updates it, and writes it back. In this situation, the desirable behavior is usually for the old code to keep the new field intact, even though it wasn’t able to interpret it. But if the record is decoded into a model object that does not explicitly preserve unknown fields, data can be lost, as shown here.</span></p>
+
+<p id="block-ae49c93f23d5fafe" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In this chapter we will look at several formats for encoding data, including JSON, XML, Protocol Buffers, and Avro. In particular, we will look at how they handle schema changes and how they support systems that need old and new data and code to coexist. We will then discuss how those formats are used for data storage and communication: in databases, web services, REST APIs, remote procedure calls (RPCs), workflow engines, and event-driven systems such as actors and message queues.</span></p>
+
+<figure id="fig_encoding_preserve_field" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0501-317157f14099.png" alt="نموداری که نشان‌دهنده از دست رفتن داده هنگامی است که نسخه قدیمی کدی یک ساختار داده را با یک فیلد ناشناخته به‌روزرسانی می‌کند؛ این امر منجر به از دست رفتن فیلد &quot;photoURL&quot; در حین عملیات خواندن و نوشتن با یک اسکیمای رکورد جدیدتر می‌شود." width="600" height="344" id="block-67f7e37df0f46d70" data-anchor="">
+<figcaption id="block-3d94e081055efa3c" data-anchor=""><span class="label">شکل <bdi dir="ltr">5-1</bdi>. </span>وقتی نسخه‌ای قدیمی‌تر از برنامه داده‌هایی را که قبلاً توسط نسخه‌ای جدیدتر نوشته شده‌اند به‌روزرسانی می‌کند، اگر مراقب نباشید ممکن است داده‌ها از بین بروند.</figcaption>
+</figure>
+
+
+
+
+
+
+<section data-type="sect1" id="block-65c01d1d6f5a6558" data-anchor=""><div id="sec_encoding_formats" class="sect1" data-anchor="">
+<h1 id="block-42228c4df1dd152c" data-anchor="">فرمت‌های کدگذاری داده</h1>
+
+<p id="block-27d353bca951a1f4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1709" data-type="indexterm" data-anchor=""></span> <span id="id1710" data-type="indexterm" data-anchor=""></span> <span id="id1711" data-type="indexterm" data-anchor=""></span> Programs <span id="ffe" data-type="indexterm" data-anchor=""></span>usually work with data in (at least) two representations:</span></p>
+
+<ul id="block-c078caeb3a3bc291" data-anchor="">
+<li id="block-f8d2209ff430e0f5" data-anchor="">
+<p id="block-f8e8ecef68f009b0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In memory, data is kept in objects, structs, lists, arrays, hash tables, trees, and so on. These data structures are optimized for efficient access and manipulation by the CPU (typically using pointers).</span></p>
+</li>
+<li id="block-a8c187d2155e3b07" data-anchor="">
+<p id="block-db2385d14f9c8ff9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">When you want to write data to a file or send it over the network, you have to encode it as some kind of self-contained sequence of bytes (e.g., a JSON document). Since a pointer wouldn’t make sense to any other process, this sequence-of-bytes representation often looks quite different from the data structures that are normally used in memory.</span></p>
+</li>
+</ul>
+
+<p id="block-948b6c915808811f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1712" data-type="indexterm" data-anchor=""></span> <span id="id1713" data-type="indexterm" data-anchor=""></span> <span id="id1714" data-type="indexterm" data-anchor=""></span> Thus, we need some kind of translation between the two representations. The translation from the in-memory representation to a byte sequence is called <em>encoding</em> (also known as <em>serialization</em> or <em>marshaling</em>), and the reverse is <span id="id1715" data-type="indexterm" data-anchor=""></span><span id="id1716" data-type="indexterm" data-anchor=""></span><span id="id1717" data-type="indexterm" data-anchor=""></span><span id="id1718" data-type="indexterm" data-anchor=""></span>called <em>decoding</em> (aka <em>parsing</em>, <em>deserialization</em>, or <em>unmarshaling</em>).</span></p>
+<div data-type="note" id="block-143c2d6b80e43719" data-anchor=""><h1 id="block-2405514a652a3d0c" data-anchor="">تضاد اصطلاحات</h1>
+<p id="block-c5e8eeb6458e2639" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1719" data-type="indexterm" data-anchor=""></span> The term <em>serialization</em> is unfortunately also used in the context of transactions (see <a data-type="xref" data-chapter="ch08" href="#/read/ddia-2e/ch08/ch_transactions" data-fragment="ch_transactions">Chapter <bdi dir="ltr">8</bdi></a>), with a completely different meaning. To avoid overloading the word, we’ll stick with <em>encoding</em> in this book, even though serialization is perhaps more common.</span></p>
+</div>
+
+<p id="block-8e7ca9c7a544654b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1720" data-type="indexterm" data-anchor=""></span><span id="id1721" data-type="indexterm" data-anchor=""></span><span id="id1722" data-type="indexterm" data-anchor=""></span> Sometimes encoding/decoding is not needed—for example, when a database operates directly on compressed data loaded from disk, as discussed in <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_vectorized" data-fragment="sec_storage_vectorized">“Query Execution: Compilation and Vectorization”</a>. There are also <em>zero-copy</em> data formats that are designed to be used both at runtime and on disk/on the network, without an explicit conversion step, such as Cap’n Proto and FlatBuffers.</span></p>
+
+<p id="block-ae8e7701b7a29dde" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">However, most systems need to convert between in-memory objects and flat byte sequences. As this is such a common problem, there are a myriad libraries and encoding formats to choose from. Let’s do a brief overview.</span></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f11e7e98a1a99e39" data-anchor=""><div id="id98" class="sect2" data-anchor="">
+<h2 id="block-90a52ed176e4cee3" data-anchor="">فرمت‌های خاص زبان</h2>
+
+<p id="block-125fa10b9b4b8a8a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1723" data-type="indexterm" data-anchor=""></span> <span id="id1724" data-type="indexterm" data-anchor=""></span> <span id="id1725" data-type="indexterm" data-anchor=""></span> <span id="id1726" data-type="indexterm" data-anchor=""></span> Many programming languages come with built-in support for encoding in-memory objects into byte sequences. For example, Java has <code translate="no" dir="ltr">java.io.Serializable</code>, Python has <code translate="no" dir="ltr">pickle</code>, and Ruby <span id="id1727" data-type="indexterm" data-anchor=""></span>has <code translate="no" dir="ltr">Marshal</code>. Many third-party libraries also exist, such as Kryo for Java.</span></p>
+
+<p id="block-86514596a08b5083" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">These encoding libraries are convenient, because they allow in-memory objects to be saved and restored with minimal additional code. However, they also have a number of deep problems:</span></p>
+
+<ul id="block-48ad3830bdbdeabe" data-anchor="">
+<li id="block-a2a9c97f048c4213" data-anchor="">
+<p id="block-f0345cbab12e57fb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The encoding is often tied to a particular programming language, and reading the data in another language is difficult. If you store or transmit data in such an encoding, you are committing yourself to your current programming language for potentially a long time and precluding integrating your systems with those of other organizations (which may use different languages).</span></p>
+</li>
+<li id="block-d43319b26567f1f6" data-anchor="">
+<p id="block-a01c24a0167f8a28" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">To restore data in the same object types, the decoding process needs to be able to instantiate arbitrary classes. This is frequently a source of security problems [<a id="CWE502-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/CWE502" data-fragment="CWE502" role="doc-noteref" data-anchor="">1</a>]; if an attacker can get your application to decode an arbitrary byte sequence, they can instantiate arbitrary classes, which in turn often allows them to do terrible things such as remotely executing arbitrary code [<a id="Breen2015-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Breen2015" data-fragment="Breen2015" role="doc-noteref" data-anchor="">2</a>, <a id="McKenzie2013-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/McKenzie2013" data-fragment="McKenzie2013" role="doc-noteref" data-anchor="">3</a>].</span></p>
+</li>
+<li id="block-5d243156e95e5ba2" data-anchor="">
+<p id="block-813291754062d584" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Versioning data is often an afterthought in these libraries. As they are intended for quick and easy encoding of data, they often neglect the inconvenient problems of forward and backward compatibility [<a id="Goetz2019-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Goetz2019" data-fragment="Goetz2019" role="doc-noteref" data-anchor="">4</a>].</span></p>
+</li>
+<li id="block-773058ac89e7464d" data-anchor="">
+<p id="block-bebd268c685f6e84" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Efficiency (CPU time taken to encode or decode, and the size of the encoded structure) is also often an afterthought. For example, Java’s built-in serialization is notorious for its bad performance and bloated encoding [<a id="JvmSerializers-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/JvmSerializers" data-fragment="JvmSerializers" role="doc-noteref" data-anchor="">5</a>].</span></p>
+</li>
+</ul>
+
+<p id="block-8724ec58f1651585" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">For these reasons, it’s generally a bad idea to use your language’s built-in encoding for anything other than very transient purposes.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-794b4981a144a1fe" data-anchor=""><div id="sec_encoding_json" class="sect2" data-anchor="">
+<h2 id="block-c6d6f17fb5722824" data-anchor="">متغیرهای JSON، XML و باینری</h2>
+
+<p id="block-6a2f9461edf7bb98" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1728" data-type="indexterm" data-anchor=""></span> <span id="id1729" data-type="indexterm" data-anchor=""></span> <span id="id1730" data-type="indexterm" data-anchor=""></span> <span id="id1731" data-type="indexterm" data-anchor=""></span> When moving to standardized encodings that can be written and read by many programming languages, JSON and XML are the obvious contenders: they are widely known and widely supported. <span id="id1732" data-type="indexterm" data-anchor=""></span>CSV is another popular language-independent format, but it supports only tabular data without nesting.</span></p>
+
+<p id="block-04ffcb03ea9d3974" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">JSON, XML, and CSV are textual formats, and thus they are somewhat human-readable although the syntax is a common topic of debate. Besides the superficial syntactic issues, they also have various other problems:</span></p>
+
+<ul id="block-8e013e14baa0869e" data-anchor="">
+<li id="block-84909d885ed109e7" data-anchor="">
+<p id="block-4687a46bb0a09926" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">XML is often criticized for being too verbose and unnecessarily complicated [<a id="XMLSExp-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/XMLSExp" data-fragment="XMLSExp" role="doc-noteref" data-anchor="">6</a>].</span></p>
+</li>
+<li id="block-6ec8ec3128648bb4" data-anchor="">
+<p id="block-4d087e84873fa69a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1733" data-type="indexterm" data-anchor=""></span> <span id="id1734" data-type="indexterm" data-anchor=""></span> There is a lot of ambiguity around the encoding of numbers. In XML and CSV, you cannot distinguish between a number and a string that happens to consist of digits (except by referring to an external schema). JSON distinguishes strings and numbers, but it doesn’t distinguish integers and floating-point numbers, and it doesn’t specify a precision.</span></p>
+
+<p id="block-f12b5fcddf2ac91f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">This is a problem when dealing with large numbers—for example, integers greater than <bdi dir="ltr">2</bdi><sup><bdi dir="ltr">53</bdi></sup> cannot be exactly represented in an IEEE <bdi dir="ltr">754</bdi> double-precision floating-point number, so such numbers become inaccurate when parsed in a language that uses floating-point numbers, such as JavaScript [<a id="Evans2023-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Evans2023" data-fragment="Evans2023" role="doc-noteref" data-anchor="">7</a>]. An example of numbers larger than <bdi dir="ltr">2</bdi><sup><bdi dir="ltr">53</bdi></sup> occurs on X, which uses a <bdi dir="ltr">64</bdi>-bit number to identify each post. The JSON returned by the API includes post IDs twice, once as a JSON number and once as a decimal string, to work around the incorrect parsing of numbers by JavaScript applications [<a id="Harris2010-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Harris2010" data-fragment="Harris2010" role="doc-noteref" data-anchor="">8</a>].</span></p>
+</li>
+<li id="block-45e36d3397245074" data-anchor="">
+<p id="block-705ce2831bd2db01" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1735" data-type="indexterm" data-anchor=""></span> <span id="id1736" data-type="indexterm" data-anchor=""></span> JSON and XML have good support for Unicode character strings (i.e., human-readable text), but they don’t support binary strings (sequences of bytes without a character encoding). Binary strings are a useful feature, so people get around this limitation by encoding the binary data as text using Base64. The schema is then used to indicate that the value should be interpreted as Base64 encoded. This works, but it’s somewhat hacky and increases the data size by about a third.</span></p>
+</li>
+<li id="block-b8d72d9db6141391" data-anchor="">
+<p id="block-b06ec2c32fcff170" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1737" data-type="indexterm" data-anchor=""></span> XML Schema and JSON Schema are powerful and thus quite complicated to learn and implement. Since the correct interpretation of data (such as numbers and binary strings) depends on information in the schema, applications that don’t use XML/JSON Schemas may need to hardcode the appropriate encoding/decoding logic instead.</span></p>
+</li>
+<li id="block-467a077e703e7ba7" data-anchor="">
+<p id="block-eb8658b80f1137f6" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">CSV does not have any schema, so it is up to the application to define the meaning of each row and column. If an application change adds a new row or column, you have to handle that change manually. CSV is also a quite vague format (what happens if a value contains a comma or a newline character?). Although its escaping rules have been formally specified [<a id="Shafranovich2005-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Shafranovich2005" data-fragment="Shafranovich2005" role="doc-noteref" data-anchor="">9</a>], not all parsers implement them correctly.</span></p>
+</li>
+</ul>
+
+<p id="block-7dcefa0e75af03e7" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Despite these flaws, JSON, XML, and CSV are good enough for many purposes. They will likely remain popular, especially as data interchange formats (i.e., for sending data from one organization to another). In these situations, as long as people agree on the format, it often doesn’t matter how pretty or efficient it is. The difficulty of getting different organizations to agree on <em>anything</em> outweighs most other concerns.</span></p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-4547805d6dd58c98" data-anchor=""><div id="id100" class="sect3" data-anchor="">
+<h3 id="block-e9c4e18b2b3028c3" data-anchor="">طرح‌واره JSON</h3>
+
+<p id="block-4682175b1b33345e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1738" data-type="indexterm" data-anchor=""></span> <span id="id1739" data-type="indexterm" data-anchor=""></span> <span id="id1740" data-type="indexterm" data-anchor=""></span> <span id="id1741" data-type="indexterm" data-anchor=""></span> <span id="id1742" data-type="indexterm" data-anchor=""></span> <span id="id1743" data-type="indexterm" data-anchor=""></span> <span id="id1744" data-type="indexterm" data-anchor=""></span> JSON Schema has become widely adopted as a way to model data whenever it’s exchanged between systems or written to storage. You’ll find JSON Schemas in web services (see <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_web_services" data-fragment="sec_web_services">“Web services”</a>) as part of the OpenAPI web service specification, in schema registries such as Confluent’s Schema Registry and Red Hat’s Apicurio Registry, and in databases (e.g., PostgreSQL’s <code translate="no" dir="ltr">pg_jsonschema</code> validator extension and MongoDB’s <code translate="no" dir="ltr">$jsonSchema</code> validator syntax).</span></p>
+
+<p id="block-789c14ae732b5d71" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The JSON Schema specification offers a number of features. Schemas include standard primitive types such as <code translate="no" dir="ltr">string</code>, <code translate="no" dir="ltr">number</code>, <code translate="no" dir="ltr">integer</code>, <code translate="no" dir="ltr">object</code>, <code translate="no" dir="ltr">array</code>, <code translate="no" dir="ltr">boolean</code>, and <code translate="no" dir="ltr">null</code>. But JSON Schema also offers a separate validation specification that allows developers to overlay constraints on fields. For example, a <code translate="no" dir="ltr">port</code> field might have a minimum value of <bdi dir="ltr">1</bdi> and a maximum of <bdi dir="ltr">65,535</bdi>.</span></p>
+
+<p id="block-b1280f22d08cfce0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1745" data-type="indexterm" data-anchor=""></span> JSON Schemas can have either open or closed content models. An open content model permits any field not defined in the schema to exist with any datatype, whereas a closed content model allows only fields that are explicitly defined. The open content model in JSON Schema is enabled when <code translate="no" dir="ltr">additionalProperties</code> is set to <code translate="no" dir="ltr">true</code>, which is the default. Thus, JSON Schemas are usually a definition of what <em>isn’t</em> permitted (namely, invalid values on any of the defined fields) rather than what <em>is</em> permitted.</span></p>
+
+<p id="block-cff6e736fc38badb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Open content models are powerful, but they can be complex. For example, say you want to define a map from integers (such as IDs) to strings. JSON does not have a map or dictionary type that allows integer keys; JSON objects always use strings as keys. To accommodate your needs, you can constrain this type with JSON Schema so that keys can contain only digits and values can be only strings using <code translate="no" dir="ltr">patternProperties</code> and <code translate="no" dir="ltr">additionalProperties</code>, as shown in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_json_schema" data-fragment="fig_encoding_json_schema">Example <bdi dir="ltr">5-1</bdi></a>.</span></p>
+<div id="fig_encoding_json_schema" data-type="example" data-anchor="">
+<h5 id="block-9ed46b831ef04122" data-anchor=""><span class="label">مثال <bdi dir="ltr">5-1</bdi>. </span>یک طرح‌واره JSON با کلیدهای عددی و مقادیر رشته‌ای</h5>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-c3ec47c1cc65be7d" data-anchor=""><code class="p" dir="ltr">{</code>
+  <code class="s2" dir="ltr">"$schema"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"http://json-schema.org/draft-07/schema#"</code><code class="p" dir="ltr">,</code>
+  <code class="s2" dir="ltr">"type"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"object"</code><code class="p" dir="ltr">,</code>
+  <code class="s2" dir="ltr">"patternProperties"</code><code class="o" dir="ltr">:</code> <code class="p" dir="ltr">{</code>
+    <code class="s2" dir="ltr">"^[0-9]+$"</code><code class="o" dir="ltr">:</code> <code class="p" dir="ltr">{</code>
+      <code class="s2" dir="ltr">"type"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"string"</code>
+    <code class="p" dir="ltr">}</code>
+  <code class="p" dir="ltr">},</code>
+  <code class="s2" dir="ltr">"additionalProperties"</code><code class="o" dir="ltr">:</code> <code class="kc" dir="ltr">false</code>
+<code class="p" dir="ltr">}</code></pre></div>
+
+<p id="block-5be51ce527d41d67" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In addition to open and closed content models and validators, JSON Schema supports conditional <code translate="no" dir="ltr">if/else</code> schema logic, named types, references to remote schemas, and much more. All of this makes for a very powerful schema language. Such features also make for unwieldy definitions. It can be challenging to resolve remote schemas, reason about conditional rules, or evolve schemas in a forward- or backward-compatible way [<a id="Coates2024-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Coates2024" data-fragment="Coates2024" role="doc-noteref" data-anchor="">10</a>, <a id="Coates2024-1-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Coates2024-1" data-fragment="Coates2024-1" role="doc-noteref" data-anchor="">11</a>]. Similar concerns apply to XML Schema [<a id="Geneves2008-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Geneves2008" data-fragment="Geneves2008" role="doc-noteref" data-anchor="">12</a>].</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-6d0e66f493c5c9fb" data-anchor=""><div id="id101" class="sect3" data-anchor="">
+<h3 id="block-33ba652f6d4d9f2a" data-anchor="">کدگذاری‌های باینری</h3>
+
+<p id="block-20b2b7ec90227c82" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1746" data-type="indexterm" data-anchor=""></span> <span id="ix_bindata" data-type="indexterm" data-anchor=""></span> <span id="id1747" data-type="indexterm" data-anchor=""></span> <span id="id1748" data-type="indexterm" data-anchor=""></span> JSON is less verbose than XML, but both still use a lot of space compared to binary formats. This observation led to the development of a profusion of binary encodings for JSON (MessagePack, CBOR, BSON, BJSON, UBJSON, BISON, Hessian, and Smile, to name a few) and XML (WBXML and Fast Infoset, for example). These formats have been adopted in various niches, as they are more compact and sometimes faster to parse, but none of them are as widely adopted as the textual versions of JSON and XML [<a id="Bray2019-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Bray2019" data-fragment="Bray2019" role="doc-noteref" data-anchor="">13</a>].</span></p>
+
+<p id="block-93cad3d4ca8b3f77" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Some of these formats extend the set of datatypes (e.g., distinguishing integers and floating-point numbers, or adding support for binary strings), but otherwise they keep the JSON/XML data model unchanged. In particular, since they don’t prescribe a schema, they need to include all the object field names within the encoded data. That is, in a binary encoding of the JSON document in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_json" data-fragment="fig_encoding_json">Example <bdi dir="ltr">5-2</bdi></a>, they will need to include the strings <code translate="no" dir="ltr">userName</code>, <code translate="no" dir="ltr">favoriteNumber</code>, and <code translate="no" dir="ltr">interests</code> somewhere.</span></p>
+<div id="fig_encoding_json" data-type="example" data-anchor="">
+<h5 id="block-87786cf8d1943408" data-anchor=""><span class="label">مثال <bdi dir="ltr">5-2</bdi>. </span>یک رکورد که در این فصل در چندین فرمت باینری کدگذاری می‌شود</h5>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-1e1fd5e3e012d908" data-anchor=""><code class="p" dir="ltr">{</code>
+    <code class="s2" dir="ltr">"userName"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"Martin"</code><code class="p" dir="ltr">,</code>
+    <code class="s2" dir="ltr">"favoriteNumber"</code><code class="o" dir="ltr">:</code> <code class="mi" dir="ltr">1337</code><code class="p" dir="ltr">,</code>
+    <code class="s2" dir="ltr">"interests"</code><code class="o" dir="ltr">:</code> <code class="p" dir="ltr">[</code><code class="s2" dir="ltr">"daydreaming"</code><code class="p" dir="ltr">,</code> <code class="s2" dir="ltr">"hacking"</code><code class="p" dir="ltr">]</code>
+<code class="p" dir="ltr">}</code></pre></div>
+
+<p id="block-27d464e586beff66" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_bindatamsgpack" data-type="indexterm" data-anchor=""></span> <span id="id1749" data-type="indexterm" data-anchor=""></span> Let’s look at an example of MessagePack, a binary encoding for JSON. <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_messagepack" data-fragment="fig_encoding_messagepack">Figure <bdi dir="ltr">5-2</bdi></a> shows the byte sequence that you get if you encode the JSON document in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_json" data-fragment="fig_encoding_json">Example <bdi dir="ltr">5-2</bdi></a> with MessagePack.</span></p>
+
+<figure id="fig_encoding_messagepack" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0502-837085cd5261.png" alt="نمودار کدگذاری MessagePack نشان‌دهنده یک رکورد فشرده شده به 66 بایت است که ساختار شیء را با رشته‌ها و داده‌هایی مانند userName، favoriteNumber و interests به‌طور دقیق شرح می‌دهد." width="600" height="532" id="block-092ca99a151ad40b" data-anchor="">
+<figcaption id="block-c83c7996909a70de" data-anchor=""><span class="label">شکل <bdi dir="ltr">5-2</bdi>. </span>رکورد ما (<a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_json" data-fragment="fig_encoding_json">مثال <bdi dir="ltr">5-2</bdi></a>) کدگذاری شده با استفاده از MessagePack</figcaption>
+</figure>
+
+<p id="block-cbcc737a19483932" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The first few bytes are as follows:</span></p>
+<ol id="block-7f6f00fb004d2ae7" data-anchor="">
+<li id="block-c162c22398d90658" data-anchor="">
+<p id="block-dbd00366be91638a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The first byte, <code translate="no" dir="ltr">0x83</code>, indicates that what follows is an object (most significant four bits = <code translate="no" dir="ltr">0x80</code>) with three fields (least significant four bits = <code translate="no" dir="ltr">0x03</code>). (In case you’re wondering what happens if an object has more than <bdi dir="ltr">15</bdi> fields, so that the number of fields doesn’t fit in four bits, it then gets a different type indicator, and the number of fields is encoded in two or four bytes.)</span></p>
+</li>
+<li id="block-49077a710d809b95" data-anchor="">
+<p id="block-3b88e7220b050b4b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The second byte, <code translate="no" dir="ltr">0xa8</code>, indicates that what follows is a string (most significant four bits = <code translate="no" dir="ltr">0xa0</code>) that is eight bytes long (least significant four bits = <code translate="no" dir="ltr">0x08</code>).</span></p>
+</li>
+<li id="block-6c71938b8425de6b" data-anchor="">
+<p id="block-7e29bf7edc21554e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The next eight bytes are the field name <code translate="no" dir="ltr">userName</code> in ASCII. Since the length was indicated previously, there’s no need for any marker to tell us where the string ends (or any escaping).</span></p>
+</li>
+<li id="block-a429987508bdf493" data-anchor="">
+<p id="block-e1ad8296e9ee3bcf" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The next seven bytes encode the six-letter string value <code translate="no" dir="ltr">Martin</code> with the prefix <code translate="no" dir="ltr">0xa6</code>, and so on.</span></p>
+</li>
+
+</ol>
+
+<p id="block-c895d98863ca302c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The binary encoding is <bdi dir="ltr">66</bdi> bytes long, which is only a little less than the <bdi dir="ltr">81</bdi> bytes taken by the textual JSON encoding (with whitespace removed). All the binary encodings of JSON are similar in this regard. It’s not clear whether such a small space reduction (and perhaps a speedup in parsing) is worth the loss of human-readability.</span></p>
+
+<p id="block-a264042a0b3694b4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In the following sections we will see how we can do much better, encoding the same record in half as many bytes.<span id="id1750" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d3ed6fc9429565aa" data-anchor=""><div id="sec_encoding_protobuf" class="sect2" data-anchor="">
+<h2 id="block-a798666f15e6d721" data-anchor="">پروتکل‌های بفر (Protocol Buffers)</h2>
+
+<p id="block-2c701a686d84e38e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_encodePB" data-type="indexterm" data-anchor=""></span> <span id="ix_ProtoBuff" data-type="indexterm" data-anchor=""></span> <span id="ix_bindataproto" data-type="indexterm" data-anchor=""></span> <span id="id1751" data-type="indexterm" data-anchor=""></span><span id="id1752" data-type="indexterm" data-anchor=""></span> <em>Protocol Buffers</em> (protobuf) is a binary encoding library developed at Google. It is similar to Apache Thrift, which was originally developed by Facebook [<a id="Slee2007-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Slee2007" data-fragment="Slee2007" role="doc-noteref" data-anchor="">14</a>]; most of what this section says about Protocol Buffers also applies to Thrift.</span></p>
+
+<p id="block-d293a0698f4a9bf1" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_schemapb" data-type="indexterm" data-anchor=""></span> <span id="id1753" data-type="indexterm" data-anchor=""></span> Protocol <span id="id1754" data-type="indexterm" data-anchor=""></span>Buffers requires a schema for any data that is encoded. To encode the data in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_json" data-fragment="fig_encoding_json">Example <bdi dir="ltr">5-2</bdi></a>, you would describe the schema in the Protocol Buffers interface definition language (IDL) like this:</span></p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-cd33a3f24cfd4b05" data-anchor=""><code class="k" dir="ltr">syntax</code><code class="w" dir="ltr"> </code><code class="o" dir="ltr">=</code><code class="w" dir="ltr"> </code><code class="s" dir="ltr">"proto3"</code><code class="p" dir="ltr">;</code><code class="w" dir="ltr"></code>
+
+<code class="kd" dir="ltr">message</code><code class="w" dir="ltr"> </code><code class="nc" dir="ltr">Person</code><code class="w" dir="ltr"> </code><code class="p" dir="ltr">{</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">    </code><code class="kt" dir="ltr">string</code><code class="w" dir="ltr"> </code><code class="na" dir="ltr">user_name</code><code class="w" dir="ltr"> </code><code class="o" dir="ltr">=</code><code class="w" dir="ltr"> </code><code class="mi" dir="ltr">1</code><code class="p" dir="ltr">;</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">    </code><code class="kt" dir="ltr">int64</code><code class="w" dir="ltr"> </code><code class="na" dir="ltr">favorite_number</code><code class="w" dir="ltr"> </code><code class="o" dir="ltr">=</code><code class="w" dir="ltr"> </code><code class="mi" dir="ltr">2</code><code class="p" dir="ltr">;</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">    </code><code class="k" dir="ltr">repeated</code><code class="w" dir="ltr"> </code><code class="kt" dir="ltr">string</code><code class="w" dir="ltr"> </code><code class="na" dir="ltr">interests</code><code class="w" dir="ltr"> </code><code class="o" dir="ltr">=</code><code class="w" dir="ltr"> </code><code class="mi" dir="ltr">3</code><code class="p" dir="ltr">;</code><code class="w" dir="ltr"></code>
+<code class="p" dir="ltr">}</code><code class="w" dir="ltr"></code></pre>
+
+<p id="block-ebedfb6796e30c15" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1755" data-type="indexterm" data-anchor=""></span> Protocol Buffers comes with a code generation tool that takes a schema definition like the one shown here and produces classes that implement the schema in various programming languages. Your application code can call this generated code to encode or decode records that conform to the schema. The schema language is very simple compared to JSON Schema; it defines the fields of each record and their types, but it does not support other restrictions on the possible values of fields.</span></p>
+
+<p id="block-a7d4a23943498690" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Encoding <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_json" data-fragment="fig_encoding_json">Example <bdi dir="ltr">5-2</bdi></a> using a Protocol Buffers encoder requires <bdi dir="ltr">33</bdi> bytes, as shown in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_protobuf" data-fragment="fig_encoding_protobuf">Figure <bdi dir="ltr">5-3</bdi></a> [<a id="Kleppmann2012evolution-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Kleppmann2012evolution" data-fragment="Kleppmann2012evolution" role="doc-noteref" data-anchor="">15</a>]. <span id="id1756" data-type="indexterm" data-anchor=""></span> As in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_messagepack" data-fragment="fig_encoding_messagepack">Figure <bdi dir="ltr">5-2</bdi></a>, each field has a type annotation (to indicate whether it is a string, integer, etc.) and, where required, a length indication (such as the length of a string). The strings that appear in the data (<code translate="no" dir="ltr">Martin</code>, <code translate="no" dir="ltr">daydreaming</code>, <code translate="no" dir="ltr">hacking</code>) are encoded in ASCII (to be precise, UTF-<bdi dir="ltr">8</bdi>), as before.</span></p>
+
+<figure id="fig_encoding_protobuf" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0503-be3b00fd7286.png" alt="نموداری که یک رکورد نمونه کدگذاری شده با استفاده از پروتکل‌های بفر را نشان می‌دهد و تجزیه یک توالی 33-بایتی را با برچسب‌های فیلد، انواع داده و طول‌های رشته‌هایی مانند &quot;Martin&quot;، &quot;daydreaming&quot; و &quot;hacking&quot; نمایش می‌دهد." width="600" height="360" id="block-409b41f406567c3d" data-anchor="">
+<figcaption id="block-68c9a2f03e6b4b25" data-anchor=""><span class="label">شکل <bdi dir="ltr">5-3</bdi>. </span>رکورد ما کدگذاری شده با استفاده از پروتکل‌های بفر</figcaption>
+</figure>
+
+<p id="block-87bfeb37b8cccc1a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_fieldtags" data-type="indexterm" data-anchor=""></span> Unlike <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_messagepack" data-fragment="fig_encoding_messagepack">Figure <bdi dir="ltr">5-2</bdi></a>, this example has no field names (<code translate="no" dir="ltr">userName</code>, <code translate="no" dir="ltr">favoriteNumber</code>, <code translate="no" dir="ltr">interests</code>). Instead, the encoded data contains <em>field tags</em>, which are numbers (<code translate="no" dir="ltr">1</code>, <code translate="no" dir="ltr">2</code>, and <code translate="no" dir="ltr">3</code>). Those are the numbers that appear in the schema definition. Field tags are like aliases for fields—they are a compact way of indicating the field we’re talking about, without having to spell out the field name.</span></p>
+
+<p id="block-39c89ab0e50ce501" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">As you can see, Protocol Buffers saves even more space by packing the field type and tag number into a single byte. It uses variable-length integers: the number <bdi dir="ltr">1337</bdi> is encoded in two bytes, with the top bit of each byte used to indicate whether there are still more bytes to come (the least significant seven bits are stored in the first byte to simplify reconstructing the integer as bytes are read). This means numbers from –<bdi dir="ltr">64</bdi> to <bdi dir="ltr">63</bdi> are encoded in one byte, numbers from –<bdi dir="ltr">8,192</bdi> to <bdi dir="ltr">8,191</bdi> are encoded in two bytes, etc. Bigger numbers use more bytes.</span></p>
+
+<p id="block-ead6b4cefc0b5826" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Protocol Buffers doesn’t have an explicit list or array datatype. Instead, the <code translate="no" dir="ltr">repeated</code> modifier on the <code translate="no" dir="ltr">interests</code> field indicates that the field contains a list of values rather than a single value. In the binary encoding, the list elements are represented simply as repeated occurrences of the same field tag within the same record.</span></p>
+
+
+
+
+
+
+
+
+
+
+<section class="pagebreak-before less_space" data-type="sect3" id="block-0e3c726e8fca1f22" data-anchor=""><div id="id103" class="sect3" data-anchor="">
+<h3 id="block-76b22038dd43f878" data-anchor="">برچسب‌های فیلد و تکامل طرح‌واره</h3>
+
+<p id="block-0650cdd43a02da1e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1757" data-type="indexterm" data-anchor=""></span> We said previously that schemas inevitably need to change over time. We call this <em>schema evolution</em>. How does Protocol Buffers handle schema changes while keeping backward and forward compatibility?</span></p>
+
+<p id="block-67c3b3616d71e27b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">As you can see from the examples, an encoded record is just the concatenation of its encoded fields. Each field is identified by its tag number (the numbers <code translate="no" dir="ltr">1</code>, <code translate="no" dir="ltr">2</code>, <code translate="no" dir="ltr">3</code> in the sample schema) and annotated with a datatype (e.g., string or integer). If a field value is not set, it is simply omitted from the encoded record. From this, you can see that field tags are critical to the meaning of the encoded data. You can change the name of a field in the schema, since the encoded data never refers to field names, but you cannot change a field’s tag, since that would make all existing encoded data <span class="keep-together">invalid.</span></span></p>
+
+<p id="block-d4780719dc81c871" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">You can add new fields to the schema, provided that you give each field a new tag number. If old code (which doesn’t know about the new tag numbers you added) tries to read data written by new code, including a new field with a tag number it doesn’t recognize, it can simply ignore that field. The datatype annotation allows the parser to determine how many bytes it needs to skip while preserving the unknown fields, to avoid the problem in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_preserve_field" data-fragment="fig_encoding_preserve_field">Figure <bdi dir="ltr">5-1</bdi></a>. This maintains forward compatibility: old code can read records that were written by new code.</span></p>
+
+<p id="block-3aa4dd238f52ce37" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">What about backward compatibility? As long as each field has a unique tag number, new code can always read old data, because the tag numbers still have the same meaning. If a field is added in the new schema, and you read old data that does not yet contain that field, it is filled in with a default value (e.g., the empty string if the field type is string, or <bdi dir="ltr">0</bdi> if it’s a number).</span></p>
+
+<p id="block-9a688fd79bd18ac9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Removing a field is similar to adding a field, with backward and forward compatibility concerns reversed. You can never use the same tag number again, because you may still have data written somewhere that includes the old tag number, and that field must be ignored by new code. Tag numbers used in the past can be reserved in the schema definition to ensure they are not forgotten.</span></p>
+
+<p id="block-10d3acd1bd00f7bb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1758" data-type="indexterm" data-anchor=""></span> What about changing the datatype of a field? That is possible with some types—check the documentation for details—but there is a risk that values will get truncated. For example, say you change a <bdi dir="ltr">32</bdi>-bit integer into a <bdi dir="ltr">64</bdi>-bit integer. New code can easily read data written by old code, because the parser can fill in any missing bits with 0s. However, if old code reads data written by new code, the old code is still using a <bdi dir="ltr">32</bdi>-bit variable to hold the value. If the decoded <bdi dir="ltr">64</bdi>-bit value won’t fit in <bdi dir="ltr">32</bdi> bits, it will be truncated. <span id="id1759" data-type="indexterm" data-anchor=""></span> <span id="id1760" data-type="indexterm" data-anchor=""></span> <span id="id1761" data-type="indexterm" data-anchor=""></span> <span id="id1762" data-type="indexterm" data-anchor=""></span> <span id="id1763" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-830250f69ff929b3" data-anchor=""><div id="sec_encoding_avro" class="sect2" data-anchor="">
+<h2 id="block-3ec9f839b41b2eb7" data-anchor="">آورو (Avro)</h2>
+
+<p id="block-7acc2ff903c3bab9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_bindataavro" data-type="indexterm" data-anchor=""></span> <span id="ix_encodeAvro" data-type="indexterm" data-anchor=""></span> <span id="ix_Avro" data-type="indexterm" data-anchor=""></span><span id="id1764" data-type="indexterm" data-anchor=""></span> <em>Apache Avro</em> is another binary encoding format, with some interesting differences from Protocol Buffers. It was started in <bdi dir="ltr">2009</bdi> as a subproject of Hadoop, as a result of Protocol Buffers not being a good fit for Hadoop’s use cases [<a id="Cutting2009-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Cutting2009" data-fragment="Cutting2009" role="doc-noteref" data-anchor="">16</a>].</span></p>
+
+<p id="block-d4a6b2d9c11ec755" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_schemasavro" data-type="indexterm" data-anchor=""></span> <span id="id1765" data-type="indexterm" data-anchor=""></span> Avro also uses a schema to specify the structure of the data being encoded. It has two schema languages: <span id="id1766" data-type="indexterm" data-anchor=""></span>one (Avro IDL) intended for human editing, and one (based on JSON) that is more easily machine-readable. As with Protocol Buffers, the schema languages specify only fields and their types and do not support complex validation rules like those in JSON Schema.</span></p>
+
+<p id="block-625c5370fa917814" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Written in Avro IDL, our example schema might look like this:</span></p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-3b7d1116644b1b4b" data-anchor=""><code class="n" dir="ltr">record</code><code class="w" dir="ltr"> </code><code class="n" dir="ltr">Person</code><code class="w" dir="ltr"> </code><code class="p" dir="ltr">{</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">    </code><code class="n" dir="ltr">string</code><code class="w" dir="ltr">               </code><code class="n" dir="ltr">userName</code><code class="p" dir="ltr">;</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">    </code><code class="k" dir="ltr">union</code><code class="w" dir="ltr"> </code><code class="p" dir="ltr">{</code><code class="w" dir="ltr"> </code><code class="n" dir="ltr">null</code><code class="p" dir="ltr">,</code><code class="w" dir="ltr"> </code><code class="kt" dir="ltr">long</code><code class="w" dir="ltr"> </code><code class="p" dir="ltr">}</code><code class="w" dir="ltr"> </code><code class="n" dir="ltr">favoriteNumber</code><code class="w" dir="ltr"> </code><code class="o" dir="ltr">=</code><code class="w" dir="ltr"> </code><code class="n" dir="ltr">null</code><code class="p" dir="ltr">;</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">    </code><code class="n" dir="ltr">array</code><code class="o" dir="ltr">&lt;</code><code class="n" dir="ltr">string</code><code class="o" dir="ltr">&gt;</code><code class="w" dir="ltr">        </code><code class="n" dir="ltr">interests</code><code class="p" dir="ltr">;</code><code class="w" dir="ltr"></code>
+<code class="p" dir="ltr">}</code><code class="w" dir="ltr"></code></pre>
+
+<p id="block-5b6b4a28c0213668" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1767" data-type="indexterm" data-anchor=""></span> The equivalent JSON representation of that schema is as follows:</span></p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-03b5476f4ddebd8a" data-anchor=""><code class="p" dir="ltr">{</code>
+    <code class="s2" dir="ltr">"type"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"record"</code><code class="p" dir="ltr">,</code>
+    <code class="s2" dir="ltr">"name"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"Person"</code><code class="p" dir="ltr">,</code>
+    <code class="s2" dir="ltr">"fields"</code><code class="o" dir="ltr">:</code> <code class="p" dir="ltr">[</code>
+        <code class="p" dir="ltr">{</code><code class="s2" dir="ltr">"name"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"userName"</code><code class="p" dir="ltr">,</code>       <code class="s2" dir="ltr">"type"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"string"</code><code class="p" dir="ltr">},</code>
+        <code class="p" dir="ltr">{</code><code class="s2" dir="ltr">"name"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"favoriteNumber"</code><code class="p" dir="ltr">,</code> <code class="s2" dir="ltr">"type"</code><code class="o" dir="ltr">:</code> <code class="p" dir="ltr">[</code><code class="s2" dir="ltr">"null"</code><code class="p" dir="ltr">,</code> <code class="s2" dir="ltr">"long"</code><code class="p" dir="ltr">],</code> <code class="s2" dir="ltr">"default"</code><code class="o" dir="ltr">:</code> <code class="kc" dir="ltr">null</code><code class="p" dir="ltr">},</code>
+        <code class="p" dir="ltr">{</code><code class="s2" dir="ltr">"name"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"interests"</code><code class="p" dir="ltr">,</code>      <code class="s2" dir="ltr">"type"</code><code class="o" dir="ltr">:</code> <code class="p" dir="ltr">{</code><code class="s2" dir="ltr">"type"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"array"</code><code class="p" dir="ltr">,</code> <code class="s2" dir="ltr">"items"</code><code class="o" dir="ltr">:</code> <code class="s2" dir="ltr">"string"</code><code class="p" dir="ltr">}}</code>
+    <code class="p" dir="ltr">]</code>
+<code class="p" dir="ltr">}</code></pre>
+
+<p id="block-799910496af1ea9d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Notice that the schema has no tag numbers. If we encode our record (<a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_json" data-fragment="fig_encoding_json">Example <bdi dir="ltr">5-2</bdi></a>) using this schema, the Avro binary encoding is just <bdi dir="ltr">32</bdi> bytes long—the most compact of all the encodings we have seen. The breakdown of the encoded byte sequence is shown in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_avro" data-fragment="fig_encoding_avro">Figure <bdi dir="ltr">5-4</bdi></a>.</span></p>
+
+<p id="block-3750775ed05bda2d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1768" data-type="indexterm" data-anchor=""></span> If you examine the byte sequence, you can see that nothing identifies fields or their datatypes. The encoding simply consists of values concatenated together. A string is just a length prefix followed by UTF-<bdi dir="ltr">8</bdi> bytes, but nothing in the encoded data tells you that it is a string. It could just as well be an integer or something else entirely. An integer is encoded using a variable-length encoding.</span></p>
+
+<p id="block-335478473f3274e1" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">To parse the binary data, you go through the fields in the order that they appear in the schema and use the schema to determine the datatype of each field. This means that the binary data can be decoded correctly only if the code reading the data is using the <em>exact same schema</em> as the code that wrote the data. Any mismatch in the schema between the reader and the writer would mean incorrectly decoded data.</span></p>
+
+<figure id="fig_encoding_avro" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0504-1cc8d70e377a.png" alt="نموداری که نشان می‌دهد چگونه یک توالی بایتی در آورو کدگذاری و رمزگشایی می‌شود، با تجزیه رشته‌ها، اعداد صحیح و عناصر آرایه بر اساس فرمت کدگذاری متغیر-طول آن‌ها." width="600" height="402" id="block-819d0f9dcec36857" data-anchor="">
+<figcaption id="block-db2e75f27cadddbb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span class="label">Figure <bdi dir="ltr">5-4</bdi>. </span>Our record encoded using Avro</span></figcaption>
+</figure>
+
+<p id="block-0debc1bfa4abe3c7" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">So, how does Avro support schema evolution?</span></p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0c50f044249e7e9c" data-anchor=""><div id="id105" class="sect3" data-anchor="">
+<h3 id="block-ff9b143b415a56ed" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The writer’s schema and the reader’s schema</span></h3>
+
+<p id="block-0172fad92f6733db" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1769" data-type="indexterm" data-anchor=""></span> <span id="id1770" data-type="indexterm" data-anchor=""></span> <span id="id1771" data-type="indexterm" data-anchor=""></span> When <span id="id1772" data-type="indexterm" data-anchor=""></span><span id="id1773" data-type="indexterm" data-anchor=""></span>an application wants to encode some data (to write it to a file or database, send it over the network, etc.), the application uses whatever version of the schema it knows about—for example, a schema that is compiled into the application. This is known as the <em>writer’s schema</em>.</span></p>
+
+<p id="block-4fed78abca9c1fb3" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">To decode some data (read it from a file or database, receive it from the network, etc.), an application uses two schemas: the writer’s schema, which is identical to the one used for encoding, and the <em>reader’s schema</em>, which may be different. This is illustrated in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_avro_schemas" data-fragment="fig_encoding_avro_schemas">Figure <bdi dir="ltr">5-5</bdi></a>. The reader’s schema defines the fields of each record that the application code is expecting, and their types.</span></p>
+
+<p id="block-d807798cad88379a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If the reader’s and writer’s schemas are the same, decoding is easy. If they are different, Avro resolves the differences by comparing the two and translating the data from the writer’s schema into the reader’s schema.</span></p>
+
+<figure id="fig_encoding_avro_schemas" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0505-46b97c3cec98.png" alt="Diagram comparing Protocol Buffers and Avro encoding and decoding processes, highlighting Avro&#x27;s use of both writer&#x27;s and reader&#x27;s schemas for decoding." width="600" height="283" id="block-93dc84dba1c0051b" data-anchor="">
+<figcaption id="block-e5492d972dd4902a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span class="label">Figure <bdi dir="ltr">5-5</bdi>. </span>In Protocol Buffers, encoding and decoding can use different versions of a schema. In Avro, decoding uses two schemas: the writer’s schema must be identical to the one used for encoding, but the reader’s schema can be an older or newer version.</span></figcaption>
+</figure>
+
+<p id="block-ece9dde82769b21d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The Avro specification [<a id="AvroSpec-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/AvroSpec" data-fragment="AvroSpec" role="doc-noteref" data-anchor="">17</a>, <a id="AvroParsing-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/AvroParsing" data-fragment="AvroParsing" role="doc-noteref" data-anchor="">18</a>] defines exactly how this resolution works. As illustrated in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_avro_resolution" data-fragment="fig_encoding_avro_resolution">Figure <bdi dir="ltr">5-6</bdi></a>, it’s no problem if the writer’s schema and the reader’s schema have their fields in a different order, because the schema resolution matches up the fields by field name. If the code reading the data encounters a field that appears in the writer’s schema but not in the reader’s schema, it is ignored. If the code reading the data expects a certain field but the writer’s schema does not contain a field of that name, it is filled in with a default value declared in the reader’s schema.</span></p>
+
+<figure id="fig_encoding_avro_resolution" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0506-796f7760c686.png" alt="Diagram showing the resolution of differences between a writer&#x27;s schema and a reader&#x27;s schema for a Person record, highlighting matched and unmatched fields." width="600" height="215" id="block-d723b0c6d2bebae9" data-anchor="">
+<figcaption id="block-e3ee4100e3c4d3b3" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span class="label">Figure <bdi dir="ltr">5-6</bdi>. </span>An Avro reader resolving differences between the writer’s schema and the reader’s schema</span></figcaption>
+</figure>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-680f9f852003a898" data-anchor=""><div id="id106" class="sect3" data-anchor="">
+<h3 id="block-0cd2dce69cab8207" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Schema evolution rules</span></h3>
+
+<p id="block-18c1210bf8fc834d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">With Avro, forward compatibility means the writer can use a newer version of the schema than the reader. Conversely, backward compatibility means the writer can use an older version of the schema than the reader.</span></p>
+
+<p id="block-f62e0a56de76d3f2" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">To maintain compatibility, you may add or remove only a field that has a default value (like the field <code translate="no" dir="ltr">favoriteNumber</code> in our Avro schema.) For example, say you add a field with a default value, so this new field exists in the new schema but not the old one. When a reader using the new schema reads a record written with the old schema, the default value is filled in for the missing field.</span></p>
+
+<p id="block-c973fbaafd7aa8d8" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If you were to add a field that has no default value, new readers wouldn’t be able to read data written by old writers, so you would break backward compatibility. If you were to remove a field that has no default value, old readers wouldn’t be able to read data written by new writers, so you would break forward compatibility.</span></p>
+
+<p id="block-0fecac41798d487b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1774" data-type="indexterm" data-anchor=""></span> In some programming languages, <code translate="no" dir="ltr">null</code> is an acceptable default for any variable, but this is not the case in Avro: if you want to allow a field to be <code translate="no" dir="ltr">null</code>, you have to use a <em>union type</em>. For example, <code translate="no" dir="ltr">union { null, long, string } field;</code> indicates that <code translate="no" dir="ltr">field</code> can be a number, a string, or <code translate="no" dir="ltr">null</code>. You can use <code translate="no" dir="ltr">null</code> as a default value only if it is the first branch of the union. This is a little more verbose than having everything nullable by default, but it helps prevent bugs by being explicit about what can and cannot be <code translate="no" dir="ltr">null</code> [<a id="Hoare2009-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Hoare2009" data-fragment="Hoare2009" role="doc-noteref" data-anchor="">19</a>].</span></p>
+
+<p id="block-5801ede33c046655" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Changing the datatype of a field is possible, provided that Avro can convert the type. Changing the name of a field is also possible but a little tricky. The reader’s schema can contain aliases for field names, so it can match an old writer’s schema field names against the aliases. This means that changing a field name is backward compatible but not forward compatible. Similarly, adding a branch to a union type is backward compatible but not forward compatible.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-4f4590f14ceb04e2" data-anchor=""><div id="id403" class="sect3" data-anchor="">
+<h3 id="block-efc4ce70acf44835" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">But what is the writer’s schema?</span></h3>
+
+<p id="block-aea831c5b12fe6de" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1775" data-type="indexterm" data-anchor=""></span> <span id="id1776" data-type="indexterm" data-anchor=""></span> We’ve glossed over an important question: how does the reader know the schema that was used to encode a particular piece of data? We can’t just include the entire schema with every record, because the schema would likely be much bigger than the encoded data, negating all the space savings from the binary encoding.</span></p>
+
+<p id="block-4edbd7ef895feec4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The answer depends on the context in which Avro is being used. To give a few examples:</span></p>
+<dl id="block-209373de1821796d" data-anchor="">
+<dt id="block-4f4d803d17bd56d8" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Large file with lots of records</span></dt>
+<dd id="block-bda95997d18e98c9" data-anchor="">
+<p id="block-03c4165ec5015cf4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1777" data-type="indexterm" data-anchor=""></span> A common use for Avro is storing a large file containing millions of records, all encoded with the same schema. (We will discuss this kind of situation in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/ch_batch" data-fragment="ch_batch">Chapter <bdi dir="ltr">11</bdi></a>.) In this case, the writer of that file can just include the schema once at the beginning of the file. Avro specifies a file format (object container files) to do this.</span></p>
+</dd>
+<dt id="block-9fdd5c2b7878185a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Database with individually written records</span></dt>
+<dd id="block-fb3d5a52401bf4dd" data-anchor="">
+<p id="block-a3665371fe5bec03" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In a database, different records may be written at different points in time using different schemas—you cannot assume that all the records will have the same schema. The simplest solution in this case is to include a version number at the beginning of every encoded record and keep a list of schema versions in your database. A reader can fetch a record, extract the version number, and then fetch the writer’s schema corresponding to that version number from the database. It can then decode the rest of the record by using that schema. <span id="id1778" data-type="indexterm" data-anchor=""></span> <span id="id1779" data-type="indexterm" data-anchor=""></span> <span id="id1780" data-type="indexterm" data-anchor=""></span> Confluent’s schema registry for Apache Kafka [<a id="ConfluentSchemaReg-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/ConfluentSchemaReg" data-fragment="ConfluentSchemaReg" role="doc-noteref" data-anchor="">20</a>] and LinkedIn’s Espresso [<a id="Auradkar2015-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Auradkar2015" data-fragment="Auradkar2015" role="doc-noteref" data-anchor="">21</a>] work this way, for example.</span></p>
+</dd>
+<dt id="block-7b9ad8b8f39a4ea4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Sending records over a network connection</span></dt>
+<dd id="block-3abc3ef50b862af3" data-anchor="">
+<p id="block-dd98b0ffbf19dd1c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1781" data-type="indexterm" data-anchor=""></span> When two processes are communicating over a bidirectional network connection, they can negotiate the schema version on connection setup and then use that schema for the lifetime of the connection. The Avro RPC protocol (see <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_dataflow_rpc" data-fragment="sec_encoding_dataflow_rpc">“Dataflow Through Services: REST and RPC”</a>) works like this.</span></p>
+</dd>
+</dl>
+
+<p id="block-1562527265def678" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1782" data-type="indexterm" data-anchor=""></span> A database of schema versions is useful to have in any case, since it acts as documentation and gives you a chance to check schema compatibility [<a id="Kreps2015platform-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Kreps2015platform" data-fragment="Kreps2015platform" role="doc-noteref" data-anchor="">22</a>]. You can use a simple incrementing integer or a hash of the schema as the version number.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-b642f3ff206b0693" data-anchor=""><div id="id107" class="sect3" data-anchor="">
+<h3 id="block-dc9e140f7c4ac619" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Dynamically generated schemas</span></h3>
+
+<p id="block-957a49a0e79788e0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1783" data-type="indexterm" data-anchor=""></span> <span id="id1784" data-type="indexterm" data-anchor=""></span> One advantage of Avro’s approach, compared to Protocol Buffers, is that the schema doesn’t contain any tag numbers. But why is this important? What’s the problem with keeping a couple of numbers in the schema?</span></p>
+
+<p id="block-4381cb630cf826ea" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The difference is that Avro is friendlier to <em>dynamically generated</em> schemas. For example, say you have a relational database whose contents you want to dump to a file, and you want to use a binary format to avoid the aforementioned problems with textual formats (JSON, CSV, XML). If you use Avro, you can fairly easily generate an Avro schema (in the JSON representation we saw earlier) from the relational schema and encode the database contents using that schema, dumping it all to an Avro object container file [<a id="Shapira2014-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Shapira2014" data-fragment="Shapira2014" role="doc-noteref" data-anchor="">23</a>]. You can generate a record schema for each database table, and each column becomes a field in that record. The column name in the database maps to the field name in Avro.</span></p>
+
+<p id="block-2f4d5fe0c46bd15e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Now, if the database schema changes (e.g., if a table has one column added and one column removed), you can just generate a new Avro schema from the updated database schema and export data in the new Avro schema. The data export process does not need to pay any attention to the schema change—it can simply do the schema conversion every time it runs. Anyone who reads the new data files will see that the fields of the record have changed, but since the fields are identified by name, the updated writer’s schema can still be matched up with the old reader’s schema.</span></p>
+
+<p id="block-2af3a215f2ccfe34" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">By contrast, if you were using Protocol Buffers for this purpose, the field tags would likely have to be assigned by hand. Every time the database schema changed, an administrator would have to manually update the mapping from database column names to field tags. (It might be possible to automate this, but the schema generator would have to be very careful to not assign previously used field tags.) This kind of dynamically generated schema simply wasn’t a design goal of Protocol Buffers, whereas it was for Avro. <span id="id1785" data-type="indexterm" data-anchor=""></span> <span id="id1786" data-type="indexterm" data-anchor=""></span> <span id="id1787" data-type="indexterm" data-anchor=""></span> <span id="id1788" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b158102d8a7a08d4" data-anchor=""><div id="sec_encoding_schemas" class="sect2" data-anchor="">
+<h2 id="block-1bd5adfea14f047f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The Merits of Schemas</span></h2>
+
+<p id="block-710f719bd679deb3" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1789" data-type="indexterm" data-anchor=""></span> <span id="id1790" data-type="indexterm" data-anchor=""></span> As we’ve seen, Protocol Buffers and Avro both use a schema to describe a binary encoding format. Their schema languages are much simpler than XML Schema or JSON Schema, which support more detailed validation rules (e.g., “the string value of this field must match this regular expression” or “the integer value of this field must be between <bdi dir="ltr">0</bdi> and <bdi dir="ltr">100</bdi>”). As Protocol Buffers and Avro are simpler to implement and use, they have gained support among a fairly wide range of programming languages.</span></p>
+
+<p id="block-bee43781cc851dd5" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1791" data-type="indexterm" data-anchor=""></span> The ideas on which these encodings are based are by no means new. For example, they have a lot in common with ASN.<bdi dir="ltr">1</bdi>, a schema definition language that was first standardized in <bdi dir="ltr">1984</bdi> [<a id="Larmouth1999-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Larmouth1999" data-fragment="Larmouth1999" role="doc-noteref" data-anchor="">24</a>, <a id="Kaliski1993-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Kaliski1993" data-fragment="Kaliski1993" role="doc-noteref" data-anchor="">25</a>]. It was used to define various network protocols, and its binary encoding (DER) is still used to encode SSL certificates (X.<bdi dir="ltr">509</bdi>), for example [<a id="HoffmanAndrews2020-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/HoffmanAndrews2020" data-fragment="HoffmanAndrews2020" role="doc-noteref" data-anchor="">26</a>]. ASN.<bdi dir="ltr">1</bdi> supports schema evolution using tag numbers, similar to Protocol Buffers [<a id="Walkin2010-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Walkin2010" data-fragment="Walkin2010" role="doc-noteref" data-anchor="">27</a>]. However, it’s also very complex and badly documented, so <span class="keep-together">ASN.<bdi dir="ltr">1</bdi></span> is probably not a good choice for new applications.</span></p>
+
+<p id="block-1892f003c17ed491" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1792" data-type="indexterm" data-anchor=""></span> Many data systems also implement some kind of proprietary binary encoding for their data. For example, most relational databases have a network protocol over which you can send queries to the database and get back responses. Those protocols are generally specific to a particular database, and the database vendor provides a driver (e.g., using the ODBC or JDBC APIs) that decodes responses from the database’s network protocol into in-memory data structures.</span></p>
+
+<p id="block-bedd5a2eba5367e4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">So, we can see that although textual data formats such as JSON, XML, and CSV are widespread, binary encodings based on schemas are also a viable option. They have a number of nice properties:</span></p>
+
+<ul id="block-f61e2d9ea3188471" data-anchor="">
+<li id="block-b528cba677fa8ec8" data-anchor="">
+<p id="block-7a89ab4a8e6a744c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">They can be much more compact than the various “binary JSON” variants, since they can omit field names from the encoded data.</span></p>
+</li>
+<li id="block-272f1818c607e414" data-anchor="">
+<p id="block-d0cd032ab14c3753" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The schema is a valuable form of documentation, and because the schema is required for decoding, you can be sure that it is up-to-date (whereas manually maintained documentation may easily diverge from reality).</span></p>
+</li>
+<li id="block-2f7fcd0e7f2ce8a6" data-anchor="">
+<p id="block-7cebd043c91f24c4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Keeping a database of schemas allows you to check forward and backward compatibility of schema changes before anything is deployed.</span></p>
+</li>
+<li id="block-831351640bdb9c8b" data-anchor="">
+<p id="block-9364660ea5bcd527" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">For users of statically typed programming languages, the ability to generate code from the schema is useful, since it enables type checking at compile time.</span></p>
+</li>
+</ul>
+
+<p id="block-447b57cf457ae8b0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1793" data-type="indexterm" data-anchor=""></span> <span id="id1794" data-type="indexterm" data-anchor=""></span> In summary, schema evolution allows the same kind of flexibility as schemaless/schema-on-read JSON databases provide (see <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_schema_flexibility" data-fragment="sec_datamodels_schema_flexibility">“Schema flexibility in the document model”</a>), while also providing better guarantees about your data and better tooling. Still, it’s advisable to keep the number of concurrent <span id="id1795" data-type="indexterm" data-anchor=""></span>schema formats to a minimum to keep operations simple. <span id="id1796" data-type="indexterm" data-anchor=""></span> <span id="id1797" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-76c957aa7686a106" data-anchor=""><div id="sec_encoding_dataflow" class="sect1" data-anchor="">
+<h1 id="block-41f27ed03ef5d546" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Modes of Dataflow</span></h1>
+
+<p id="block-18ff5f661124411c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_dataflow" data-type="indexterm" data-anchor=""></span> At the beginning of this chapter we said that whenever you want to send some data to another process with which you don’t share memory—for example, when you want to send data over the network or write it to a file—you need to encode it as a sequence of bytes. We then discussed a variety of encodings for doing this.</span></p>
+
+<p id="block-120348109c774d65" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1798" data-type="indexterm" data-anchor=""></span> We talked about forward and backward compatibility, which are important for evolvability (making change easy by allowing you to upgrade parts of your system independently rather than having to change everything at once). Compatibility is a relationship between one process that encodes the data and another process that decodes it.</span></p>
+
+<p id="block-af18f364489b8eeb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">That’s a fairly abstract idea because data can flow from one process to another in many ways. Who encodes the data, and who decodes it? In the rest of this chapter, we will explore some of the most common ways data flows between processes via databases, service calls, workflow engines, and asynchronous messages.</span></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-71cfcca7712c2520" data-anchor=""><div id="sec_encoding_dataflow_db" class="sect2" data-anchor="">
+<h2 id="block-e5d11148ec1d4f98" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Dataflow Through Databases</span></h2>
+
+<p id="block-6ad13f6ca8445569" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_compatdbs" data-type="indexterm" data-anchor=""></span> <span id="ix_evolvdbs" data-type="indexterm" data-anchor=""></span> <span id="ix_enccompdbs" data-type="indexterm" data-anchor=""></span> <span id="ix_schemevoldbs" data-type="indexterm" data-anchor=""></span> <span id="id1799" data-type="indexterm" data-anchor=""></span> <span id="id1800" data-type="indexterm" data-anchor=""></span> In a database, the process that does the writing encodes the data, and the process that does the reading decodes it. Just one process may be accessing the database, in which case the reader is simply a later version of the same process; in such a scenario, you can think of storing something in the database as <em>sending a message to your future self</em>. Backward compatibility is clearly necessary here, as otherwise your future self won’t be able to decode what you previously wrote.</span></p>
+
+<p id="block-4b9beadea553d664" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In general, though, it’s common for several processes to be accessing a database at the same time. Those processes might be different applications or services, or they may simply be multiple instances of the same service (running in parallel for scalability or fault tolerance). Either way, in such an environment, it is likely that some processes accessing the database will be running newer code and some will be running older code—for example, because a new version is currently being deployed in a rolling upgrade, so some instances have been updated while others haven’t yet.</span></p>
+
+<p id="block-6d4a1d846edcdac6" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">This means that a value in the database may be written by a <em>newer</em> version of the code and subsequently read by an <em>older</em> version of the code that is still running. Thus, forward compatibility is also often required for databases.</span></p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-b0dc25bbf0585762" data-anchor=""><div id="id110" class="sect3" data-anchor="">
+<h3 id="block-ba6f1093ebbea473" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Different values written at different times</span></h3>
+
+<p id="block-2d6ec9cf952e3731" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">A database generally allows any value to be updated at any time. Within a single database, you may have some values that were written five milliseconds ago and others that were written five years ago.</span></p>
+
+<p id="block-fb196ef86943243f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">When you deploy a new version of your application (of a server-side application, at least), you may entirely replace the old version with the new version within a few minutes. The same is not true of database contents; the five-year-old data will still be there, in the original encoding, unless you have explicitly rewritten it since then. This observation is sometimes summed up as <em>data outlives code</em>.</span></p>
+
+<p id="block-7822c565bd4a947e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1801" data-type="indexterm" data-anchor=""></span> <span id="id1802" data-type="indexterm" data-anchor=""></span> Although rewriting (<em>migrating</em>) data into a new schema is certainly possible, it’s expensive on a large dataset. Therefore, most databases defer the operation, performing it asynchronously and on a best-effort basis. For example, LSM-tree storage engines (see <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_log_structured" data-fragment="sec_storage_log_structured">“Log-Structured Storage”</a>) will rewrite data using the latest format during compaction. Most relational databases also allow simple schema changes, such as adding a new column with a <code translate="no" dir="ltr">null</code> default value, without rewriting existing data. When an old row is read, the database fills in <code translate="no" dir="ltr">null</code>s for any columns that are missing from the encoded data on disk. Schema evolution thus allows the entire database to appear as if it was encoded with a single schema, even though the underlying storage may contain records encoded with various historical versions of the schema.</span></p>
+
+<p id="block-eb896526f70bf064" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">More complex schema changes—for example, changing a single-valued attribute to be multivalued, or moving some data into a separate table—still require data to be rewritten, often at the application level [<a id="Xu2017_ch5-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Xu2017_ch5" data-fragment="Xu2017_ch5" role="doc-noteref" data-anchor="">28</a>]. Maintaining forward and backward compatibility across such migrations remains a research problem [<a id="Litt2020-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Litt2020" data-fragment="Litt2020" role="doc-noteref" data-anchor="">29</a>].</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-16332692fdd21a9c" data-anchor=""><div id="id111" class="sect3" data-anchor="">
+<h3 id="block-910d90c3bff7e823" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Archival storage</span></h3>
+
+<p id="block-9783ae4d1e043627" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1803" data-type="indexterm" data-anchor=""></span> <span id="id1804" data-type="indexterm" data-anchor=""></span> Perhaps you take a snapshot of your database from time to time—say, for backup purposes or for loading into a data warehouse (see <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_dwh" data-fragment="sec_introduction_dwh">“Data Warehousing”</a>). In this case, the data dump will typically be encoded using the latest schema, even if the original encoding in the source database contained a mixture of schema versions from different eras. Since you’re copying the data anyway, you might as well encode the copy of the data consistently.</span></p>
+
+<p id="block-20d49449f1d159a6" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1805" data-type="indexterm" data-anchor=""></span> <span id="id1806" data-type="indexterm" data-anchor=""></span> <span id="id1807" data-type="indexterm" data-anchor=""></span> <span id="id1808" data-type="indexterm" data-anchor=""></span> As the data dump is written in one go and is thereafter immutable, formats like Avro object container files are a good fit. This is also a good opportunity to encode the data in an analytics-friendly column-oriented format such as Parquet (see <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_column_compression" data-fragment="sec_storage_column_compression">“Column compression”</a>).</span></p>
+
+<p id="block-aaeac622c7cbb85f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/ch_batch" data-fragment="ch_batch">Chapter <bdi dir="ltr">11</bdi></a> we will talk more about using data in archival storage. <span id="id1809" data-type="indexterm" data-anchor=""></span> <span id="id1810" data-type="indexterm" data-anchor=""></span> <span id="id1811" data-type="indexterm" data-anchor=""></span> <span id="id1812" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7efcbc7c9890e04f" data-anchor=""><div id="sec_encoding_dataflow_rpc" class="sect2" data-anchor="">
+<h2 id="block-0f8c857b128455b2" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Dataflow Through Services: REST and RPC</span></h2>
+
+<p id="block-f0931af2d199dbe8" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_servicedataflow" data-type="indexterm" data-anchor=""></span> <span id="ix_dataflowser" data-type="indexterm" data-anchor=""></span> <span id="id1813" data-type="indexterm" data-anchor=""></span> <span id="ix_apiservices" data-type="indexterm" data-anchor=""></span> When you have processes that need to communicate over a network, you can arrange that communication in a few ways. The most common arrangement is to have two roles: clients and servers. The <em>servers</em> expose an API over the network, and the <em>clients</em> can connect to the servers to make requests to that API. The API exposed by the server is known as a <em>service</em>.</span></p>
+
+<p id="block-6a498a715246a58c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The web works this way: clients (web browsers) make requests to web servers, making <code translate="no" dir="ltr">GET</code> requests to download HTML, CSS, JavaScript, images, etc. and making <code translate="no" dir="ltr">POST</code> requests to submit data to the server. The API consists of a standardized set of protocols and data formats (HTTP, URLs, SSL/TLS, HTML, etc.). Because web browsers, web servers, and website authors mostly agree on these standards, you can use any web browser to access any website (at least in theory!).</span></p>
+
+<p id="block-95ff7568b242f41d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Web browsers are not the only type of client. For example, native apps running on mobile devices and desktop computers often talk to servers, and client-side JavaScript applications running inside web browsers can also make HTTP requests. In this case, the server’s response is typically not HTML for displaying to a human, but rather data in an encoding that is convenient for further processing by the client-side application code (most often JSON). Although HTTP may be used as the transport protocol, the API implemented on top is application-specific, and the client and server need to agree on the details of that API.</span></p>
+
+<p id="block-13493b5a37db7680" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1814" data-type="indexterm" data-anchor=""></span> In some ways, services are similar to databases: they typically allow clients to submit and query data. However, while databases allow arbitrary queries using the query languages we discussed in <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/ch_datamodels" data-fragment="ch_datamodels">Chapter <bdi dir="ltr">3</bdi></a>, services expose an application-specific API that allows only inputs and outputs that are predetermined by the business logic (application code) of the service [<a id="Helland2005_ch5-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Helland2005_ch5" data-fragment="Helland2005_ch5" role="doc-noteref" data-anchor="">30</a>]. This restriction provides a degree of encapsulation: services can impose fine-grained restrictions on what clients can and cannot do.</span></p>
+
+<p id="block-b04f003595125cf2" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">A key design goal of a service-oriented/microservices architecture is to make the application easier to change and maintain by making services independently deployable and evolvable. A common principle is that each service should be owned by one team, and that team should be able to release new versions of the service frequently, without having to coordinate with other teams. We should therefore expect old and new versions of servers and clients to be running at the same time, and so the data encoding used by servers and clients must be compatible across versions of the service API. As long as APIs remain compatible, teams are free to modify their systems in any way they’d like; this property makes it much easier for developers to do internal migrations of data, services, or even entire systems.</span></p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-ea4d400c830862c3" data-anchor=""><div id="sec_web_services" class="sect3" data-anchor="">
+<h3 id="block-a5319746584aea63" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Web services</span></h3>
+
+<p id="block-08bd251f757df1ca" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1815" data-type="indexterm" data-anchor=""></span> <span id="id1816" data-type="indexterm" data-anchor=""></span> When <span id="wspara" data-type="indexterm" data-anchor=""></span>HTTP is used as the underlying protocol for talking to the service, it is called a <em>web service</em>. Web services are commonly used when building a service-oriented or microservices architecture (discussed earlier in <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_microservices" data-fragment="sec_introduction_microservices">“Microservices and Serverless”</a>). The term is perhaps a slight misnomer, because web services are used not only on the web but in several contexts. For example:</span></p>
+
+<ul id="block-a40c2361000970f7" data-anchor="">
+<li id="block-409a728a9de5857b" data-anchor="">
+<p id="block-7896c61623a7bc00" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">A client application running on a user’s device (e.g., a native app on a mobile device, or a JavaScript web app in a browser) making requests to a service over HTTP. These requests typically go over the public internet.</span></p>
+</li>
+<li id="block-50ed3a5f6bc44b15" data-anchor="">
+<p id="block-489c062c579be91c" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">One service making requests to another service owned by the same organization, often located within the same private network, as part of a service-oriented/microservices architecture.</span></p>
+</li>
+<li id="block-74b4572c334629dd" data-anchor="">
+<p id="block-c7ed40f9058f1ddd" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">One service making requests to a service owned by a different organization, usually via the internet. This is used for data exchange between organizations’ backend systems. This category includes public APIs provided by online services, such as credit card processing systems, or OAuth for shared access to user data.</span></p>
+</li>
+</ul>
+
+<p id="block-40a8b014b57d1a3d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1817" data-type="indexterm" data-anchor=""></span> <span id="id1818" data-type="indexterm" data-anchor=""></span><span id="id1819" data-type="indexterm" data-anchor=""></span> The most popular service design philosophy is REST, which builds upon the principles of HTTP [<a id="Fielding2000-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Fielding2000" data-fragment="Fielding2000" role="doc-noteref" data-anchor="">31</a>, <a id="Fielding2008-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Fielding2008" data-fragment="Fielding2008" role="doc-noteref" data-anchor="">32</a>]. REST emphasizes simple data formats, using URLs for identifying resources and using HTTP features for cache control, authentication, and content type negotiation. An API designed according to the principles of REST is called <em>RESTful</em>.</span></p>
+
+<p id="block-58798309e34c6fa1" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1820" data-type="indexterm" data-anchor=""></span> <span id="id1821" data-type="indexterm" data-anchor=""></span> <span id="id1822" data-type="indexterm" data-anchor=""></span> Code <span id="id1823" data-type="indexterm" data-anchor=""></span>that needs to invoke a web service API must know which HTTP endpoint to query, and what data format to send and expect in response. Even if a service adopts RESTful design principles, clients need to somehow find out these details. Service developers often use an IDL to define and document their service’s API endpoints and data models, and to evolve them over time. Other developers can then use the service definition to determine how to query the service. The two most popular service IDLs are <span id="id1824" data-type="indexterm" data-anchor=""></span>OpenAPI (also known as Swagger [<a id="Swagger2014-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Swagger2014" data-fragment="Swagger2014" role="doc-noteref" data-anchor="">33</a>]), used for web services that send and receive JSON, and Protocol Buffers, used for gRPC services.</span></p>
+
+<p id="block-2a6b3d89e5530d76" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Developers typically write OpenAPI service definitions in JSON or YAML (see <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_open_api_def" data-fragment="fig_open_api_def">Example <bdi dir="ltr">5-3</bdi></a>). The service definition allows developers to define service endpoints, documentation, versions, data models, and much more. Protocol Buffers service definitions use the IDL we saw in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_protobuf" data-fragment="sec_encoding_protobuf">“Protocol Buffers”</a>.</span></p>
+<div id="fig_open_api_def" data-type="example" data-anchor="">
+<h5 id="block-71ac275cbdd9d42a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span class="label">Example <bdi dir="ltr">5-3</bdi>. </span>An OpenAPI service definition in YAML</span></h5>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-f6af39f6d99cab84" data-anchor=""><code class="nt" dir="ltr">openapi</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"> </code><code class="l-Scalar-Plain" dir="ltr">3.0.0</code><code class="w" dir="ltr"></code>
+<code class="nt" dir="ltr">info</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">  </code><code class="nt" dir="ltr">title</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"> </code><code class="l-Scalar-Plain" dir="ltr">Ping, Pong</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">  </code><code class="nt" dir="ltr">version</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"> </code><code class="l-Scalar-Plain" dir="ltr">1.0.0</code><code class="w" dir="ltr"></code>
+<code class="nt" dir="ltr">servers</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">  </code><code class="p-Indicator" dir="ltr">-</code><code class="w" dir="ltr"> </code><code class="nt" dir="ltr">url</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"> </code><code class="l-Scalar-Plain" dir="ltr">http://localhost:8080</code><code class="w" dir="ltr"></code>
+<code class="nt" dir="ltr">paths</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">  </code><code class="nt" dir="ltr">/ping</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">    </code><code class="nt" dir="ltr">get</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">      </code><code class="nt" dir="ltr">summary</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"> </code><code class="l-Scalar-Plain" dir="ltr">Given a ping, returns a pong message</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">      </code><code class="nt" dir="ltr">responses</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">        </code><code class="s" dir="ltr">'200'</code><code class="p-Indicator" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">          </code><code class="nt" dir="ltr">description</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"> </code><code class="l-Scalar-Plain" dir="ltr">A pong</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">          </code><code class="nt" dir="ltr">content</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">            </code><code class="nt" dir="ltr">application/json</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">              </code><code class="nt" dir="ltr">schema</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">                </code><code class="nt" dir="ltr">type</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"> </code><code class="l-Scalar-Plain" dir="ltr">object</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">                </code><code class="nt" dir="ltr">properties</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">                  </code><code class="nt" dir="ltr">message</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">                    </code><code class="nt" dir="ltr">type</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"> </code><code class="l-Scalar-Plain" dir="ltr">string</code><code class="w" dir="ltr"></code>
+<code class="w" dir="ltr">                    </code><code class="nt" dir="ltr">example</code><code class="p" dir="ltr">:</code><code class="w" dir="ltr"> </code><code class="l-Scalar-Plain" dir="ltr">Pong!</code><code class="w" dir="ltr"></code></pre></div>
+
+<p id="block-0d04cba8f4506b34" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Even if a design philosophy and IDL are adopted, developers must still write the code that implements their services’ API calls. A <em>service framework</em>, such <span id="id1825" data-type="indexterm" data-anchor=""></span>as Spring Boot, FastAPI, or gRPC, is often adopted to simplify this effort. Service frameworks allow developers to focus on writing the business logic for each API endpoint, while the framework code handles routing, metrics, caching, authentication, and so on. <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_fastapi_def" data-fragment="fig_fastapi_def">Example <bdi dir="ltr">5-4</bdi></a> shows a Python implementation of the service defined in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_open_api_def" data-fragment="fig_open_api_def">Example <bdi dir="ltr">5-3</bdi></a>.</span></p>
+<div id="fig_fastapi_def" data-type="example" data-anchor="">
+<h5 id="block-4082172230807400" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span class="label">Example <bdi dir="ltr">5-4</bdi>. </span>A FastAPI service implementing the definition from <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_open_api_def" data-fragment="fig_open_api_def">Example <bdi dir="ltr">5-3</bdi></a></span></h5>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-6d140ce8fa9c71ca" data-anchor=""><code class="kn" dir="ltr">from</code> <code class="nn" dir="ltr">fastapi</code> <code class="kn" dir="ltr">import</code> <code class="n" dir="ltr">FastAPI</code>
+<code class="kn" dir="ltr">from</code> <code class="nn" dir="ltr">pydantic</code> <code class="kn" dir="ltr">import</code> <code class="n" dir="ltr">BaseModel</code>
+
+<code class="n" dir="ltr">app</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">FastAPI</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">title</code><code class="o" dir="ltr">=</code><code class="s2" dir="ltr">"Ping, Pong"</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">version</code><code class="o" dir="ltr">=</code><code class="s2" dir="ltr">"1.0.0"</code><code class="p" dir="ltr">)</code>
+
+<code class="k" dir="ltr">class</code> <code class="nc" dir="ltr">PongResponse</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">BaseModel</code><code class="p" dir="ltr">):</code>
+    <code class="n" dir="ltr">message</code><code class="p" dir="ltr">:</code> <code class="nb" dir="ltr">str</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"Pong!"</code>
+
+<code class="nd" dir="ltr">@app</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"/ping"</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">response_model</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">PongResponse</code><code class="p" dir="ltr">,</code>
+         <code class="n" dir="ltr">summary</code><code class="o" dir="ltr">=</code><code class="s2" dir="ltr">"Given a ping, returns a pong message"</code><code class="p" dir="ltr">)</code>
+<code class="k" dir="ltr">async</code> <code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">ping</code><code class="p" dir="ltr">():</code>
+    <code class="k" dir="ltr">return</code> <code class="n" dir="ltr">PongResponse</code><code class="p" dir="ltr">()</code></pre></div>
+
+<p id="block-74c7e01ca90f9a58" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1826" data-type="indexterm" data-anchor=""></span> Many frameworks couple service definitions and server code together. In some cases, such as with the popular Python FastAPI framework, servers are written in code and an IDL is generated automatically. In other cases, such as with gRPC, the service definition is written first and server code scaffolding is generated. Both approaches allow developers to generate client libraries and SDKs in a variety of languages from the service definition. In addition to code generation, IDL tools such as Swagger’s can generate documentation, verify schema change compatibility, and provide a graphical user interface (GUI) for developers to query and test <span id="id1827" data-type="indexterm" data-anchor=""></span>services.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-7477f331942fb420" data-anchor=""><div id="sec_problems_with_rpc" class="sect3" data-anchor="">
+<h3 id="block-2a54f47541c7193a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The problems with remote procedure calls</span></h3>
+
+<p id="block-0f5c1440ef42dfd9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="ix_servrpc" data-type="indexterm" data-anchor=""></span> <span id="ix_rpcs" data-type="indexterm" data-anchor=""></span> <span id="id1828" data-type="indexterm" data-anchor=""></span> <span id="id1829" data-type="indexterm" data-anchor=""></span> <span id="id1830" data-type="indexterm" data-anchor=""></span> <span id="id1831" data-type="indexterm" data-anchor=""></span> <span id="id1832" data-type="indexterm" data-anchor=""></span> <span id="id1833" data-type="indexterm" data-anchor=""></span> <span id="id1834" data-type="indexterm" data-anchor=""></span> <span id="id1835" data-type="indexterm" data-anchor=""></span> Web <span id="id1836" data-type="indexterm" data-anchor=""></span><span id="id1837" data-type="indexterm" data-anchor=""></span><span id="id1838" data-type="indexterm" data-anchor=""></span>services are merely the latest incarnation of a long line of technologies for making API requests over a network, many of which received a lot of hype but have serious problems. Enterprise JavaBeans (EJB) and Java’s Remote Method Invocation (RMI) are limited to Java. The Distributed Component Object Model (DCOM) <span id="id1839" data-type="indexterm" data-anchor=""></span><span id="id1840" data-type="indexterm" data-anchor=""></span>is limited to Microsoft platforms. The Common Object Request Broker Architecture (CORBA) is excessively complex and does not provide backward or forward compatibility [<a id="Henning2006-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Henning2006" data-fragment="Henning2006" role="doc-noteref" data-anchor="">34</a>]. SOAP and the WS-* web services framework aim to provide interoperability across vendors but are also plagued by complexity and compatibility problems [<a id="Lacey2006-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Lacey2006" data-fragment="Lacey2006" role="doc-noteref" data-anchor="">35</a>, <a id="Tilkov2006-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Tilkov2006" data-fragment="Tilkov2006" role="doc-noteref" data-anchor="">36</a>, <a id="Bray2004-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Bray2004" data-fragment="Bray2004" role="doc-noteref" data-anchor="">37</a>].</span></p>
+
+<p id="block-6717070b47838466" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1841" data-type="indexterm" data-anchor=""></span> All of these are based on the idea of <em>remote procedure calls</em> (RPC), introduced back in the 1970s [<a id="Birrell1984-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Birrell1984" data-fragment="Birrell1984" role="doc-noteref" data-anchor="">38</a>]. The RPC model tries to make a request to a remote network service look the same as calling a function or method, within the same process (this abstraction is called <em>location transparency</em>). Although this seems convenient at first, the approach is fundamentally flawed [<a id="Waldo1994-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Waldo1994" data-fragment="Waldo1994" role="doc-noteref" data-anchor="">39</a>, <a id="Vinoski2008-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Vinoski2008" data-fragment="Vinoski2008" role="doc-noteref" data-anchor="">40</a>]. A network request is very different from a local function call, for various reasons: <span id="id1842" data-type="indexterm" data-anchor=""></span></span></p>
+
+<ul id="block-eb1079132ae83a93" data-anchor="">
+<li id="block-f9cc9a5106c2927a" data-anchor="">
+<p id="block-7a7094128b68c9da" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">A local function call is predictable and either succeeds or fails depending on parameters that are under your control. A network request is unpredictable, for reasons that are entirely outside your control. The request or response may be lost because of a network problem, for example, or the remote machine may be slow or unavailable. Network problems are common, so applications must anticipate them (e.g., by retrying failed requests).</span></p>
+</li>
+<li id="block-3a69360e996bb493" data-anchor="">
+<p id="block-9157487abc2920d1" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">A local function call either returns a result, throws an exception, or never returns (because it goes into an infinite loop or the process crashes). A network request has another possible outcome: it may return without a result, because of a <em>timeout</em>. In that case, you simply don’t know what happened; if you don’t get a response from the remote service, you have no way of knowing whether the request got through. (We discuss this issue in more detail in <a data-type="xref" data-chapter="ch09" href="#/read/ddia-2e/ch09/ch_distributed" data-fragment="ch_distributed">Chapter <bdi dir="ltr">9</bdi></a>.)</span></p>
+</li>
+<li id="block-1e1ac745f2c60883" data-anchor="">
+<p id="block-02593563e1990dc4" data-anchor="">اگر یک درخواست شبکهٔ ناموفق را دوباره بفرستید، ممکن است درخواست قبلی واقعاً به مقصد رسیده باشد و فقط پاسخش در راه گم شده باشد.<span id="id1843" data-type="indexterm" data-anchor=""></span> در این حالت، <span class="keep-together">retry</span> باعث می‌شود عمل چند بار انجام شود، مگر اینکه در پروتکل سازوکاری برای حذف تکرار (<em><bdi dir="ltr" lang="en">idempotence</bdi></em>) بگنجانید [<a id="Leach2017idemptence-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Leach2017idemptence" data-fragment="Leach2017idemptence" role="doc-noteref" data-anchor="">41</a>]. فراخوانی محلی تابع این مشکل را ندارد. (در <a data-type="xref" data-chapter="ch12" href="#/read/ddia-2e/ch12/ch_stream" data-fragment="ch_stream">فصل <bdi dir="ltr">12</bdi></a> مفصل‌تر به <bdi dir="ltr" lang="en">idempotence</bdi> می‌پردازیم.)</p>
+</li>
+<li id="block-2c97e7eea91ce484" data-anchor="">
+<p id="block-8bd32f6f9badfd5e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Every time you call a local function, it normally takes about the same time to execute. A network request is much slower than a function call, and its latency is also wildly variable: at good times it may complete in less than a millisecond, but when the network is congested or the remote service is overloaded, it may take many seconds to do exactly the same thing.</span></p>
+</li>
+<li id="block-945335b41b0deb0c" data-anchor="">
+<p id="block-6d734364ecb62e8f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">When you call a local function, you can efficiently pass it references (pointers) to objects in local memory. When you make a network request, all those parameters need to be encoded into a sequence of bytes that can be sent over the network. That’s OK if the parameters are immutable primitives like numbers or short strings, but it quickly becomes problematic with larger amounts of data and mutable objects.</span></p>
+</li>
+<li id="block-ad6f760e1b629dd6" data-anchor="">
+<p id="block-3fde6af03ce6dcb0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The client and the service may be implemented in different programming languages, so the RPC framework must translate datatypes from one language into another. This can end up ugly, since not all languages have the same types—recall JavaScript’s problems with numbers greater than <bdi dir="ltr">2</bdi><sup><bdi dir="ltr">53</bdi></sup>, for example (see <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_json" data-fragment="sec_encoding_json">“JSON, XML, and Binary Variants”</a>). This problem doesn’t exist in a single process written in a single language.</span></p>
+</li>
+</ul>
+
+<p id="block-9301f80497b191ba" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">All of these factors mean that there’s no point trying to make a remote service look too much like a local object in your programming language, because it’s a fundamentally different thing. Part of the appeal of REST is that it treats state transfer over a network as a process that is distinct from a function call.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-d299b208e59a4541" data-anchor=""><div id="sec_encoding_service_discovery" class="sect3" data-anchor="">
+<h3 id="block-8179a6ec8794dfc9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Load balancers, service discovery, and service meshes</span></h3>
+
+<p id="block-5b2c37f758dee64d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1844" data-type="indexterm" data-anchor=""></span> All services communicate over the network. For this reason, a client must know the address of the service it’s connecting to—a problem known as <em>service discovery</em>. The simplest approach is to configure a client to connect to the IP address and port where the service is running. This configuration will work, but if the server goes offline, is transferred to a new machine, or becomes overloaded, the client has to be manually reconfigured.</span></p>
+
+<p id="block-0ebe145f6bdb0444" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1845" data-type="indexterm" data-anchor=""></span> To provide higher availability and scalability, multiple instances of a service are usually running on numerous machines, any of which can handle an incoming request. Spreading requests across these instances is called <em>load balancing</em> [<a id="Rose2023-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Rose2023" data-fragment="Rose2023" role="doc-noteref" data-anchor="">42</a>]. Many load balancing and service discovery solutions are available:</span></p>
+<dl id="block-0f6b8ce701c541f2" data-anchor="">
+<dt id="block-1631452e08ec08eb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Hardware load balancers</span></dt>
+<dd id="block-63f5e24d93b9b3b9" data-anchor="">
+<p id="block-b2c80a51809bf651" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">These specialized<span id="id1846" data-type="indexterm" data-anchor=""></span> pieces of equipment are installed in datacenters. They allow clients to connect to a single host and port, and incoming connections are routed to one of the servers running the service. Such load balancers detect network failures when connecting to a downstream server and shift the traffic to other servers.</span></p>
+</dd>
+<dt id="block-ed93bb34a32547bf" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Software load balancers (such as NGINX and HAProxy)</span></dt>
+<dd id="block-8e888c91cde66161" data-anchor="">
+<p id="block-38c40a223ad00f57" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1847" data-type="indexterm" data-anchor=""></span><span id="id1848" data-type="indexterm" data-anchor=""></span><span id="id1849" data-type="indexterm" data-anchor=""></span> These behave in much the same way as hardware load balancers, but rather than requiring a special appliance, they are applications that can be installed on a standard machine.</span></p>
+</dd>
+<dt id="block-5ac4cf5fdcbfc888" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The <em>Domain Name Service</em> (DNS)</span></dt>
+<dd id="block-5ec955fcfae2720f" data-anchor="">
+<p id="block-9654540a387f7bbf" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">This is how domain names<span id="id1850" data-type="indexterm" data-anchor=""></span><span id="id1851" data-type="indexterm" data-anchor=""></span><span id="id1852" data-type="indexterm" data-anchor=""></span> are resolved on the internet when you open a web page. It supports load balancing by allowing multiple IP addresses to be associated with a single domain name. Clients can then be configured to connect to a service via a domain name rather than an IP address, and the client’s network layer picks which IP address to use when making a connection. One drawback of this approach is that DNS is designed to propagate changes over longer periods of time and to cache DNS entries. If servers are started, stopped, or moved frequently, clients might see stale IP addresses that no longer have a server running on them.</span></p>
+</dd>
+<dt id="block-891a531bda8e2458" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Service discovery systems</span></dt>
+<dd id="block-0737ab127d2b4091" data-anchor="">
+<p id="block-ad8defc368b6baf1" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">These <span id="id1853" data-type="indexterm" data-anchor=""></span> <span id="id1854" data-type="indexterm" data-anchor=""></span> <span id="id1855" data-type="indexterm" data-anchor=""></span>use a centralized registry such as etcd or Apache ZooKeeper rather than DNS to track which service endpoints are available (we’ll return to these systems in <a data-type="xref" data-chapter="ch10" href="#/read/ddia-2e/ch10/sec_consistency_coordination" data-fragment="sec_consistency_coordination">“Coordination Services”</a>). When a new service instance starts up, it registers itself with the service discovery system by declaring the host and port it’s listening on, along with relevant metadata such as shard ownership information (see <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/ch_sharding" data-fragment="ch_sharding">Chapter <bdi dir="ltr">7</bdi></a>), datacenter location, and more. The service then periodically sends a heartbeat signal to the discovery system to signal that the service is still available.</span></p>
+
+<p id="block-da48b05d13a15661" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">When a client wishes to connect to a service, it first queries the discovery system to get a list of available endpoints, then connects directly to the endpoint. Compared to DNS, service discovery supports a much more dynamic environment where service instances change frequently. Discovery systems also give clients more metadata about the service they’re connecting to, which enables clients to make smarter load-balancing decisions.</span></p>
+</dd>
+<dt id="block-34e34d3a98d1d5a6" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Service meshes</span></dt>
+<dd id="block-c7932b2d3626efdf" data-anchor="">
+<p id="block-ab5b96d810fd9395" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">This <span id="id1856" data-type="indexterm" data-anchor=""></span>sophisticated form of load balancing combines software load balancers and service discovery. Unlike traditional software load balancers, which run on a separate machine, a service mesh load balancer is typically deployed as an in-process client library or as a process or “sidecar” container on both the client and server. Client applications connect to their own local service load balancer, which connects to the server’s load balancer. From there, the connection is routed to the local server process.</span></p>
+
+<p id="block-0532cace6e18d781" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Though complicated, this topology offers advantages. Because the clients and servers are routed entirely through local connections, connection encryption can be handled entirely at the load balancer level. This shields clients and servers from having to deal with the complexities of SSL certificates and TLS. Mesh systems also provide sophisticated observability. They can track which services are calling each other in real time, detect failures, track traffic load, and more.</span></p>
+</dd>
+</dl>
+
+<p id="block-deb72c5471e7a7c4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Which solution is appropriate depends on an organization’s needs. Those running in a very dynamic service environment with an orchestrator such as Kubernetes often choose to run a service mesh such as Istio or Linkerd. Specialized infrastructure such as databases or messaging systems might require their own purpose-built load balancers. Simpler deployments are best served with software load balancers.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-6b1aa37cc6ed8f96" data-anchor=""><div id="id116" class="sect3" data-anchor="">
+<h3 id="block-15586b666405a6db" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Data encoding and evolution for RPC</span></h3>
+
+<p id="block-c32ebbb15ee1edba" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1857" data-type="indexterm" data-anchor=""></span> <span id="id1858" data-type="indexterm" data-anchor=""></span> <span id="id1859" data-type="indexterm" data-anchor=""></span> <span id="id1860" data-type="indexterm" data-anchor=""></span> <span id="id1861" data-type="indexterm" data-anchor=""></span> <span id="id1862" data-type="indexterm" data-anchor=""></span> For evolvability, it is important that RPC clients and servers can be changed and deployed independently. Compared to data flowing through databases (as described in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_dataflow_db" data-fragment="sec_encoding_dataflow_db">“Dataflow Through Databases”</a>), we can make a simplifying assumption in the case of dataflow through services: it is reasonable to assume that all the servers will be updated first and all the clients second. Thus, you need backward compatibility only on requests, and forward compatibility on responses.</span></p>
+
+<p id="block-efc4342113499f4d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The backward and forward compatibility properties of an RPC scheme are inherited from whatever encoding it uses:</span></p>
+
+<ul id="block-f44a78a66def0628" data-anchor="">
+<li id="block-18a5eb95a0f02a45" data-anchor="">
+<p id="block-011f3f2a434c1a3f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1863" data-type="indexterm" data-anchor=""></span> gRPC (Protocol Buffers) and Avro RPC can be evolved according to the compatibility rules of the respective encoding format.</span></p>
+</li>
+<li id="block-cdb8e688219988c2" data-anchor="">
+<p id="block-aa3ecbae2045f691" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">RESTful APIs most commonly use JSON for responses and JSON or URI-encoded/form-encoded request parameters for requests. Adding optional request parameters and adding new fields to response objects are usually considered changes that maintain compatibility.</span></p>
+</li>
+</ul>
+
+<p id="block-b7a3f2a2a487ac11" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Service compatibility is made harder by the fact that RPC is often used for communication across organizational boundaries, so the provider of a service often has no control over its clients and cannot force them to upgrade. Thus, compatibility needs to be maintained for a long time, perhaps indefinitely. If a compatibility-breaking change is required, the service provider frequently ends up maintaining multiple versions of the service API side by side.</span></p>
+
+<p id="block-b08fb2adb40e7980" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">There is no agreement on how API versioning should work (i.e., how a client can indicate which version of the API it wants to use [<a id="Hunt2014wn-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Hunt2014wn" data-fragment="Hunt2014wn" role="doc-noteref" data-anchor="">43</a>]). For RESTful APIs, common approaches are to use a version number in the URL or in the HTTP <code translate="no" dir="ltr">Accept</code> header. For services that use API keys to identify a particular client, another option is to store a client’s requested API version on the server and to allow this version selection to be updated through a separate administrative interface [<a id="Leach2017versioning-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Leach2017versioning" data-fragment="Leach2017versioning" role="doc-noteref" data-anchor="">44</a>]. <span id="id1864" data-type="indexterm" data-anchor=""></span> <span id="id1865" data-type="indexterm" data-anchor=""></span> <span id="id1866" data-type="indexterm" data-anchor=""></span> <span id="id1867" data-type="indexterm" data-anchor=""></span> <span id="id1868" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-73dfc9b6a316b2b7" data-anchor=""><div id="sec_encoding_dataflow_workflows" class="sect2" data-anchor="">
+<h2 id="block-9ccedae529afe31d" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Durable Execution and Workflows</span></h2>
+
+<p id="block-ca1085003342aad9" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">By definition, service-based architectures have multiple services that are all responsible for different portions of an application. Consider a payment processing application that charges a credit card and deposits the funds into a bank account. This system would likely have different services responsible for fraud detection, credit card integration, bank integration, and so on.</span></p>
+
+<p id="block-4d7888132fd6e939" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1869" data-type="indexterm" data-anchor=""></span> Processing a single payment in our example requires many service calls. A payment processor service might invoke the fraud detection service to check for fraud, call the credit card service to debit the credit card, and call the banking service to deposit debited funds, as shown in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_workflow" data-fragment="fig_encoding_workflow">Figure <bdi dir="ltr">5-7</bdi></a>. We call this sequence of steps a <em>workflow</em>, and each step is a <em>task</em>. Workflows are typically defined as a graph of tasks. Workflow definitions may be written in a general-purpose programming language, a domain-specific language (DSL), or a markup language such as <span id="id1870" data-type="indexterm" data-anchor=""></span><span id="id1871" data-type="indexterm" data-anchor=""></span>Business Process Execution Language (BPEL)<span id="id1872" data-type="indexterm" data-anchor=""></span> [<a id="BPEL2007-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/BPEL2007" data-fragment="BPEL2007" role="doc-noteref" data-anchor="">45</a>].</span></p>
+<div data-type="note" id="block-737fb286d912084c" data-anchor=""><h1 id="block-adc57694ff28e8f0" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Tasks, activities, and functions</span></h1>
+<p id="block-d49931df4ddf0fef" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1873" data-type="indexterm" data-anchor=""></span> <span id="id1874" data-type="indexterm" data-anchor=""></span> <span id="id1875" data-type="indexterm" data-anchor=""></span> Different workflow engines use different names for tasks. Temporal, for example, uses the term <em>activity</em>. Others refer to tasks as <em>durable functions</em>. Though the names differ, the concepts are the same.</span></p>
+</div>
+
+<figure id="fig_encoding_workflow" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0507-d70c6e700e81.png" alt="Diagram illustrating a payment processing workflow using BPMN, showing steps for computing fraud risk, crediting a bank account, and potential transaction outcomes." width="600" height="151" id="block-aaa28239c4fc8c33" data-anchor="">
+<figcaption id="block-9d5a65c478d7fd00" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span class="label">Figure <bdi dir="ltr">5-7</bdi>. </span>A workflow expressed using Business Process Model and Notation (BPMN), a graphical notation</span></figcaption>
+</figure>
+
+<p id="block-00ab8b20595864c6" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1876" data-type="indexterm" data-anchor=""></span><span id="id1877" data-type="indexterm" data-anchor=""></span> Workflows <span id="id1878" data-type="indexterm" data-anchor=""></span>are run, or executed, by a <em>workflow engine</em>. Workflow engines determine when and on which machine to run each task, what to do if a task fails (e.g., if the machine crashes while the task is running), how many tasks are allowed to execute in parallel, and more.</span></p>
+
+<p id="block-bc4ede7bbe1adcd5" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1879" data-type="indexterm" data-anchor=""></span> <span id="id1880" data-type="indexterm" data-anchor=""></span> Workflow engines are typically composed of an orchestrator and an executor: the <em>orchestrator</em> is responsible for scheduling tasks to be executed, and the <em>executor</em> is responsible for executing tasks. Execution begins when a workflow is triggered. The orchestrator triggers the workflow itself if users define a time-based schedule, such as hourly execution. External sources such as a web service or even a human can also trigger workflow executions. Once triggered, executors are invoked to run tasks.</span></p>
+
+<p id="block-c97e56e47b871fd6" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1881" data-type="indexterm" data-anchor=""></span><span id="id1882" data-type="indexterm" data-anchor=""></span> <span id="id1883" data-type="indexterm" data-anchor=""></span><span id="id1884" data-type="indexterm" data-anchor=""></span> <span id="id1885" data-type="indexterm" data-anchor=""></span><span id="id1886" data-type="indexterm" data-anchor=""></span> <span id="id1887" data-type="indexterm" data-anchor=""></span><span id="id1888" data-type="indexterm" data-anchor=""></span> <span id="id1889" data-type="indexterm" data-anchor=""></span><span id="id1890" data-type="indexterm" data-anchor=""></span> <span id="id1891" data-type="indexterm" data-anchor=""></span><span id="id1892" data-type="indexterm" data-anchor=""></span> <span id="id1893" data-type="indexterm" data-anchor=""></span><span id="id1894" data-type="indexterm" data-anchor=""></span> <span id="id1895" data-type="indexterm" data-anchor=""></span> <span id="id1896" data-type="indexterm" data-anchor=""></span> <span id="id1897" data-type="indexterm" data-anchor=""></span> <span id="id1898" data-type="indexterm" data-anchor=""></span> <span id="id1899" data-type="indexterm" data-anchor=""></span> There <span id="id1900" data-type="indexterm" data-anchor=""></span>are many kinds of workflow engines that address a diverse set of use cases. Some, such as Airflow, Dagster, and Prefect, integrate with data systems and orchestrate ETL tasks. Others, such as Camunda and Orkes, provide a graphical notation for workflows (such as BPMN, used in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_workflow" data-fragment="fig_encoding_workflow">Figure <bdi dir="ltr">5-7</bdi></a>) so that non-engineers can more easily define and execute workflows. Still others, such as Temporal and Restate, provide <em>durable execution</em>.</span></p>
+
+<p id="block-14274c442a8cfd42" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Durable execution frameworks have become a popular way to build service-based architectures that require transactionality. In our payment example, we would like to process each payment exactly once. A failure while the workflow is executing could result in a credit card charge but no corresponding bank account deposit. In a service-based architecture, we can’t simply wrap the two tasks in a database transaction. Moreover, we might be interacting with third-party payment gateways that we have limited control over.</span></p>
+
+<p id="block-d11c0e5136a59558" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1901" data-type="indexterm" data-anchor=""></span> <span id="id1902" data-type="indexterm" data-anchor=""></span> <span id="id1903" data-type="indexterm" data-anchor=""></span>Durable execution frameworks are a way to provide <em>exactly-once semantics</em> for workflows. If a task fails, the framework will re-execute the task, but will skip any RPC calls or state changes that the task made successfully before failing. It will pretend to make the call, but will instead return the results from the previous call. This is possible because durable execution frameworks log all RPCs and state changes to durable storage like a write-ahead log [<a id="TemporalService-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/TemporalService" data-fragment="TemporalService" role="doc-noteref" data-anchor="">46</a>, <a id="Ewen2023-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Ewen2023" data-fragment="Ewen2023" role="doc-noteref" data-anchor="">47</a>]. <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_temporal_workflow" data-fragment="fig_temporal_workflow">Example <bdi dir="ltr">5-5</bdi></a> shows a workflow definition that supports durable execution using Temporal.</span></p>
+<div id="fig_temporal_workflow" data-type="example" data-anchor="">
+<h5 id="block-32c9663b08fac96f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span class="label">Example <bdi dir="ltr">5-5</bdi>. </span>A Temporal workflow definition fragment for the payment workflow in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_workflow" data-fragment="fig_encoding_workflow">Figure <bdi dir="ltr">5-7</bdi></a></span></h5>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-4a34c6bcd29f9097" data-anchor=""><code class="nd" dir="ltr">@workflow</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">defn</code>
+<code class="k" dir="ltr">class</code> <code class="nc" dir="ltr">PaymentWorkflow</code><code class="p" dir="ltr">:</code>
+    <code class="nd" dir="ltr">@workflow</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">run</code>
+    <code class="k" dir="ltr">async</code> <code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">run</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">payment</code><code class="p" dir="ltr">:</code> <code class="n" dir="ltr">PaymentRequest</code><code class="p" dir="ltr">)</code> <code class="o" dir="ltr">-&gt;</code> <code class="n" dir="ltr">PaymentResult</code><code class="p" dir="ltr">:</code>
+        <code class="n" dir="ltr">is_fraud</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">await</code> <code class="n" dir="ltr">workflow</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">execute_activity</code><code class="p" dir="ltr">(</code>
+            <code class="n" dir="ltr">check_fraud</code><code class="p" dir="ltr">,</code>
+            <code class="n" dir="ltr">payment</code><code class="p" dir="ltr">,</code>
+            <code class="n" dir="ltr">start_to_close_timeout</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">timedelta</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">seconds</code><code class="o" dir="ltr">=</code><code class="mi" dir="ltr">15</code><code class="p" dir="ltr">),</code>
+        <code class="p" dir="ltr">)</code>
+        <code class="k" dir="ltr">if</code> <code class="n" dir="ltr">is_fraud</code><code class="p" dir="ltr">:</code>
+            <code class="k" dir="ltr">return</code> <code class="n" dir="ltr">PaymentResultFraudulent</code>
+        <code class="n" dir="ltr">credit_card_response</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">await</code> <code class="n" dir="ltr">workflow</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">execute_activity</code><code class="p" dir="ltr">(</code>
+            <code class="n" dir="ltr">debit_credit_card</code><code class="p" dir="ltr">,</code>
+            <code class="n" dir="ltr">payment</code><code class="p" dir="ltr">,</code>
+            <code class="n" dir="ltr">start_to_close_timeout</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">timedelta</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">seconds</code><code class="o" dir="ltr">=</code><code class="mi" dir="ltr">15</code><code class="p" dir="ltr">),</code>
+        <code class="p" dir="ltr">)</code>
+        <code class="c1" dir="ltr"># ...</code></pre></div>
+
+<p id="block-3e132ea40000da3e" data-anchor=""><span id="id1904" data-type="indexterm" data-anchor=""></span> <span id="id1905" data-type="indexterm" data-anchor=""></span> چارچوب‌هایی مانند Temporal بدون چالش نیستند. سرویس‌های خارجی، از جمله دروازه پرداخت طرف سوم در مثال ما، همچنان باید یک <bdi dir="ltr" lang="en">idempotent</bdi> <bdi dir="ltr" lang="en">API</bdi> را فراهم کنند. توسعه‌دهندگان باید به خاطر داشته باشند که برای این <bdi dir="ltr" lang="en">APIs</bdi> از شناسه‌های منحصر‌به‌فرد استفاده کنند تا از اجرای تکراری جلوگیری نمایند [<a id="Tenzer2024-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Tenzer2024" data-fragment="Tenzer2024" role="doc-noteref" data-anchor="">48</a>]. و از آنجا که چارچوب‌های اجرای پایدار <bdi dir="ltr" lang="en">log</bdi> هر تماس RPC را به ترتیب ثبت می‌کنند، انتظار دارند که اجراهای بعدی همان تماس‌های RPC را در همان ترتیب انجام دهند. این موضوع کد را شکننده می‌کند؛ ممکن است صرفاً با تغییر ترتیب فراخوانی توابع رفتار نامتعریف شده‌ای ایجاد کنید [<a id="TemporalWorkflow-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/TemporalWorkflow" data-fragment="TemporalWorkflow" role="doc-noteref" data-anchor="">49</a>]. به جای تغییر کد یک گردش کار موجود، ایمن‌تر است که نسخه جدیدی از کد را به صورت جداگانه استقرار دهید، تا این‌که اجرای مجدد فراخوانی‌های موجود گردش کار همچنان از نسخه قدیمی استفاده کنند و تنها فراخوانی‌های جدید از کد جدید بهره ببرند [<a id="Kleeman2024-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Kleeman2024" data-fragment="Kleeman2024" role="doc-noteref" data-anchor="">50</a>].</p>
+
+<p id="block-d7e66d5368861805" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Similarly, because durable execution frameworks expect to replay all code deterministically (the same inputs produce the same outputs), nondeterministic code such as calling random number generators or system clocks is problematic [<a data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/TemporalWorkflow" data-fragment="TemporalWorkflow" role="doc-noteref">49</a>]. Frameworks often provide their own deterministic implementations of such library functions, but you have to remember to use them. Some also provide static analysis tools, like Temporal’s Workflow Check, to determine whether nondeterministic behavior has been introduced.</span></p>
+<div data-type="note" id="block-7d725d531cfd8891" data-anchor=""><h6 id="block-48e1295c2921616e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Note</span></h6>
+<p id="block-7af22ac01f4d4062" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Making code deterministic is a powerful idea but tricky to do robustly. We will return to this topic in <a data-type="xref" data-chapter="ch09" href="#/read/ddia-2e/ch09/ch_distributed" data-fragment="ch_distributed">Chapter <bdi dir="ltr">9</bdi></a>.</span></p>
+</div>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-85a1eb077aee2ee8" data-anchor=""><div id="sec_encoding_dataflow_msg" class="sect2" data-anchor="">
+<h2 id="block-4b33527d4b6d2fd6" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Event-Driven Architectures</span></h2>
+
+<p id="block-79c473b0408c4195" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1906" data-type="indexterm" data-anchor=""></span> <span id="ix_eventdriven" data-type="indexterm" data-anchor=""></span> <span id="ix_dataflowmessage" data-type="indexterm" data-anchor=""></span> In this <span id="id1907" data-type="indexterm" data-anchor=""></span><span id="id1908" data-type="indexterm" data-anchor=""></span><span id="id1909" data-type="indexterm" data-anchor=""></span>final section, we will briefly look at <em>event-driven architectures</em>, which are another way encoded data can flow from one process to another. In this context, a request is called an <em>event</em> or <em>message</em>. Unlike with RPC, the sender usually does not wait for the recipient to process the event. Additionally, events are typically not sent to the recipient via a direct network connection, but go via an intermediary called a <em>message broker</em> (also called an <em>event broker</em>, <em>message queue</em>, or <em>message-oriented middleware</em>), which stores the message temporarily [<a id="Perera2023-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Perera2023" data-fragment="Perera2023" role="doc-noteref" data-anchor="">51</a>].</span></p>
+
+<p id="block-47d6eddd75801c03" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1910" data-type="indexterm" data-anchor=""></span> <span id="id1911" data-type="indexterm" data-anchor=""></span> Using a message broker has several advantages compared to direct RPC:</span></p>
+
+<ul id="block-d3d139fc41499a41" data-anchor="">
+<li id="block-b1dc5fbd970a1673" data-anchor="">
+<p id="block-34ac68a6f597cd75" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">It can act as a buffer if the recipient is unavailable or overloaded, improving system reliability.</span></p>
+</li>
+<li id="block-ac53268882de74f8" data-anchor="">
+<p id="block-f40d3849a675c17f" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">It can automatically redeliver messages to a process that has crashed, preventing messages from being lost.</span></p>
+</li>
+<li id="block-4431390d932d4478" data-anchor="">
+<p id="block-94a159b289807464" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">It avoids the need for service discovery, since senders do not need to directly connect to the IP address of the recipient.</span></p>
+</li>
+</ul>
+
+<ul class="pagebreak-before less_space" id="block-b7ef94f80523bec6" data-anchor="">
+<li id="block-72481e169fbff34f" data-anchor="">
+<p id="block-6f6bafd00900ecde" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">It allows the same message to be sent to several recipients.</span></p>
+</li>
+<li id="block-5b930fa10ec70dc9" data-anchor="">
+<p id="block-b1b9cd15f6dac0db" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">It logically decouples the sender from the recipient (the sender just publishes messages and doesn’t care who consumes them).</span></p>
+</li>
+</ul>
+
+<p id="block-e37aa044e1c2db32" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The communication via a message <span id="id1912" data-type="indexterm" data-anchor=""></span>broker is <em>asynchronous</em>: the sender doesn’t wait for the message to be delivered, but simply sends it and then forgets about it. It is possible, however, to implement a synchronous RPC-like model by having the sender wait for a response on a separate channel.</span></p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-a45d3a3c33037c0e" data-anchor=""><div id="id119" class="sect3" data-anchor="">
+<h3 id="block-8159d719f30a061b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Message brokers</span></h3>
+
+<p id="block-b038121bfcdee1eb" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1913" data-type="indexterm" data-anchor=""></span> <span id="id1914" data-type="indexterm" data-anchor=""></span> <span id="id1915" data-type="indexterm" data-anchor=""></span> <span id="id1916" data-type="indexterm" data-anchor=""></span> <span id="id1917" data-type="indexterm" data-anchor=""></span><span id="id1918" data-type="indexterm" data-anchor=""></span> <span id="id1919" data-type="indexterm" data-anchor=""></span> <span id="id1920" data-type="indexterm" data-anchor=""></span> <span id="id1921" data-type="indexterm" data-anchor=""></span><span id="id1922" data-type="indexterm" data-anchor=""></span> <span id="id1923" data-type="indexterm" data-anchor=""></span> <span id="id1924" data-type="indexterm" data-anchor=""></span> <span id="id1925" data-type="indexterm" data-anchor=""></span> <span id="id1926" data-type="indexterm" data-anchor=""></span> In the past, the landscape of message brokers was dominated by commercial enterprise software from companies such as TIBCO, IBM WebSphere, and webMethods, before open source implementations such as RabbitMQ, ActiveMQ, HornetQ, NATS, Redpanda, and Apache Kafka become popular. More recently, cloud services such as Amazon Kinesis, Azure Service Bus, and Google Cloud Pub/Sub have gained adoption. We will compare them in more detail in <a data-type="xref" data-chapter="ch12" href="#/read/ddia-2e/ch12/ch_stream" data-fragment="ch_stream">Chapter <bdi dir="ltr">12</bdi></a>.</span></p>
+
+<p id="block-f658230e69a989a4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1927" data-type="indexterm" data-anchor=""></span> <span id="id1928" data-type="indexterm" data-anchor=""></span><span id="id1929" data-type="indexterm" data-anchor=""></span><span id="id1930" data-type="indexterm" data-anchor=""></span> The detailed delivery semantics vary by implementation and configuration, but in general, two message distribution patterns are most often used:</span></p>
+
+<ul id="block-21d6b15994b4e376" data-anchor="">
+<li id="block-0979566bac7fb803" data-anchor="">
+<p id="block-51d18d7ab5cff433" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">One process adds a message to a named <em>queue</em>, and a <em>consumer</em> of the queue then receives the message. If there are multiple consumers, one of them receives the message.</span></p>
+</li>
+<li id="block-a6d51a31b97b3dd6" data-anchor="">
+<p id="block-b2b0054d16760b76" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">One process publishes a message to a named <em>topic</em>, and the broker delivers that message to <span id="id1931" data-type="indexterm" data-anchor=""></span>all <em>subscribers</em> of that topic. If there are multiple subscribers, they all receive the message.</span></p>
+</li>
+</ul>
+
+<p id="block-05df6f73d7a3c9bf" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Message brokers typically don’t enforce any particular data model. A message is just a sequence of bytes with some metadata, so you can use any encoding format. A common approach is to use Protocol Buffers, Avro, or JSON, and to deploy a schema registry alongside the message broker to store all the valid schema versions and check their compatibility [<a data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/ConfluentSchemaReg" data-fragment="ConfluentSchemaReg" role="doc-noteref">20</a>, <a data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Kreps2015platform" data-fragment="Kreps2015platform" role="doc-noteref">22</a>]. AsyncAPI, a messaging-based equivalent of OpenAPI, can also be used to specify the schema of messages.</span></p>
+
+<p id="block-962e91c3803302d4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Message brokers differ in terms of the durability of their messages. Many write messages to disk so that they are not lost if the message broker crashes or needs to be restarted. Unlike databases, many message brokers automatically delete messages after they have been consumed. However, some brokers can be configured to store messages indefinitely, which you would require if you wanted to use event sourcing (see <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_events" data-fragment="sec_datamodels_events">“Event Sourcing and CQRS”</a>).</span></p>
+
+<p id="block-207cff4b81e8955e" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">If a consumer republishes messages to another topic, you may need to be careful to preserve unknown fields, to prevent the issue described previously in the context of databases (<a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/fig_encoding_preserve_field" data-fragment="fig_encoding_preserve_field">Figure <bdi dir="ltr">5-1</bdi></a>).</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-edb81b70465e8bc8" data-anchor=""><div id="sec_encoding_actors" class="sect3" data-anchor="">
+<h3 id="block-e0213d836a774a21" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Distributed actor frameworks</span></h3>
+
+<p id="block-8d1a436a675cc4df" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1932" data-type="indexterm" data-anchor=""></span> <span id="id1933" data-type="indexterm" data-anchor=""></span> <span id="id1934" data-type="indexterm" data-anchor=""></span> The <em>actor model</em> is a programming model for concurrency in a single process. Rather than dealing directly with threads (and the associated problems of race conditions, locking, and deadlock), logic is encapsulated in <em>actors</em>. Each actor typically represents one client or entity. It may have some local state (which is not shared with any other actor), and it communicates with other actors by sending and receiving asynchronous messages. Message delivery is not guaranteed; in certain error scenarios, messages will be lost. Since each actor processes only one message at a time, it doesn’t need to worry about threads, and each actor can be scheduled independently by the framework.</span></p>
+
+<p id="block-02ac51b0b3c151d3" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1935" data-type="indexterm" data-anchor=""></span> In <em>distributed actor frameworks</em> such as <span id="id1936" data-type="indexterm" data-anchor=""></span><span id="id1937" data-type="indexterm" data-anchor=""></span><span id="id1938" data-type="indexterm" data-anchor=""></span>Akka, Orleans [<a id="Bernstein2014-marker" data-type="noteref" data-chapter="ch05" href="#/read/ddia-2e/ch05/Bernstein2014" data-fragment="Bernstein2014" role="doc-noteref" data-anchor="">52</a>], and Erlang/OTP, this programming model is used to scale an application across multiple nodes. The same message-passing mechanism is used, no matter whether the sender and recipient are on the same node or different nodes. If they are on different nodes, the message is transparently encoded into a byte sequence, sent over the network, and decoded on the other side.</span></p>
+
+<p id="block-5eba8caf40be3230" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1939" data-type="indexterm" data-anchor=""></span> Location transparency works better in the actor model than in RPC, because the actor model already assumes that messages may be lost, even within a single process. Although latency over the network is likely higher than within the same process, there is less of a fundamental mismatch between local and remote communication when using the actor model.</span></p>
+
+<p id="block-e74bc248f64ea1c4" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">A distributed actor framework essentially integrates a message broker and the actor programming model into a single framework. However, if you want to perform rolling upgrades of your actor-based application, you still have to worry about forward and backward compatibility, as messages may be sent from a node running the new version to a node running the old version, and vice versa. This can be achieved by using one of the encodings discussed in this chapter. <span id="id1940" data-type="indexterm" data-anchor=""></span> <span id="id1941" data-type="indexterm" data-anchor=""></span> <span id="id1942" data-type="indexterm" data-anchor=""></span></span></p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-492c53eb8d0ee475" data-anchor=""><div id="id405" class="sect1" data-anchor="">
+<h1 id="block-58e2a715f4dfae10" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Summary</span></h1>
+
+<p id="block-408c9c6847227db1" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In this chapter we looked at several ways of turning data structures into bytes on the network or on disk. We saw how the details of these encodings affect not only their efficiency, but more importantly also the architecture of applications and your options for evolving them.</span></p>
+
+<p id="block-e550ba4653d66e2a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">In particular, many services need to support rolling upgrades, where a new version of a service is gradually deployed to a few nodes at a time rather than to all nodes simultaneously. Rolling upgrades allow new versions of a service to be released without downtime (thus encouraging frequent small releases over rare big releases) and make deployments less risky (allowing faulty releases to be detected and rolled back before they affect a large number of users). These properties are hugely beneficial for <em>evolvability</em>, the ease of making changes to an application.</span></p>
+
+<p id="block-89f68acc872ecc09" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">During rolling upgrades, or for various other reasons, we must assume that different nodes are running different versions of our application’s code. Thus, it is important that all data flowing around the system is encoded in a way that provides backward compatibility (new code can read old data) and forward compatibility (old code can read new data).</span></p>
+
+<p id="block-24a55668fa821295" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback"><span id="id1943" data-type="indexterm" data-anchor=""></span> We discussed several data encoding formats and their compatibility properties:</span></p>
+
+<ul id="block-8b7797a1af308f85" data-anchor="">
+<li id="block-e4df51ecc1265cc9" data-anchor="">
+<p id="block-708f946b5e8e8612" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Programming language–specific encodings are restricted to a single programming language and often fail to provide forward and backward compatibility.</span></p>
+</li>
+<li id="block-7f24c63d69c39880" data-anchor="">
+<p id="block-d2cf6691306b63f1" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Textual formats like JSON, XML, and CSV are widespread, and their compatibility depends on how you use them. They have optional schema languages, which are sometimes helpful and sometimes a hindrance. These formats are somewhat vague about datatypes, so you have to be careful with things like numbers and binary strings.</span></p>
+</li>
+<li id="block-78e808600fec44d2" data-anchor="">
+<p id="block-07b2f0ded146b049" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Binary schema–driven formats like Protocol Buffers and Avro allow compact, efficient encoding with clearly defined forward and backward compatibility semantics. The schemas can be useful for documentation and code generation in statically typed languages. However, these formats have the downside that data needs to be decoded before it is human-readable.</span></p>
+</li>
+</ul>
+
+<p id="block-0a96eee85379e888" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">We also discussed several modes of dataflow, illustrating different scenarios in which data encodings are important:</span></p>
+<dl id="block-ecc14fb24f299109" data-anchor="">
+<dt id="block-245aee50b88a62ea" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Databases</span></dt>
+<dd id="block-758597c935b89ec3" data-anchor="">
+<p id="block-a6eb96979d8e2cb1" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The process writing to the database encodes the data and the process reading from the database decodes it</span></p>
+</dd>
+<dt id="block-8396a0ed18bc909a" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">RPC and REST APIs</span></dt>
+<dd id="block-bc3c64d0f770b78c" data-anchor="">
+<p id="block-c2265f6ba66d1669" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">The client encodes a request, the server decodes the request and encodes a response, and the client finally decodes the response</span></p>
+</dd>
+<dt id="block-a5a71082ce181955" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Event-driven architectures (using message brokers or actors)</span></dt>
+<dd id="block-43d455722cc999f4" data-anchor="">
+<p id="block-245a149e9bbcd71b" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Nodes communicate by sending each other messages that are encoded by the sender and decoded by the recipient</span></p>
+</dd>
+</dl>
+
+<p id="block-c91b703a9963bd72" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">We can conclude that with a bit of care, backward/forward compatibility and rolling upgrades are quite achievable. May your application’s evolution be rapid and your deployments be frequent.</span></p>
+</div></section>
+<div data-type="footnotes" id="block-fb0275a86862bef5" data-anchor=""><h5 id="block-39818052d3bef1ca" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">Footnotes</span></h5></div><div data-type="footnotes" id="block-4765933465699a69" data-anchor=""><h5 id="block-e93c41a3a510d7ab" data-anchor=""><span lang="en" dir="ltr" data-type="translation-fallback">References</span></h5><p id="CWE502" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/CWE502-marker" data-fragment="CWE502-marker">1</a>] <a href="https://cwe.mitre.org/data/definitions/502.html">“CWE-502:
+Deserialization of Untrusted Data.”</a> Common Weakness Enumeration, <em>cwe.mitre.org</em>,
+July 2006. Archived at <a href="https://perma.cc/26EU-UK9Y"><em>perma.cc/26EU-UK9Y</em></a></p><p id="Breen2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Breen2015-marker" data-fragment="Breen2015-marker">2</a>] Steve Breen.
+<a href="https://foxglovesecurity.com/2015/11/06/what-do-weblogic-websphere-jboss-jenkins-opennms-and-your-application-have-in-common-this-vulnerability/">“What
+Do WebLogic, WebSphere, JBoss, Jenkins, OpenNMS, and Your Application Have in Common? This
+Vulnerability.”</a> <em>foxglovesecurity.com</em>, November 2015.
+Archived at <a href="https://perma.cc/9U97-UVVD"><em>perma.cc/9U97-UVVD</em></a></p><p id="McKenzie2013" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/McKenzie2013-marker" data-fragment="McKenzie2013-marker">3</a>] Patrick McKenzie.
+<a href="https://www.kalzumeus.com/2013/01/31/what-the-rails-security-issue-means-for-your-startup/">“What
+the Rails Security Issue Means for Your Startup.”</a> <em>kalzumeus.com</em>, January 2013.
+Archived at <a href="https://perma.cc/2MBJ-7PZ6"><em>perma.cc/2MBJ-7PZ6</em></a></p><p id="Goetz2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Goetz2019-marker" data-fragment="Goetz2019-marker">4</a>] Brian Goetz.
+<a href="https://openjdk.org/projects/amber/design-notes/towards-better-serialization">“Towards
+Better Serialization.”</a> <em>openjdk.org</em>, June 2019.
+Archived at <a href="https://perma.cc/UK6U-GQDE"><em>perma.cc/UK6U-GQDE</em></a></p><p id="JvmSerializers" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/JvmSerializers-marker" data-fragment="JvmSerializers-marker">5</a>] Eishay Smith.
+<a href="https://github.com/eishay/jvm-serializers/wiki">“jvm-serializers Wiki.”</a>
+<em>github.com</em>, October 2023.
+Archived at <a href="https://perma.cc/PJP7-WCNG"><em>perma.cc/PJP7-WCNG</em></a></p><p id="XMLSExp" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/XMLSExp-marker" data-fragment="XMLSExp-marker">6</a>] <a href="https://wiki.c2.com/?XmlIsaPoorCopyOfEssExpressions">“XML
+Is a Poor Copy of S-Expressions.”</a> <em>wiki.c2.com</em>, May 2013.
+Archived at <a href="https://perma.cc/7FAN-YBKL"><em>perma.cc/7FAN-YBKL</em></a></p><p id="Evans2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Evans2023-marker" data-fragment="Evans2023-marker">7</a>] Julia Evans.
+<a href="https://jvns.ca/blog/2023/01/13/examples-of-floating-point-problems/">“Examples of Floating
+Point Problems.”</a> <em>jvns.ca</em>, January 2023.
+Archived at <a href="https://perma.cc/M57L-QKKW"><em>perma.cc/M57L-QKKW</em></a></p><p id="Harris2010" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Harris2010-marker" data-fragment="Harris2010-marker">8</a>] Matt Harris.
+<a href="https://groups.google.com/g/twitter-development-talk/c/ahbvo3VTIYI">“Snowflake:
+An Update and Some Very Important Information.”</a> Email to <em>Twitter Development
+Talk</em> mailing list, October 2010.
+Archived at <a href="https://perma.cc/8UBV-MZ3D"><em>perma.cc/8UBV-MZ3D</em></a></p><p id="Shafranovich2005" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Shafranovich2005-marker" data-fragment="Shafranovich2005-marker">9</a>] Yakov Shafranovich.
+<a href="https://tools.ietf.org/html/rfc4180">“RFC 4180: Common Format and MIME Type for
+Comma-Separated Values (CSV) Files.”</a> IETF, October 2005.</p><p id="Coates2024" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Coates2024-marker" data-fragment="Coates2024-marker">10</a>] Andy Coates.
+<a href="https://www.creekservice.org/articles/2024/01/08/json-schema-evolution-part-1.html">“Evolving JSON Schemas—Part I.”</a>
+<em>creekservice.org</em>, January 2024. Archived at
+<a href="https://perma.cc/MZW3-UA54"><em>perma.cc/MZW3-UA54</em></a></p><p id="Coates2024-1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Coates2024-1-marker" data-fragment="Coates2024-1-marker">11</a>] Andy Coates.
+<a href="https://www.creekservice.org/articles/2024/01/09/json-schema-evolution-part-2.html">“Evolving JSON Schemas—Part II.”</a>
+<em>creekservice.org</em>, January 2024. Archived at
+<a href="https://perma.cc/GT5H-WKZ5"><em>perma.cc/GT5H-WKZ5</em></a></p><p id="Geneves2008" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Geneves2008-marker" data-fragment="Geneves2008-marker">12</a>] Pierre Genevès, Nabil Layaïda, and Vincent Quint.
+<a href="https://arxiv.org/abs/0811.4324">“Ensuring Query Compatibility with Evolving XML Schemas.”</a>
+INRIA Technical Report 6711, November 2008. Archived at <em>arxiv.org</em></p><p id="Bray2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Bray2019-marker" data-fragment="Bray2019-marker">13</a>] Tim Bray.
+<a href="https://www.tbray.org/ongoing/When/201x/2019/11/17/Bits-On-the-Wire">“Bits on the Wire.”</a>
+<em>tbray.org</em>, November 2019.
+Archived at <a href="https://perma.cc/3BT3-BQU3"><em>perma.cc/3BT3-BQU3</em></a></p><p id="Slee2007" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Slee2007-marker" data-fragment="Slee2007-marker">14</a>] Mark Slee, Aditya Agarwal, and Marc Kwiatkowski.
+<a href="https://thrift.apache.org/static/files/thrift-20070401.pdf">“Thrift: Scalable
+Cross-Language Services Implementation.”</a> Facebook Technical Report, April 2007.
+Archived at <a href="https://perma.cc/22BS-TUFB"><em>perma.cc/22BS-TUFB</em></a></p><p id="Kleppmann2012evolution" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Kleppmann2012evolution-marker" data-fragment="Kleppmann2012evolution-marker">15</a>] Martin Kleppmann.
+<a href="https://martin.kleppmann.com/2012/12/05/schema-evolution-in-avro-protocol-buffers-thrift.html">“Schema
+Evolution in Avro, Protocol Buffers and Thrift.”</a> <em>martin.kleppmann.com</em>, December 2012.
+Archived at <a href="https://perma.cc/E4R2-9RJT"><em>perma.cc/E4R2-9RJT</em></a></p><p id="Cutting2009" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Cutting2009-marker" data-fragment="Cutting2009-marker">16</a>] Doug Cutting et al.
+<a href="https://lists.apache.org/thread/z571w0r5jmfsjvnl0fq4fgg0vh28d3bk">“[PROPOSAL]
+New Subproject: Avro.”</a> Email thread on <em>hadoop-general</em> mailing list,
+<em>lists.apache.org</em>, April 2009.
+Archived at <a href="https://perma.cc/4A79-BMEB"><em>perma.cc/4A79-BMEB</em></a></p><p id="AvroSpec" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/AvroSpec-marker" data-fragment="AvroSpec-marker">17</a>] Apache Software Foundation.
+<a href="https://avro.apache.org/docs/1.12.0/specification/">“Apache Avro 1.12.0 Specification.”</a>
+<em>avro.apache.org</em>, August 2024.
+Archived at <a href="https://perma.cc/C36P-5EBQ"><em>perma.cc/C36P-5EBQ</em></a></p><p id="AvroParsing" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/AvroParsing-marker" data-fragment="AvroParsing-marker">18</a>] Apache Software Foundation.
+<a href="https://avro.apache.org/docs/1.12.0/api/java/org/apache/avro/io/parsing/doc-files/parsing.html">“Avro
+Schemas as LL(1) CFG Definitions.”</a> <em>avro.apache.org</em>, August 2024.
+Archived at <a href="https://perma.cc/JB44-EM9Q"><em>perma.cc/JB44-EM9Q</em></a></p><p id="Hoare2009" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Hoare2009-marker" data-fragment="Hoare2009-marker">19</a>] Tony Hoare.
+<a href="https://www.infoq.com/presentations/Null-References-The-Billion-Dollar-Mistake-Tony-Hoare/">“Null
+References: The Billion Dollar Mistake.”</a> At <em>QCon London</em>, March 2009.</p><p id="ConfluentSchemaReg" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/ConfluentSchemaReg-marker" data-fragment="ConfluentSchemaReg-marker">20</a>] Confluent, Inc.
+<a href="https://docs.confluent.io/platform/current/schema-registry/index.html">“Schema Registry
+Overview.”</a> <em>docs.confluent.io</em>, 2024.
+Archived at <a href="https://perma.cc/92C3-A9JA"><em>perma.cc/92C3-A9JA</em></a></p><p id="Auradkar2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Auradkar2015-marker" data-fragment="Auradkar2015-marker">21</a>] Aditya Auradkar and Tom Quiggle.
+<a href="https://engineering.linkedin.com/espresso/introducing-espresso-linkedins-hot-new-distributed-document-store">“Introducing
+Espresso—LinkedIn’s Hot New Distributed Document Store.”</a> <em>engineering.linkedin.com</em>, January 2015.
+Archived at <a href="https://perma.cc/FX4P-VW9T"><em>perma.cc/FX4P-VW9T</em></a></p><p id="Kreps2015platform" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Kreps2015platform-marker" data-fragment="Kreps2015platform-marker">22</a>] Jay Kreps.
+<a href="https://www.confluent.io/blog/event-streaming-platform-2/">“Putting Apache Kafka to
+Use: A Practical Guide to Building a Stream Data Platform (Part 2).”</a> <em>confluent.io</em>,
+February 2015. Archived at <a href="https://perma.cc/8UA4-ZS5S"><em>perma.cc/8UA4-ZS5S</em></a></p><p id="Shapira2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Shapira2014-marker" data-fragment="Shapira2014-marker">23</a>] Gwen Shapira.
+<a href="https://www.oreilly.com/content/the-problem-of-managing-schemas/">“The Problem of Managing
+Schemas.”</a> <em>oreilly.com</em>, November 2014.
+Archived at <a href="https://perma.cc/BY8Q-RYV3"><em>perma.cc/BY8Q-RYV3</em></a></p><p id="Larmouth1999" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Larmouth1999-marker" data-fragment="Larmouth1999-marker">24</a>] John Larmouth.
+<a href="https://www.oss.com/asn1/resources/books-whitepapers-pubs/larmouth-asn1-book.pdf"><em>ASN.1
+Complete</em></a>. Morgan Kaufmann, 1999. ISBN: 9780122334351.
+Archived at <a href="https://perma.cc/GB7Y-XSXQ"><em>perma.cc/GB7Y-XSXQ</em></a></p><p id="Kaliski1993" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Kaliski1993-marker" data-fragment="Kaliski1993-marker">25</a>] Burton S. Kaliski Jr.
+<a href="https://luca.ntop.org/Teaching/Appunti/asn1.html">“A Layman’s Guide to a Subset of ASN.1,
+BER, and DER.”</a> Technical Note, RSA Data Security, Inc., November 1993.
+Archived at <a href="https://perma.cc/2LMN-W9U8"><em>perma.cc/2LMN-W9U8</em></a></p><p id="HoffmanAndrews2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/HoffmanAndrews2020-marker" data-fragment="HoffmanAndrews2020-marker">26</a>] Jacob Hoffman-Andrews.
+<a href="https://letsencrypt.org/docs/a-warm-welcome-to-asn1-and-der/">“A Warm Welcome to ASN.1 and DER.”</a>
+<em>letsencrypt.org</em>, April 2020.
+Archived at <a href="https://perma.cc/CYT2-GPQ8"><em>perma.cc/CYT2-GPQ8</em></a></p><p id="Walkin2010" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Walkin2010-marker" data-fragment="Walkin2010-marker">27</a>] Lev Walkin.
+<a href="https://lionet.info/asn1c/blog/2010/09/21/question-extensibility-removing-fields/">“Question:
+Extensibility and Dropping Fields.”</a> <em>lionet.info</em>, September 2010.
+Archived at <a href="https://perma.cc/VX8E-NLH3"><em>perma.cc/VX8E-NLH3</em></a></p><p id="Xu2017_ch5" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Xu2017_ch5-marker" data-fragment="Xu2017_ch5-marker">28</a>] Jacqueline Xu.
+<a href="https://stripe.com/blog/online-migrations">“Online Migrations at Scale.”</a>
+<em>stripe.com</em>, February 2017.
+Archived at <a href="https://perma.cc/X59W-DK7Y"><em>perma.cc/X59W-DK7Y</em></a></p><p id="Litt2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Litt2020-marker" data-fragment="Litt2020-marker">29</a>] Geoffrey Litt, Peter van Hardenberg, and Orion Henry.
+<a href="https://www.inkandswitch.com/cambria/">“Project Cambria: Translate Your Data with Lenses.”</a>
+Technical Report, October 2020.
+Archived at <a href="https://perma.cc/WA4V-VKDB"><em>perma.cc/WA4V-VKDB</em></a></p><p id="Helland2005_ch5" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Helland2005_ch5-marker" data-fragment="Helland2005_ch5-marker">30</a>] Pat Helland.
+<a href="https://www.cidrdb.org/cidr2005/papers/P12.pdf">“Data on the Outside Versus Data on the
+Inside.”</a> At <em>2nd Biennial Conference on Innovative Data Systems Research</em> (CIDR),
+January 2005. Archived at <a href="https://perma.cc/GH56-WYZS"><em>perma.cc/GH56-WYZS</em></a></p><p id="Fielding2000" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Fielding2000-marker" data-fragment="Fielding2000-marker">31</a>] Roy Thomas Fielding.
+<a href="https://ics.uci.edu/~fielding/pubs/dissertation/fielding_dissertation.pdf">“Architectural
+Styles and the Design of Network-Based Software Architectures.”</a> PhD thesis, University of
+California, Irvine, 2000. Archived at <a href="https://perma.cc/LWY9-7BPE"><em>perma.cc/LWY9-7BPE</em></a></p><p id="Fielding2008" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Fielding2008-marker" data-fragment="Fielding2008-marker">32</a>] Roy Thomas Fielding.
+<a href="https://roy.gbiv.com/untangled/2008/rest-apis-must-be-hypertext-driven">“REST APIs Must
+Be Hypertext-Driven.”</a> <em>roy.gbiv.com</em>, October 2008.
+Archived at <a href="https://perma.cc/M2ZW-8ATG"><em>perma.cc/M2ZW-8ATG</em></a></p><p id="Swagger2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Swagger2014-marker" data-fragment="Swagger2014-marker">33</a>] <a href="https://swagger.io/specification/">“OpenAPI
+Specification Version 3.1.0.”</a> <em>swagger.io</em>, February 2021.
+Archived at <a href="https://perma.cc/3S6S-K5M4"><em>perma.cc/3S6S-K5M4</em></a></p><p id="Henning2006" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Henning2006-marker" data-fragment="Henning2006-marker">34</a>] Michi Henning.
+<a href="https://cacm.acm.org/practice/the-rise-and-fall-of-corba/">“The Rise and Fall of CORBA.”</a>
+<em>Communications of the ACM</em>, volume 51, issue 8, pages 52–57, August 2008.
+<a href="https://doi.org/10.1145/1378704.1378718"><em>doi:10.1145/1378704.1378718</em></a></p><p id="Lacey2006" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Lacey2006-marker" data-fragment="Lacey2006-marker">35</a>] Pete Lacey.
+<a href="https://harmful.cat-v.org/software/xml/soap/simple">“The S Stands for Simple.”</a>
+<em>harmful.cat-v.org</em>, November 2006.
+Archived at <a href="https://perma.cc/4PMK-Z9X7"><em>perma.cc/4PMK-Z9X7</em></a></p><p id="Tilkov2006" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Tilkov2006-marker" data-fragment="Tilkov2006-marker">36</a>] Stefan Tilkov.
+<a href="https://www.infoq.com/articles/pete-lacey-ws-criticism/">“Interview: Pete Lacey Criticizes
+Web Services.”</a> <em>infoq.com</em>, December 2006.
+Archived at <a href="https://perma.cc/JWF4-XY3P"><em>perma.cc/JWF4-XY3P</em></a></p><p id="Bray2004" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Bray2004-marker" data-fragment="Bray2004-marker">37</a>] Tim Bray.
+<a href="https://www.tbray.org/ongoing/When/200x/2004/09/18/WS-Oppo">“The Loyal WS-Opposition.”</a>
+<em>tbray.org</em>, September 2004.
+Archived at <a href="https://perma.cc/J5Q8-69Q2"><em>perma.cc/J5Q8-69Q2</em></a></p><p id="Birrell1984" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Birrell1984-marker" data-fragment="Birrell1984-marker">38</a>] Andrew D. Birrell and Bruce Jay Nelson.
+<a href="https://www.cs.princeton.edu/courses/archive/fall03/cs518/papers/rpc.pdf">“Implementing
+Remote Procedure Calls.”</a> <em>ACM Transactions on Computer Systems</em> (TOCS),
+volume 2, issue 1, pages 39–59, February 1984.
+<a href="https://doi.org/10.1145/2080.357392"><em>doi:10.1145/2080.357392</em></a></p><p id="Waldo1994" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Waldo1994-marker" data-fragment="Waldo1994-marker">39</a>] Jim Waldo, Geoff Wyant, Ann Wollrath, and Sam Kendall.
+<a href="https://m.mirror.facebook.net/kde/devel/smli_tr-94-29.pdf">“A Note on Distributed Computing.”</a>
+Sun Microsystems Laboratories, Inc., Technical Report TR-94-29, November 1994.
+Archived at <a href="https://perma.cc/8LRZ-BSZR"><em>perma.cc/8LRZ-BSZR</em></a></p><p id="Vinoski2008" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Vinoski2008-marker" data-fragment="Vinoski2008-marker">40</a>] Steve Vinoski.
+<a href="https://steve.vinoski.net/pdf/IEEE-Convenience_Over_Correctness.pdf">“Convenience over
+Correctness.”</a> <em>IEEE Internet Computing</em>, volume 12, issue 4, pages 89–92, July 2008.
+<a href="https://doi.org/10.1109/MIC.2008.75"><em>doi:10.1109/MIC.2008.75</em></a></p><p id="Leach2017idemptence" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Leach2017idemptence-marker" data-fragment="Leach2017idemptence-marker">41</a>] Brandur Leach.
+<a href="https://stripe.com/blog/idempotency">“Designing Robust and Predictable APIs with
+Idempotency.”</a> <em>stripe.com</em>, February 2017.
+Archived at <a href="https://perma.cc/JD22-XZQT"><em>perma.cc/JD22-XZQT</em></a></p><p id="Rose2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Rose2023-marker" data-fragment="Rose2023-marker">42</a>] Sam Rose.
+<a href="https://samwho.dev/load-balancing/">“Load Balancing.”</a> <em>samwho.dev</em>, April 2023.
+Archived at <a href="https://perma.cc/Q7BA-9AE2"><em>perma.cc/Q7BA-9AE2</em></a></p><p id="Hunt2014wn" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Hunt2014wn-marker" data-fragment="Hunt2014wn-marker">43</a>] Troy Hunt.
+<a href="https://www.troyhunt.com/your-api-versioning-is-wrong-which-is/">“Your API Versioning Is
+Wrong, Which Is Why I Decided to Do It 3 Different Wrong Ways.”</a> <em>troyhunt.com</em>,
+February 2014. Archived at <a href="https://perma.cc/9DSW-DGR5"><em>perma.cc/9DSW-DGR5</em></a></p><p id="Leach2017versioning" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Leach2017versioning-marker" data-fragment="Leach2017versioning-marker">44</a>] Brandur Leach.
+<a href="https://stripe.com/blog/api-versioning">“APIs As Infrastructure: Future-Proofing Stripe with
+Versioning.”</a> <em>stripe.com</em>, August 2017.
+Archived at <a href="https://perma.cc/L63K-USFW"><em>perma.cc/L63K-USFW</em></a></p><p id="BPEL2007" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/BPEL2007-marker" data-fragment="BPEL2007-marker">45</a>] AOASIS Web Services Business Process Execution Language (WSBPEL) Technical Committee.
+<a href="https://docs.oasis-open.org/wsbpel/2.0/wsbpel-v2.0.html">“Web Services Business Process
+Execution Language Version 2.0.”</a> <em>docs.oasis-open.org</em>, April 2007.</p><p id="TemporalService" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/TemporalService-marker" data-fragment="TemporalService-marker">46</a>] <a href="https://docs.temporal.io/clusters">“Temporal. Temporal Service.”</a> <em>docs.temporal.io</em>, 2024.
+Archived at <a href="https://perma.cc/32P3-CJ9V"><em>perma.cc/32P3-CJ9V</em></a></p><p id="Ewen2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Ewen2023-marker" data-fragment="Ewen2023-marker">47</a>] Stephan Ewen.
+<a href="https://restate.dev/blog/why-we-built-restate/">“Why We Built Restate.”</a> <em>restate.dev</em>,
+August 2023. Archived at <a href="https://perma.cc/BJJ2-X75K"><em>perma.cc/BJJ2-X75K</em></a></p><p id="Tenzer2024" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Tenzer2024-marker" data-fragment="Tenzer2024-marker">48</a>] Keith Tenzer and Joshua Smith.
+<a href="https://temporal.io/blog/idempotency-and-durable-execution">“Understanding Idempotency in Distributed Systems.”</a> <em>temporal.io</em>, February 2024.
+Archived at <a href="https://perma.cc/TY4U-EH3W"><em>perma.cc/TY4U-EH3W</em></a></p><p id="TemporalWorkflow" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/TemporalWorkflow-marker" data-fragment="TemporalWorkflow-marker">49</a>] <a href="https://docs.temporal.io/workflows">“Temporal. Temporal Workflow.”</a> <em>docs.temporal.io</em>, 2024.
+Archived at <a href="https://perma.cc/B5C5-Y396"><em>perma.cc/B5C5-Y396</em></a></p><p id="Kleeman2024" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Kleeman2024-marker" data-fragment="Kleeman2024-marker">50</a>] Jack Kleeman.
+<a href="https://restate.dev/blog/solving-durable-executions-immutability-problem/">“Solving Durable
+Execution’s Immutability Problem.”</a> <em>restate.dev</em>, February 2024.
+Archived at <a href="https://perma.cc/G55L-EYH5"><em>perma.cc/G55L-EYH5</em></a></p><p id="Perera2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Perera2023-marker" data-fragment="Perera2023-marker">51</a>] Srinath Perera.
+<a href="https://wso2.com/blogs/thesource/exploring-event-driven-architecture-a-beginners-guide-for-cloud-native-developers/">“Exploring
+Event-Driven Architecture: A Beginner’s Guide for Cloud Native Developers.”</a> <em>wso2.com</em>,
+August 2023. Archived at
+<a href="https://web.archive.org/web/20240716204613/https://wso2.com/blogs/thesource/exploring-event-driven-architecture-a-beginners-guide-for-cloud-native-developers/"><em>archive.org</em></a></p><p id="Bernstein2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch05" href="#/read/ddia-2e/ch05/Bernstein2014-marker" data-fragment="Bernstein2014-marker">52</a>] Philip A. Bernstein, Sergey Bykov, Alan
+Geller, Gabriel Kliot, and Jorgen Thelin.
+<a href="https://www.microsoft.com/en-us/research/publication/orleans-distributed-virtual-actors-for-programmability-and-scalability/">“Orleans:
+Distributed Virtual Actors for Programmability and Scalability.”</a> Microsoft Research Technical
+Report MSR-TR-2014-41, March 2014.
+Archived at <a href="https://perma.cc/PD3U-WDMF"><em>perma.cc/PD3U-WDMF</em></a></p></div></div></section></article>
