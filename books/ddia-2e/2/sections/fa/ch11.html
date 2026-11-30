@@ -1,0 +1,1061 @@
+<article><section data-type="chapter" id="block-c6d5cd28fde2599c" data-anchor=""><div id="ch_batch" class="chapter" data-anchor="">
+<h1 id="block-00b44b216e82b0a1" data-anchor=""><span class="label">فصل <bdi dir="ltr">11</bdi>. </span><bdi dir="ltr" lang="en">Batch Processing</bdi></h1>
+
+<blockquote data-type="epigraph" id="block-cc1dc0dc8bfdfb27" data-anchor="">
+<p id="block-f34766b831d2a1a0" data-anchor=""><em>سیستمی که بیش‌ازحد تحت تأثیر یک نفر باشد، نمی‌تواند موفق شود. وقتی طراحی اولیه کامل شد و به استحکام قابل‌قبولی رسید، آزمون واقعی شروع می‌شود. در آن مرحله افرادی با دیدگاه‌های گوناگون آزمایش‌های خودشان را انجام می‌دهند.</em></p>
+<p data-type="attribution" id="block-c62acc885d273baa" data-anchor="">Donald Knuth, “The Errors of TeX” (<bdi dir="ltr">1989</bdi>)</p>
+</blockquote>
+
+<p id="block-15ff9294a50f9583" data-anchor=""><span id="ix_batch" data-type="indexterm" data-anchor=""></span> تا اینجای کتاب بیشتر دربارهٔ <em>requestها</em> و <em>queryها</em> و <em>responseها</em> یا <em>resultهای</em> متناظر صحبت کرده‌ایم. بسیاری از سیستم‌های دادهٔ امروزی همین شیوهٔ data processing را مبنا می‌گیرند. چیزی می‌خواهید یا دستوری می‌فرستید و سیستم تلاش می‌کند هرچه سریع‌تر جواب بدهد.</p>
+
+<p id="block-c00dac3717b4f100" data-anchor=""><span id="id3470" data-type="indexterm" data-anchor=""></span> <span id="id3471" data-type="indexterm" data-anchor=""></span> <span id="id3472" data-type="indexterm" data-anchor=""></span> <span id="id3473" data-type="indexterm" data-anchor=""></span> مرورگری که صفحه‌ای درخواست می‌کند، سرویسی که یک <bdi dir="ltr" lang="en">API</bdi> راه دور را فراخوانی می‌کند، و databases، caches، search <bdi dir="ltr" lang="en">indexes</bdi> و بسیاری از سیستم‌های دیگر به همین ترتیب کار می‌کنند. به آن‌ها <em>online systems</em> می‌گوییم. معیار اصلی performance آن‌ها معمولاً response time است و اغلب برای <bdi dir="ltr" lang="en">high availability</bdi> به <bdi dir="ltr" lang="en">fault tolerance</bdi> نیاز دارند.</p>
+
+<p id="block-8c371fefc64e5ef1" data-anchor=""><span id="id3474" data-type="indexterm" data-anchor=""></span> گاهی لازم است محاسبه‌ای بزرگ‌تر انجام دهید یا حجمی از داده را پردازش کنید که در یک interactive request نمی‌گنجد. شاید بخواهید یک AI model آموزش دهید، حجم زیادی از داده را از قالبی به قالب دیگر تبدیل کنید یا روی dataset بسیار بزرگی analytics انجام دهید. به این کارها <em><bdi dir="ltr" lang="en">batch processing</bdi></em> jobs می‌گوییم. سیستم‌هایی که آن‌ها را اجرا می‌کنند گاهی <em>offline systems</em> نامیده می‌شوند.</p>
+
+<p id="block-39b76e5985bb522f" data-anchor=""><span id="id3475" data-type="indexterm" data-anchor=""></span> <span id="id3476" data-type="indexterm" data-anchor=""></span> یک <bdi dir="ltr" lang="en">batch processing</bdi> job دادهٔ ورودی را به‌صورت <bdi dir="ltr" lang="en">read-only</bdi> می‌گیرد و هر بار که اجرا می‌شود دادهٔ خروجی را از ابتدا می‌سازد. معمولاً داده را مثل یک read/write <bdi dir="ltr" lang="en">transaction</bdi> تغییر نمی‌دهد. بنابراین خروجی از ورودی <em>مشتق</em> می‌شود (همان‌طور که در <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_derived" data-fragment="sec_introduction_derived">«Systems of Record و Derived Data»</a> گفتیم). اگر خروجی مطلوب نبود، می‌توانید آن را حذف کنید، منطق job را تغییر دهید و job را دوباره اجرا کنید.</p>
+
+<p class="pagebreak-before less_space" id="block-4a1896f2ca630747" data-anchor="">Batch jobs با immutable فرض کردن ورودی‌ها و پرهیز از side effects، مانند نوشتن در external databases، هم performance خوبی به دست می‌آورند و هم مزیت‌های دیگری دارند:</p>
+
+<ul id="block-90201f00dfd1def7" data-anchor="">
+<li id="block-1f040fa2b494b65b" data-anchor="">
+<p id="block-a8dfe1df1da7b398" data-anchor=""><span id="id3477" data-type="indexterm" data-anchor=""></span> اگر bugی وارد کد کنید و خروجی غلط یا خراب شود، کافی است به نسخهٔ قبلی کد <bdi dir="ltr" lang="en">rollback</bdi> کنید و job را دوباره اجرا کنید تا خروجی دوباره درست شود. ساده‌تر اینکه خروجی قبلی را در directory دیگری نگه دارید و به همان برگردید. بیشتر <bdi dir="ltr" lang="en">object stores</bdi> و open table formats (ببینید <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">«Cloud Data Warehouses»</a>) این قابلیت را دارند که <span id="id3478" data-type="indexterm" data-anchor=""></span> <em>time travel</em> نام دارد. بیشتر databaseهایی که read/write <bdi dir="ltr" lang="en">transactions</bdi> دارند چنین خاصیتی ندارند. اگر کد معیوبی deploy کنید که دادهٔ غلط در database بنویسد، <bdi dir="ltr" lang="en">rollback</bdi> کردن کد آن داده را اصلاح نمی‌کند. <span id="id3479" data-type="indexterm" data-anchor=""></span> توانایی recovery از پیامدهای کد معیوب را <em>human <bdi dir="ltr" lang="en">fault tolerance</bdi></em> هم نامیده‌اند [<a id="Marz2011-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Marz2011" data-fragment="Marz2011" role="doc-noteref" data-anchor="">1</a>].</p>
+</li>
+<li id="block-2010c6c83d2e2b67" data-anchor="">
+<p id="block-76732922f88adbb3" data-anchor=""><span id="id3480" data-type="indexterm" data-anchor=""></span><span id="id3481" data-type="indexterm" data-anchor=""></span> چون <bdi dir="ltr" lang="en">rollback</bdi> آسان است، می‌توان قابلیت‌های جدید را سریع‌تر از محیطی توسعه داد که اشتباه در آن ممکن است خسارت برگشت‌ناپذیر وارد کند. این اصل، یعنی <em>به حداقل رساندن برگشت‌ناپذیری</em>، برای Agile software development مفید است [<a id="Bartlett2015_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Bartlett2015_ch11" data-fragment="Bartlett2015_ch11" role="doc-noteref" data-anchor="">2</a>].</p>
+</li>
+<li id="block-867872043c9e0b64" data-anchor="">
+<p id="block-4a57bee7ffb29843" data-anchor="">می‌توان از مجموعهٔ یکسانی از فایل‌ها به‌عنوان ورودی انواع job استفاده کرد. یکی از نمونه‌ها monitoring jobs هستند که metrics را محاسبه می‌کنند و می‌سنجند آیا خروجی یک job ویژگی‌های مورد انتظار را دارد. برای مثال، می‌توانند خروجی را با اجرای قبلی مقایسه کنند و اختلاف‌ها را اندازه بگیرند.</p>
+</li>
+<li id="block-247e34749f40984c" data-anchor="">
+<p id="block-fc1d36709fba51a8" data-anchor=""><bdi dir="ltr" lang="en">Batch processing</bdi> frameworks از منابع محاسباتی به‌شکل کارآمدی استفاده می‌کنند. <bdi dir="ltr" lang="en">batch processing</bdi> داده از طریق online data systems، مانند <bdi dir="ltr" lang="en">OLTP</bdi> databases و application servers، امکان‌پذیر است ولی ممکن است به منابع بسیار بیشتری نیاز داشته باشد.</p>
+</li>
+</ul>
+
+<p id="block-526b6cb53c5845ac" data-anchor=""><span id="id3482" data-type="indexterm" data-anchor=""></span> <bdi dir="ltr" lang="en">Batch processing</bdi> در موارد کاربرد گوناگون مفید بوده است که در <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_output" data-fragment="sec_batch_output">«موارد کاربرد Batch»</a> به آن‌ها برمی‌گردیم. چالش‌هایی هم دارد. در بیشتر frameworkها، jobهای دیگر تنها پس از پایان کل job می‌توانند خروجی آن را پردازش کنند. <bdi dir="ltr" lang="en">Batch processing</bdi> ممکن است ناکارآمد هم باشد. هر تغییر در دادهٔ ورودی، حتی در یک byte، مستلزم پردازش دوبارهٔ کل dataset ورودی است.</p>
+
+<p id="block-5380e2c5df0a8a36" data-anchor=""><span id="id3483" data-type="indexterm" data-anchor=""></span> <span id="id3484" data-type="indexterm" data-anchor=""></span> اجرای یک batch job ممکن است دقیقه‌ها، ساعت‌ها یا حتی روزها طول بکشد. می‌توان اجرای jobها را دوره‌ای زمان‌بندی کرد، مثلاً روزی یک بار. معیار اصلی performance معمولاً <bdi dir="ltr" lang="en">throughput</bdi> است، یعنی حجم داده‌ای که job در واحد زمان پردازش می‌کند. بعضی batch systems در مواجهه با fault، کل job را abort می‌کنند و از نو اجرا می‌کنند. بعضی دیگر <bdi dir="ltr" lang="en">fault tolerance</bdi> دارند تا job حتی اگر تعدادی از nodeهایش crash کنند، با موفقیت به پایان برسد.</p>
+
+<p id="block-108c50d1ec4e7920" data-anchor=""><span id="id3485" data-type="indexterm" data-anchor=""></span> <span id="id3486" data-type="indexterm" data-anchor=""></span> مرز میان online systems و <bdi dir="ltr" lang="en">batch processing</bdi> systems همیشه روشن نیست. یک database query طولانی شباهت زیادی به batch process دارد. با این حال، <bdi dir="ltr" lang="en">batch processing</bdi> ویژگی‌هایی دارد که آن را به جزء مفیدی برای ساخت برنامه‌های reliable، scalable و maintainable تبدیل می‌کند. برای مثال، اغلب در <em>data integration</em> نقش دارد، یعنی چند سیستم داده را کنار هم می‌گذارد تا کاری انجام شود که یک سیستم به‌تنهایی از پس آن برنمی‌آید. <bdi dir="ltr" lang="en">ETL</bdi>، که در <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_dwh" data-fragment="sec_introduction_dwh">«Data Warehousing»</a> بررسی شد، نمونه‌ای از آن است.</p>
+<div data-type="note" id="block-4eb5ca2f5790e926" data-anchor=""><h6 id="block-f5fee5b82d04e188" data-anchor="">نکته</h6>
+<p id="block-fb42f5dfde42154f" data-anchor=""><span id="id3487" data-type="indexterm" data-anchor=""></span> گزینهٔ دیگر در کنار <bdi dir="ltr" lang="en">batch processing</bdi>، <em><bdi dir="ltr" lang="en">stream processing</bdi></em> است. در این شیوه job پس از پردازش ورودی پایان نمی‌یابد، همچنان ورودی را زیر نظر می‌گیرد و تغییرات آن را کمی بعد از وقوع پردازش می‌کند. در <a data-type="xref" data-chapter="ch12" href="#/read/ddia-2e/ch12/ch_stream" data-fragment="ch_stream">فصل <bdi dir="ltr">12</bdi></a> به <bdi dir="ltr" lang="en">stream processing</bdi> می‌پردازیم.</p>
+</div>
+
+<p id="block-2942a99444533432" data-anchor=""><span id="id3488" data-type="indexterm" data-anchor=""></span> <span id="id3489" data-type="indexterm" data-anchor=""></span> <span id="id3490" data-type="indexterm" data-anchor=""></span> <span id="id3491" data-type="indexterm" data-anchor=""></span> <bdi dir="ltr" lang="en">MapReduce</bdi> بر <bdi dir="ltr" lang="en">batch processing</bdi> امروزی تأثیر زیادی گذاشته است. <span id="id3492" data-type="indexterm" data-anchor=""></span><span id="id3493" data-type="indexterm" data-anchor=""></span>الگوریتمی برای <bdi dir="ltr" lang="en">batch processing</bdi> است که Google در <bdi dir="ltr">2004</bdi> منتشر کرد [<a id="Dean2004_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Dean2004_ch11" data-fragment="Dean2004_ch11" role="doc-noteref" data-anchor="">3</a>] و بعداً در چند سیستم دادهٔ open source از جمله Hadoop، CouchDB و MongoDB پیاده شد. <bdi dir="ltr" lang="en">MapReduce</bdi> یک low-level programming model است و به پیچیدگی parallel query execution engines، مانند نمونه‌هایی که در data warehouses می‌بینید، نیست [<a id="Babu2013_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Babu2013_ch11" data-fragment="Babu2013_ch11" role="doc-noteref" data-anchor="">4</a>، <a id="DeWitt2008-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/DeWitt2008" data-fragment="DeWitt2008" role="doc-noteref" data-anchor="">5</a>]. زمان معرفی، <bdi dir="ltr" lang="en">MapReduce</bdi> مقیاس پردازشِ ممکن با commodity hardware را بالا برد. اکنون تا حد زیادی منسوخ است و Google دیگر از آن استفاده نمی‌کند [<a id="Robinson2014-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Robinson2014" data-fragment="Robinson2014" role="doc-noteref" data-anchor="">6</a>، <a id="Hoelzle2019-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Hoelzle2019" data-fragment="Hoelzle2019" role="doc-noteref" data-anchor="">7</a>].</p>
+
+<p id="block-4f581f322f07a6eb" data-anchor=""><span id="id3494" data-type="indexterm" data-anchor=""></span><span id="id3495" data-type="indexterm" data-anchor=""></span> <span id="id3496" data-type="indexterm" data-anchor=""></span><span id="id3497" data-type="indexterm" data-anchor=""></span> <span id="id3498" data-type="indexterm" data-anchor=""></span> <span id="id3499" data-type="indexterm" data-anchor=""></span> <span id="id3500" data-type="indexterm" data-anchor=""></span> <span id="id3501" data-type="indexterm" data-anchor=""></span> <span id="id3502" data-type="indexterm" data-anchor=""></span> <span id="id3503" data-type="indexterm" data-anchor=""></span> <span id="id3504" data-type="indexterm" data-anchor=""></span> <span id="id3505" data-type="indexterm" data-anchor=""></span><span id="id3506" data-type="indexterm" data-anchor=""></span> <span id="id3507" data-type="indexterm" data-anchor=""></span> <span id="id3508" data-type="indexterm" data-anchor=""></span> <span id="id3509" data-type="indexterm" data-anchor=""></span> امروزه <bdi dir="ltr" lang="en">batch processing</bdi> بیشتر با frameworkهایی مثل Spark یا Flink یا با query engines در <bdi dir="ltr" lang="en">data warehouse</bdi> انجام می‌شود. این سیستم‌ها، مانند <bdi dir="ltr" lang="en">MapReduce</bdi>، اتکای زیادی به <bdi dir="ltr" lang="en">sharding</bdi> (ببینید <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/ch_sharding" data-fragment="ch_sharding">فصل <bdi dir="ltr">7</bdi></a>) و parallel execution دارند، اما راهکارهای caching و execution آن‌ها بسیار پیشرفته‌تر است. با بالغ شدن این سیستم‌ها، بیشتر مسائل عملیاتی حل شده و تمرکز به سهولت استفاده منتقل شده است. processing models تازه‌ای مثل dataflow <bdi dir="ltr" lang="en">APIs</bdi>، query languages و <bdi dir="ltr" lang="en">DataFrame</bdi> <bdi dir="ltr" lang="en">APIs</bdi> حالا به‌طور گسترده پشتیبانی می‌شوند. orchestration برای job و workflow هم بالغ‌تر شده است. workflow schedulers متمرکز بر Hadoop مانند Oozie و Azkaban جای خود را به راهکارهای عمومی‌تری مانند Airflow، Dagster و Prefect داده‌اند که از مجموعهٔ گسترده‌ای از <bdi dir="ltr" lang="en">batch processing</bdi> frameworks و cloud data warehouses پشتیبانی می‌کنند.</p>
+
+<p id="block-5185805fce064188" data-anchor=""><span id="id3510" data-type="indexterm" data-anchor=""></span> <span id="id3511" data-type="indexterm" data-anchor=""></span><span id="id3512" data-type="indexterm" data-anchor=""></span> <span id="id3513" data-type="indexterm" data-anchor=""></span> <span id="id3514" data-type="indexterm" data-anchor=""></span> <span id="id3515" data-type="indexterm" data-anchor=""></span> <span id="id3516" data-type="indexterm" data-anchor=""></span> Cloud computing همه‌گیر شده است. لایه‌های batch storage از distributed filesystems ‏(DFSs) مانند HDFS ‏(Hadoop Distributed File System)، ‏GlusterFS و CephFS به object storage systems مانند S3 کوچ می‌کنند. cloud data warehouses مقیاس‌پذیر مانند BigQuery و Snowflake مرز میان data warehouses و <bdi dir="ltr" lang="en">batch processing</bdi> را کم‌رنگ می‌کنند.</p>
+
+<p id="block-0a069da15ac7d9bb" data-anchor="">برای اینکه تصور عملی روشنی از <bdi dir="ltr" lang="en">batch processing</bdi> پیدا کنیم، فصل را با مثالی شروع می‌کنیم که روی یک ماشین از ابزارهای استاندارد Unix استفاده می‌کند. بعد بررسی می‌کنیم چگونه می‌توان data processing را به چند ماشین در یک distributed system گسترش داد. خواهیم دید distributed <bdi dir="ltr" lang="en">batch processing</bdi> frameworks، شبیه یک operating system، یک scheduler و یک filesystem دارند. بعد به processing models مختلف برای نوشتن batch jobs و در پایان به موارد رایج استفاده از <bdi dir="ltr" lang="en">batch processing</bdi> می‌پردازیم.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-3f21d3ec214fbb83" data-anchor=""><div id="sec_batch_unix" class="sect1" data-anchor="">
+<h1 id="block-854eef06bc8c9054" data-anchor=""><bdi dir="ltr" lang="en">Batch Processing</bdi> با ابزارهای Unix</h1>
+
+<p id="block-b6691f2069d56fbb" data-anchor=""><span id="ix_batchUnix" data-type="indexterm" data-anchor=""></span> فرض کنید web serverی دارید که هر بار یک request را پاسخ می‌دهد، یک سطر به <bdi dir="ltr" lang="en">log</bdi> file اضافه می‌کند. برای مثال، با قالب پیش‌فرض access <bdi dir="ltr" lang="en">log</bdi> در NGINX، یک سطر <bdi dir="ltr" lang="en">log</bdi> می‌تواند این‌طور باشد:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-2d205278544bb22d" data-anchor="">216.58.210.78 - - [27/Jun/2025:17:55:11 +0000] "GET /css/typography.css HTTP/1.1"
+200 3377 "https://martin.kleppmann.com/" "Mozilla/5.0 (Macintosh; Intel Mac OS X
+10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"</pre>
+
+<p id="block-7367c8a1d1b6394b" data-anchor="">(این در واقع یک سطر است. اینجا برای خوانایی، آن را در چند سطر نشان داده‌ایم.) این سطر اطلاعات زیادی دارد. برای تفسیر آن باید به تعریف <bdi dir="ltr" lang="en">log</bdi> format زیر رجوع کنید:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-41b760261bcd5248" data-anchor="">$remote_addr - $remote_user [$time_local] "$request"
+$status $body_bytes_sent "$http_referer" "$http_user_agent"</pre>
+
+<p id="block-84f4a26d78e1af98" data-anchor="">بنابراین، همین یک سطر <bdi dir="ltr" lang="en">log</bdi> نشان می‌دهد که در <bdi dir="ltr">27</bdi> ژوئن <bdi dir="ltr">2025</bdi>، ساعت <bdi dir="ltr">17:55:11</bdi> UTC، سرور از <bdi dir="ltr" lang="en">client</bdi> با IP address برابر <bdi dir="ltr">216.58.210.78</bdi> درخواستی برای فایل <em>/css/typography.css</em> دریافت کرده است. کاربر authenticate نشده بود، پس <code translate="no" dir="ltr">$remote_user</code> با خط تیره (<code translate="no" dir="ltr">-</code>) مشخص شده است. response status برابر <bdi dir="ltr">200</bdi>، یعنی درخواست موفق بود، و اندازهٔ response برابر <bdi dir="ltr">3,377</bdi> byte بود. web browser، ‏Chrome <bdi dir="ltr">137</bdi> بود و فایل را بارگیری کرد چون صفحه‌ای به نشانی <em><a class="bare" href="https://martin.kleppmann.com/"><em class="hyperlink">https://martin.kleppmann.com/</em></a></em> به آن ارجاع می‌داد.</p>
+
+<p id="block-674e6c5d62396f9b" data-anchor="">شاید <bdi dir="ltr" lang="en">log</bdi> parsing مثالی ساختگی به نظر برسد، اما بخش مهمی از operations بسیاری از شرکت‌های فناوری امروزی است و در کارهای گوناگون، از ad pipelines تا payment processing، کاربرد دارد. در واقع <bdi dir="ltr" lang="en">log</bdi> parsing از محرک‌های اصلی پذیرش سریع <bdi dir="ltr" lang="en">MapReduce</bdi> و جنبش «big data» بود.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ed81462c8f494a6e" data-anchor=""><div id="sec_batch_log_analysis" class="sect2" data-anchor="">
+<h2 id="block-46b0adb4a5223bff" data-anchor="">تحلیل سادهٔ <bdi dir="ltr" lang="en">Log</bdi></h2>
+
+<p id="block-5725283234743812" data-anchor="">ابزارهای مختلفی می‌توانند از این <bdi dir="ltr" lang="en">log</bdi> files گزارش‌های مرتب دربارهٔ traffic وب‌سایتتان بسازند. برای تمرین، یکی را خودمان با ابزارهای سادهٔ Unix می‌سازیم. برای مثال، فرض کنید می‌خواهید پنج صفحهٔ پرطرفدار وب‌سایت را پیدا کنید. می‌توانید این کار را در Unix shell به شکل زیر انجام دهید: <span id="id3517" data-type="indexterm" data-anchor=""></span><span id="id3518" data-type="indexterm" data-anchor=""></span><span id="id3519" data-type="indexterm" data-anchor=""></span></p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-713fdb6ecdf67702" data-anchor=""><code dir="ltr">cat</code><code class="w" dir="ltr"> </code><code dir="ltr">/var/log/nginx/access.log</code><code class="w" dir="ltr"> </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-1" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-1" data-fragment="callout_batch_processing_CO1-1" data-anchor=""><img data-resource="assets/1-aa52a01ff4e5.png" alt="1" width="12" height="12" id="block-f540f3d812cd5662" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">awk</code><code class="w" dir="ltr"> </code><code class="s1" dir="ltr">'{print $7}'</code><code class="w" dir="ltr"> </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-2" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-2" data-fragment="callout_batch_processing_CO1-2" data-anchor=""><img data-resource="assets/2-daf8884a4c73.png" alt="2" width="12" height="12" id="block-503ab958496d4166" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">sort</code><code class="w" dir="ltr">             </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-3" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-3" data-fragment="callout_batch_processing_CO1-3" data-anchor=""><img data-resource="assets/3-96076b888fa1.png" alt="3" width="12" height="12" id="block-70f8feca05b08756" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">uniq</code><code class="w" dir="ltr"> </code><code dir="ltr">-c</code><code class="w" dir="ltr">          </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-4" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-4" data-fragment="callout_batch_processing_CO1-4" data-anchor=""><img data-resource="assets/4-4659be13b527.png" alt="4" width="12" height="12" id="block-756fa7dd9b637d42" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">sort</code><code class="w" dir="ltr"> </code><code dir="ltr">-r</code><code class="w" dir="ltr"> </code><code dir="ltr">-n</code><code class="w" dir="ltr">       </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-5" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-5" data-fragment="callout_batch_processing_CO1-5" data-anchor=""><img data-resource="assets/5-936312d1061f.png" alt="5" width="12" height="12" id="block-31557023b57d0eba" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">head</code><code class="w" dir="ltr"> </code><code dir="ltr">-n</code><code class="w" dir="ltr"> </code><code class="m" dir="ltr">5</code><code class="w" dir="ltr">          </code><a id="co_batch_processing_CO1-6" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-6" data-fragment="callout_batch_processing_CO1-6" data-anchor=""><img data-resource="assets/6-46384865c260.png" alt="6" width="12" height="12" id="block-b4a4c87513720140" data-anchor=""></a></pre>
+<dl class="calloutlist" id="block-c9f797754ba9ba8b" data-anchor="">
+<dt id="block-93f52caeafd5fa8b" data-anchor=""><a id="callout_batch_processing_CO1-1" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-1" data-fragment="co_batch_processing_CO1-1" data-anchor=""><img data-resource="assets/1-aa52a01ff4e5.png" alt="1" width="12" height="12" id="block-482e3fd7241710a1" data-anchor=""></a></dt>
+<dd id="block-f221547b030521b9" data-anchor=""><p id="block-047dd124e4044bd0" data-anchor="">فایل <bdi dir="ltr" lang="en">log</bdi> را بخوانید. (به‌دقت اگر بگوییم، <code translate="no" dir="ltr">cat</code> در اینجا لازم نیست، زیرا فایل ورودی را می‌توان مستقیماً به‌عنوان argument به <code translate="no" dir="ltr">awk</code> داد. بااین‌حال، اگر به این شکل نوشته شود، pipeline خطی روشن‌تر دیده می‌شود.)</p></dd>
+<dt id="block-ba202682848a0784" data-anchor=""><a id="callout_batch_processing_CO1-2" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-2" data-fragment="co_batch_processing_CO1-2" data-anchor=""><img data-resource="assets/2-daf8884a4c73.png" alt="2" width="12" height="12" id="block-785e6f3ca8d6b859" data-anchor=""></a></dt>
+<dd id="block-80005747ddf416b1" data-anchor=""><p id="block-64780be2223a91c6" data-anchor="">هر خط را در محل whitespaceها به fieldها تقسیم کنید و فقط هفتمین field را در خروجی بنویسید که همان URL درخواست‌شده است. در خط نمونهٔ ما، این URL برابر است با <em>/css/typography.css</em>.</p></dd>
+<dt id="block-65e87ec80f9cd2ab" data-anchor=""><a id="callout_batch_processing_CO1-3" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-3" data-fragment="co_batch_processing_CO1-3" data-anchor=""><img data-resource="assets/3-96076b888fa1.png" alt="3" width="12" height="12" id="block-b4099684ad5e783e" data-anchor=""></a></dt>
+<dd id="block-c2329aa6468f8d5c" data-anchor=""><p id="block-c88b8b15192008b1" data-anchor=""><span id="id3520" data-type="indexterm" data-anchor=""></span> فهرست URLهای درخواست‌شده را به‌ترتیب الفبایی <code translate="no" dir="ltr">sort</code> کنید. دلیل sorting این است که اگر یک URL، <em>n</em> بار درخواست شده باشد، در فایل مرتب‌شده همان URL، <em>n</em> بار پشت سر هم می‌آید.</p></dd>
+<dt id="block-7dafc011ef546aa0" data-anchor=""><a id="callout_batch_processing_CO1-4" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-4" data-fragment="co_batch_processing_CO1-4" data-anchor=""><img data-resource="assets/4-4659be13b527.png" alt="4" width="12" height="12" id="block-6dd26154c4d612af" data-anchor=""></a></dt>
+<dd id="block-a7e68fd5fef06d57" data-anchor=""><p id="block-dec6912455a39ca1" data-anchor=""><span id="id3521" data-type="indexterm" data-anchor=""></span> فرمان <code translate="no" dir="ltr">uniq</code> با بررسی اینکه آیا دو خط مجاور یکسان‌اند، خط‌های تکراری را از ورودی خود حذف می‌کند. گزینهٔ <code translate="no" dir="ltr">-c</code> باعث می‌شود مقدار counter هم در خروجی بیاید. به‌ازای هر URL متمایز، این مقدار تعداد دفعاتی را نشان می‌دهد که همان URL در ورودی آمده است.</p></dd>
+<dt id="block-aeafe13c32cb7fd0" data-anchor=""><a id="callout_batch_processing_CO1-5" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-5" data-fragment="co_batch_processing_CO1-5" data-anchor=""><img data-resource="assets/5-936312d1061f.png" alt="5" width="12" height="12" id="block-fd28ca0b8d58de01" data-anchor=""></a></dt>
+<dd id="block-9b89b0be1004c6ff" data-anchor=""><p id="block-6faa77020dcc69bd" data-anchor="">دومین <code translate="no" dir="ltr">sort</code> بر حسب عدد (<code translate="no" dir="ltr">-n</code>) ابتدای هر خط sort می‌کند. این عدد همان تعداد دفعات درخواست URL است. سپس نتایج را به‌ترتیب معکوس (<span class="keep-together"><code dir="ltr">-r</code></span>) برمی‌گرداند، طوری که بزرگ‌ترین عدد اول بیاید.</p></dd>
+<dt id="block-42e8ff9f7cbb9f87" data-anchor=""><a id="callout_batch_processing_CO1-6" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-6" data-fragment="co_batch_processing_CO1-6" data-anchor=""><img data-resource="assets/6-46384865c260.png" alt="6" width="12" height="12" id="block-bd3d45364233180c" data-anchor=""></a></dt>
+<dd id="block-1c42f0f3f2207a35" data-anchor=""><p id="block-9103fdaac19c098d" data-anchor=""><span id="id3522" data-type="indexterm" data-anchor=""></span> در پایان، <code translate="no" dir="ltr">head</code> فقط پنج خط نخست (<code translate="no" dir="ltr">-n 5</code>) ورودی را در خروجی می‌نویسد و بقیه را کنار می‌گذارد.</p></dd>
+</dl>
+
+<p id="block-8dae2e265d1df402" data-anchor="">خروجی این زنجیرهٔ فرمان‌ها چیزی شبیه نمونهٔ زیر است:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-4ec0845403e132fa" data-anchor="">4189 /favicon.ico
+3631 /2016/02/08/how-to-do-distributed-locking.html
+2124 /2020/11/18/distributed-systems-and-elliptic-curves.html
+1369 /
+ 915 /css/typography.css</pre>
+
+<p id="block-6458df8bd8592833" data-anchor="">اگر ابزارهای Unix را نشناسید، خط فرمان بالا احتمالاً کمی مبهم به نظر می‌رسد، ولی قدرت بسیار زیادی دارد. می‌تواند چندین گیگابایت فایل <bdi dir="ltr" lang="en">log</bdi> را در عرض چند ثانیه پردازش کند و تحلیل را نیز به‌راحتی می‌توانید با نیازتان تطبیق دهید. برای نمونه، اگر می‌خواهید فایل‌های CSS از گزارش حذف شوند، می‌توانید argument مربوط به <code translate="no" dir="ltr">awk</code> را به <code translate="no" dir="ltr">$7 !~ /\.css$/ {print $7}</code> تغییر دهید. اگر می‌خواهید به‌جای پرمراجعه‌ترین صفحه‌ها، پرتکرارترین <bdi dir="ltr" lang="en">client</bdi> IP addresses را بشمارید، می‌توانید argument مربوط به <code translate="no" dir="ltr">awk</code> را به <code translate="no" dir="ltr">{print $1}</code> تغییر دهید. تغییرهای دیگر هم به همین صورت‌اند.</p>
+
+<p id="block-e50b8e4b17dd6c84" data-anchor=""><span id="id3523" data-type="indexterm" data-anchor=""></span> <span id="id3524" data-type="indexterm" data-anchor=""></span> <span id="id3525" data-type="indexterm" data-anchor=""></span> <span id="id3526" data-type="indexterm" data-anchor=""></span> در این کتاب فضای کافی برای بررسی جزئیات ابزارهای Unix نداریم، اما یادگیری‌شان ارزش زیادی دارد. بسیاری از تحلیل‌های داده را می‌توان با ترکیبی از <code translate="no" dir="ltr">awk</code>، <code translate="no" dir="ltr">sed</code>، <code translate="no" dir="ltr">grep</code>، <code translate="no" dir="ltr">sort</code>، <code translate="no" dir="ltr">uniq</code> و <code translate="no" dir="ltr">xargs</code> ظرف چند دقیقه انجام داد و عملکردشان به‌شکلی غافلگیرکننده خوب است [<a id="Drake2014-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Drake2014" data-fragment="Drake2014" role="doc-noteref" data-anchor="">8</a>].</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section class="pagebreak-before less_space" data-type="sect2" id="block-04c7bd2f5d32eae2" data-anchor=""><div id="sec_batch_custom_program" class="sect2" data-anchor="">
+<h2 id="block-819045438165e368" data-anchor="">مقایسهٔ زنجیرهٔ فرمان‌ها با برنامهٔ سفارشی</h2>
+
+<p id="block-f9c20eee8d5608cd" data-anchor=""><span id="id3527" data-type="indexterm" data-anchor=""></span>به‌جای زنجیرهٔ فرمان‌های Unix، می‌توان برنامهٔ ساده‌ای نوشت که همان کار را انجام دهد. برای نمونه، در Python ممکن است به شکل زیر باشد:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-6d3c5ca9acbf71f0" data-anchor=""><code class="kn" dir="ltr">from</code><code dir="ltr"> </code><code class="nn" dir="ltr">collections</code><code dir="ltr"> </code><code class="kn" dir="ltr">import</code><code dir="ltr"> </code><code class="n" dir="ltr">defaultdict</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="n" dir="ltr">counts</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="n" dir="ltr">defaultdict</code><code class="p" dir="ltr">(</code><code class="nb" dir="ltr">int</code><code class="p" dir="ltr">)</code><code dir="ltr"> </code><a id="co_batch_processing_CO2-1" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-1" data-fragment="callout_batch_processing_CO2-1" data-anchor=""><img data-resource="assets/1-aa52a01ff4e5.png" alt="1" width="12" height="12" id="block-8dbec5c1c935fbf1" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="k" dir="ltr">with</code><code dir="ltr"> </code><code class="nb" dir="ltr">open</code><code class="p" dir="ltr">(</code><code class="s1" dir="ltr">'</code><code class="s1" dir="ltr">/var/log/nginx/access.log</code><code class="s1" dir="ltr">'</code><code class="p" dir="ltr">,</code><code dir="ltr"> </code><code class="s1" dir="ltr">'</code><code class="s1" dir="ltr">r</code><code class="s1" dir="ltr">'</code><code class="p" dir="ltr">)</code><code dir="ltr"> </code><code class="k" dir="ltr">as</code><code dir="ltr"> </code><code class="n" dir="ltr">file</code><code class="p" dir="ltr">:</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="k" dir="ltr">for</code><code dir="ltr"> </code><code class="n" dir="ltr">line</code><code dir="ltr"> </code><code class="ow" dir="ltr">in</code><code dir="ltr"> </code><code class="n" dir="ltr">file</code><code class="p" dir="ltr">:</code><code dir="ltr">
+</code><code dir="ltr">        </code><code class="n" dir="ltr">url</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="n" dir="ltr">line</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">split</code><code class="p" dir="ltr">(</code><code class="p" dir="ltr">)</code><code class="p" dir="ltr">[</code><code class="mi" dir="ltr">6</code><code class="p" dir="ltr">]</code><code dir="ltr"> </code><a id="co_batch_processing_CO2-2" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-2" data-fragment="callout_batch_processing_CO2-2" data-anchor=""><img data-resource="assets/2-daf8884a4c73.png" alt="2" width="12" height="12" id="block-35f70b1f5315f682" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">        </code><code class="n" dir="ltr">counts</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">url</code><code class="p" dir="ltr">]</code><code dir="ltr"> </code><code class="o" dir="ltr">+</code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="mi" dir="ltr">1</code><code dir="ltr"> </code><a id="co_batch_processing_CO2-3" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-3" data-fragment="callout_batch_processing_CO2-3" data-anchor=""><img data-resource="assets/3-96076b888fa1.png" alt="3" width="12" height="12" id="block-53e43fab371e3637" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="n" dir="ltr">top5</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="nb" dir="ltr">sorted</code><code class="p" dir="ltr">(</code><code class="p" dir="ltr">(</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">count</code><code class="p" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">url</code><code class="p" dir="ltr">)</code><code dir="ltr"> </code><code class="k" dir="ltr">for</code><code dir="ltr"> </code><code class="n" dir="ltr">url</code><code class="p" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">count</code><code dir="ltr"> </code><code class="ow" dir="ltr">in</code><code dir="ltr"> </code><code class="n" dir="ltr">counts</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">items</code><code class="p" dir="ltr">(</code><code class="p" dir="ltr">)</code><code class="p" dir="ltr">)</code><code class="p" dir="ltr">,</code><code dir="ltr">
+</code><code dir="ltr">              </code><code class="n" dir="ltr">reverse</code><code class="o" dir="ltr">=</code><code class="kc" dir="ltr">True</code><code class="p" dir="ltr">)</code><code class="p" dir="ltr">[</code><code class="p" dir="ltr">:</code><code class="mi" dir="ltr">5</code><code class="p" dir="ltr">]</code><code dir="ltr"> </code><a id="co_batch_processing_CO2-4" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-4" data-fragment="callout_batch_processing_CO2-4" data-anchor=""><img data-resource="assets/4-4659be13b527.png" alt="4" width="12" height="12" id="block-23d4433a5f8ab84f" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="k" dir="ltr">for</code><code dir="ltr"> </code><code class="n" dir="ltr">count</code><code class="p" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">url</code><code dir="ltr"> </code><code class="ow" dir="ltr">in</code><code dir="ltr"> </code><code class="n" dir="ltr">top5</code><code class="p" dir="ltr">:</code><code dir="ltr">  </code><a id="co_batch_processing_CO2-5" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-5" data-fragment="callout_batch_processing_CO2-5" data-anchor=""><img data-resource="assets/5-936312d1061f.png" alt="5" width="12" height="12" id="block-84ba77bcd1d3d127" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">    </code><code class="nb" dir="ltr">print</code><code class="p" dir="ltr">(</code><code class="sa" dir="ltr">f</code><code class="s2" dir="ltr">"</code><code class="si" dir="ltr">{</code><code class="n" dir="ltr">count</code><code class="si" dir="ltr">}</code><code class="s2" dir="ltr"> </code><code class="si" dir="ltr">{</code><code class="n" dir="ltr">url</code><code class="si" dir="ltr">}</code><code class="s2" dir="ltr">"</code><code class="p" dir="ltr">)</code></pre>
+<dl class="calloutlist" id="block-ebe28454919e41c5" data-anchor="">
+<dt id="block-3b996788324a65fb" data-anchor=""><a id="callout_batch_processing_CO2-1" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-1" data-fragment="co_batch_processing_CO2-1" data-anchor=""><img data-resource="assets/1-aa52a01ff4e5.png" alt="1" width="12" height="12" id="block-21308f09c08fcac9" data-anchor=""></a></dt>
+<dd id="block-02679d39221238df" data-anchor=""><p id="block-9a67d39ac61f4684" data-anchor=""><code translate="no" dir="ltr">counts</code> را به‌صورت یک hash table مقداردهی اولیه کنید که در آن به‌ازای هر URL، یک counter برای تعداد دفعات مشاهدهٔ آن نگه داشته می‌شود. مقدار اولیهٔ هر counter برابر <bdi dir="ltr">0</bdi> است.</p></dd>
+<dt id="block-2d077bdc9664251d" data-anchor=""><a id="callout_batch_processing_CO2-2" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-2" data-fragment="co_batch_processing_CO2-2" data-anchor=""><img data-resource="assets/2-daf8884a4c73.png" alt="2" width="12" height="12" id="block-d4c99ba29a7e0685" data-anchor=""></a></dt>
+<dd id="block-82bc69870cdb3e54" data-anchor=""><p id="block-56cfd352c21c9ee7" data-anchor="">از هر خط فایل <bdi dir="ltr" lang="en">log</bdi>، URL درخواست‌شده را بردارید که همان هفتمین field جداشده با whitespace است. (مقدار array <bdi dir="ltr" lang="en">index</bdi> برابر <bdi dir="ltr">6</bdi> است، چون arrayها در Python از صفر <bdi dir="ltr" lang="en">index</bdi> می‌شوند.)</p></dd>
+<dt id="block-88b5fa26e72f8cfe" data-anchor=""><a id="callout_batch_processing_CO2-3" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-3" data-fragment="co_batch_processing_CO2-3" data-anchor=""><img data-resource="assets/3-96076b888fa1.png" alt="3" width="12" height="12" id="block-914ecd746b29a210" data-anchor=""></a></dt>
+<dd id="block-704984ad9d6f88a5" data-anchor=""><p id="block-6cc319eaeb923b63" data-anchor="">مقدار counter مربوط به URL خط کنونی <bdi dir="ltr" lang="en">log</bdi> را یک واحد افزایش دهید.</p></dd>
+<dt id="block-3cd788755ecd7730" data-anchor=""><a id="callout_batch_processing_CO2-4" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-4" data-fragment="co_batch_processing_CO2-4" data-anchor=""><img data-resource="assets/4-4659be13b527.png" alt="4" width="12" height="12" id="block-298bbd3522bb1d87" data-anchor=""></a></dt>
+<dd id="block-f27878f5cb5d472e" data-anchor=""><p id="block-57cd5f306469e295" data-anchor="">محتوای hash table را بر اساس مقدار counter به‌ترتیب نزولی sort کنید و پنج entry اول را بردارید.</p></dd>
+<dt id="block-cb08ac0b4dc0c79e" data-anchor=""><a id="callout_batch_processing_CO2-5" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-5" data-fragment="co_batch_processing_CO2-5" data-anchor=""><img data-resource="assets/5-936312d1061f.png" alt="5" width="12" height="12" id="block-16242948e87b46c9" data-anchor=""></a></dt>
+<dd id="block-86e23f9ca3c2534e" data-anchor=""><p id="block-caef53318ec856c2" data-anchor="">همان پنج entry اول را چاپ کنید.</p></dd>
+</dl>
+
+<p id="block-1dc1eadabc0fa22a" data-anchor="">این برنامه به‌اندازهٔ زنجیرهٔ فرمان‌های Unix مختصر نیست، اما نسبتاً خواناست و انتخاب بین آن دو تا حدی به سلیقه بستگی دارد. بااین‌حال، جدا از تفاوت‌های ظاهری در syntax، جریان اجرا تفاوت مهمی دارد که با اجرای این تحلیل روی یک فایل بزرگ آشکار می‌شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-991c0ea140461870" data-anchor=""><div id="id292" class="sect2" data-anchor="">
+<h2 id="block-430e2627ee51b112" data-anchor="">مقایسهٔ Sorting و In-Memory Aggregation</h2>
+
+<p id="block-92b155f7591417d0" data-anchor=""><span id="id3528" data-type="indexterm" data-anchor=""></span> اسکریپت <span id="id3529" data-type="indexterm" data-anchor=""></span>Python یک hash table در حافظه برای URLها نگه می‌دارد که هر URL را به تعداد دفعات مشاهدهٔ آن نگاشت می‌کند. مثال Unix pipeline چنین hash tableای ندارد. در عوض، فهرستی از URLها را sort می‌کند که در آن هر بار ظاهر شدن یک URL به‌شکل یک مورد مجزا ثبت شده است.</p>
+
+<p id="block-0dca4765e97e69d2" data-anchor=""><span id="id3530" data-type="indexterm" data-anchor=""></span> کدام رویکرد بهتر است؟ به تعداد URLهای شما بستگی دارد. برای بیشتر وب‌سایت‌های کوچک و متوسط، احتمالاً همهٔ URLهای متمایز و یک counter برای هر URL را می‌توان در مثلاً <bdi dir="ltr">1 GB</bdi> حافظه جا داد. در این مثال، <em>working set</em> یک job، یعنی میزان حافظه‌ای که job به آن دسترسی random نیاز دارد، فقط به تعداد URLهای متمایز بستگی دارد. اگر یک میلیون <bdi dir="ltr" lang="en">log</bdi> entries برای یک URL داشته باشیم، فضای لازم در hash table همچنان فقط برای یک URL و مقدار counter است. اگر working set به‌اندازهٔ کافی کوچک باشد، hash table در حافظه حتی روی یک لپ‌تاپ هم به‌خوبی کار می‌کند.</p>
+
+<p id="block-d19dae6afbd3d5c1" data-anchor="">از سوی دیگر، اگر working set مربوط به job بزرگ‌تر از حافظهٔ موجود باشد، مزیت رویکرد sorting این است که می‌تواند از دیسک‌ها به‌طور کارآمد استفاده کند. این همان اصلی است که در بخش <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_log_structured" data-fragment="sec_storage_log_structured">«<bdi dir="ltr" lang="en">Log</bdi>-Structured Storage»</a> مطرح کردیم. قطعه‌های داده را می‌توان در حافظه sort و به‌صورت segment files روی دیسک نوشت. سپس می‌توان چند segment مرتب‌شده را در یک فایل مرتب بزرگ‌تر ادغام کرد. الگوهای sequential access در Mergesort روی دیسک عملکرد خوبی دارند. (بخش <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sidebar_sequential" data-fragment="sidebar_sequential">«Sequential Versus Random Writes on SSDs»</a> را ببینید.)</p>
+
+<p id="block-36dec4f705f85b68" data-anchor=""><span id="id3531" data-type="indexterm" data-anchor=""></span> <span id="id3532" data-type="indexterm" data-anchor=""></span> ابزار <code translate="no" dir="ltr">sort</code> در GNU Coreutils (Linux) به‌طور خودکار datasetهای بزرگ‌تر از حافظه را با نوشتن دادهٔ مازاد روی دیسک مدیریت می‌کند و sorting را هم به‌طور خودکار بین چند CPU core به‌صورت parallel انجام می‌دهد [<a id="GNUCoreutils-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/GNUCoreutils" data-fragment="GNUCoreutils" role="doc-noteref" data-anchor="">9</a>]. بنابراین زنجیرهٔ سادهٔ فرمان‌های Unix که پیش‌تر دیدیم، به‌راحتی و بدون پر شدن حافظه برای datasetهای بزرگ مقیاس می‌گیرد. bottleneck احتمالاً سرعت خواندن فایل ورودی از دیسک خواهد بود.</p>
+
+<p id="block-3fa4cab93d71a488" data-anchor=""><span id="id3533" data-type="indexterm" data-anchor=""></span> یکی از محدودیت‌های ابزارهای Unix این است که روی یک ماشین اجرا می‌شوند. datasetهایی که برای جا شدن در حافظه یا روی دیسک محلی بیش از اندازه بزرگ‌اند ایجاد مشکل می‌کنند. اینجا جایی است که distributed <bdi dir="ltr" lang="en">batch processing</bdi> frameworks به کار می‌آیند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-187a27ef030c2d03" data-anchor=""><div id="sec_batch_distributed" class="sect1" data-anchor="">
+<h1 id="block-7569698ad0595ac3" data-anchor=""><bdi dir="ltr" lang="en">Batch Processing</bdi> در <bdi dir="ltr" lang="en">Distributed Systems</bdi></h1>
+
+<p id="block-df93342fbb408bcd" data-anchor=""><span id="id3534" data-type="indexterm" data-anchor=""></span> ماشینی که نمونهٔ ابزارهای Unix را روی آن اجرا می‌کنیم، چند بخش دارد که با هم داده‌های <bdi dir="ltr" lang="en">log</bdi> را پردازش می‌کنند:</p>
+
+<ul id="block-c1e5cc758933ca12" data-anchor="">
+<li id="block-d7baa5e4f9813798" data-anchor="">
+<p id="block-da0f884b0c575222" data-anchor="">storage devices که از طریق <span class="keep-together">interface</span> مربوط به filesystem سیستم‌عامل در دسترس‌اند</p>
+</li>
+<li id="block-aef741ebe371b338" data-anchor="">
+<p id="block-aa50178218fdae4e" data-anchor="">یک scheduler که تعیین می‌کند processها چه زمانی اجرا شوند و منابع CPU چطور به آن‌ها اختصاص یابد</p>
+</li>
+<li id="block-d4898f7f54f19128" data-anchor="">
+<p id="block-75c544065b782551" data-anchor="">زنجیره‌ای از برنامه‌های Unix که standard input و standard output آن‌ها (<code translate="no" dir="ltr">stdin</code> و <code translate="no" dir="ltr">stdout</code>) با pipe به هم وصل‌اند</p>
+</li>
+</ul>
+
+<p id="block-5f164df288b410e1" data-anchor=""><span id="id3535" data-type="indexterm" data-anchor=""></span> همین مؤلفه‌ها در distributed data processing frameworks هم وجود دارند. در واقع می‌توان این frameworkها را distributed operating systems در نظر گرفت. آن‌ها filesystem، job scheduler و برنامه‌هایی دارند که از طریق filesystem یا کانال‌های ارتباطی دیگر برای هم داده می‌فرستند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b29f8bee2ec5f1da" data-anchor=""><div id="sec_batch_dfs" class="sect2" data-anchor="">
+<h2 id="block-b1c4933572f2550c" data-anchor="">Distributed Filesystems</h2>
+
+<p id="block-b86342a5f3b8c08f" data-anchor=""><span id="ix_distfs" data-type="indexterm" data-anchor=""></span> <span id="id3536" data-type="indexterm" data-anchor=""></span>filesystem سیستم‌عامل شما از چند لایه تشکیل شده است:</p>
+
+<ul id="block-91e7c910532cfa25" data-anchor="">
+<li id="block-16579045b76db567" data-anchor="">
+<p id="block-0a619db02154acca" data-anchor="">در پایین‌ترین لایه، block device drivers مستقیماً با دیسک ارتباط دارند و به لایه‌های بالاتر امکان می‌دهند raw blocks را بخوانند و بنویسند.</p>
+</li>
+<li id="block-9a5d1b51d1b7b34f" data-anchor="">
+<p id="block-572c09f9b47d9a3c" data-anchor=""><span id="id3537" data-type="indexterm" data-anchor=""></span> بالای block layer یک page cache قرار دارد که blockهایی را که اخیراً به آن‌ها دسترسی پیدا شده، برای دسترسی سریع‌تر در حافظه نگه می‌دارد.</p>
+</li>
+<li id="block-700493a85513b9b1" data-anchor="">
+<p id="block-f3be49c5de2b295f" data-anchor=""><span id="id3538" data-type="indexterm" data-anchor=""></span> <span id="id3539" data-type="indexterm" data-anchor=""></span> پیرامون block <bdi dir="ltr" lang="en">API</bdi> یک filesystem layer هست که فایل‌های بزرگ را به block تقسیم می‌کند و file metadata مانند inodes، directoryها و فایل‌ها را دنبال می‌کند. برای نمونه، ext4 و XFS دو پیاده‌سازی رایج در Linux هستند.</p>
+</li>
+<li id="block-b789de691e70f2a5" data-anchor="">
+<p id="block-30206ae1a09cf6e7" data-anchor=""><span id="id3540" data-type="indexterm" data-anchor=""></span> در نهایت، سیستم‌عامل filesystemهای مختلف را از طریق یک <bdi dir="ltr" lang="en">API</bdi> مشترک به نام <em>virtual filesystem</em> (VFS) در اختیار applicationها می‌گذارد. VFS به applicationها اجازه می‌دهد صرف‌نظر از filesystem زیربنایی، به روشی استاندارد بخوانند و بنویسند.</p>
+</li>
+</ul>
+
+<p id="block-4ee42ca5d6b9d090" data-anchor=""><span id="id3541" data-type="indexterm" data-anchor=""></span> <span id="id3542" data-type="indexterm" data-anchor=""></span> distributed filesystems هم تقریباً به همین شکل کار می‌کنند. فایل‌ها به blockهایی تقسیم می‌شوند که روی ماشین‌های زیادی توزیع می‌شوند. blockهای DFS معمولاً بسیار بزرگ‌تر از blockهای محلی هستند. اندازهٔ پیش‌فرض در HDFS برابر <bdi dir="ltr">128 MB</bdi> است، درحالی‌که JuiceFS و بسیاری از <bdi dir="ltr" lang="en">object stores</bdi> از blockهای <bdi dir="ltr">4 MB</bdi> استفاده می‌کنند که به‌مراتب بزرگ‌تر از blockهای <bdi dir="ltr">4,096</bdi> بایتی ext4 هستند. blockهای بزرگ‌تر metadata کم‌تری برای ردیابی دارند و این تفاوت برای datasetهایی در مقیاس پتابایت حائز اهمیت است. blockهای بزرگ‌تر همچنین overhead ناشی از seek تا محل block را در مقایسه با زمان خواندن آن کاهش می‌دهند.</p>
+
+<p id="block-cd7f86368527fa72" data-anchor="">بیشتر physical storage devices نمی‌توانند بخشی از یک block را بنویسند. بنابراین سیستم‌عامل‌ها الزام می‌کنند هر write از یک block کامل استفاده کند، حتی اگر داده تمام block را پر نکند. distributed filesystems چون blockهای بزرگ‌تری دارند و معمولاً روی filesystemهای سیستم‌عامل پیاده می‌شوند، چنین الزامی ندارند. برای نمونه، فایلی به‌اندازهٔ <bdi dir="ltr">900 MB</bdi> که با blockهای <bdi dir="ltr">128 MB</bdi> ذخیره شده باشد، هفت block دارد که هرکدام <bdi dir="ltr">128 MB</bdi> فضا مصرف می‌کنند و یک block که <bdi dir="ltr">4 MB</bdi> فضا مصرف می‌کند.</p>
+
+<p id="block-b414bcdcac51a1e0" data-anchor=""><span id="id3543" data-type="indexterm" data-anchor=""></span> <span id="id3544" data-type="indexterm" data-anchor=""></span> برای خواندن blockهای DFS، network requestها به ماشینی در cluster فرستاده می‌شوند که block را ذخیره کرده است. هر ماشین یک daemon اجرا می‌کند و از طریق یک <bdi dir="ltr" lang="en">API</bdi> به remote processها اجازه می‌دهد blockها را به‌صورت فایل در filesystem محلی آن ماشین بخوانند و بنویسند. HDFS به این daemonها DataNodes می‌گوید و GlusterFS آن‌ها را glusterfsd processes می‌نامد. ما در این کتاب آن‌ها را <em>data nodes</em> می‌نامیم.</p>
+
+<p id="block-a658a1c57b644211" data-anchor="">distributed filesystems معادل توزیع‌شدهٔ page cache را هم پیاده‌سازی می‌کنند. چون blockهای DFS در data nodes به‌صورت فایل ذخیره می‌شوند، readها و writeها از سیستم‌عامل هر data node می‌گذرند که یک in-memory page cache دارد. به این ترتیب، data blockهای پُرخوانش در حافظهٔ data nodes باقی می‌مانند. بعضی distributed filesystems cache tierهای بیشتری هم دارند، مانند <bdi dir="ltr" lang="en">client</bdi>-side caching و local disk caching در JuiceFS.</p>
+
+<p id="block-2c841c5241c5d8ce" data-anchor=""><span id="id3545" data-type="indexterm" data-anchor=""></span> <span id="id3546" data-type="indexterm" data-anchor=""></span> <span id="id3547" data-type="indexterm" data-anchor=""></span> Filesystemهایی مثل ext4 و XFS فرادادهٔ ذخیره‌سازی را نگه می‌دارند، از جمله فضای آزاد، موقعیت file blockها، ساختار directoryها و permissionها. Distributed filesystemها هم باید موقعیت فایل‌هایی را که بین چند ماشین پخش شده‌اند، تنظیمات permission و موارد دیگر را ثبت کنند. Hadoop سرویسی به نام NameNode دارد که metadata خوشه را نگه می‌دارد. 3FS شرکت DeepSeek هم metadata service دارد که داده‌هایش را در یک <bdi dir="ltr" lang="en">key-value store</bdi> مانند FoundationDB به‌شکل ماندگار ثبت می‌کند.</p>
+
+<p id="block-601a97b528c68911" data-anchor=""><span id="id3548" data-type="indexterm" data-anchor=""></span><span id="id3549" data-type="indexterm" data-anchor=""></span> <span id="id3550" data-type="indexterm" data-anchor=""></span> <span id="id3551" data-type="indexterm" data-anchor=""></span> <span id="id3552" data-type="indexterm" data-anchor=""></span> <span id="id3553" data-type="indexterm" data-anchor=""></span> <span id="id3554" data-type="indexterm" data-anchor=""></span> بالای filesystem، VFS قرار دارد. معادل نزدیک آن در <bdi dir="ltr" lang="en">batch processing</bdi>، protocol یک distributed filesystem است. distributed filesystems باید یک protocol یا interface در اختیار بگذارند تا <bdi dir="ltr" lang="en">batch processing</bdi> systems بتوانند فایل‌ها را بخوانند و بنویسند. این protocol نقش یک pluggable interface را دارد. از هر DFS که این protocol را پیاده‌سازی کرده باشد می‌توان استفاده کرد. برای مثال، <bdi dir="ltr" lang="en">API</bdi> سرویس Amazon S3 را storage systems بسیاری از جمله MinIO، R2 متعلق به Cloudflare، Tigris، B2 متعلق به Backblaze و سرویس‌های متعدد دیگری پذیرفته‌اند. همهٔ این storage systems در <bdi dir="ltr" lang="en">batch processing</bdi> systems دارای پشتیبانی از S3 قابل استفاده‌اند.</p>
+
+<p id="block-468c1ddf02357004" data-anchor=""><span id="id3555" data-type="indexterm" data-anchor=""></span> <span id="id3556" data-type="indexterm" data-anchor=""></span> <span id="id3557" data-type="indexterm" data-anchor=""></span> بعضی <span id="id3558" data-type="indexterm" data-anchor=""></span>DFSها POSIX-compliant filesystems پیاده‌سازی می‌کنند که در VFS سیستم‌عامل مانند <span id="id3559" data-type="indexterm" data-anchor=""></span><span id="id3560" data-type="indexterm" data-anchor=""></span>هر filesystem دیگری دیده می‌شوند. برای یکپارچگی با VFS معمولاً از Filesystem in Userspace (FUSE) یا Network File System (NFS) protocol استفاده می‌شود. NFS شاید شناخته‌شده‌ترین distributed filesystem protocol باشد. این protocol در اصل ساخته شد تا چند <bdi dir="ltr" lang="en">client</bdi> بتوانند داده را روی یک server بخوانند و بنویسند. در سال‌های اخیر، filesystemهایی مانند Amazon Elastic File System (EFS) و Archil پیاده‌سازی‌های NFS-compatible از distributed filesystem ارائه می‌کنند که بسیار مقیاس‌پذیرترند. NFS <bdi dir="ltr" lang="en">clients</bdi> همچنان به یک endpoint متصل می‌شوند، اما در لایه‌های زیربنایی، این سیستم‌ها برای خواندن و نوشتن داده با distributed metadata services و data nodes ارتباط دارند.</p>
+<aside data-type="sidebar" id="block-a26a53ad4ee1a9de" data-anchor=""><div id="sidebar_shared_nothing" class="sidebar" data-anchor="">
+<h1 id="block-65ac0a10940a8c78" data-anchor="">Distributed Filesystems و Network Storage</h1>
+<p id="block-292c90550abd9be4" data-anchor=""><span id="id3561" data-type="indexterm" data-anchor=""></span> <span id="id3562" data-type="indexterm" data-anchor=""></span> <span id="id3563" data-type="indexterm" data-anchor=""></span> <span id="id3564" data-type="indexterm" data-anchor=""></span> <span id="id3565" data-type="indexterm" data-anchor=""></span> <span id="id3566" data-type="indexterm" data-anchor=""></span>distributed filesystems بر اصل <em>shared-nothing</em> استوارند. (بخش <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_shared_nothing" data-fragment="sec_introduction_shared_nothing">«Shared-Memory, Shared-Disk, and Shared-Nothing Architectures»</a> را ببینید.) معماری‌های network attached storage (NAS) و storage area network (SAN) در مقابل، رویکرد shared-disk را دارند. shared-disk storage را یک centralized storage appliance پیاده می‌کند که اغلب سخت‌افزار سفارشی و زیرساخت شبکهٔ خاصی مانند Fibre Channel دارد. رویکرد shared-nothing به سخت‌افزار خاصی نیاز ندارد و فقط به کامپیوترهایی نیاز دارد که از طریق یک شبکهٔ متعارف datacenter به هم متصل‌اند.</p>
+</div></aside>
+
+<p id="block-5f8c856d774709f5" data-anchor=""><span id="id3567" data-type="indexterm" data-anchor=""></span> <span id="id3568" data-type="indexterm" data-anchor=""></span> <span id="id3569" data-type="indexterm" data-anchor=""></span> <span id="id3570" data-type="indexterm" data-anchor=""></span> <span id="id3571" data-type="indexterm" data-anchor=""></span> <span id="id3572" data-type="indexterm" data-anchor=""></span> بسیاری از <span id="id3573" data-type="indexterm" data-anchor=""></span><span id="id3574" data-type="indexterm" data-anchor=""></span>distributed filesystems روی commodity hardware ساخته می‌شوند که هزینهٔ کم‌تری از enterprise-grade hardware دارد، ولی نرخ خرابی آن بالاتر است. برای تحمل خرابی ماشین یا دیسک، file blocks روی چند ماشین replicate می‌شوند. این کار به schedulerها هم اجازه می‌دهد workloadها را یکنواخت‌تر توزیع کنند، زیرا می‌توانند task را روی هر node اجرا کنند که یک <bdi dir="ltr" lang="en">replica</bdi> از دادهٔ ورودی آن task دارد.</p>
+
+<p id="block-63a59941bfce9796" data-anchor=""><bdi dir="ltr" lang="en">Replication</bdi> می‌تواند صرفاً به‌معنای نگه داشتن چند نسخه از دادهٔ یکسان روی چند ماشین، مطابق توضیح <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/ch_replication" data-fragment="ch_replication">فصل <bdi dir="ltr">6</bdi></a>، یا استفاده از یک طرح <em>erasure coding</em> مانند کدهای <span class="keep-together">Reed–Solomon</span> باشد که بازیابی دادهٔ ازدست‌رفته را با storage overhead کم‌تری نسبت به full <bdi dir="ltr" lang="en">replication</bdi> ممکن می‌کند [<a id="Ovsiannikov2013-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ovsiannikov2013" data-fragment="Ovsiannikov2013" role="doc-noteref" data-anchor="">10</a>، <a id="Wang2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Wang2015" data-fragment="Wang2015" role="doc-noteref" data-anchor="">11</a>، <a id="Warfield2023_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Warfield2023_ch11" data-fragment="Warfield2023_ch11" role="doc-noteref" data-anchor="">12</a>]. این روش‌ها به RAID شباهت دارند که redundancy را روی چند دیسکِ متصل به همان ماشین فراهم می‌کند. تفاوت این است که در یک distributed filesystem، file access و <bdi dir="ltr" lang="en">replication</bdi> از طریق شبکهٔ متعارف datacenter و بدون سخت‌افزار ویژه انجام می‌شوند. <span id="id3575" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7fbd8919f4155c0b" data-anchor=""><div id="id295" class="sect2" data-anchor="">
+<h2 id="block-b82067a67684b56a" data-anchor=""><bdi dir="ltr" lang="en">Object Stores</bdi></h2>
+
+<p id="block-dcfb17c5acbf7fbc" data-anchor=""><span id="ix_object_stores" data-type="indexterm" data-anchor=""></span> <span id="id3576" data-type="indexterm" data-anchor=""></span> <span id="id3577" data-type="indexterm" data-anchor=""></span> <span id="id3578" data-type="indexterm" data-anchor=""></span> <span id="id3579" data-type="indexterm" data-anchor=""></span><span id="id3580" data-type="indexterm" data-anchor=""></span> <span id="id3581" data-type="indexterm" data-anchor=""></span> <span id="id3582" data-type="indexterm" data-anchor=""></span> <span id="id3583" data-type="indexterm" data-anchor=""></span> <span id="id3584" data-type="indexterm" data-anchor=""></span><span id="id3585" data-type="indexterm" data-anchor=""></span> <span id="id3586" data-type="indexterm" data-anchor=""></span> <span id="id3587" data-type="indexterm" data-anchor=""></span> Object storage services مانند Amazon S3، Google Cloud Storage، Azure Blob Storage و OpenStack Swift به جایگزین محبوبی برای distributed filesystems در <bdi dir="ltr" lang="en">batch processing</bdi> jobs تبدیل شده‌اند. در واقع، مرز میان این دو تا حدی مبهم است. همان‌طور که در بخش پیش و <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/sec_replication_object_storage" data-fragment="sec_replication_object_storage">«Databases Backed by Object Storage»</a> دیدیم، FUSE drivers به کاربر اجازه می‌دهند با <bdi dir="ltr" lang="en">object stores</bdi> مانند S3 همچون یک filesystem کار کند. بعضی پیاده‌سازی‌های DFS مانند JuiceFS و Ceph هم object storage <bdi dir="ltr" lang="en">APIs</bdi> و هم filesystem <bdi dir="ltr" lang="en">APIs</bdi> را ارائه می‌کنند. بااین‌حال، این سیستم‌ها از نظر <bdi dir="ltr" lang="en">APIs</bdi>، عملکرد و <bdi dir="ltr" lang="en">consistency</bdi> guarantees بسیار متفاوت‌اند. هنگام انتخاب چنین سیستم‌هایی باید دقت کرد که حتی اگر ظاهراً <bdi dir="ltr" lang="en">APIs</bdi> موردنیاز را پیاده‌سازی کرده‌اند، رفتارشان هم مطابق انتظار باشد.</p>
+
+<p id="block-fca1d67c86a2b730" data-anchor="">هر object در یک <bdi dir="ltr" lang="en">object store</bdi> یک URL مانند <em>s3://my-photo-bucket/<bdi dir="ltr">2025/04/01</bdi>​/⁠birthday.png</em> دارد. بخش host از URL (<em>my-photo-bucket</em>) bucketی را مشخص می‌کند که objectها در آن ذخیره می‌شوند. بخش پس از آن <em>key</em> مربوط به object است (در این مثال، <em>/<bdi dir="ltr">2025/04/01</bdi>​/⁠birthday.png</em>). نام bucket در سطح جهانی یکتاست و key هر object باید درون bucket خودش یکتا باشد.</p>
+
+<p id="block-0a1bffdc1e1cf3f9" data-anchor=""><span id="id3588" data-type="indexterm" data-anchor=""></span> objectها با فراخوانی <code translate="no" dir="ltr">get</code> خوانده و با فراخوانی <code translate="no" dir="ltr">put</code> نوشته می‌شوند. برخلاف فایل‌های روی یک filesystem، objectها پس از نوشتن immutable هستند. برای update کردن یک object باید آن را با فراخوانی <code translate="no" dir="ltr">put</code> به‌طور کامل بازنویسی کرد، مشابه یک <bdi dir="ltr" lang="en">key-value store</bdi>. Azure Blob Storage و S3 Express One Zone از append پشتیبانی می‌کنند، ولی بیشتر <bdi dir="ltr" lang="en">object store</bdi>های دیگر چنین قابلیتی ندارند. file handle <bdi dir="ltr" lang="en">APIs</bdi> با توابعی مانند <code translate="no" dir="ltr">fopen</code> و <code translate="no" dir="ltr">fseek</code> وجود ندارند.</p>
+
+<p id="block-7f7fa414bb402a11" data-anchor="">ممکن است به نظر برسد که objectها در directoryها سازمان یافته‌اند. این موضوع کمی گمراه‌کننده است، زیرا <bdi dir="ltr" lang="en">object stores</bdi> مفهوم directory ندارند. ساختار path صرفاً یک قرارداد است و slashها بخشی از key مربوط به object هستند. این قرارداد به شما اجازه می‌دهد با درخواست فهرست objectهای دارای یک prefix خاص، کاری شبیه directory listing انجام دهید. بااین‌حال، فهرست کردن objectها بر اساس prefix به دو شکل با directory listing در filesystem فرق دارد:</p>
+
+<ul id="block-7341ecbac3f99772" data-anchor="">
+<li id="block-bc30fb4fcdf7dd72" data-anchor="">
+<p id="block-b84ab2154b281f2f" data-anchor="">عملیات <code translate="no" dir="ltr">list</code> با prefix مانند یک فراخوانی بازگشتی <code translate="no" dir="ltr">ls -R</code> در یک سیستم Unix رفتار می‌کند. همهٔ objectهایی را که با آن prefix شروع می‌شوند برمی‌گرداند، از جمله objectهای واقع در مسیرهای فرعی.</p>
+</li>
+<li id="block-6c318bcda4d3d66b" data-anchor="">
+<p id="block-564dfedc199961cd" data-anchor="">directory خالی ممکن نیست. اگر تمام objectهای زیر <em>s3://my-photo-bucket/<bdi dir="ltr">2025/04/01</bdi></em> را حذف کنید، دیگر هنگام فراخوانی <code translate="no" dir="ltr">list</code> روی <em>s3://my-photo-bucket/<bdi dir="ltr">2025/04</bdi></em>، <em><bdi dir="ltr">01</bdi></em> ظاهر نمی‌شود. راه رایج برای بازنمایی directory خالی، ساخت یک object با اندازهٔ صفر بایت است. برای نمونه، یک فایل خالی <em>s3://my-photo-bucket/<bdi dir="ltr">2025/04/01</bdi></em> می‌سازند تا پس از حذف همهٔ objectهای فرزند همچنان در فهرست دیده شود.</p>
+</li>
+</ul>
+
+<p id="block-c2776fd0902226af" data-anchor="">پیاده‌سازی‌های DFS اغلب از عملیات رایج filesystem مانند hard links، symbolic links، file locking و <bdi dir="ltr" lang="en">atomic</bdi> renames پشتیبانی می‌کنند. <bdi dir="ltr" lang="en">object stores</bdi> این امکانات را ندارند. معمولاً از linking و lock پشتیبانی نمی‌شود و renameها nonatomic هستند. rename با کپی کردن object در key جدید و سپس حذف object قدیمی انجام می‌شود. اگر بخواهید نام یک directory را عوض کنید، باید تک‌تک objectهای درون آن را rename کنید، زیرا نام directory بخشی از key است.</p>
+
+<p id="block-e14923992fd719f9" data-anchor=""><span id="id3589" data-type="indexterm" data-anchor=""></span> <span id="id3590" data-type="indexterm" data-anchor=""></span> <span id="id3591" data-type="indexterm" data-anchor=""></span> <bdi dir="ltr" lang="en">key-value stores</bdi> را که در <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/ch_storage" data-fragment="ch_storage">فصل <bdi dir="ltr">4</bdi></a> بررسی کردیم، برای valueهای کوچک، معمولاً در حد کیلوبایت، و read/writeهای مکرر و کم‌latency بهینه کرده‌اند. در مقابل، distributed filesystems و <bdi dir="ltr" lang="en">object stores</bdi> عموماً برای objectهای بزرگ، در حد مگابایت تا گیگابایت، و readهای بزرگ‌تر و کم‌تکرارتر بهینه شده‌اند. بااین‌حال، <bdi dir="ltr" lang="en">object stores</bdi> به‌تازگی پشتیبانی از read/writeهای کوچک‌تر و مکرر را آغاز کرده‌اند. برای نمونه، S3 Express One Zone حالا latency در حد یک میلی‌ثانیه و یک pricing model شبیه‌تر به <bdi dir="ltr" lang="en">key-value stores</bdi> ارائه می‌دهد.</p>
+
+<p id="block-7b096784b16620c3" data-anchor=""><span id="id3592" data-type="indexterm" data-anchor=""></span> <span id="id3593" data-type="indexterm" data-anchor=""></span> تفاوت دیگر distributed filesystems و <bdi dir="ltr" lang="en">object stores</bdi> این است که DFSهایی مانند HDFS اجازه می‌دهند computing task روی ماشینی اجرا شود که نسخه‌ای از یک فایل مشخص روی آن ذخیره شده است. در این صورت task می‌تواند فایل را بدون فرستادن آن روی شبکه بخواند. اگر executable code مربوط به task از فایل موردنیازش کوچک‌تر باشد، bandwidth کم‌تری مصرف می‌شود. <bdi dir="ltr" lang="en">object stores</bdi> معمولاً storage و computation را از هم جدا نگه می‌دارند. این جداسازی ممکن است bandwidth بیشتری مصرف کند، اما شبکه‌های datacenter جدید بسیار سریع‌اند و به همین دلیل اغلب پذیرفتنی است. چون این دو بخش از هم مستقل‌اند، همین معماری همچنین اجازه می‌دهد منابع ماشین مانند CPU و حافظه مستقل از storage مقیاس داده شوند. <span id="id3594" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-910a3ca1239086c5" data-anchor=""><div id="id296" class="sect2" data-anchor="">
+<h2 id="block-247b5d63a58959ae" data-anchor="">Distributed Job Orchestration</h2>
+
+<p id="block-b12c624873c405e9" data-anchor=""><span id="ix_distrjoborch" data-type="indexterm" data-anchor=""></span> <span id="id3595" data-type="indexterm" data-anchor=""></span> <span id="id3596" data-type="indexterm" data-anchor=""></span> <span id="id3597" data-type="indexterm" data-anchor=""></span> <span id="id3598" data-type="indexterm" data-anchor=""></span> قیاس با سیستم‌عامل برای job orchestration هم برقرار است. وقتی یک batch job در Unix اجرا می‌کنید، مؤلفه‌ای باید عملاً processهای <code translate="no" dir="ltr">awk</code>، <code translate="no" dir="ltr">sort</code>، <code translate="no" dir="ltr">uniq</code> و <code translate="no" dir="ltr">head</code> را اجرا کند. داده باید از خروجی یک process به ورودی process دیگر منتقل شود، به هر process باید حافظه اختصاص یابد، دستورهای هر process باید منصفانه schedule و روی CPU اجرا شوند و مرزهای حافظه و I/O باید رعایت شوند. kernel سیستم‌عامل روی یک ماشین مسئول این کارهاست. در محیط distributed، این نقش بر عهدهٔ job orchestrator است.</p>
+
+<p id="block-de85051b79a09023" data-anchor=""><bdi dir="ltr" lang="en">batch processing</bdi> frameworks برای اجرای یک job به scheduler مربوط به orchestrator درخواست می‌فرستند. درخواست شروع job شامل metadataهایی مانند موارد زیر است:</p>
+
+<ul id="block-2bd1592e4da653a4" data-anchor="">
+<li id="block-8a108dd642e9615d" data-anchor="">
+<p id="block-2da4dfdb51ab2d2a" data-anchor="">تعداد taskهای لازم برای اجرا</p>
+</li>
+<li id="block-3f15321903d41588" data-anchor="">
+<p id="block-b73c643d2b9b0659" data-anchor="">میزان حافظه، CPU و فضای دیسک لازم برای هر task</p>
+</li>
+<li id="block-e2d589d0ed9d4228" data-anchor="">
+<p id="block-c7cdb19b3fb150f6" data-anchor="">یک job identifier</p>
+</li>
+<li id="block-66377526000c1908" data-anchor="">
+<p id="block-7caf28adbd5a4b42" data-anchor="">Access credentials</p>
+</li>
+<li id="block-bb7733d0d536d0e3" data-anchor="">
+<p id="block-3febb418de88406a" data-anchor="">پارامترهای job مانند دادهٔ ورودی و خروجی</p>
+</li>
+<li id="block-f82c873a43a8c450" data-anchor="">
+<p id="block-5d9d6c1c4b9197f8" data-anchor="">جزئیات سخت‌افزار لازم مانند GPUها یا انواع دیسک</p>
+</li>
+<li id="block-cd8e73b657b314f9" data-anchor="">
+<p id="block-1cd66580961fa54b" data-anchor="">محل executable code مربوط به job</p>
+</li>
+</ul>
+
+<p id="block-60dc1bd1c80edbb7" data-anchor=""><span id="id3599" data-type="indexterm" data-anchor=""></span> <span id="id3600" data-type="indexterm" data-anchor=""></span> <span id="id3601" data-type="indexterm" data-anchor=""></span> Orchestratorهایی مانند Kubernetes و Hadoop YARN (Yet Another Resource Negotiator) [<a id="Vavilapalli2013-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Vavilapalli2013" data-fragment="Vavilapalli2013" role="doc-noteref" data-anchor="">13</a>] این اطلاعات را با cluster metadata ترکیب می‌کنند و با کمک مؤلفه‌های زیر job را اجرا می‌کنند:</p>
+<dl id="block-b3cdfc0f5336badf" data-anchor="">
+<dt id="block-59fe991333426c2d" data-anchor="">Task executors</dt>
+<dd id="block-240e63191a8e51df" data-anchor="">
+<p id="block-c73c2006ede4bcab" data-anchor=""><span id="id3602" data-type="indexterm" data-anchor=""></span> <span id="id3603" data-type="indexterm" data-anchor=""></span> <span id="id3604" data-type="indexterm" data-anchor=""></span> روی هر node در cluster یک executor daemon مانند <em>NodeManager</em> در YARN یا <em>kubelet</em> در Kubernetes اجرا می‌شود. executorها وظیفه دارند taskهای job را اجرا کنند، برای اعلام liveness خود heartbeat بفرستند و وضعیت taskها و resource allocation روی node را دنبال کنند. وقتی درخواست شروع task به یک executor می‌رسد، executable code مربوط به job را می‌گیرد و فرمانی برای آغاز task اجرا می‌کند. سپس executor روند اجرای process را تا پایان یا خرابی آن زیر نظر می‌گیرد و در همان نقطه status metadata مربوط به task را متناسب با نتیجه به‌روز می‌کند.</p>
+
+<p id="block-0a76a9daf9ccc1d6" data-anchor=""><span id="id3605" data-type="indexterm" data-anchor=""></span><span id="id3606" data-type="indexterm" data-anchor=""></span> بسیاری از executorها با سیستم‌عامل هم همکاری می‌کنند تا security <bdi dir="ltr" lang="en">isolation</bdi> و performance <bdi dir="ltr" lang="en">isolation</bdi> را فراهم کنند. برای نمونه، YARN و Kubernetes از <em>cgroups</em> در Linux استفاده می‌کنند. این کار جلوی دسترسی بدون اجازهٔ taskها به داده را می‌گیرد و نمی‌گذارد مصرف بیش از حد منابع توسط یک task به عملکرد taskهای دیگر روی همان node لطمه بزند.</p>
+</dd>
+<dt id="block-03d2dc8f6e74ccdf" data-anchor="">Resource manager</dt>
+<dd id="block-9e77f085bd44a0f3" data-anchor="">
+<p id="block-5c7abdcfd955c221" data-anchor=""><span id="id3607" data-type="indexterm" data-anchor=""></span> resource manager مربوط به orchestrator، metadata هر node را ذخیره می‌کند. این اطلاعات شامل سخت‌افزار موجود (CPUها، GPUها، حافظه، دیسک‌ها و غیره)، وضعیت taskها، محل روی شبکه، وضعیت node و دیگر اطلاعات مرتبط است. به این ترتیب، manager تصویری کلی از state فعلی cluster فراهم می‌کند. متمرکز بودن resource manager می‌تواند هم در scalability و هم در availability به bottleneck تبدیل شود. YARN برای ذخیرهٔ state مربوط به cluster از ZooKeeper و Kubernetes از etcd استفاده می‌کنند. (بخش <a data-type="xref" data-chapter="ch10" href="#/read/ddia-2e/ch10/sec_consistency_coordination" data-fragment="sec_consistency_coordination">«Coordination Services»</a> را ببینید.)</p>
+</dd>
+<dt id="block-5462abb35b3e1eb5" data-anchor="">Scheduler</dt>
+<dd id="block-8d1d5103cef39837" data-anchor="">
+<p id="block-7ce0789677649a71" data-anchor=""><span id="id3608" data-type="indexterm" data-anchor=""></span> <span id="ix_sched" data-type="indexterm" data-anchor=""></span> orchestratorها معمولاً یک scheduler subsystem متمرکز دارند که درخواست‌های شروع، توقف یا بررسی وضعیت یک job را دریافت می‌کند. برای نمونه، scheduler ممکن است درخواست شروع jobی با <bdi dir="ltr">10</bdi> task را دریافت کند که باید با یک Docker image مشخص روی nodeهای دارای GPU از نوعی معین اجرا شوند. scheduler با استفاده از اطلاعات درخواست و state مربوط به resource manager تعیین می‌کند هر task روی کدام node اجرا شود. سپس کار محول‌شده به task executorها اعلام می‌شود و آن‌ها اجرا را آغاز می‌کنند.</p>
+</dd>
+</dl>
+
+<p id="block-bf74a69849b3d0c7" data-anchor="">هر orchestrator اصطلاحات خاص خودش را دارد، ولی این مؤلفه‌ها را تقریباً در همهٔ orchestration systems پیدا خواهید کرد. <span id="id3609" data-type="indexterm" data-anchor=""></span></p>
+<div data-type="note" id="block-65c74eeeeca8d8b5" data-anchor=""><h6 id="block-7812c61aae38724a" data-anchor="">نکته</h6>
+<p id="block-98c524832eb2f0bb" data-anchor=""><span id="id3610" data-type="indexterm" data-anchor=""></span> <span id="id3611" data-type="indexterm" data-anchor=""></span> برای تصمیم‌گیری دربارهٔ scheduling گاهی به application-specific schedulers نیاز است که بتوانند الزامات ویژه را در نظر بگیرند، مانند autoscaling مربوط به <bdi dir="ltr" lang="en">read replicas</bdi> وقتی تعداد queryها به آستانه‌ای معین می‌رسد. scheduler متمرکز و application-specific schedulers با هم تعیین می‌کنند بهترین شیوهٔ اجرای taskها چیست. YARN این subschedulerها را <em>ApplicationMasters</em> و Kubernetes آن‌ها را <em>operators</em> می‌نامد.</p>
+</div>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-a06e5d9e1c295834" data-anchor=""><div id="id297" class="sect3" data-anchor="">
+<h3 id="block-3b6e38e76b19a7e9" data-anchor="">تخصیص منابع (Resource Allocation)</h3>
+
+<p id="block-7444be8b207a1022" data-anchor=""><span id="ix_resalloc" data-type="indexterm" data-anchor=""></span> schedulerها در job orchestration نقش دشواری دارند. باید تشخیص دهند چگونه منابع محدود cluster را به‌صورت بهینه بین jobهایی با نیازهای رقیب تقسیم کنند. در اساس، این تصمیم‌ها باید میان fairness و efficiency تعادل برقرار کنند.</p>
+
+<p id="block-daa8d89bb3f4ea91" data-anchor="">یک cluster کوچک با پنج node را تصور کنید که روی‌هم <bdi dir="ltr">160</bdi> CPU core در دسترس دارد. scheduler مربوط به cluster دو درخواست job دریافت می‌کند که هر یک برای اتمام کار به <bdi dir="ltr">100</bdi> core نیاز دارند. بهترین روش scheduling برای این workload چیست؟</p>
+
+<ul id="block-44a2b187b069817b" data-anchor="">
+<li id="block-c49eb29404947a71" data-anchor="">
+<p id="block-143a211d016c0693" data-anchor="">scheduler می‌تواند تصمیم بگیرد ابتدا برای هر job، <bdi dir="ltr">80</bdi> task اجرا کند و با پایان taskهای قبلی، <bdi dir="ltr">20</bdi> task باقی‌ماندهٔ هر job را آغاز کند.</p>
+</li>
+<li id="block-898592f07917de94" data-anchor="">
+<p id="block-d20c06a6a59af20e" data-anchor=""><span id="id3612" data-type="indexterm" data-anchor=""></span> scheduler می‌تواند همهٔ taskهای یک job را اجرا کند و اجرای taskهای job دوم را تنها زمانی آغاز کند که <bdi dir="ltr">100</bdi> core در دسترس باشند. این راهبرد را <em>gang scheduling</em> می‌نامند.</p>
+</li>
+<li id="block-83d1853e5e1c1d9a" data-anchor="">
+<p id="block-b5d98dd161d04c7f" data-anchor="">اگر درخواست job دوم خیلی دیرتر از اولی برسد، scheduler اطلاعات کاملی ندارد. باید تصمیم بگیرد که همهٔ <bdi dir="ltr">100</bdi> core را به job اول اختصاص دهد یا تعدادی را در انتظار job آینده‌ای نگه دارد که شاید هیچ‌وقت نرسد.</p>
+</li>
+</ul>
+
+<p id="block-84a68570db420b20" data-anchor=""><span id="id3613" data-type="indexterm" data-anchor=""></span> این مثال بسیار ساده‌ای است، اما همین حالا trade-offهای دشوار بسیاری می‌بینیم. برای نمونه، در حالت gang scheduling اگر scheduler تا وقتی که هر <bdi dir="ltr">100</bdi> CPU core هم‌زمان در دسترس قرار بگیرند، coreها را رزرو کند، nodeها بیکار می‌مانند. resource utilization در cluster افت می‌کند و اگر jobهای دیگر هم بخواهند CPU core رزرو کنند، ممکن است deadlock رخ دهد.</p>
+
+<p id="block-2bc20a67ea80262b" data-anchor=""><span id="id3614" data-type="indexterm" data-anchor=""></span><span id="id3615" data-type="indexterm" data-anchor=""></span> از سوی دیگر، اگر scheduler فقط صبر کند تا <bdi dir="ltr">100</bdi> core آزاد شوند، jobهای دیگر ممکن است در این فاصله coreها را بگیرند. ممکن است cluster برای مدتی بسیار طولانی <bdi dir="ltr">100</bdi> core آزاد نداشته باشد و این به <em>starvation</em> می‌انجامد. به‌عنوان راهی دیگر، scheduler ممکن است تصمیم بگیرد بعضی taskهای job اول را <em>preempt</em> کند، یعنی آن‌ها را متوقف کند تا جا برای job دوم باز شود. بااین‌حال، task preemption هم کارایی cluster را کاهش می‌دهد، زیرا taskهای متوقف‌شده باید بعداً از نو شروع شوند.</p>
+
+<p id="block-fe2ec5e9eed37059" data-anchor="">حالا schedulerی را تصور کنید که باید برای صدها یا حتی میلیون‌ها درخواست job از این دست تصمیم بگیرد منابع چگونه تخصیص داده شوند. پیدا کردن پاسخ بهینه عملاً شدنی به نظر نمی‌رسد. در واقع، مسئله <span id="id3616" data-type="indexterm" data-anchor=""></span><em>NP-hard</em> است، یعنی جز برای کوچک‌ترین نمونه‌ها، محاسبهٔ یک راه‌حل بهینه آن‌قدر کند است که عملی نیست [<a id="Karp1972-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Karp1972" data-fragment="Karp1972" role="doc-noteref" data-anchor="">14</a>، <a id="Ullman1975-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ullman1975" data-fragment="Ullman1975" role="doc-noteref" data-anchor="">15</a>].</p>
+
+<p id="block-14272f3fd8f85c6e" data-anchor=""><span id="id3617" data-type="indexterm" data-anchor=""></span><span id="id3618" data-type="indexterm" data-anchor=""></span> به همین دلیل، schedulerها در عمل با heuristics تصمیم‌هایی می‌گیرند که بهینه نیستند، ولی معقول‌اند. چند الگوریتم رایج عبارت‌اند از first-in first-out (FIFO)، dominant resource fairness (DRF)، priority queues، capacity یا quota-based scheduling و انواع bin-packing algorithms. جزئیات این الگوریتم‌ها خارج از محدودهٔ این کتاب است، ولی زمینهٔ پژوهشی جذابی را تشکیل می‌دهند. <span id="id3619" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-64b7444d296400e5" data-anchor=""><div id="sec_batch_workflows" class="sect3" data-anchor="">
+<h3 id="block-11a5e585da8e176c" data-anchor="">زمان‌بندی Workflowها</h3>
+
+<p id="block-67d051a8237a3ccc" data-anchor=""><span id="id3620" data-type="indexterm" data-anchor=""></span> <span id="id3621" data-type="indexterm" data-anchor=""></span> <span id="id3622" data-type="indexterm" data-anchor=""></span> <span id="id3623" data-type="indexterm" data-anchor=""></span> مثال <span id="id3624" data-type="indexterm" data-anchor=""></span>ابزارهای Unix در بخش <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_log_analysis" data-fragment="sec_batch_log_analysis">«Simple <bdi dir="ltr" lang="en">Log</bdi> Analysis»</a> زنجیره‌ای از چند فرمان بود که Unix pipes آن‌ها را به هم وصل می‌کردند. همین الگو در distributed batch processes هم دیده می‌شود. اغلب خروجی یک job باید ورودی یک یا چند job دیگر شود و هر job ممکن است چند ورودی داشته باشد که jobهای دیگر تولید کرده‌اند. به این ساختار، <em>workflow</em> یا <em>directed acyclic graph</em> (DAG) مربوط به jobها می‌گویند.</p>
+<div data-type="note" id="block-09998d6ed00e1755" data-anchor=""><h6 id="block-daf3259309e746fc" data-anchor="">نکته</h6>
+<p id="block-200624143af32795" data-anchor="">در بخش <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_dataflow_workflows" data-fragment="sec_encoding_dataflow_workflows">«<bdi dir="ltr" lang="en">Durable Execution</bdi> and Workflows»</a>، workflow engines را دیدیم که <bdi dir="ltr" lang="en">durable execution</bdi> برای دنباله‌ای از مراحل فراهم می‌کنند و معمولاً RPC انجام می‌دهند. در <bdi dir="ltr" lang="en">batch processing</bdi>، «workflow» معنای متفاوتی دارد. دنباله‌ای از batch processes است که هر کدام داده‌ای در ورودی می‌گیرند و داده‌ای در خروجی می‌دهند، اما معمولاً RPC به سرویس‌های بیرونی ندارند. <bdi dir="ltr" lang="en">Durable execution</bdi> engines معمولاً به‌ازای هر درخواست دادهٔ کم‌تری از همتایان <bdi dir="ltr" lang="en">batch processing</bdi> خود پردازش می‌کنند، هرچند مرز میانشان تا حدی مبهم است.</p>
+</div>
+
+<p id="block-90fa88351a9cee79" data-anchor="">به چند دلیل ممکن است به workflow متشکل از چند job نیاز باشد:</p>
+
+<ul id="block-86b75716f20be824" data-anchor="">
+<li id="block-484c9d48408a5daa" data-anchor="">
+<p id="block-0426a0e39492e69c" data-anchor="">اگر خروجی یک job باید ورودی چند job دیگر شود که تیم‌های مختلفی از آن‌ها نگهداری می‌کنند، بهتر است job اول خروجی را در جایی بنویسد که همهٔ jobهای دیگر بتوانند آن را بخوانند. بعد می‌توان این jobهای مصرف‌کننده را طوری schedule کرد که هر بار پس از به‌روزرسانی داده، یا طبق یک زمان‌بندی دیگر، اجرا شوند.</p>
+</li>
+<li id="block-9cac606116bc2685" data-anchor="">
+<p id="block-281e956ab8fadad1" data-anchor=""><span id="id3625" data-type="indexterm" data-anchor=""></span> <span id="id3626" data-type="indexterm" data-anchor=""></span> شاید بخواهید داده را از یک ابزار پردازش به ابزار دیگر منتقل کنید. برای نمونه، یک Spark job ممکن است دادهٔ خروجی خود را در HDFS بنویسد و بعد یک اسکریپت Python ممکن است یک Trino <bdi dir="ltr" lang="en">SQL</bdi> query را آغاز کند که فایل‌های HDFS را بیشتر پردازش می‌کند و خروجی را در S3 می‌نویسد. (بخش <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">«Cloud Data Warehouses»</a> را ببینید.)</p>
+</li>
+<li id="block-fc7db589fc4c4aa0" data-anchor="">
+<p id="block-d942be0476018cc4" data-anchor="">بعضی data pipelines در درون خود به چند مرحلهٔ پردازش نیاز دارند. برای نمونه، اگر یک مرحله لازم باشد داده را بر اساس یک key، <bdi dir="ltr" lang="en">shard</bdi> کند و مرحلهٔ بعد باید بر اساس key دیگری <bdi dir="ltr" lang="en">shard</bdi> کند، مرحلهٔ اول می‌تواند دادهٔ خروجی را مطابق نیاز مرحلهٔ دوم <bdi dir="ltr" lang="en">shard</bdi> کند.</p>
+</li>
+</ul>
+
+<p id="block-4b9bb948f23ca263" data-anchor=""><span id="id3627" data-type="indexterm" data-anchor=""></span> در مثال ابزارهای Unix، pipeی که خروجی یک فرمان را به ورودی فرمان دیگر وصل می‌کند فقط از یک in-memory buffer کوچک استفاده می‌کند و داده را در فایلی نمی‌نویسد. اگر buffer پر شود، process تولیدکننده باید منتظر بماند تا process مصرف‌کننده بخشی از دادهٔ buffer را بخواند، سپس می‌تواند خروجی بیشتری بدهد. این شکلی از <bdi dir="ltr" lang="en">backpressure</bdi> است. <span id="id3628" data-type="indexterm" data-anchor=""></span><span id="id3629" data-type="indexterm" data-anchor=""></span>Spark، Flink و دیگر batch execution engines از مدل مشابهی پشتیبانی می‌کنند که در آن خروجی یک task مستقیماً به task دیگر داده می‌شود. اگر taskها روی ماشین‌های مختلف اجرا شوند، انتقال از طریق شبکه صورت می‌گیرد.</p>
+
+<p id="block-0bee6946dc1f593c" data-anchor="">بااین‌حال، معمول‌تر این است که یک job در workflow خروجی‌اش را در distributed filesystem یا <bdi dir="ltr" lang="en">object store</bdi> بنویسد و job بعدی آن را از همان‌جا بخواند. این کار jobها را از هم مستقل می‌کند تا بتوانند در زمان‌های متفاوت اجرا شوند. اگر job چندین ورودی داشته باشد، workflow scheduler معمولاً تا وقتی همهٔ jobهای تولیدکنندهٔ آن ورودی‌ها با موفقیت تمام شوند منتظر می‌ماند و بعد job مصرف‌کنندهٔ آن ورودی‌ها را اجرا می‌کند.</p>
+
+<p id="block-658558b7fc9cc868" data-anchor=""><span id="id3630" data-type="indexterm" data-anchor=""></span> <span id="id3631" data-type="indexterm" data-anchor=""></span> <span id="id3632" data-type="indexterm" data-anchor=""></span> schedulerهای موجود در orchestration frameworks، مانند <span id="id3633" data-type="indexterm" data-anchor=""></span>ResourceManager در YARN یا scheduler داخلی Spark، کل workflowها را مدیریت نمی‌کنند و scheduling را جداگانه برای هر job انجام می‌دهند. برای مدیریت این dependencyها میان اجرای jobها، workflow schedulers گوناگونی از جمله Airflow، Dagster و Prefect ساخته شده‌اند. workflow schedulers قابلیت‌های مدیریتی‌ای دارند که در نگهداری مجموعهٔ بزرگی از batch jobs به کار می‌آیند. workflowهای دارای <bdi dir="ltr">50</bdi> تا <bdi dir="ltr">100</bdi> job در بسیاری از data pipelines رایج‌اند و در سازمانی بزرگ ممکن است تیم‌های متعددی job یا workflowهایی را اجرا کنند که در سیستم‌های زیادی خروجی‌های یکدیگر را می‌خوانند. ابزارهای پشتیبان در مدیریت چنین dataflows پیچیده‌ای اهمیت دارند. <span id="id3634" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-a4b602f582ccbe65" data-anchor=""><div id="id299" class="sect3" data-anchor="">
+<h3 id="block-e384fdbeaa0a9562" data-anchor="">مدیریت خطاها (Fault Handling)</h3>
+
+<p id="block-04a733780f9f6094" data-anchor=""><span id="id3635" data-type="indexterm" data-anchor=""></span> <span id="id3636" data-type="indexterm" data-anchor=""></span> batch jobs اغلب مدت زیادی اجرا می‌شوند. در jobهای طولانی با taskهای parallel زیاد، احتمال دارد در طول اجرا دست‌کم یک task دچار failure شود. همان‌طور که در <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_hardware_faults" data-fragment="sec_introduction_hardware_faults">«Hardware and Software Faults»</a> و <a data-type="xref" data-chapter="ch09" href="#/read/ddia-2e/ch09/sec_distributed_networks" data-fragment="sec_distributed_networks">«Unreliable Networks»</a> دیدیم، این اتفاق می‌تواند به دلایل مختلفی، از جمله hardware faults (به‌خصوص در commodity hardware) یا وقفهٔ شبکه، رخ بدهد.</p>
+
+<p class="fix_tracking" id="block-b39a3e26a237944b" data-anchor=""><span id="id3637" data-type="indexterm" data-anchor=""></span> <span id="id3638" data-type="indexterm" data-anchor=""></span> <span id="id3639" data-type="indexterm" data-anchor=""></span> <span id="id3640" data-type="indexterm" data-anchor=""></span> <span id="id3641" data-type="indexterm" data-anchor=""></span> یک <span id="id3642" data-type="indexterm" data-anchor=""></span>دلیل دیگر برای به پایان نرسیدن task این است که scheduler ممکن است عامدانه آن را preempt کند، یعنی به اجرای آن پایان دهد. Preemption هنگامی ارزش ویژه‌ای دارد که چند سطح priority داشته باشید، مثلاً taskهای کم‌priority که هزینهٔ اجرای کم‌تری دارند و taskهای پُرpriority که هزینهٔ بیشتری دارند. taskهای کم‌priority هر زمان ظرفیت پردازشی مازاد وجود داشته باشد می‌توانند اجرا شوند، ولی اگر taskی با priority بالاتر برسد، هر لحظه ممکن است preempt شوند. به این virtual machineهای ارزان‌تر و کم‌priority در Amazon EC2، <em>spot instances</em>، در Azure، <em>spot virtual machines</em> و در Google Cloud، <em>preemptible instances</em> می‌گویند [<a id="Maayan2021-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Maayan2021" data-fragment="Maayan2021" role="doc-noteref" data-anchor="">16</a>].</p>
+
+<p id="block-219d0005ac58e6c3" data-anchor=""><span id="id3643" data-type="indexterm" data-anchor=""></span> چون <bdi dir="ltr" lang="en">batch processing</bdi> اغلب برای jobهایی استفاده می‌شود که حساسیت زمانی ندارند، به‌خوبی می‌توان با taskهای کم‌priority و spot instances هزینهٔ اجرای jobها را کاهش داد. در اصل، این jobها می‌توانند منابع پردازشی مازادی را به کار گیرند که در غیر این صورت بیکار می‌ماندند و از این طریق utilization مربوط به cluster را بالا ببرند. بااین‌حال، همین امر احتمال متوقف شدن taskها توسط scheduler را هم بیشتر می‌کند، چون preemptions بیشتر از hardware faults رخ می‌دهند [<a id="Verma2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Verma2015" data-fragment="Verma2015" role="doc-noteref" data-anchor="">17</a>].</p>
+
+<p id="block-ac52de281dfb5aa1" data-anchor=""><span id="id3644" data-type="indexterm" data-anchor=""></span> چون batch jobs هر بار که اجرا می‌شوند خروجی را از صفر بازتولید می‌کنند، رسیدگی به task failures از سیستم‌های آنلاین آسان‌تر است. سیستم می‌تواند خروجی ناقص اجرای ناموفق را پاک کند و task را برای اجرای مجدد روی ماشین دیگری schedule کند. بااین‌حال، اگر به‌دلیل شکست یک task، کل job دوباره اجرا شود، منابع هدر می‌روند. بنابراین <bdi dir="ltr" lang="en">MapReduce</bdi> و جانشینانش اجرای taskهای parallel را مستقل از یکدیگر نگه می‌دارند تا بتوان در سطح هر task به‌تنهایی کار را retry کرد [<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Dean2004_ch11" data-fragment="Dean2004_ch11" role="doc-noteref">3</a>].</p>
+
+<p id="block-61ce6d1ff0f76161" data-anchor=""><bdi dir="ltr" lang="en">fault tolerance</bdi> وقتی دشوارتر می‌شود که خروجی یک task در یک workflow، ورودی task دیگری باشد. <bdi dir="ltr" lang="en">MapReduce</bdi> این مشکل را با نوشتن همیشگی intermediate data در distributed filesystem حل می‌کند و تا وقتی task نویسنده به‌خوبی تمام نشده باشد، اجازهٔ خواندن داده را به taskهای دیگر نمی‌دهد. این روش حتی در محیطی با preemption مکرر هم کار می‌کند، اما writeهای زیادی به DFS دارد که ممکن است ناکارآمد باشد.</p>
+
+<p id="block-3310fa383ad7a360" data-anchor=""><span id="id3645" data-type="indexterm" data-anchor=""></span> <span id="id3646" data-type="indexterm" data-anchor=""></span> Spark، intermediate data را در حافظه نگه می‌دارد (اگر در حافظه جا نشود، آن را به دیسک محلی spill می‌کند) و فقط نتیجهٔ نهایی را روی DFS می‌نویسد. شیوهٔ محاسبهٔ intermediate data را هم ثبت می‌کند تا در صورت از دست رفتن این داده، Spark بتواند آن را دوباره محاسبه کند [<a id="Zaharia2012RDD-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Zaharia2012RDD" data-fragment="Zaharia2012RDD" role="doc-noteref" data-anchor="">18</a>]. Flink رویکرد متفاوتی دارد که بر <bdi dir="ltr" lang="en">checkpointing</bdi> دوره‌ای یک <bdi dir="ltr" lang="en">snapshot</bdi> از taskها استوار است [<a id="Carbone2015Flink-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Carbone2015Flink" data-fragment="Carbone2015Flink" role="doc-noteref" data-anchor="">19</a>]. در بخش <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_dataflow" data-fragment="sec_batch_dataflow">«Dataflow Engines»</a> به این موضوع برمی‌گردیم.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-ad40f637e4a15d4d" data-anchor=""><div id="id437" class="sect1" data-anchor="">
+<h1 id="block-1c38491b428941b7" data-anchor="">مدل‌های <bdi dir="ltr" lang="en">Batch Processing</bdi></h1>
+
+<p id="block-c74039c7825a3f7b" data-anchor=""><span id="id3647" data-type="indexterm" data-anchor=""></span> دیدیم batch jobs در یک محیط distributed چگونه schedule می‌شوند. حالا بررسی می‌کنیم <bdi dir="ltr" lang="en">batch processing</bdi> frameworks چگونه داده را پردازش می‌کنند. دو مدل از همه رایج‌ترند، <bdi dir="ltr" lang="en">MapReduce</bdi> و dataflow engines. اگرچه dataflow engines در عمل تا حد زیادی جای <bdi dir="ltr" lang="en">MapReduce</bdi> را گرفته‌اند، شناخت طرز کار <bdi dir="ltr" lang="en">MapReduce</bdi> سودمند است، زیرا بر بسیاری از <bdi dir="ltr" lang="en">batch processing</bdi> frameworks امروزی اثر گذاشته است.</p>
+
+<p id="block-c890716488b4bd1d" data-anchor=""><bdi dir="ltr" lang="en">MapReduce</bdi> و dataflow engines به‌مرور از چند programming model پشتیبانی کرده‌اند، از جمله low-level programmatic <bdi dir="ltr" lang="en">APIs</bdi>، relational query languages و <bdi dir="ltr" lang="en">DataFrame</bdi> <bdi dir="ltr" lang="en">APIs</bdi>. تنوع این گزینه‌ها به application engineers، analytics engineers، business analysts و حتی کارکنان غیرفنی امکان می‌دهد داده‌های شرکت را برای کاربردهای گوناگون پردازش کنند. این کاربردها را در بخش <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_output" data-fragment="sec_batch_output">«Batch Use Cases»</a> بررسی می‌کنیم.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1d82283b82e1d08d" data-anchor=""><div id="sec_batch_mapreduce" class="sect2" data-anchor="">
+<h2 id="block-d5829eeb0ccd8b7a" data-anchor="">الگوی <bdi dir="ltr" lang="en">MapReduce</bdi></h2>
+
+<p id="block-0ae2e00ef74970b3" data-anchor=""><span id="ix_madred" data-type="indexterm" data-anchor=""></span> الگوی پردازش داده در <bdi dir="ltr" lang="en">MapReduce</bdi> به نمونهٔ تحلیل <bdi dir="ltr" lang="en">log</bdi> یک web server در بخش <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_log_analysis" data-fragment="sec_batch_log_analysis">«Simple <bdi dir="ltr" lang="en">Log</bdi> Analysis»</a> بسیار شبیه است:</p>
+<ol id="block-467da3c7e8d48074" data-anchor="">
+<li id="block-a6fa598dcac22dd1" data-anchor="">
+<p id="block-50ecfd8e4584e179" data-anchor=""><span id="id3648" data-type="indexterm" data-anchor=""></span> <span id="id3649" data-type="indexterm" data-anchor=""></span> <span id="id3650" data-type="indexterm" data-anchor=""></span> <span id="id3651" data-type="indexterm" data-anchor=""></span> مجموعه‌ای از فایل‌های ورودی را بخوانید و آن را به <em>records</em> تقسیم کنید. در مثال <bdi dir="ltr" lang="en">log</bdi> مربوط به web server، هر record یک خط از <bdi dir="ltr" lang="en">log</bdi> است (یعنی <code translate="no" dir="ltr">\n</code> همان record separator است). در <bdi dir="ltr" lang="en">MapReduce</bdi> مربوط به Hadoop، فایل ورودی در یک distributed filesystem مانند HDFS یا یک <bdi dir="ltr" lang="en">object store</bdi> مانند S3 ذخیره می‌شود. از file formatهای گوناگونی استفاده می‌شود، مانند Apache Parquet (یک columnar format، ببینید <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_column" data-fragment="sec_storage_column">«Column-Oriented Storage»</a>) یا Apache Avro (یک row-based format، ببینید <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_avro" data-fragment="sec_encoding_avro">«Avro»</a>).</p>
+</li>
+<li id="block-c597e6a53c5267fc" data-anchor="">
+<p id="block-507620408c0cb0da" data-anchor="">تابع mapper را فراخوانی کنید تا از هر input record یک key و یک value استخراج کند. در نمونهٔ ابزارهای Unix، تابع mapper همان <code translate="no" dir="ltr">awk '{print $7}'</code> است که URL (<code translate="no" dir="ltr">$7</code>) را به‌عنوان key استخراج می‌کند و value را خالی می‌گذارد.</p>
+</li>
+<li id="block-5b5380a9c6fbc893" data-anchor="">
+<p id="block-d259437a1ed526ac" data-anchor="">همهٔ key-value pairs را بر اساس key sort کنید. در مثال <bdi dir="ltr" lang="en">log</bdi>، اولین فرمان <code translate="no" dir="ltr">sort</code> این کار را انجام می‌دهد.</p>
+</li>
+<li id="block-e21e8f4b900f10fe" data-anchor="">
+<p id="block-e467afc25b76ec44" data-anchor="">تابع reducer را فراخوانی کنید تا روی key-value pairs مرتب‌شده حرکت کند. اگر یک key چند بار ظاهر شده باشد، sorting آن موارد را در فهرست کنار هم قرار داده است. بنابراین می‌توان valueهایشان را به‌آسانی ترکیب کرد، بی‌آنکه state زیادی در حافظه بماند. در نمونهٔ ابزارهای Unix، reducer با فرمان <code translate="no" dir="ltr">uniq -c</code> پیاده‌سازی شده که تعداد recordهای مجاور با key یکسان را می‌شمارد.</p>
+</li>
+
+</ol>
+
+<p id="block-08c367118e2680e5" data-anchor="">این چهار مرحله را می‌توان در یک <bdi dir="ltr" lang="en">MapReduce</bdi> job انجام داد. در مرحلهٔ <bdi dir="ltr">2</bdi> (map) و مرحلهٔ <bdi dir="ltr">4</bdi> (reduce)، کد اختصاصی برای پردازش داده را می‌نویسید. مرحلهٔ <bdi dir="ltr">1</bdi> (تقسیم فایل‌ها به records) را parser مربوط به input format انجام می‌دهد. مرحلهٔ <bdi dir="ltr">3</bdi>، یعنی مرحلهٔ <code translate="no" dir="ltr">sort</code>، در <bdi dir="ltr" lang="en">MapReduce</bdi> به‌طور ضمنی انجام می‌شود و لازم نیست آن را بنویسید، زیرا خروجی mapper همیشه پیش از تحویل به reducer مرتب می‌شود. این مرحلهٔ sorting یکی از الگوریتم‌های پایه در <bdi dir="ltr" lang="en">batch processing</bdi> است و در بخش <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_shuffle" data-fragment="sec_shuffle">«Shuffling Data»</a> دوباره به آن می‌پردازیم.</p>
+
+<p id="block-dabfcfa60b21b747" data-anchor=""><span id="id3652" data-type="indexterm" data-anchor=""></span> برای ساخت یک <bdi dir="ltr" lang="en">MapReduce</bdi> job باید دو تابع callback، یعنی mapper و reducer، پیاده‌سازی کنید که به شکل زیر رفتار می‌کنند:</p>
+<dl id="block-e67cb675ae0a487e" data-anchor="">
+<dt id="block-07ed26e06e7946ab" data-anchor="">Mapper</dt>
+<dd id="block-2627bfa82d27e61c" data-anchor="">
+<p id="block-4066e1017910ec45" data-anchor="">mapper به‌ازای هر input record یک بار فراخوانی می‌شود و وظیفه‌اش استخراج key و value از همان record است. می‌تواند به‌ازای هر ورودی هر تعداد key-value pairs تولید کند، حتی صفر. از یک input record به record بعدی هیچ stateای نگه نمی‌دارد. بنابراین هر record مستقل پردازش می‌شود. چندین mapper می‌توانند هم‌زمان روی بخش‌های متفاوت ورودی به‌صورت parallel اجرا شوند.</p>
+</dd>
+<dt id="block-2c8b2d4394dbba90" data-anchor="">Reducer</dt>
+<dd id="block-e7fa31520769b50c" data-anchor="">
+<p id="block-4b4422bc57045ce0" data-anchor=""><bdi dir="ltr" lang="en">MapReduce</bdi> framework، key-value pairs تولیدشده به‌وسیلهٔ mapperها را می‌گیرد، همهٔ valueهای دارای یک key مشترک را کنار هم جمع می‌کند و reducer را با یک iterator روی آن مجموعه از valueها فراخوانی می‌کند. reducer می‌تواند output records تولید کند، مانند تعداد دفعات ظاهر شدن یک URL مشخص. reducerهای مربوط به keyهای مختلف را هم می‌توان به‌صورت parallel اجرا کرد.</p>
+</dd>
+</dl>
+
+<p id="block-0a88026681bcd8a8" data-anchor="">در مثال <bdi dir="ltr" lang="en">log</bdi> مربوط به web server، در مرحلهٔ <bdi dir="ltr">5</bdi> یک فرمان <code translate="no" dir="ltr">sort</code> دیگر داشتیم که URLها را بر اساس تعداد درخواست‌ها رتبه‌بندی می‌کرد. در <bdi dir="ltr" lang="en">MapReduce</bdi>، اگر به دومین مرحلهٔ sorting نیاز داشته باشید، می‌توانید یک <bdi dir="ltr" lang="en">MapReduce</bdi> job دیگر بنویسید و خروجی job اول را به‌عنوان ورودی job دوم به کار بگیرید. از این دیدگاه، mapper داده را با تبدیل به شکلی مناسب برای sorting آماده می‌کند و reducer دادهٔ مرتب‌شده را پردازش می‌کند.</p>
+<aside data-type="sidebar" id="block-80e51575dc83559b" data-anchor=""><div id="sec_map_reduce_functional" class="sidebar" data-anchor="">
+<h1 id="block-f652656aa56d0776" data-anchor=""><bdi dir="ltr" lang="en">MapReduce</bdi> و برنامه‌نویسی تابعی (Functional Programming)</h1>
+<p id="block-4adb776db355b9f2" data-anchor=""><span id="id3653" data-type="indexterm" data-anchor=""></span> <span id="id3654" data-type="indexterm" data-anchor=""></span> <span id="id3655" data-type="indexterm" data-anchor=""></span> هرچند <bdi dir="ltr" lang="en">MapReduce</bdi> برای <bdi dir="ltr" lang="en">batch processing</bdi> به کار می‌رود، programming model آن از functional programming می‌آید. Lisp، <code translate="no" dir="ltr">map</code> و <code translate="no" dir="ltr">reduce</code> (یا <code translate="no" dir="ltr">fold</code>) را به‌صورت higher-order functions برای فهرست‌ها معرفی کرد. این توابع به زبان‌های پرکاربردی مانند Python، Rust و Java هم راه یافته‌اند.</p>
+
+<p id="block-7060c006d59d3df6" data-anchor="">بسیاری از عملیات معمول پردازش داده، از جمله عملیات عرضه‌شده در <bdi dir="ltr" lang="en">SQL</bdi>، را می‌توان روی <bdi dir="ltr" lang="en">MapReduce</bdi> پیاده‌سازی کرد. اصل پرهیز از mutable state در functional programming به امکان‌پذیر شدن اجرای parallel کمک می‌کند. از آنجا که هر فراخوانی mapper و reducer فقط به داده‌ای وابسته است که <bdi dir="ltr" lang="en">MapReduce</bdi> framework به‌صراحت به آن توابع می‌دهد، framework می‌تواند فراخوانی‌های مستقل را به‌صورت parallel روی nodeهای متفاوت اجرا کند. در صورت خرابی یک task هم framework می‌تواند mapper و reducer را دوباره با همان ورودی روی node دیگری فراخوانی کند.</p>
+</div></aside>
+
+<p id="block-ba7ac6f85f06ee1b" data-anchor=""><span id="id3656" data-type="indexterm" data-anchor=""></span> پیاده‌سازی یک job پردازشی پیچیده با <bdi dir="ltr" lang="en">MapReduce</bdi> <bdi dir="ltr" lang="en">APIs</bdi> خام واقعاً پرزحمت است. برای نمونه، هر join algorithm لازم برای آن job را باید از صفر پیاده‌سازی کرد [<a id="Grover2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Grover2015" data-fragment="Grover2015" role="doc-noteref" data-anchor="">20</a>]. <bdi dir="ltr" lang="en">MapReduce</bdi> همچنین در مقایسه با batch processors جدیدتر نسبتاً کند است. یکی از دلیل‌ها این است که file-based I/O مانع job pipelining می‌شود، یعنی نمی‌توان پیش از اتمام job بالادست، دادهٔ خروجی آن را در یک job پایین‌دست پردازش کرد. <span id="id3657" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ce324c88be8ef743" data-anchor=""><div id="sec_batch_dataflow" class="sect2" data-anchor="">
+<h2 id="block-94797fd6bc68a8eb" data-anchor="">Dataflow Engines</h2>
+
+<p id="block-c51a75cd6fe4e606" data-anchor=""><span id="id3658" data-type="indexterm" data-anchor=""></span> <span id="id3659" data-type="indexterm" data-anchor=""></span> <span id="ix_dflowengines" data-type="indexterm" data-anchor=""></span> <span id="ix_batchdataflow" data-type="indexterm" data-anchor=""></span> برای برطرف کردن بعضی مشکلات <bdi dir="ltr" lang="en">MapReduce</bdi>، چند execution engine تازه برای distributed batch computations ساخته شد که شناخته‌شده‌ترین آن‌ها Spark [<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Zaharia2012RDD" data-fragment="Zaharia2012RDD" role="doc-noteref">18</a>، <a id="Karau2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Karau2015" data-fragment="Karau2015" role="doc-noteref" data-anchor="">21</a>] و Flink [<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Carbone2015Flink" data-fragment="Carbone2015Flink" role="doc-noteref">19</a>] هستند. طراحی‌شان متفاوت است، اما در یک ویژگی مشترک‌اند. کل workflow را در یک job اجرا می‌کنند و آن را به subjobهای مستقل تقسیم نمی‌کنند.</p>
+
+<p class="fix_tracking" id="block-0608a4b408c20c27" data-anchor="">چون این سیستم‌ها جریان داده را در چند مرحلهٔ پردازش به‌صراحت مدل می‌کنند، به آن‌ها <em>dataflow engines</em> می‌گویند. مانند <bdi dir="ltr" lang="en">MapReduce</bdi>، از یک low-level <bdi dir="ltr" lang="en">API</bdi> پشتیبانی می‌کنند که یک user-defined function را بارها برای پردازش هر record به‌تنهایی فراخوانی می‌کند. در کنار آن، operatorهای سطح بالاتری مانند <em>join</em> و <em>group by</em> هم دارند. کار را با <bdi dir="ltr" lang="en">sharding</bdi> ورودی‌ها موازی می‌کنند و خروجی یک task را از طریق شبکه کپی می‌کنند تا ورودی task دیگر شود. برخلاف <bdi dir="ltr" lang="en">MapReduce</bdi>، لازم نیست operatorها به‌نوبت نقش‌های ثابت map و reduce را بگیرند و می‌توان آن‌ها را با انعطاف بیشتری کنار هم چید.</p>
+
+<p id="block-30b78ec63e75e1c3" data-anchor="">این dataflow <bdi dir="ltr" lang="en">APIs</bdi> معمولاً برای بیان یک computation از مؤلفه‌هایی به سبک relational استفاده می‌کنند. برای نمونه، datasetها را بر اساس value یک field، join می‌کنند، tupleها را با key گروه‌بندی می‌کنند، با یک شرط filter می‌کنند و tupleها را با شمارش، جمع یا توابع دیگر aggregate می‌کنند. در زیرساخت داخلی، این عملیات با shuffle algorithms پیاده‌سازی می‌شوند که در بخش بعدی بررسی می‌کنیم.</p>
+
+<p id="block-2f446db91f4a7dcf" data-anchor=""><span id="id3660" data-type="indexterm" data-anchor=""></span> <span id="id3661" data-type="indexterm" data-anchor=""></span> این نوع processing engine بر پژوهش‌هایی مانند Dryad [<a id="Isard2007-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Isard2007" data-fragment="Isard2007" role="doc-noteref" data-anchor="">22</a>] و Nephele [<a id="Warneke2009-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Warneke2009" data-fragment="Warneke2009" role="doc-noteref" data-anchor="">23</a>] استوار است و چند مزیت نسبت به مدل <bdi dir="ltr" lang="en">MapReduce</bdi> دارد:</p>
+
+<ul id="block-18cf09fd8e083d98" data-anchor="">
+<li id="block-3a91a92375f2d2d5" data-anchor="">
+<p id="block-04adb9fe5c4f33eb" data-anchor="">کارهای پرهزینه‌ای مانند sorting فقط در نقاطی انجام می‌شوند که لازم‌اند و به‌صورت پیش‌فرض میان همهٔ مراحل map و reduce تکرار نمی‌شوند.</p>
+</li>
+<li id="block-f08f4b5cf812653a" data-anchor="">
+<p id="block-6a53624faa842f19" data-anchor="">اگر چند operator پشت سر هم <bdi dir="ltr" lang="en">sharding</bdi> مربوط به dataset را تغییر ندهند (مانند map یا filter)، می‌توان آن‌ها را در یک task ترکیب کرد و overhead مربوط به کپی داده را کاهش داد.</p>
+</li>
+<li id="block-a945492c6b58383b" data-anchor="">
+<p id="block-111999a9d652ff99" data-anchor=""><span id="id3662" data-type="indexterm" data-anchor=""></span> چون تمام joins و data dependencies در workflow به‌صراحت اعلام شده‌اند، scheduler دید کلی دارد که هر داده کجا لازم است و می‌تواند locality optimizations انجام دهد. برای نمونه، می‌تواند تلاش کند task مصرف‌کنندهٔ داده را روی همان ماشینی قرار دهد که task تولیدکننده روی آن است، تا داده از طریق یک shared memory buffer جابه‌جا شود و نیازی به کپی روی شبکه نداشته باشد.</p>
+</li>
+<li id="block-8561c1786434c171" data-anchor="">
+<p id="block-950554adedd4b064" data-anchor="">معمولاً کافی است intermediate state میان operatorها در حافظه بماند یا روی دیسک محلی نوشته شود. این روش I/O کم‌تری از نوشتن آن در distributed filesystem یا <bdi dir="ltr" lang="en">object store</bdi> نیاز دارد، چون در این دو حالت باید روی چند ماشین replicate و روی دیسک هر <bdi dir="ltr" lang="en">replica</bdi> نوشته شود. <bdi dir="ltr" lang="en">MapReduce</bdi> این بهینه‌سازی را برای خروجی mapper به کار می‌گیرد، اما dataflow engines آن را به تمام intermediate state تعمیم می‌دهند.</p>
+</li>
+<li id="block-705c90783b5c8080" data-anchor="">
+<p id="block-e92b830523a7abc2" data-anchor="">operatorها به‌محض آماده شدن ورودی‌شان می‌توانند اجرای خود را آغاز کنند و برای شروع مرحلهٔ بعد، نیازی به پایان همهٔ مرحلهٔ قبلی نیست.</p>
+</li>
+<li id="block-8ccbbadfb69739d6" data-anchor="">
+<p id="block-c32996a3cebdb96e" data-anchor=""><span id="id3663" data-type="indexterm" data-anchor=""></span> می‌توان processهای موجود را برای اجرای operatorهای تازه به کار گرفت. این کار startup overhead را نسبت به <bdi dir="ltr" lang="en">MapReduce</bdi> کاهش می‌دهد که برای هر task یک JVM جدید به راه می‌اندازد.</p>
+</li>
+</ul>
+
+<p id="block-3653cc59d8a341a0" data-anchor="">با dataflow engines می‌توان همان computationهای workflowهای <bdi dir="ltr" lang="en">MapReduce</bdi> را پیاده کرد و به لطف بهینه‌سازی‌هایی که اینجا شرح دادیم، معمولاً با سرعت بسیار بیشتری اجرا می‌شوند. <span id="id3664" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a7973d083566406f" data-anchor=""><div id="sec_shuffle" class="sect2" data-anchor="">
+<h2 id="block-d6bf1f78c4f34928" data-anchor="">Shuffle کردن داده</h2>
+
+<p id="block-a42aa4099b660987" data-anchor=""><span id="ix_batchshuffle" data-type="indexterm" data-anchor=""></span> <span id="ix_shuffle" data-type="indexterm" data-anchor=""></span> <span id="id3665" data-type="indexterm" data-anchor=""></span> همان‌طور که دیدیم، هم مثال ابزارهای Unix در ابتدای فصل و هم <bdi dir="ltr" lang="en">MapReduce</bdi> بر sorting استوارند. batch processors باید بتوانند datasetهایی در حد چند پتابایت را مرتب کنند که برای جا شدن روی یک ماشین بیش از اندازه بزرگ‌اند. بنابراین به یک distributed sorting algorithm نیاز دارند که هم ورودی و هم خروجی آن sharded باشند. به چنین الگوریتمی <em>shuffle</em> می‌گویند.</p>
+<div data-type="note" id="block-c8e4b5c57a888e86" data-anchor=""><h1 id="block-df732c02ad1ff6c3" data-anchor="">Shuffle تصادفی نیست</h1>
+<p id="block-846d4e6c983ef518" data-anchor="">اصطلاح <em>shuffle</em> ممکن است گمراه‌کننده باشد. وقتی یک دسته کارت را بُر می‌زنید، به ترتیبی تصادفی می‌رسید. اما shuffle مورد بحث ما ترتیبی sort‌شده و بدون تصادف تولید می‌کند.</p>
+</div>
+
+<p id="block-26a825c647a05988" data-anchor=""><span id="id3666" data-type="indexterm" data-anchor=""></span> <span id="id3667" data-type="indexterm" data-anchor=""></span> <span id="id3668" data-type="indexterm" data-anchor=""></span> <span id="id3669" data-type="indexterm" data-anchor=""></span> <span id="id3670" data-type="indexterm" data-anchor=""></span> <span id="id3671" data-type="indexterm" data-anchor=""></span> shuffling یکی از الگوریتم‌های پایه برای batch processors است و در آن‌ها برای joins و aggregations استفاده می‌شود. <bdi dir="ltr" lang="en">MapReduce</bdi>، Spark، Flink، Daft، Dataflow و BigQuery [<a id="Ahmadi2016-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ahmadi2016" data-fragment="Ahmadi2016" role="doc-noteref" data-anchor="">24</a>] همگی shuffle algorithms مقیاس‌پذیر و پربازده پیاده‌سازی می‌کنند تا از پس datasetهای بزرگ برآیند. برای توضیح از shuffle در Hadoop <bdi dir="ltr" lang="en">MapReduce</bdi> [<a id="White2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/White2015" data-fragment="White2015" role="doc-noteref" data-anchor="">25</a>] استفاده می‌کنیم، ولی مفاهیم این بخش در سیستم‌های دیگر هم کاربرد دارند.</p>
+
+<p id="block-a3ea5dcd1f4d185d" data-anchor=""><a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_mapreduce" data-fragment="fig_batch_mapreduce">شکل <bdi dir="ltr">11-1</bdi></a>، dataflow را در یک <bdi dir="ltr" lang="en">MapReduce</bdi> job نشان می‌دهد. فرض می‌کنیم ورودی job، sharded است و input <bdi dir="ltr" lang="en">shards</bdi> برچسب‌های <em>m <bdi dir="ltr">1</bdi></em>، <em>m <bdi dir="ltr">2</bdi></em> و <em>m <bdi dir="ltr">3</bdi></em> دارند. برای نمونه، هر <bdi dir="ltr" lang="en">shard</bdi> می‌تواند فایل جداگانه‌ای در HDFS یا object جداگانه‌ای در یک <bdi dir="ltr" lang="en">object store</bdi> باشد. همهٔ <bdi dir="ltr" lang="en">shards</bdi> متعلق به یک dataset در یک HDFS directory کنار هم قرار می‌گیرند یا در یک <bdi dir="ltr" lang="en">object store</bdi> bucket، یک key prefix مشترک دارند.</p>
+
+<figure id="fig_batch_mapreduce" class="figure" data-anchor="">
+<img data-resource="assets/ddia-1101-dce6ea634496.png" alt="نمودار جریان داده در یک MapReduce job را نشان می‌دهد که در آن سه map task داده را میان سه reduce task توزیع می‌کنند." width="600" height="381" id="block-8df5c6efb05ed312" data-anchor="">
+<figcaption id="block-00c013c1769aa265" data-anchor=""><span class="label">شکل <bdi dir="ltr">11-1</bdi>. </span>یک <bdi dir="ltr" lang="en">MapReduce</bdi> job با سه mapper و سه reducer</figcaption>
+</figure>
+
+<p id="block-92ea5496ea3becb8" data-anchor="">framework برای هر input <bdi dir="ltr" lang="en">shard</bdi> یک map task جداگانه شروع می‌کند. هر task فایل تعیین‌شده را می‌خواند و در هر نوبت یک record به mapper callback می‌دهد. بخش reduce در computation هم sharded است. شمار map tasks را شمار input <bdi dir="ltr" lang="en">shards</bdi> تعیین می‌کند، اما شمار reduce tasks را نویسندهٔ job تنظیم می‌کند و ممکن است با تعداد map tasks متفاوت باشد.</p>
+
+<p id="block-90807eb1ccb0b870" data-anchor="">خروجی mapper از key-value pairs تشکیل می‌شود و framework باید تضمین کند که اگر دو mapper یک key یکسان در خروجی تولید کردند، آن key-value pairs در نهایت در همان reducer task پردازش شوند. برای این کار، هر mapper روی دیسک محلی خود برای هر reducer یک فایل خروجی جداگانه می‌سازد. برای نمونه، فایل <em>m <bdi dir="ltr">1</bdi>, r <bdi dir="ltr">2</bdi></em> در <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_mapreduce" data-fragment="fig_batch_mapreduce">شکل <bdi dir="ltr">11-1</bdi></a> را mapper شمارهٔ <bdi dir="ltr">1</bdi> ساخته و دادهٔ مربوط به reducer شمارهٔ <bdi dir="ltr">2</bdi> در آن است. وقتی mapper یک key-value pair تولید می‌کند، معمولاً hash مربوط به key مشخص می‌کند آن جفت در فایل کدام reducer نوشته شود. (فرایند بخش <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/sec_sharding_hash" data-fragment="sec_sharding_hash">«<bdi dir="ltr" lang="en">Sharding</bdi> by Hash of Key»</a> مشابه است.)</p>
+
+<p id="block-495ec129cebb9112" data-anchor="">mapper در حین نوشتن این فایل‌ها، key-value pairs درون هر فایل را هم sort می‌کند. این کار را می‌توان با تکنیک‌های بخش <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_log_structured" data-fragment="sec_storage_log_structured">«<bdi dir="ltr" lang="en">Log</bdi>-Structured Storage»</a> انجام داد. ابتدا batchهایی از key-value pairs در یک sorted data structure در حافظه جمع می‌شوند، بعد به‌صورت sorted segment files نوشته می‌شوند و به‌تدریج segment files کوچک‌تر در فایل‌های بزرگ‌تر ادغام می‌شوند.</p>
+
+<p id="block-e46dcf3fb45e0a07" data-anchor=""><span id="id3672" data-type="indexterm" data-anchor=""></span><span id="id3673" data-type="indexterm" data-anchor=""></span> پس از اتمام هر mapper، reducerها به آن وصل می‌شوند و فایل متناظرِ sorted key-value pairs را روی دیسک محلی خود کپی می‌کنند. وقتی reduce task سهمش از خروجی تمام mapperها را گرفت، فایل‌ها را به‌شیوهٔ mergesort با حفظ ترتیب sort در هم ادغام می‌کند. حالا key-value pairs با key یکسان پشت‌سرهم‌اند، حتی اگر از mapperهای متفاوت آمده باشند. سپس تابع reducer به‌ازای هر key یک بار فراخوانی می‌شود و هر بار یک iterator می‌گیرد که همهٔ valueهای آن key را برمی‌گرداند.</p>
+
+<p id="block-d1a9a453e8a410a5" data-anchor="">هر record خروجی تابع reducer به‌ترتیب در یک فایل نوشته می‌شود و هر reduce task یک فایل دارد. این فایل‌ها (<em>r <bdi dir="ltr">1</bdi></em>، <em>r <bdi dir="ltr">2</bdi></em> و <em>r <bdi dir="ltr">3</bdi></em> در <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_mapreduce" data-fragment="fig_batch_mapreduce">شکل <bdi dir="ltr">11-1</bdi></a>) output <bdi dir="ltr" lang="en">shards</bdi> مربوط به dataset خروجی job می‌شوند و دوباره در distributed filesystem یا <bdi dir="ltr" lang="en">object store</bdi> نوشته می‌شوند.</p>
+
+<p id="block-e09e93b6618d3b7c" data-anchor=""><bdi dir="ltr" lang="en">MapReduce</bdi> مرحلهٔ shuffle را میان مراحل map و reduce اجرا می‌کند، اما dataflow engines و cloud data warehouses جدید سازوکار پیچیده‌تری دارند. سیستم‌هایی مانند BigQuery الگوریتم‌های shuffle را طوری بهینه کرده‌اند که داده را در حافظه نگه دارند و آن را در external sorting services بنویسند [<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ahmadi2016" data-fragment="Ahmadi2016" role="doc-noteref">24</a>]. این سرویس‌ها shuffling را سریع‌تر می‌کنند و دادهٔ shuffle‌شده را برای افزایش resilience، replicate می‌کنند. <span id="id3674" data-type="indexterm" data-anchor=""></span> <span id="id3675" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9ab22675b56cb3ad" data-anchor=""><div id="sec_batch_join" class="sect2" data-anchor="">
+<h2 id="block-ec5fde4435fcdc20" data-anchor="">Joins و Grouping</h2>
+
+<p id="block-09ba6e99a2d5315d" data-anchor=""><span id="ix_jngrpby" data-type="indexterm" data-anchor=""></span> <span id="id3676" data-type="indexterm" data-anchor=""></span> <span id="id3677" data-type="indexterm" data-anchor=""></span> <span id="id3678" data-type="indexterm" data-anchor=""></span> <span id="id3679" data-type="indexterm" data-anchor=""></span> <span id="id3680" data-type="indexterm" data-anchor=""></span> ببینیم دادهٔ مرتب‌شده چگونه distributed joins و aggregations را ساده‌تر می‌کند. برای نمونه همچنان از <bdi dir="ltr" lang="en">MapReduce</bdi> استفاده می‌کنیم، هرچند این مفاهیم در بیشتر <bdi dir="ltr" lang="en">batch processing</bdi> systems کاربرد دارند.</p>
+
+<p id="block-d3b385293ff41fd1" data-anchor="">نمونه‌ای متداول از join در batch job در <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_join_example" data-fragment="fig_batch_join_example">شکل <bdi dir="ltr">11-2</bdi></a> آمده است. سمت چپ یک <bdi dir="ltr" lang="en">log</bdi> از eventهاست که شرح می‌دهد کاربران واردشده به وب‌سایت چه کارهایی کرده‌اند. به این eventها <em>activity events</em> یا <em>clickstream data</em> می‌گویند. سمت راست، database کاربران است. می‌توان این نمونه را بخشی از یک <bdi dir="ltr" lang="en">star schema</bdi> دانست. (بخش <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_analytics" data-fragment="sec_datamodels_analytics">«Stars and <bdi dir="ltr" lang="en">Snowflakes</bdi>: <bdi dir="ltr" lang="en">Schemas</bdi> for Analytics»</a> را ببینید.) <bdi dir="ltr" lang="en">log</bdi> مربوط به eventها همان fact table است و user database یکی از dimensions به‌شمار می‌رود.</p>
+
+<figure id="fig_batch_join_example" class="figure" data-anchor="">
+<img data-resource="assets/ddia-1102-193e8d9583c5.png" alt="نمودار یک join میان user activity events و user database را نشان می‌دهد که در آن user IDs نقش key را دارند." width="600" height="254" id="block-760c4071b840306c" data-anchor="">
+<figcaption id="block-2f7ef401a1c3af6c" data-anchor=""><span class="label">شکل <bdi dir="ltr">11-2</bdi>. </span>یک join میان <bdi dir="ltr" lang="en">log</bdi> مربوط به user activity events و database حاوی user profiles</figcaption>
+</figure>
+
+<p id="block-11c03f6550a7420a" data-anchor="">اگر بخواهید activity events را با در نظر گرفتن اطلاعات user database تحلیل کنید، لازم است یک join بین این دو table محاسبه کنید. برای نمونه، می‌خواهید با استفاده از field مربوط به تاریخ تولد در user profile بدانید بعضی صفحه‌ها در میان کاربران جوان‌تر محبوب‌ترند یا مسن‌تر. اگر اندازهٔ هر دو table به‌قدری بزرگ باشد که باید <bdi dir="ltr" lang="en">shard</bdi> شوند، آن join را چطور محاسبه می‌کنید؟</p>
+
+<p id="block-9e31689071baf728" data-anchor="">می‌توانید از این خاصیت <bdi dir="ltr" lang="en">MapReduce</bdi> استفاده کنید که shuffle همهٔ key-value pairs با key یکسان را به یک reducer می‌رساند، مهم نیست که در ابتدا روی کدام <bdi dir="ltr" lang="en">shard</bdi> بوده‌اند. در اینجا user ID می‌تواند key باشد. بنابراین، همان‌طور که در <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_join_reduce" data-fragment="fig_batch_join_reduce">شکل <bdi dir="ltr">11-3</bdi></a> آمده، می‌توانید mapperی بنویسید که user activity events را مرور کند و page view URLs را با user ID به‌عنوان key خروجی دهد. mapper دیگری user database را ردیف‌به‌ردیف مرور می‌کند، user ID را به‌عنوان key و تاریخ تولد کاربر را به‌عنوان value برمی‌دارد.</p>
+
+<p id="block-95ccfc1c874c9c51" data-anchor=""><span id="id3681" data-type="indexterm" data-anchor=""></span> سپس shuffle تضمین می‌کند که یک تابع reducer هم‌زمان به تاریخ تولد یک کاربر خاص و همهٔ page view events او دسترسی دارد. <bdi dir="ltr" lang="en">MapReduce</bdi> job حتی می‌تواند records را طوری sort کند که reducerها همیشه ابتدا record مربوط به user database را ببینند و بعد activity events را به‌ترتیب timestamp دریافت کنند. این روش به نام <em>secondary sort</em> شناخته می‌شود [<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/White2015" data-fragment="White2015" role="doc-noteref">25</a>].</p>
+
+<p id="block-b58ceedd8f8a8f4c" data-anchor="">حالا reducerها می‌توانند منطق اصلی join را به‌راحتی اجرا کنند. انتظار می‌رود اولین value، تاریخ تولد باشد که reducer آن را در یک local variable ذخیره می‌کند. سپس روی activity events دارای user ID یکسان حرکت می‌کند و هر URL بازدیدشده را همراه با تاریخ تولد بازدیدکننده در خروجی می‌نویسد. چون reducer همهٔ records مربوط به یک user ID مشخص را یک‌جا پردازش می‌کند، در هر زمان تنها لازم است یک user record در حافظه نگه دارد و هرگز لازم نیست درخواستی از طریق شبکه بفرستد. این الگوریتم <em>sort-merge join</em> نام دارد، چون خروجی mapper بر اساس key sort شده و reducerها سپس فهرست‌های مرتب‌شدهٔ records را از دو طرف join با هم ادغام می‌کنند.</p>
+
+<p class="pagebreak-before less_space" id="block-9c202fe61e0933dc" data-anchor="">سپس <bdi dir="ltr" lang="en">MapReduce</bdi> job بعدی در workflow می‌تواند توزیع سن بازدیدکنندگان را به‌ازای هر URL محاسبه کند. برای این کار، ابتدا داده را با URL به‌عنوان key، shuffle می‌کند. پس از sorting، reducerها همهٔ بازدیدهای یک URL (به‌همراه تاریخ تولد بازدیدکننده) را مرور می‌کنند. آن‌ها یک counter برای تعداد بازدیدهای هر گروه سنی نگه می‌دارند و برای هر بازدید، counter گروه مربوط را افزایش می‌دهند. به این شیوه می‌توانید عملیات group by و aggregation را پیاده‌سازی کنید. <span id="id3682" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="fig_batch_join_reduce" class="figure" data-anchor="">
+<img data-resource="assets/ddia-1103-c37573f2f2cc.png" alt="نمودار فرایند MapReduce را نشان می‌دهد. mappers دادهٔ فعالیت کاربران و اطلاعات database را استخراج می‌کنند. reducers با اجرای sort-merge join روی user IDs، دادهٔ بازدید صفحه‌ها را با تاریخ تولد کاربران ترکیب می‌کنند." width="600" height="261" id="block-78092518a1028cce" data-anchor="">
+<figcaption id="block-30297ec831bdc3a0" data-anchor=""><span class="label">شکل <bdi dir="ltr">11-3</bdi>. </span>یک sort-merge join بر اساس user ID. اگر input datasets به چند فایل <bdi dir="ltr" lang="en">shard</bdi> شده باشند، می‌توان هر dataset را با چند mapper به‌صورت parallel پردازش کرد.</figcaption>
+</figure>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-237c45e31b935f66" data-anchor=""><div id="sec_batch_query_lanauges" class="sect2" data-anchor="">
+<h2 id="block-f3f905359b866bc1" data-anchor="">Query Languages</h2>
+
+<p id="block-897a5b2811ac9237" data-anchor=""><span id="ix_batchbeyAPI" data-type="indexterm" data-anchor=""></span> <span id="id3683" data-type="indexterm" data-anchor=""></span> طی سال‌ها، execution engines مربوط به distributed <bdi dir="ltr" lang="en">batch processing</bdi> به بلوغ رسیده‌اند. زیرساخت حالا به‌اندازه‌ای مقاوم است که می‌تواند پتابایت‌ها داده را روی clusterهایی با بیش از <bdi dir="ltr">10,000</bdi> ماشین ذخیره و پردازش کند. حالا که مسئلهٔ اجرای عملی batch processes در چنین مقیاسی کمابیش حل‌شده به حساب می‌آید، تمرکز به بهبود programming model معطوف شده است.</p>
+
+<p id="block-48c6169b8ca1f97e" data-anchor=""><bdi dir="ltr" lang="en">MapReduce</bdi>، dataflow engines و cloud data warehouses همگی <bdi dir="ltr" lang="en">SQL</bdi> را به‌عنوان زبان مشترک <bdi dir="ltr" lang="en">batch processing</bdi> پذیرفته‌اند. دلیل این انتخاب روشن است. data warehouses قدیمی از <bdi dir="ltr" lang="en">SQL</bdi> استفاده می‌کردند، ابزارهای data analytics و <bdi dir="ltr" lang="en">ETL</bdi> از قبل از آن پشتیبانی می‌کنند و همهٔ توسعه‌دهندگان و تحلیلگران آن را می‌شناسند.</p>
+
+<p id="block-435a1a679e855e27" data-anchor="">این query language interfaces علاوه بر اینکه از <bdi dir="ltr" lang="en">MapReduce</bdi> jobs دست‌نویس به کد کم‌تری نیاز دارند، استفادهٔ تعاملی را ممکن می‌کنند. می‌توانید analytical queries را بنویسید و از terminal یا GUI اجرا کنید. این روش interactive querying برای business analysts، product managers، تیم‌های فروش و مالی و دیگر افراد، راهی کارآمد و طبیعی برای کاوش داده در محیط <bdi dir="ltr" lang="en">batch processing</bdi> است. پشتیبانی از <bdi dir="ltr" lang="en">SQL</bdi> همچنین distributed <bdi dir="ltr" lang="en">batch processing</bdi> systems را برای exploratory queries مناسب کرده است.</p>
+
+<p id="block-04aceee1cba2b404" data-anchor=""><span id="id3684" data-type="indexterm" data-anchor=""></span> <span id="id3685" data-type="indexterm" data-anchor=""></span> <span id="id3686" data-type="indexterm" data-anchor=""></span> <span id="id3687" data-type="indexterm" data-anchor=""></span> <span id="id3688" data-type="indexterm" data-anchor=""></span> <span id="id3689" data-type="indexterm" data-anchor=""></span> high-level query languages هم بهره‌وری کاربرهای سیستم را بالا می‌برند و هم کارایی اجرای job را در سطح ماشین بهتر می‌کنند. همان‌طور که در بخش <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">«Cloud Data Warehouses»</a> دیدیم، query engines وظیفه دارند <bdi dir="ltr" lang="en">SQL</bdi> queries را به batch jobs مناسب اجرای روی cluster تبدیل کنند. این فرایند تبدیل query به syntax tree و سپس به physical operators به engine امکان می‌دهد queryها را بهینه کند. query engines مانند Hive، Trino، Spark و Flink دارای cost-based query optimizers هستند. این optimizerها می‌توانند ویژگی‌های join inputs را تحلیل کنند و به‌طور خودکار تشخیص دهند کدام الگوریتم برای کار پیش رو مناسب‌تر است. optimizerها حتی ممکن است ترتیب joins را تغییر دهند تا مقدار intermediate state به حداقل برسد [<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Carbone2015Flink" data-fragment="Carbone2015Flink" role="doc-noteref">19</a>، <a id="Huske2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Huske2015" data-fragment="Huske2015" role="doc-noteref" data-anchor="">26</a>، <a id="Mokhtar2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Mokhtar2015" data-fragment="Mokhtar2015" role="doc-noteref" data-anchor="">27</a>، <a id="Armbrust2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Armbrust2015" data-fragment="Armbrust2015" role="doc-noteref" data-anchor="">28</a>].</p>
+
+<p id="block-f81d3b4eeb99bcdd" data-anchor=""><span id="id3690" data-type="indexterm" data-anchor=""></span> <span id="id3691" data-type="indexterm" data-anchor=""></span> <span id="id3692" data-type="indexterm" data-anchor=""></span> <span id="id3693" data-type="indexterm" data-anchor=""></span> هرچند <bdi dir="ltr" lang="en">SQL</bdi> محبوب‌ترین query language همه‌منظوره برای <bdi dir="ltr" lang="en">batch processing</bdi> است، زبان‌های دیگر برای نیازهای خاص هنوز به کار می‌روند. برای نمونه، Apache Pig زبانی بر پایهٔ relational operators بود که اجازه می‌داد data pipelines را مرحله‌به‌مرحله تعریف کنید و به یک <bdi dir="ltr" lang="en">SQL</bdi> query بزرگ وابسته نباشید. <bdi dir="ltr" lang="en">DataFrames</bdi>، که در بخش بعد بررسی می‌کنیم، ویژگی‌های مشابهی دارند و Morel زبان جدیدتری است که از Pig تأثیر گرفته است. گروه دیگری از کاربران از JSON query languages مانند jq، JMESPath یا JSONPath استفاده می‌کنند.</p>
+
+<p id="block-46264e26958fa8f9" data-anchor="">در بخش <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_graph" data-fragment="sec_datamodels_graph">«Graph-Like <bdi dir="ltr" lang="en">Data Models</bdi>»</a> دربارهٔ کاربرد graphها برای مدل‌سازی داده و استفاده از graph query languages برای پیمایش edgeها و vertexهای graph بحث کردیم. بسیاری از graph processing frameworks همچنین از طریق query languages مانند Gremlin متعلق به <span id="id3694" data-type="indexterm" data-anchor=""></span>Apache TinkerPop از batch computation پشتیبانی می‌کنند. سناریوهای graph processing را در بخش <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_output" data-fragment="sec_batch_output">«Batch Use Cases»</a> با جزئیات بیشتری بررسی می‌کنیم. <span id="id3695" data-type="indexterm" data-anchor=""></span></p>
+<aside data-type="sidebar" id="block-5c60f84c15620cc3" data-anchor=""><div id="sec_batch_sql_cdwh" class="sidebar" data-anchor="">
+<h1 id="block-77b8248a9f006883" data-anchor="">همگرایی <bdi dir="ltr" lang="en">Batch Processing</bdi> و Cloud <bdi dir="ltr" lang="en">Data Warehouse</bdi>ها</h1>
+<p id="block-25366bdb02850b51" data-anchor=""><span id="id3696" data-type="indexterm" data-anchor=""></span> در گذشته data warehouses روی specialized hardware appliances اجرا می‌شدند و از <bdi dir="ltr" lang="en">SQL</bdi>-based analytical queries بر داده‌های relational پشتیبانی می‌کردند. <bdi dir="ltr" lang="en">batch processing</bdi> frameworks مانند <bdi dir="ltr" lang="en">MapReduce</bdi> با هدف دستیابی به scalability و انعطاف بیشتر، از منطق پردازش نوشته‌شده با یک زبان برنامه‌نویسی همه‌منظوره پشتیبانی کردند و به این ترتیب خواندن و نوشتن داده با هر format دلخواه را ممکن ساختند.</p>
+
+<p id="block-0985a426ce2dddff" data-anchor=""><span id="id3697" data-type="indexterm" data-anchor=""></span> با گذشت زمان، این دو بسیار بیشتر به هم شبیه شده‌اند. <bdi dir="ltr" lang="en">batch processing</bdi> frameworks جدید از <bdi dir="ltr" lang="en">SQL</bdi> به‌عنوان زبانی برای نوشتن batch jobs پشتیبانی می‌کنند. با استفاده از columnar storage formats مانند Parquet و query execution engines بهینه‌شده، عملکرد خوبی در relational queries به دست می‌آورند. (بخش <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_vectorized" data-fragment="sec_storage_vectorized">«Query Execution: Compilation and Vectorization»</a> را ببینید.) در همین حال، data warehouses با مهاجرت به فضای cloud (بخش <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">«Cloud Data Warehouses»</a>) و پیاده‌سازی بسیاری از همان روش‌های scheduling، <bdi dir="ltr" lang="en">fault tolerance</bdi> و shuffling مورد استفاده در distributed batch frameworks، مقیاس‌پذیرتر شده‌اند. بسیاری از آن‌ها از distributed filesystems هم استفاده می‌کنند.</p>
+
+<p id="block-2cc3b1c38b8b89d5" data-anchor=""><span id="id3698" data-type="indexterm" data-anchor=""></span> <span id="id3699" data-type="indexterm" data-anchor=""></span> <span id="id3700" data-type="indexterm" data-anchor=""></span> <span id="id3701" data-type="indexterm" data-anchor=""></span> <span id="id3702" data-type="indexterm" data-anchor=""></span> همان‌طور که <bdi dir="ltr" lang="en">batch processing</bdi> systems از <bdi dir="ltr" lang="en">SQL</bdi> به‌عنوان یک processing model استفاده کردند، cloud warehouses هم processing models دیگری را به کار گرفته‌اند. برای نمونه، BigQuery یک <bdi dir="ltr" lang="en">DataFrames</bdi> library دارد و Snowpark library در Snowflake با Pandas یکپارچه می‌شود. <bdi dir="ltr" lang="en">batch processing</bdi> workflow orchestrators مانند Airflow، Prefect و Dagster نیز با cloud warehouses یکپارچه می‌شوند.</p>
+
+<p id="block-c62b83fe932c6efc" data-anchor=""><span id="id3703" data-type="indexterm" data-anchor=""></span> البته بیان همهٔ batch jobs در <bdi dir="ltr" lang="en">SQL</bdi> آسان نیست، از جمله iterative graph algorithms مانند PageRank، کارهای پیچیدهٔ ML و بسیاری از workflowهای دیگر. بیان AI data processing در <bdi dir="ltr" lang="en">SQL</bdi> هم می‌تواند دشوار باشد. این نوع پردازش شامل داده‌های nonrelational و multimodal مانند تصویر، ویدیو و صداست.</p>
+
+<p id="block-3fa5787db9b9ef71" data-anchor=""><span id="id3704" data-type="indexterm" data-anchor=""></span> <span id="id3705" data-type="indexterm" data-anchor=""></span> cloud data warehouses هم در اجرای بعضی workloadها مشکل دارند. computation به‌صورت ردیف‌به‌ردیف با column-oriented storage formats کارایی کم‌تری دارد. در چنین مواردی استفاده از warehouse <bdi dir="ltr" lang="en">APIs</bdi> دیگر یا یک <bdi dir="ltr" lang="en">batch processing</bdi> system مناسب‌تر است. cloud data warehouses معمولاً از <bdi dir="ltr" lang="en">batch processing</bdi> systems دیگر گران‌تر هم هستند. ممکن است اجرای jobهای بزرگ در <bdi dir="ltr" lang="en">batch processing</bdi> systems مانند Spark یا Flink از نظر هزینه به‌صرفه‌تر باشد.</p>
+
+<p id="block-5d4a69d04675e0ff" data-anchor="">در نهایت، انتخاب میان پردازش داده در batch systems یا data warehouses اغلب به عواملی مانند هزینه، راحتی، سهولت پیاده‌سازی و availability بستگی دارد. بیشتر سازمان‌های بزرگ چندین data processing systems دارند و این به آن‌ها در تصمیم‌گیری انعطاف می‌دهد. شرکت‌های کوچک‌تر اغلب با یک سیستم کارشان را پیش می‌برند.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e11c8e99b27c491b" data-anchor=""><div id="id305" class="sect2" data-anchor="">
+<h2 id="block-6730d7f8e90f0744" data-anchor=""><bdi dir="ltr" lang="en">DataFrames</bdi></h2>
+
+<p id="block-e83cff6088412f1d" data-anchor=""><span id="id3706" data-type="indexterm" data-anchor=""></span> <span id="id3707" data-type="indexterm" data-anchor=""></span><span id="id3708" data-type="indexterm" data-anchor=""></span> data scientists و متخصصان آمار معمولاً به کار با <bdi dir="ltr" lang="en">DataFrame</bdi> <bdi dir="ltr" lang="en">data model</bdi> در R و Pandas عادت دارند. (بخش <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_dataframes" data-fragment="sec_datamodels_dataframes">«<bdi dir="ltr" lang="en">DataFrames</bdi>, Matrices, and Arrays»</a> را ببینید.) <bdi dir="ltr" lang="en">DataFrame</bdi> شبیه یک table در relational database است. مجموعه‌ای از rowهاست و همهٔ valueهای یک column از یک type هستند. کاربران به‌جای نوشتن یک <bdi dir="ltr" lang="en">SQL</bdi> query بزرگ، توابع متناظر با relational operators را فراخوانی می‌کنند تا filters، joins، sorting، aggregations و دیگر عملیات را انجام دهند.</p>
+
+<p id="block-d66d7f95c61c47c6" data-anchor=""><span id="id3709" data-type="indexterm" data-anchor=""></span> <span id="id3710" data-type="indexterm" data-anchor=""></span> <span id="id3711" data-type="indexterm" data-anchor=""></span> در ابتدا <bdi dir="ltr" lang="en">DataFrame</bdi> manipulation معمولاً به‌صورت محلی و در حافظه انجام می‌شد. در نتیجه <bdi dir="ltr" lang="en">DataFrames</bdi> به datasetهایی محدود بودند که روی یک ماشین جا می‌شدند. data scientists می‌خواستند با datasetهای بزرگ موجود در محیط‌های <bdi dir="ltr" lang="en">batch processing</bdi> با همان <bdi dir="ltr" lang="en">DataFrame</bdi> <bdi dir="ltr" lang="en">APIs</bdi> آشنا کار کنند، چون <bdi dir="ltr" lang="en">SQL</bdi> و <bdi dir="ltr" lang="en">MapReduce</bdi> به‌خوبی پاسخ‌گوی نیازشان نیستند. distributed data processing frameworks مانند Spark، Flink و Daft برای پاسخ به این نیاز <bdi dir="ltr" lang="en">DataFrame</bdi> <bdi dir="ltr" lang="en">APIs</bdi> را به کار گرفته‌اند. بااین‌حال، رفتار پیاده‌سازی‌شان تا حدی فرق دارد. <bdi dir="ltr" lang="en">DataFrames</bdi> محلی معمولاً indexed و ordered هستند، درحالی‌که distributed <bdi dir="ltr" lang="en">DataFrames</bdi> عموماً چنین نیستند [<a id="Kupferschmidt2020-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Kupferschmidt2020" data-fragment="Kupferschmidt2020" role="doc-noteref" data-anchor="">29</a>]. این تفاوت ممکن است هنگام مهاجرت به batch frameworks از نظر عملکرد غافلگیرکننده باشد.</p>
+
+<p id="block-673aecec72d434bc" data-anchor=""><span id="id3712" data-type="indexterm" data-anchor=""></span> <span id="id3713" data-type="indexterm" data-anchor=""></span> <span id="id3714" data-type="indexterm" data-anchor=""></span> <bdi dir="ltr" lang="en">DataFrame</bdi> <bdi dir="ltr" lang="en">APIs</bdi> شبیه dataflow <bdi dir="ltr" lang="en">APIs</bdi> به‌نظر می‌رسند، اما پیاده‌سازی‌ها تفاوت دارند. Pandas بلافاصله پس از فراخوانی <bdi dir="ltr" lang="en">DataFrame</bdi> methods عملیات را اجرا می‌کند. Spark ابتدا همهٔ فراخوانی‌های <bdi dir="ltr" lang="en">DataFrame</bdi> <bdi dir="ltr" lang="en">API</bdi> را به یک query plan تبدیل می‌کند و قبل از اجرای workflow روی distributed dataflow engine خود، query optimization انجام می‌دهد.</p>
+
+<p id="block-eb77570ac801396b" data-anchor="">frameworkهایی مانند Daft حتی هم از <bdi dir="ltr" lang="en">client</bdi>-side computation و هم از server-side computation پشتیبانی می‌کنند. عملیات کوچک‌تر که در حافظه جا می‌شوند روی <bdi dir="ltr" lang="en">client</bdi> اجرا می‌شوند و datasetهای بزرگ‌تر روی server پردازش می‌شوند. columnar storage formats مانند Apache Arrow یک <bdi dir="ltr" lang="en">data model</bdi> مشترک ارائه می‌کنند که execution engines طرف <bdi dir="ltr" lang="en">client</bdi> و طرف server می‌توانند هر دو به کار گیرند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-45206c66aa0d6db1" data-anchor=""><div id="sec_batch_output" class="sect1" data-anchor="">
+<h1 id="block-4b7357173f62255b" data-anchor="">کاربردهای <bdi dir="ltr" lang="en">Batch Processing</bdi></h1>
+
+<p id="block-60631c7ed822d20e" data-anchor=""><span id="ix_batchoutputs" data-type="indexterm" data-anchor=""></span> حالا که دیدیم <bdi dir="ltr" lang="en">batch processing</bdi> چگونه کار می‌کند، ببینیم چگونه در کاربردهای گوناگون به کار می‌رود. batch jobs برای پردازش یک‌جای datasetهای بزرگ عالی‌اند، اما برای کاربردهای low-latency مناسب نیستند. بنابراین batch jobs را جاهایی می‌بینید که داده زیاد است و data freshness اهمیت ندارد. شاید این ویژگی محدودکننده به‌نظر برسد، اما بخش قابل‌توجهی از data processing tasks در این مدل می‌گنجند. برای نمونه:</p>
+
+<ul id="block-ca7a2aff452250ee" data-anchor="">
+<li id="block-27fe06e7d11a4df6" data-anchor="">
+<p id="block-05934eb83ab6090d" data-anchor="">accounting و inventory reconciliation، یعنی تطبیق <bdi dir="ltr" lang="en">transactions</bdi> با حساب‌های بانکی و موجودی شرکت، اغلب به‌صورت batch jobs انجام می‌شوند [<a id="Chalifah2025-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Chalifah2025" data-fragment="Chalifah2025" role="doc-noteref" data-anchor="">30</a>].</p>
+</li>
+<li id="block-cac1f29743da0cb4" data-anchor="">
+<p id="block-5f452a15a2e46716" data-anchor="">در تولید صنعتی، demand forecasting معمولاً در قالب یک batch job دوره‌ای اجرا می‌شود [<a id="Turgut2023-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Turgut2023" data-fragment="Turgut2023" role="doc-noteref" data-anchor="">31</a>].</p>
+</li>
+<li id="block-7b3f4dafe27ad2b9" data-anchor="">
+<p id="block-336dab71343206df" data-anchor="">شرکت‌های تجارت الکترونیک، رسانه‌ها و شبکه‌های اجتماعی recommendation models خود را با batch jobs آموزش می‌دهند [<a id="Zhu2023-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Zhu2023" data-fragment="Zhu2023" role="doc-noteref" data-anchor="">32</a>، <a id="Ching2016-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ching2016" data-fragment="Ching2016" role="doc-noteref" data-anchor="">33</a>].</p>
+</li>
+<li id="block-9ace3feb8467c8cf" data-anchor="">
+<p id="block-ebd09e57b756acb1" data-anchor="">بسیاری از سیستم‌های مالی batch-based هستند. برای نمونه، شبکهٔ بانکی ایالات متحده تقریباً به‌طور کامل با batch jobs کار می‌کند [<a id="Kim2014ACH_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Kim2014ACH_ch11" data-fragment="Kim2014ACH_ch11" role="doc-noteref" data-anchor="">34</a>].</p>
+</li>
+</ul>
+
+<p id="block-b211559eed221922" data-anchor="">در بخش‌های بعد چند کاربرد <bdi dir="ltr" lang="en">batch processing</bdi> را بررسی می‌کنیم که تقریباً در هر صنعتی یافت می‌شوند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cb38506f8193383e" data-anchor=""><div id="sec_batch_etl_usage" class="sect2" data-anchor="">
+<h2 id="block-33b568663e7dca23" data-anchor=""><bdi dir="ltr" lang="en">Extract–Transform–Load</bdi></h2>
+
+<p id="block-8ea951f74acc7b35" data-anchor=""><span id="id3715" data-type="indexterm" data-anchor=""></span> <span id="ix_etl" data-type="indexterm" data-anchor=""></span> <span id="id3716" data-type="indexterm" data-anchor=""></span><span id="id3717" data-type="indexterm" data-anchor=""></span> در بخش <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_dwh" data-fragment="sec_introduction_dwh">«Data Warehousing»</a> با <bdi dir="ltr" lang="en">ETL</bdi> و <bdi dir="ltr" lang="en">ELT</bdi> آشنا شدیم. در این روش‌ها، یک data processing pipeline داده را از production database استخراج می‌کند، تغییر می‌دهد و نتایج را به downstream system منتقل می‌کند. (در این بخش «<bdi dir="ltr" lang="en">ETL</bdi>» را برای هر دو نوع workload، یعنی <bdi dir="ltr" lang="en">ETL</bdi> و <bdi dir="ltr" lang="en">ELT</bdi>، به کار می‌بریم.) batch jobs اغلب برای چنین workloadهایی استفاده می‌شوند، به‌خصوص وقتی downstream system یک <bdi dir="ltr" lang="en">data warehouse</bdi> باشد.</p>
+
+<p id="block-62e0d3d0e934940a" data-anchor=""><span id="id3718" data-type="indexterm" data-anchor=""></span> ماهیت parallel در batch jobs آن‌ها را برای data transformation بسیار مناسب می‌کند. بخش بزرگی از این کارها از نوع «embarrassingly parallel» هستند. data filtering، projection فیلدها و بسیاری از transformationهای متداول <bdi dir="ltr" lang="en">data warehouse</bdi> را می‌توان به‌صورت parallel انجام داد.</p>
+
+<p id="block-2641b1fb67fc8cb7" data-anchor=""><span id="id3719" data-type="indexterm" data-anchor=""></span> <span id="id3720" data-type="indexterm" data-anchor=""></span> <span id="id3721" data-type="indexterm" data-anchor=""></span> محیط‌های <bdi dir="ltr" lang="en">batch processing</bdi>، workflow schedulers پایداری هم دارند که schedule، orchestrate و debug کردن jobهای یک <bdi dir="ltr" lang="en">ETL</bdi> data pipeline را آسان می‌کنند. هنگام وقوع failure، schedulerها اغلب jobها را retry می‌کنند تا اثر خطاهای موقتی احتمالی را کم کنند. jobی که مکرراً به مشکل می‌خورد با وضعیت failed علامت می‌خورد تا توسعه‌دهندگان به‌سادگی ببینند کدام job در data pipeline آن‌ها از کار افتاده است. schedulerهایی مانند Airflow حتی operatorهای داخلی برای source، sink و query مربوط به MySQL، PostgreSQL، Snowflake، Spark، Flink و ده‌ها سیستم پرکاربرد دیگر دارند. یکپارچگی نزدیک schedulerها و data processing systems، data integration را ساده می‌کند.</p>
+
+<p id="block-c96cdb5819beee13" data-anchor="">دیدیم که هنگام بروز مشکل، عیب‌یابی و اصلاح batch jobs آسان است. این ویژگی هنگام debug کردن data pipelines ارزش زیادی دارد. می‌توان فایل‌هایی را که پردازششان ناموفق بوده به‌سادگی بررسی کرد تا علت روشن شود، سپس <bdi dir="ltr" lang="en">ETL</bdi> batch jobs را اصلاح و دوباره اجرا کرد. برای نمونه، اگر فایل ورودی فاقد fieldی باشد که یک transformation batch job می‌خواهد از آن استفاده کند، data engineers می‌توانند نبود آن field را به‌آسانی تشخیص دهند و transformation logic یا job تولیدکنندهٔ ورودی را به‌روز کنند.</p>
+
+<p id="block-fb0d8c7a7ad657f5" data-anchor=""><span id="id3722" data-type="indexterm" data-anchor=""></span><span id="id3723" data-type="indexterm" data-anchor=""></span><span id="id3724" data-type="indexterm" data-anchor=""></span> پیش‌تر یک data engineering team همهٔ data pipelines را مدیریت می‌کرد، زیرا منصفانه نمی‌دانستند از تیم‌های دیگری که روی قابلیت‌های محصول کار می‌کنند بخواهند batch data pipelines پیچیده بنویسند و مدیریت کنند. در سال‌های اخیر، بهبود <bdi dir="ltr" lang="en">batch processing</bdi> models و metadata management، مشارکت در data pipelines و مدیریت pipelineهای خودشان را برای مهندسان سراسر سازمان بسیار آسان‌تر کرده است. رویه‌های <em>Data mesh</em> [<a id="Dehghani2019-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Dehghani2019" data-fragment="Dehghani2019" role="doc-noteref" data-anchor="">35</a>، <a id="Riccomini2021-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Riccomini2021" data-fragment="Riccomini2021" role="doc-noteref" data-anchor="">36</a>]، <em>data contract</em> [<a id="Sanderson2024-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Sanderson2024" data-fragment="Sanderson2024" role="doc-noteref" data-anchor="">37</a>] و <em>data fabric</em> [<a id="Abadi2021-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Abadi2021" data-fragment="Abadi2021" role="doc-noteref" data-anchor="">38</a>]، استانداردها و ابزارهایی در اختیار تیم‌ها می‌گذارند که بتوانند با اطمینان دادهٔ خود را برای استفادهٔ همهٔ افراد سازمان منتشر کنند.</p>
+
+<p id="block-4417949da58bd564" data-anchor=""><span id="id3725" data-type="indexterm" data-anchor=""></span> <span id="id3726" data-type="indexterm" data-anchor=""></span> <span id="id3727" data-type="indexterm" data-anchor=""></span> data pipelines و analytical queries، علاوه بر processing models، به‌تدریج از execution engines مشترک هم استفاده می‌کنند. بسیاری از batch <bdi dir="ltr" lang="en">ETL</bdi> jobs حالا روی همان سیستم‌هایی اجرا می‌شوند که analytical queries خوانندهٔ خروجی آن jobها را اجرا می‌کنند. امروزه عجیب نیست که هم transformationهای data pipeline و هم analytical queries در قالب queryهای SparkSQL، Trino یا DuckDB اجرا شوند. چنین معماری‌ای مرز بین application engineering، data engineering، analytics engineering و business analysis را بیشتر محو می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a841b79f0d70485e" data-anchor=""><div id="sec_batch_olap" class="sect2" data-anchor="">
+<h2 id="block-8b5287a0f578f580" data-anchor="">Analytics</h2>
+
+<p id="block-dfdb6ec807ee7ee1" data-anchor=""><span id="ix_analyticsbatch" data-type="indexterm" data-anchor=""></span> <span id="id3728" data-type="indexterm" data-anchor=""></span> <span id="id3729" data-type="indexterm" data-anchor=""></span> <span id="id3730" data-type="indexterm" data-anchor=""></span> در بخش <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_analytics" data-fragment="sec_introduction_analytics">«Operational Versus Analytical Systems»</a> دیدیم که analytical queries (<bdi dir="ltr" lang="en">OLAP</bdi>) اغلب records زیادی را scan می‌کنند و grouping و aggregation انجام می‌دهند. می‌توان این workloadها را کنار دیگر <bdi dir="ltr" lang="en">batch processing</bdi> workloads در یک <bdi dir="ltr" lang="en">batch processing</bdi> system اجرا کرد. تحلیلگران <bdi dir="ltr" lang="en">SQL</bdi> queries می‌نویسند که روی یک query engine اجرا می‌شوند و آن engine از یک distributed filesystem یا <bdi dir="ltr" lang="en">object store</bdi> می‌خواند و در آن می‌نویسد. table metadata مانند نگاشت tableها به فایل‌ها، نام‌ها و typeها با table formats مانند <span id="id3731" data-type="indexterm" data-anchor=""></span>Apache Iceberg و catalogهایی مانند Unity مدیریت می‌شوند. (بخش <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">«Cloud Data Warehouses»</a> را ببینید.) این معماری <em>data lakehouse</em> نام دارد [<a id="Armbrust2021-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Armbrust2021" data-fragment="Armbrust2021" role="doc-noteref" data-anchor="">39</a>].</p>
+
+<p class="fix_tracking" id="block-53b23be13f3264cc" data-anchor="">همان‌طور که در <bdi dir="ltr" lang="en">ETL</bdi> رخ داد، بهبود <bdi dir="ltr" lang="en">SQL</bdi> query interfaces باعث شده بسیاری از سازمان‌ها اکنون از batch frameworks مانند Spark برای analytics استفاده کنند. این query patterns دو شکل دارند:</p>
+<dl id="block-ed550582dd7d16e5" data-anchor="">
+<dt id="block-6b28521f7e11252e" data-anchor="">Pre-aggregation queries</dt>
+<dd id="block-6ab5d04cdcb9a3ab" data-anchor="">
+<p id="block-b94c6f795457abbf" data-anchor="">داده در <bdi dir="ltr" lang="en">OLAP</bdi> cubes یا data marts تجمیع می‌شود تا<span id="id3732" data-type="indexterm" data-anchor=""></span> <span id="id3733" data-type="indexterm" data-anchor=""></span> <span id="id3734" data-type="indexterm" data-anchor=""></span> queryها سریع‌تر شوند. (بخش <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_materialized_views" data-fragment="sec_storage_materialized_views">«Materialized Views and Data Cubes»</a> را ببینید.) دادهٔ pre-aggregated یا در خود warehouse query می‌شود یا به real-time <bdi dir="ltr" lang="en">OLAP</bdi> systems تخصصی مانند Apache Druid یا Apache Pinot فرستاده می‌شود. pre-aggregation معمولاً در فاصله‌های زمانی تعیین‌شده انجام می‌شود. از workflow schedulers مطرح‌شده در <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_workflows" data-fragment="sec_batch_workflows">«Scheduling workflows»</a> برای مدیریت این workloadها استفاده می‌شود.</p>
+</dd>
+<dt id="block-5e1da3fca69dd429" data-anchor="">Ad hoc <span id="id3735" data-type="indexterm" data-anchor=""></span>queries</dt>
+<dd id="block-26fc363151d0bc15" data-anchor="">
+<p id="block-1f190db1e09c16df" data-anchor="">کاربران این queryها را اجرا می‌کنند تا به پرسش‌های مشخص کسب‌وکار پاسخ دهند، رفتار کاربران را بررسی کنند، مشکل‌های operational را debug کنند و کارهای دیگری انجام دهند. در این کاربرد، response times مهم‌اند. تحلیلگران queryها را به‌صورت iterative اجرا می‌کنند و با دریافت نتایج و شناخت بیشتر دادهٔ مورد بررسی، queryهای تازه‌ای می‌نویسند. <bdi dir="ltr" lang="en">batch processing</bdi> frameworks با query execution سریع کمک می‌کنند تحلیلگران کم‌تر منتظر بمانند.</p>
+</dd>
+</dl>
+
+<p id="block-f6541cfb114f2a48" data-anchor=""><span id="id3736" data-type="indexterm" data-anchor=""></span> <span id="id3737" data-type="indexterm" data-anchor=""></span> <span id="id3738" data-type="indexterm" data-anchor=""></span> <span id="id3739" data-type="indexterm" data-anchor=""></span> <span id="id3740" data-type="indexterm" data-anchor=""></span> پشتیبانی از <bdi dir="ltr" lang="en">SQL</bdi> به <bdi dir="ltr" lang="en">batch processing</bdi> frameworks امکان می‌دهد با spreadsheets و ابزارهای data visualization مانند Tableau، Power BI، Looker و Apache Superset یکپارچه شوند. برای نمونه، Tableau، connectorهایی برای SparkSQL و Presto دارد، درحالی‌که Apache Superset از Trino، Hive، Spark <bdi dir="ltr" lang="en">SQL</bdi>، Presto و سیستم‌های متعدد دیگری پشتیبانی می‌کند که در نهایت برای query گرفتن از داده، batch jobs اجرا می‌کنند. <span id="id3741" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-432a3974f65dd1e2" data-anchor=""><div id="id308" class="sect2" data-anchor="">
+<h2 id="block-786f3310f11ce881" data-anchor="">Machine Learning</h2>
+
+<p id="block-67dc238ed05ee86b" data-anchor=""><span id="ix_mlbatch" data-type="indexterm" data-anchor=""></span> در machine learning (ML) بسیار از <bdi dir="ltr" lang="en">batch processing</bdi> استفاده می‌شود. data scientists، ML engineers و AI engineers با <bdi dir="ltr" lang="en">batch processing</bdi> frameworks الگوهای داده را بررسی می‌کنند، داده را تبدیل می‌کنند و ML models را آموزش می‌دهند. موارد رایج شامل این‌ها هستند:</p>
+<dl id="block-c90e2d357336abef" data-anchor="">
+<dt id="block-9debc25686016c87" data-anchor="">Feature engineering</dt>
+<dd id="block-7e1700b8afb37a1a" data-anchor="">
+<p id="block-f79f58c72298a9bd" data-anchor="">دادهٔ خام filter و به داده‌ای تبدیل می‌شود که بتوان با آن modelها را آموزش داد. predictive models اغلب به دادهٔ عددی نیاز دارند. بنابراین مهندسان باید شکل‌های دیگر داده (مانند متن یا discrete values) را به format لازم تبدیل کنند.<span id="id3742" data-type="indexterm" data-anchor=""></span></p>
+</dd>
+<dt id="block-c1765b6c4765cb7a" data-anchor="">Model training</dt>
+<dd id="block-308b8b3711cc49d5" data-anchor="">
+<p id="block-028bb1e8f58817bd" data-anchor="">دادهٔ آموزشی، ورودی batch process است و weightهای model آموزش‌دیده، خروجی آن‌اند.</p>
+</dd>
+<dt id="block-3d38d85b5df6c9f2" data-anchor="">Batch inference</dt>
+<dd id="block-e4b3305a8efab32c" data-anchor="">
+<p id="block-92d6332c44229725" data-anchor="">اگر datasetها بزرگ باشند و به نتایج real-time نیازی نباشد، از model آموزش‌دیده می‌توان برای تولید prediction در مقیاس زیاد استفاده کرد. ارزیابی predictionهای model روی یک test dataset هم از همین دسته است.<span id="id3743" data-type="indexterm" data-anchor=""></span></p>
+</dd>
+</dl>
+
+<p id="block-eca1cc08cd534f30" data-anchor=""><span id="id3744" data-type="indexterm" data-anchor=""></span> <span id="id3745" data-type="indexterm" data-anchor=""></span> <bdi dir="ltr" lang="en">batch processing</bdi> frameworks ابزارهای ویژه‌ای برای این کاربردها دارند. برای نمونه، MLlib از Apache Spark و FlinkML از Apache Flink مجموعهٔ متنوعی از ابزارهای feature engineering، توابع آماری و classifiers دارند.</p>
+
+<p id="block-522229498d335794" data-anchor=""><span id="id3746" data-type="indexterm" data-anchor=""></span> <span id="ix_graph" data-type="indexterm" data-anchor=""></span> <span id="id3747" data-type="indexterm" data-anchor=""></span> <span id="id3748" data-type="indexterm" data-anchor=""></span> <span id="id3749" data-type="indexterm" data-anchor=""></span> در کاربردهای ML مانند recommendation engines و ranking systems نیز به‌وفور از graph processing استفاده می‌شود. (بخش <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_graph" data-fragment="sec_datamodels_graph">«Graph-Like <bdi dir="ltr" lang="en">Data Models</bdi>»</a> را ببینید.) بسیاری از graph algorithms به این صورت بیان می‌شوند که در هر مرحله یک edge را می‌پیماییم، یک vertex را با vertex مجاورش join می‌کنیم تا اطلاعاتی منتشر شود و همین کار را تا برقراری شرطی مشخص تکرار می‌کنیم. برای نمونه، تا وقتی edge دیگری برای پیمایش نماند یا یک metric همگرا شود.</p>
+
+<p id="block-449e855857076c82" data-anchor="">مدل <em>bulk <bdi dir="ltr" lang="en">synchronous</bdi> parallel</em> (BSP) <span id="id3750" data-type="indexterm" data-anchor=""></span><span id="id3751" data-type="indexterm" data-anchor=""></span><span id="id3752" data-type="indexterm" data-anchor=""></span><span id="id3753" data-type="indexterm" data-anchor=""></span><span id="id3754" data-type="indexterm" data-anchor=""></span>برای computation [<a id="Valiant1990-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Valiant1990" data-fragment="Valiant1990" role="doc-noteref" data-anchor="">40</a>] در <bdi dir="ltr" lang="en">batch processing</bdi> مربوط به graphها محبوب شده است. Apache Giraph [<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Grover2015" data-fragment="Grover2015" role="doc-noteref">20</a>]، GraphX <bdi dir="ltr" lang="en">API</bdi> در Spark و Gelly <bdi dir="ltr" lang="en">API</bdi> در Flink [<a id="Ewen2012-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ewen2012" data-fragment="Ewen2012" role="doc-noteref" data-anchor="">41</a>] از جمله پیاده‌سازی‌های آن هستند. این مدل <span id="id3755" data-type="indexterm" data-anchor=""></span>با نام مدل <em>Pregel</em> هم شناخته می‌شود، زیرا مقالهٔ Pregel از Google این رویکرد را برای پردازش graphها رواج داد [<a id="Malewicz2010-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Malewicz2010" data-fragment="Malewicz2010" role="doc-noteref" data-anchor="">42</a>].</p>
+
+<p id="block-2b428dc7e8020d55" data-anchor=""><span id="id3756" data-type="indexterm" data-anchor=""></span> <span id="id3757" data-type="indexterm" data-anchor=""></span> Batch <span id="id3758" data-type="indexterm" data-anchor=""></span>processing بخش جدایی‌ناپذیر آماده‌سازی داده و آموزش large language model هم هست. دادهٔ متنی خام ورودی، مانند محتوای وب‌سایت‌ها، معمولاً در DFS یا <bdi dir="ltr" lang="en">object store</bdi> قرار دارد. این داده باید preprocess شود تا برای آموزش مناسب شود. مراحل preprocessing مناسب <bdi dir="ltr" lang="en">batch processing</bdi> frameworks از این قرارند:</p>
+
+<ul id="block-581ca98b6176bc10" data-anchor="">
+<li id="block-b33218eec524599f" data-anchor="">
+<p id="block-0092d0c5168deadf" data-anchor="">استخراج plain text از HTML و اصلاح متن بدقالب.</p>
+</li>
+<li id="block-a4fcf37a6e11be7e" data-anchor="">
+<p id="block-e11d23540652b8b7" data-anchor="">تشخیص و حذف سندهای کم‌کیفیت، نامرتبط و تکراری.</p>
+</li>
+<li id="block-84e5dcdb168a8851" data-anchor="">
+<p id="block-872a383b91d48252" data-anchor="">tokenize کردن متن (تقسیم آن به کلمات) و تبدیل آن به embeddings، یعنی بازنمایی عددی هر کلمه.</p>
+</li>
+</ul>
+
+<p id="block-205aadd8925af37d" data-anchor=""><span id="id3759" data-type="indexterm" data-anchor=""></span> <span id="id3760" data-type="indexterm" data-anchor=""></span> <span id="id3761" data-type="indexterm" data-anchor=""></span> <span id="id3762" data-type="indexterm" data-anchor=""></span> <span id="id3763" data-type="indexterm" data-anchor=""></span> <span id="id3764" data-type="indexterm" data-anchor=""></span> <bdi dir="ltr" lang="en">batch processing</bdi> frameworks مانند Kubeflow، Flyte و Ray مخصوص چنین workloadهایی ساخته شده‌اند. برای نمونه، OpenAI در بخشی از فرایند آموزش ChatGPT از Ray استفاده می‌کند [<a id="MacManus2023-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/MacManus2023" data-fragment="MacManus2023" role="doc-noteref" data-anchor="">43</a>]. این frameworkها با libraryهای LLM و AI مانند PyTorch، TensorFlow، XGBoost و بسیاری دیگر به‌صورت داخلی یکپارچه می‌شوند. همچنین به‌صورت داخلی از feature engineering، model training، batch inference و fine-tuning پشتیبانی می‌کنند. fine-tuning یعنی انطباق یک foundational model با کاربردهای مشخص.</p>
+
+<p id="block-da05bc1b8c28263c" data-anchor=""><span id="id3765" data-type="indexterm" data-anchor=""></span> <span id="id3766" data-type="indexterm" data-anchor=""></span> <span id="id3767" data-type="indexterm" data-anchor=""></span> در نهایت، data scientists اغلب داده را در interactive notebooks مانند Jupyter یا Hex آزمایش می‌کنند. notebookها از <em>cells</em> تشکیل می‌شوند که قطعه‌های کوچکی از Markdown، Python یا <bdi dir="ltr" lang="en">SQL</bdi> هستند. cellها به‌ترتیب اجرا می‌شوند تا spreadsheet، نمودار یا داده تولید کنند. بسیاری از notebookها با <bdi dir="ltr" lang="en">DataFrame</bdi> <bdi dir="ltr" lang="en">APIs</bdi> از <bdi dir="ltr" lang="en">batch processing</bdi> استفاده می‌کنند یا با <bdi dir="ltr" lang="en">SQL</bdi> از چنین سیستم‌هایی query می‌گیرند. <span id="id3768" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-99ca3c1183471c21" data-anchor=""><div id="sec_batch_serving_derived" class="sect2" data-anchor="">
+<h2 id="block-758769575aee49d7" data-anchor="">ارائهٔ Derived Data</h2>
+
+<p id="block-e190f67b9575a211" data-anchor=""><span id="ix_batchserving" data-type="indexterm" data-anchor=""></span> <span id="id3769" data-type="indexterm" data-anchor=""></span> batch jobs اغلب برای ساخت precomputed datasets یا derived datasets به کار می‌روند، مانند پیشنهاد محصولات، گزارش‌های قابل مشاهده برای کاربر و featureهای مربوط به ML models. این datasetها معمولاً از یک production database، <bdi dir="ltr" lang="en">key-value store</bdi> یا search engine ارائه می‌شوند. صرف‌نظر از سیستم مورد استفاده، precomputed data باید از distributed filesystem یا <bdi dir="ltr" lang="en">object store</bdi> مربوط به batch processor به databaseی منتقل شود که به live traffic پاسخ می‌دهد.</p>
+
+<p class="fix_tracking" id="block-cae548374eec0ae3" data-anchor="">شاید وسوسه شوید <bdi dir="ltr" lang="en">client</bdi> library مربوط به database دلخواهتان را مستقیماً داخل یک batch job به کار بگیرید و recordها را یکی‌یکی مستقیماً به database server بنویسید. این روش کار می‌کند، به شرطی که firewall rules شما اجازهٔ دسترسی مستقیم از محیط <bdi dir="ltr" lang="en">batch processing</bdi> به production databases را بدهند، ولی به چند دلیل ایدهٔ خوبی نیست:</p>
+
+<ul id="block-58a70c5e23636a3d" data-anchor="">
+<li id="block-19b97901e5e9a0a3" data-anchor="">
+<p id="block-b8ef43500cf9f190" data-anchor="">فرستادن یک network request برای هر record چند مرتبهٔ بزرگی کندتر از <bdi dir="ltr" lang="en">throughput</bdi> معمول یک batch task است. حتی اگر <bdi dir="ltr" lang="en">client</bdi> library از batching پشتیبانی کند، احتمالاً عملکرد ضعیف خواهد بود.</p>
+</li>
+<li id="block-9c4ba4462b499ffe" data-anchor="">
+<p id="block-87d8c225fe88f13b" data-anchor=""><bdi dir="ltr" lang="en">batch processing</bdi> frameworks اغلب taskهای زیادی را به‌صورت parallel اجرا می‌کنند. اگر همهٔ taskها با نرخ معمول یک batch process به‌طور هم‌زمان در یک output database بنویسند، بار به‌سادگی از ظرفیت آن database فراتر می‌رود و عملکردش در پاسخ به queryها احتمالاً افت می‌کند. این امر به نوبهٔ خود می‌تواند مشکلات عملیاتی در دیگر بخش‌های سیستم ایجاد کند [<a id="Kreps2014local_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Kreps2014local_ch11" data-fragment="Kreps2014local_ch11" role="doc-noteref" data-anchor="">44</a>].</p>
+</li>
+<li id="block-6ba49624e13e4166" data-anchor="">
+<p id="block-7b11e80b289e13fd" data-anchor="">معمولاً batch jobs برای خروجی job یک all-or-nothing guarantee روشن فراهم می‌کنند. اگر job موفق شود، حاصل معادل اجرای هر task با semantics مربوط به <bdi dir="ltr" lang="en">exactly once</bdi> است، حتی اگر بعضی taskها در طول اجرا شکست خورده و retry شده باشند. اگر کل job شکست بخورد، هیچ خروجی‌ای تولید نمی‌شود. بااین‌حال، نوشتن در یک سیستم خارجی از داخل job، side effects قابل مشاهده‌ای در بیرون ایجاد می‌کند که به این شکل پنهان نمی‌شوند. بنابراین باید در نظر بگیرید که نتایج jobهای ناقص ممکن است برای سیستم‌های دیگر قابل مشاهده شوند. اگر task دچار failure شود و از نو شروع شود، ممکن است خروجی اجرای ناموفق را تکرار کند.</p>
+</li>
+</ul>
+
+<p id="block-9042bbd18c772950" data-anchor=""><span id="id3770" data-type="indexterm" data-anchor=""></span> <span id="id3771" data-type="indexterm" data-anchor=""></span> <span id="id3772" data-type="indexterm" data-anchor=""></span> <span id="id3773" data-type="indexterm" data-anchor=""></span> راه بهتر این است که batch jobs، precomputed datasets را به streamهایی مانند Kafka topics بفرستند که در <a data-type="xref" data-chapter="ch12" href="#/read/ddia-2e/ch12/ch_stream" data-fragment="ch_stream">فصل <bdi dir="ltr">12</bdi></a> بیشتر بررسی می‌کنیم. search engines مانند Elasticsearch، real-time <bdi dir="ltr" lang="en">OLAP</bdi> systems مانند Apache Pinot و Apache Druid، derived datastores مانند Venice [<a id="GV2022-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/GV2022" data-fragment="GV2022" role="doc-noteref" data-anchor="">45</a>] و cloud data warehouses مانند ClickHouse همگی به‌صورت داخلی قادرند دادهٔ Kafka را به سیستم خود وارد کنند. فرستادن داده از طریق یک streaming system چند مشکل پیش‌گفته را برطرف می‌کند:</p>
+
+<ul id="block-77908bfebfa98a9a" data-anchor="">
+<li id="block-66eab4b83b940f7d" data-anchor="">
+<p id="block-a7977c68bbf83182" data-anchor="">streaming systems برای sequential writes بهینه شده‌اند و در نتیجه برای bulk write workload مربوط به batch job مناسب‌ترند.</p>
+</li>
+<li id="block-20f964a3fce2cf6e" data-anchor="">
+<p id="block-202b88479d86827b" data-anchor="">streaming systems می‌توانند میان batch job و production databases به‌عنوان buffer عمل کنند. downstream systems می‌توانند read rate خود را محدود کنند تا مطمئن شوند همچنان بدون فشار به production traffic پاسخ می‌دهند.</p>
+</li>
+<li id="block-4d20cdb7d3655b46" data-anchor="">
+<p id="block-c22113aa114cbc3d" data-anchor="">چند downstream system می‌توانند خروجی یک batch job را مصرف کنند.</p>
+</li>
+<li id="block-44de08f97eaff075" data-anchor="">
+<p id="block-73fce7bdf6a4205a" data-anchor=""><span id="id3774" data-type="indexterm" data-anchor=""></span> Streaming <span id="id3775" data-type="indexterm" data-anchor=""></span>systems می‌توانند نقش security boundary میان محیط‌های <bdi dir="ltr" lang="en">batch processing</bdi> و production networks را ایفا کنند. می‌توان آن‌ها را در شبکه‌ای به نام <em>demilitarized zone</em> (DMZ) قرار داد که بین <bdi dir="ltr" lang="en">batch processing</bdi> network و production network است.</p>
+</li>
+</ul>
+
+<p id="block-426b542bdce386d5" data-anchor="">یک مسئله که streaming ذاتاً برطرف نمی‌کند، all-or-nothing guarantee است. برای اجرای این تضمین، batch jobs باید پس از اتمام کار یک notification به downstream systems بفرستند که کار پایان یافته و حالا می‌توان داده را ارائه کرد. consumerهای stream باید بتوانند تا وقتی اعلان تکمیل job را دریافت نکرده‌اند داده‌های دریافتی را برای queryها نامرئی نگه دارند، مانند <bdi dir="ltr" lang="en">transaction</bdi>ی که هنوز commit نشده و تحت read-committed <bdi dir="ltr" lang="en">isolation</bdi> است. (بخش <a data-type="xref" data-chapter="ch08" href="#/read/ddia-2e/ch08/sec_transactions_read_committed" data-fragment="sec_transactions_read_committed">«<bdi dir="ltr" lang="en">Read Committed</bdi>»</a> را ببینید.)</p>
+
+<p class="pagebreak-before less_space" id="block-d29adf706516549b" data-anchor=""><span id="id3776" data-type="indexterm" data-anchor=""></span> <span id="id3777" data-type="indexterm" data-anchor=""></span> <span id="id3778" data-type="indexterm" data-anchor=""></span> <span id="id3779" data-type="indexterm" data-anchor=""></span> الگوی دیگری که هنگام bootstrapping مربوط به databaseها رایج‌تر است، ساخت یک database کاملاً جدید <em>درون</em> batch job و bulk-load کردن مستقیم فایل‌ها از distributed filesystem، <bdi dir="ltr" lang="en">object store</bdi> یا filesystem محلی به database است. بسیاری از data systems ابزار bulk import دارند، مانند Lightning در TiDB و Hadoop import jobs در Apache Pinot. RocksDB هم یک <bdi dir="ltr" lang="en">API</bdi> برای bulk import فایل‌های Sorted String Table (SST) تولیدشده با batch jobs ارائه می‌کند.</p>
+
+<p id="block-50c3a0385b1d6e59" data-anchor="">ساخت databaseها به‌شکل batch و bulk import کردن داده بسیار سریع است و سوییچ <bdi dir="ltr" lang="en">atomic</bdi> سیستم‌ها بین نسخه‌های dataset را آسان‌تر می‌کند. از سوی دیگر، incremental update مربوط به datasetها با batch jobs که database را از صفر می‌سازند می‌تواند دشوار باشد. وقتی هم bootstrapping و هم incremental loads لازم باشند، معمولاً از یک رویکرد hybrid استفاده می‌شود. برای نمونه، Venice از hybrid stores پشتیبانی می‌کند که هم batch row-based updates و هم تعویض کامل dataset را ممکن می‌کنند. <span id="id3780" data-type="indexterm" data-anchor=""></span> <span id="id3781" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-a9f7f795988e2a4b" data-anchor=""><div id="id310" class="sect1" data-anchor="">
+<h1 id="block-4fcbc5766d58c258" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-28a75333248a3e91" data-anchor="">در این فصل طراحی و پیاده‌سازی <bdi dir="ltr" lang="en">batch processing</bdi> systems را کاوش کردیم. با زنجیره‌ابزار کلاسیک Unix (<code translate="no" dir="ltr">awk</code>، <code translate="no" dir="ltr">sort</code>، <code translate="no" dir="ltr">uniq</code> و غیره) آغاز کردیم تا عملیات پایهٔ <bdi dir="ltr" lang="en">batch processing</bdi> مانند sorting و شمارش را نشان دهیم.</p>
+
+<p id="block-d763d236646c72f2" data-anchor="">بعد به مقیاس distributed <bdi dir="ltr" lang="en">batch processing</bdi> systems رفتیم. batch frameworks برای تولید دادهٔ خروجی، input datasets از نوع immutable و <span id="id3782" data-type="indexterm" data-anchor=""></span>bounded را پردازش می‌کنند و امکان rerun و debugging بدون side effects را می‌دهند. این پردازش سه مؤلفهٔ اصلی دارد. orchestration layer تعیین می‌کند jobها کجا و کی اجرا شوند، storage layer داده را ماندگار می‌کند و computation layer خود داده را پردازش می‌کند.</p>
+
+<p id="block-c117ce28f97a462a" data-anchor="">دیدیم distributed filesystems و <bdi dir="ltr" lang="en">object stores</bdi> چگونه از طریق block-based <bdi dir="ltr" lang="en">replication</bdi>، caching و metadata services فایل‌های بزرگ را مدیریت می‌کنند و batch frameworks جدید چگونه از طریق pluggable <bdi dir="ltr" lang="en">APIs</bdi> با این سیستم‌ها تعامل دارند. همچنین دربارهٔ چگونگی scheduling مربوط به taskها، تخصیص منابع و رسیدگی به faultها در clusterهای بزرگ توسط job orchestrators بحث کردیم و آن‌ها را با workflow orchestrators مقایسه کردیم که lifecycle مجموعه‌ای از jobها را مدیریت می‌کنند که در یک dependency graph اجرا می‌شوند.</p>
+
+<p id="block-8955a44ffe9eea2e" data-anchor="">modelهای <bdi dir="ltr" lang="en">batch processing</bdi> را با <bdi dir="ltr" lang="en">MapReduce</bdi> و توابع شناخته‌شدهٔ map و reduce آن مرور کردیم. سپس به dataflow engines مانند Spark و Flink پرداختیم که dataflow <bdi dir="ltr" lang="en">APIs</bdi> ساده‌تری برای استفاده و عملکرد بهتری دارند. برای فهم اینکه batch jobs چگونه مقیاس می‌گیرند، shuffle algorithm را بررسی کردیم که عملیاتی اساسی برای امکان‌پذیر کردن grouping، joining و aggregation است.</p>
+
+<p id="block-e153f55af65a0820" data-anchor="">دیدیم که با بلوغ batch systems، توجه به سهولت استفاده معطوف شد. پشتیبانی از high-level query languages مانند <bdi dir="ltr" lang="en">SQL</bdi> و <bdi dir="ltr" lang="en">DataFrame</bdi> <bdi dir="ltr" lang="en">APIs</bdi> اضافه شد و batch jobs را دسترس‌پذیرتر و بهینه‌سازی‌شان را آسان‌تر کرد. batch framework، jobهای نوشته‌شده با این زبان‌ها را می‌گیرد و به‌طور خودکار تشخیص می‌دهد چطور آن‌ها را به‌طور کارآمد روی یک cluster از ماشین‌ها اجرا کند.</p>
+
+<p id="block-41f8a0876b865c48" data-anchor="">فصل را با مروری بر کاربردهای معمول <bdi dir="ltr" lang="en">batch processing</bdi>، از جمله موارد زیر، به پایان رساندیم:</p>
+
+<ul id="block-8a8ecbe053cf0808" data-anchor="">
+<li id="block-94297577f7337fe7" data-anchor="">
+<p id="block-30d510a95c96fe70" data-anchor=""><bdi dir="ltr" lang="en">ETL</bdi> pipelines که با workflowهای زمان‌بندی‌شده داده را بین سیستم‌ها استخراج، تبدیل و بارگذاری می‌کنند</p>
+</li>
+<li id="block-d0b90045bcd25b26" data-anchor="">
+<p id="block-bf67e9ff24703d08" data-anchor="">analytics که در آن batch jobs از queryهای pre-aggregated و ad hoc پشتیبانی می‌کنند</p>
+</li>
+<li id="block-2ebff45a2fc5a07c" data-anchor="">
+<p id="block-8748b8fc666cd28b" data-anchor="">machine learning که در آن batch jobs برای آماده‌سازی و پردازش training datasets بزرگ استفاده می‌شوند</p>
+</li>
+<li id="block-4f1d8598ecaa894c" data-anchor="">
+<p id="block-922b0990726af2d6" data-anchor="">پر کردن production-facing systems با خروجی batch jobs، اغلب از طریق streamها یا bulk-loading tools، برای ارائهٔ derived data به کاربران</p>
+</li>
+</ul>
+
+<p id="block-96fe5ac08eda05ca" data-anchor="">در فصل بعد به <bdi dir="ltr" lang="en">stream processing</bdi> می‌پردازیم که ورودی در آن <em>unbounded</em> است. یعنی ورودی‌های یک job، streamهای بی‌پایان داده‌اند. در نتیجه jobها هرگز کامل نمی‌شوند، چون هر لحظه ممکن است کار بیشتری از راه برسد. خواهیم دید <bdi dir="ltr" lang="en">stream processing</bdi> و <bdi dir="ltr" lang="en">batch processing</bdi> از بعضی جهات شبیه‌اند، اما فرض وجود unbounded streams اثر چشمگیری بر چگونگی ساختن سیستم‌ها هم دارد. <span id="id3783" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+<div data-type="footnotes" id="block-7828a03b55e26a27" data-anchor=""><h5 id="block-5457f18209b6474d" data-anchor="">پانویس‌ها</h5></div><div data-type="footnotes" id="block-fabe703f85c81a1c" data-anchor=""><h5 id="block-04906be5430d7353" data-anchor="">منابع</h5><p id="Marz2011" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Marz2011-marker" data-fragment="Marz2011-marker">1</a>] Nathan Marz.
+<a href="http://nathanmarz.com/blog/how-to-beat-the-cap-theorem.html">“How to Beat the CAP
+Theorem.”</a> <em>nathanmarz.com</em>, October 2011.
+Archived at <a href="https://perma.cc/4BS9-R9A4"><em>perma.cc/4BS9-R9A4</em></a></p><p id="Bartlett2015_ch11" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Bartlett2015_ch11-marker" data-fragment="Bartlett2015_ch11-marker">2</a>] Molly Bartlett Dishman and Martin Fowler.
+<a href="https://www.youtube.com/watch?v=VjKYO6DP3fo&amp;list=PL055Epbe6d5aFJdvWNtTeg_UEHZEHdInE">“Agile
+Architecture.”</a> At <em>O’Reilly Software Architecture Conference</em>, March 2015.</p><p id="Dean2004_ch11" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Dean2004_ch11-marker" data-fragment="Dean2004_ch11-marker">3</a>] Jeffrey Dean and Sanjay Ghemawat.
+<a href="https://www.usenix.org/legacy/publications/library/proceedings/osdi04/tech/full_papers/dean/dean.pdf">“MapReduce:
+Simplified Data Processing on Large Clusters.”</a> At <em>6th USENIX Symposium on Operating System
+Design and Implementation</em> (OSDI), December 2004.</p><p id="Babu2013_ch11" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Babu2013_ch11-marker" data-fragment="Babu2013_ch11-marker">4</a>] Shivnath Babu and Herodotos Herodotou.
+<a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2013/11/db-mr-survey-final.pdf">“Massively Parallel
+Databases and MapReduce Systems.”</a> <em>Foundations and Trends in Databases</em>,
+volume 5, issue 1, pages 1–104, November 2013.
+<a href="https://doi.org/10.1561/1900000036"><em>doi:10.1561/1900000036</em></a></p><p id="DeWitt2008" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/DeWitt2008-marker" data-fragment="DeWitt2008-marker">5</a>] David J. DeWitt and Michael Stonebraker.
+<a href="https://homes.cs.washington.edu/~billhowe/mapreduce_a_major_step_backwards.html">“MapReduce: A
+Major Step Backwards.”</a> Originally published at <em>databasecolumn.vertica.com</em>, January 2008.
+Archived at <a href="https://perma.cc/U8PA-K48V"><em>perma.cc/U8PA-K48V</em></a></p><p id="Robinson2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Robinson2014-marker" data-fragment="Robinson2014-marker">6</a>] Henry Robinson.
+<a href="https://www.the-paper-trail.org/post/2014-06-25-the-elephant-was-a-trojan-horse-on-the-death-of-map-reduce-at-google/">“The
+Elephant Was a Trojan Horse: On the Death of Map-Reduce at Google.”</a>
+<em>the-paper-trail.org</em>, June 2014.
+Archived at <a href="https://perma.cc/9FEM-X787"><em>perma.cc/9FEM-X787</em></a></p><p id="Hoelzle2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Hoelzle2019-marker" data-fragment="Hoelzle2019-marker">7</a>] Urs Hölzle.
+<a href="https://twitter.com/uhoelzle/status/1177360023976067077">“R.I.P. MapReduce. After having
+served us well since 2003, today we removed the remaining internal codebase for good.”</a>
+<em>x.com</em>, September 2019.
+Archived at <a href="https://perma.cc/B34T-LLY7"><em>perma.cc/B34T-LLY7</em></a></p><p id="Drake2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Drake2014-marker" data-fragment="Drake2014-marker">8</a>] Adam Drake.
+<a href="https://adamdrake.com/command-line-tools-can-be-235x-faster-than-your-hadoop-cluster.html">“Command-Line
+Tools Can Be 235x Faster than Your Hadoop Cluster.”</a> <em>aadrake.com</em>, January 2014.
+Archived at <a href="https://perma.cc/87SP-ZMCY"><em>perma.cc/87SP-ZMCY</em></a></p><p id="GNUCoreutils" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/GNUCoreutils-marker" data-fragment="GNUCoreutils-marker">9</a>] <a href="https://www.gnu.org/software/coreutils/manual/html_node/sort-invocation.html">"<code dir="ltr">sort</code>:
+Sort Text Files.”</a> GNU Coreutils 9.7 Documentation, Free Software Foundation, Inc., 2025.
+Archived at <a href="https://perma.cc/68KN-E8TL"><em>perma.cc/68KN-E8TL</em></a></p><p id="Ovsiannikov2013" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ovsiannikov2013-marker" data-fragment="Ovsiannikov2013-marker">10</a>] Michael Ovsiannikov, Silvius Rus, Damian
+Reeves, Paul Sutter, Sriram Rao, and Jim Kelly.
+<a href="https://db.disi.unitn.eu/pages/VLDBProgram/pdf/industry/p808-ovsiannikov.pdf">“The Quantcast
+File System.”</a> <em>Proceedings of the VLDB Endowment</em>, volume 6, issue 11, pages 1092–1101,
+August 2013.
+<a href="https://doi.org/10.14778/2536222.2536234"><em>doi:10.14778/2536222.2536234</em></a></p><p id="Wang2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Wang2015-marker" data-fragment="Wang2015-marker">11</a>] Andrew Wang, Zhe Zhang, Kai Zheng, Uma Maheswara G., and
+Vinayakumar B.
+<a href="https://www.cloudera.com/blog/technical/introduction-to-hdfs-erasure-coding-in-apache-hadoop.html">“Introduction
+to HDFS Erasure Coding in Apache Hadoop.”</a> <em>blog.cloudera.com</em>, September 2015.
+Archived at <a href="https://web.archive.org/web/20250731115546/https://www.cloudera.com/blog/technical/introduction-to-hdfs-erasure-coding-in-apache-hadoop.html"><em>archive.org</em></a></p><p id="Warfield2023_ch11" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Warfield2023_ch11-marker" data-fragment="Warfield2023_ch11-marker">12</a>] Andy Warfield.
+<a href="https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html">“Building
+and Operating a Pretty Big Storage System Called S3.”</a> <em>allthingsdistributed.com</em>, July 2023.
+Archived at <a href="https://perma.cc/7LPK-TP7V"><em>perma.cc/7LPK-TP7V</em></a></p><p id="Vavilapalli2013" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Vavilapalli2013-marker" data-fragment="Vavilapalli2013-marker">13</a>] Vinod Kumar Vavilapalli, Arun C. Murthy,
+Chris Douglas, Sharad Agarwal, Mahadev Konar, Robert Evans, Thomas Graves, Jason Lowe, Hitesh Shah,
+Siddharth Seth, Bikas Saha, Carlo Curino, Owen O’Malley, Sanjay Radia, Benjamin Reed, and Eric
+Baldeschwieler.
+<a href="https://opencourse.inf.ed.ac.uk/sites/default/files/2023-10/yarn-socc13.pdf">“Apache Hadoop
+YARN: Yet Another Resource Negotiator.”</a> At <em>4th Annual Symposium on Cloud Computing</em>
+(SoCC), October 2013.
+<a href="https://doi.org/10.1145/2523616.2523633"><em>doi:10.1145/2523616.2523633</em></a></p><p id="Karp1972" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Karp1972-marker" data-fragment="Karp1972-marker">14</a>] Richard M. Karp.
+<a href="https://www.cs.purdue.edu/homes/hosking/197/canon/karp.pdf">“Reducibility Among Combinatorial Problems.”</a>
+<em>Complexity of Computer Computations. The IBM Research Symposia Series</em>. Springer, 1972.
+<a href="https://doi.org/10.1007/978-1-4684-2001-2_9"><em>doi:10.1007/978-1-4684-2001-2_9</em></a></p><p id="Ullman1975" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ullman1975-marker" data-fragment="Ullman1975-marker">15</a>] J. D. Ullman.
+<a href="https://www.cs.montana.edu/bhz/classes/fall-2018/csci460/paper4.pdf">“NP-Complete Scheduling Problems.”</a>
+<em>Journal of Computer and System Sciences</em>, volume 10, issue 3, pages 384–393, June 1975.
+<a href="https://doi.org/10.1016/S0022-0000(75)80008-0"><em>doi:10.1016/S0022-0000(75)80008-0</em></a></p><p id="Maayan2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Maayan2021-marker" data-fragment="Maayan2021-marker">16</a>] Gilad David Maayan.
+<a href="https://www.datacenterdynamics.com/en/opinions/complete-guide-spot-instances-aws-azure-and-gcp/">“The
+Complete Guide to Spot Instances on AWS, Azure and GCP.”</a> <em>datacenterdynamics.com</em>, March 2021.
+Archived at <a href="https://web.archive.org/web/20250722114617/https://www.datacenterdynamics.com/en/opinions/complete-guide-spot-instances-aws-azure-and-gcp/"><em>archive.org</em></a></p><p id="Verma2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Verma2015-marker" data-fragment="Verma2015-marker">17</a>] Abhishek Verma, Luis Pedrosa, Madhukar Korupolu,
+David Oppenheimer, Eric Tune, and John Wilkes.
+<a href="https://dl.acm.org/doi/pdf/10.1145/2741948.2741964">“Large-Scale Cluster Management at
+Google with Borg.”</a> At <em>10th European Conference on Computer Systems</em> (EuroSys), April 2015.
+<a href="https://doi.org/10.1145/2741948.2741964"><em>doi:10.1145/2741948.2741964</em></a></p><p id="Zaharia2012RDD" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Zaharia2012RDD-marker" data-fragment="Zaharia2012RDD-marker">18</a>] Matei Zaharia, Mosharaf Chowdhury, Tathagata Das,
+Ankur Dave, Justin Ma, Murphy McCauley, Michael J. Franklin, Scott Shenker, and Ion Stoica.
+<a href="https://www.usenix.org/system/files/conference/nsdi12/nsdi12-final138.pdf">“Resilient
+Distributed Datasets: A Fault-Tolerant Abstraction for In-Memory Cluster Computing.”</a> At <em>9th
+USENIX Symposium on Networked Systems Design and Implementation</em> (NSDI), April 2012.</p><p id="Carbone2015Flink" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Carbone2015Flink-marker" data-fragment="Carbone2015Flink-marker">19</a>] Paris Carbone, Stephan Ewen, Seif Haridi,
+Asterios Katsifodimos, Volker Markl, and Kostas Tzoumas.
+<a href="http://sites.computer.org/debull/A15dec/p28.pdf">“Apache Flink: Stream and Batch Processing
+in a Single Engine.”</a> <em>Bulletin of the IEEE Computer Society Technical Committee on Data
+Engineering</em>, volume 38, issue 4, pages 28–38, December 2015.
+Archived at <a href="https://perma.cc/G3N3-BKX5"><em>perma.cc/G3N3-BKX5</em></a></p><p id="Grover2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Grover2015-marker" data-fragment="Grover2015-marker">20</a>] Mark Grover, Ted Malaska, Jonathan Seidman, and Gwen Shapira.
+<em><a href="https://learning.oreilly.com/library/view/hadoop-application-architectures/9781491910313/">Hadoop
+Application Architectures</a></em>. O’Reilly Media, 2015. ISBN: 9781491900048</p><p id="Karau2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Karau2015-marker" data-fragment="Karau2015-marker">21</a>] Jules S. Damji, Brooke Wenig, Tathagata Das, and Denny Lee.
+<em><a href="https://learning.oreilly.com/library/view/learning-spark-2nd/9781492050032/">Learning
+Spark</a></em>, 2nd edition. O’Reilly Media, 2020. ISBN: 9781492050049</p><p id="Isard2007" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Isard2007-marker" data-fragment="Isard2007-marker">22</a>] Michael Isard, Mihai Budiu, Yuan Yu, Andrew
+Birrell, and Dennis Fetterly.
+<a href="https://www.microsoft.com/en-us/research/publication/dryad-distributed-data-parallel-programs-from-sequential-building-blocks/">“Dryad:
+Distributed Data-Parallel Programs from Sequential Building Blocks.”</a> At <em>2nd European
+Conference on Computer Systems</em> (EuroSys), March 2007.
+<a href="https://doi.org/10.1145/1272996.1273005"><em>doi:10.1145/1272996.1273005</em></a></p><p id="Warneke2009" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Warneke2009-marker" data-fragment="Warneke2009-marker">23</a>] Daniel Warneke and Odej Kao.
+<a href="https://stratosphere2.dima.tu-berlin.de/assets/papers/Nephele_09.pdf">“Nephele: Efficient
+Parallel Data Processing in the Cloud.”</a> At <em>2nd Workshop on Many-Task Computing on Grids and
+Supercomputers</em> (MTAGS), November 2009.
+<a href="https://doi.org/10.1145/1646468.1646476"><em>doi:10.1145/1646468.1646476</em></a></p><p id="Ahmadi2016" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ahmadi2016-marker" data-fragment="Ahmadi2016-marker">24</a>] Hossein Ahmadi.
+<a href="https://cloud.google.com/blog/products/bigquery/in-memory-query-execution-in-google-bigquery">“In-Memory
+Query Execution in Google BigQuery.”</a> <em>cloud.google.com</em>, August 2016.
+Archived at <a href="https://perma.cc/DGG2-FL9W"><em>perma.cc/DGG2-FL9W</em></a></p><p id="White2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/White2015-marker" data-fragment="White2015-marker">25</a>] Tom White.
+<em><a href="https://learning.oreilly.com/library/view/hadoop-the-definitive/9781491901687/">Hadoop:
+The Definitive Guide</a></em>, 4th edition. O’Reilly Media, 2015. ISBN: 9781491901632</p><p id="Huske2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Huske2015-marker" data-fragment="Huske2015-marker">26</a>] Fabian Hüske.
+<a href="https://flink.apache.org/2015/03/13/peeking-into-apache-flinks-engine-room/">“Peeking
+into Apache Flink’s Engine Room.”</a> <em>flink.apache.org</em>, March 2015.
+Archived at <a href="https://perma.cc/44BW-ALJX"><em>perma.cc/44BW-ALJX</em></a></p><p id="Mokhtar2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Mokhtar2015-marker" data-fragment="Mokhtar2015-marker">27</a>] Mostafa Mokhtar.
+<a href="https://web.archive.org/web/20170607112708/http://hortonworks.com/blog/hive-0-14-cost-based-optimizer-cbo-technical-overview/">“Hive
+0.14 Cost Based Optimizer (CBO) Technical Overview.”</a> <em>hortonworks.com</em>, March 2015.
+Archived at <a href="https://web.archive.org/web/20170607112708/http://hortonworks.com/blog/hive-0-14-cost-based-optimizer-cbo-technical-overview/"><em>archive.org</em></a></p><p id="Armbrust2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Armbrust2015-marker" data-fragment="Armbrust2015-marker">28</a>] Michael Armbrust, Reynold S. Xin, Cheng Lian, Yin Huai,
+Davies Liu, Joseph K. Bradley, Xiangrui Meng, Tomer Kaftan, Michael J. Franklin, Ali Ghodsi, and
+Matei Zaharia.
+<a href="https://people.csail.mit.edu/matei/papers/2015/sigmod_spark_sql.pdf">“Spark SQL: Relational
+Data Processing in Spark.”</a> At <em>ACM International Conference on Management of Data</em> (SIGMOD), June 2015.
+<a href="https://doi.org/10.1145/2723372.2742797"><em>doi:10.1145/2723372.2742797</em></a></p><p id="Kupferschmidt2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Kupferschmidt2020-marker" data-fragment="Kupferschmidt2020-marker">29</a>] Kaya Kupferschmidt.
+<a href="https://towardsdatascience.com/spark-vs-pandas-part-2-spark-c57f8ea3a781/">“Spark vs. Pandas,
+Part 2—Spark.”</a> <em>towardsdatascience.com</em>, October 2020.
+Archived at <a href="https://perma.cc/5BRK-G4N5"><em>perma.cc/5BRK-G4N5</em></a></p><p id="Chalifah2025" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Chalifah2025-marker" data-fragment="Chalifah2025-marker">30</a>] Ammar Chalifah.
+<a href="https://bolt.eu/en/blog/tracking-payments-at-scale">“Tracking Payments at Scale.”</a>
+<em>bolt.eu.com</em>, June 2025.
+Archived at <a href="https://perma.cc/Q4KX-8K3J"><em>perma.cc/Q4KX-8K3J</em></a></p><p id="Turgut2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Turgut2023-marker" data-fragment="Turgut2023-marker">31</a>] Nafi Ahmet Turgut, Hamza Akyıldız, Hasan Burak
+Yel, Mehmet İkbal Özmen, Mutlu Polatcan, Pinar Baki, and Esra Kayabali.
+<a href="https://aws.amazon.com/blogs/machine-learning/demand-forecasting-at-getir-built-with-amazon-forecast">
+“Demand Forecasting at Getir Built with Amazon Forecast.”</a> <em>aws.amazon.com</em>, May 2023.
+Archived at <a href="https://perma.cc/H3H6-GNL7"><em>perma.cc/H3H6-GNL7</em></a></p><p id="Zhu2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Zhu2023-marker" data-fragment="Zhu2023-marker">32</a>] Jason (Siyu) Zhu.
+<a href="https://www.linkedin.com/blog/engineering/feed/enhancing-homepage-feed-relevance-by-harnessing-the-power-of-lar">“Enhancing
+Homepage Feed Relevance by Harnessing the Power of Large Corpus Sparse ID Embeddings.”</a>
+<em>linkedin.com</em>, August 2023.
+Archived at <a href="https://web.archive.org/web/20250225094424/https://www.linkedin.com/blog/engineering/feed/enhancing-homepage-feed-relevance-by-harnessing-the-power-of-lar"><em>archive.org</em></a></p><p id="Ching2016" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ching2016-marker" data-fragment="Ching2016-marker">33</a>] Avery Ching, Sital Kedia, and Shuojie Wang.
+<a href="https://engineering.fb.com/2016/08/31/core-infra/apache-spark-scale-a-60-tb-production-use-case/">
+“Apache Spark @Scale: A 60 TB+ Production Use Case.”</a> <em>engineering.fb.com</em>, August 2016.
+Archived at <a href="https://perma.cc/F7R5-YFAV"><em>perma.cc/F7R5-YFAV</em></a></p><p id="Kim2014ACH_ch11" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Kim2014ACH_ch11-marker" data-fragment="Kim2014ACH_ch11-marker">34</a>] Edward Kim.
+<a href="https://engineering.gusto.com/how-ach-works-a-developer-perspective-part-1-339d3e7bea1">“How
+ACH Works: A Developer Perspective—Part 1.”</a> <em>engineering.gusto.com</em>, April 2014.
+Archived at <a href="https://perma.cc/F67P-VBLK"><em>perma.cc/F67P-VBLK</em></a></p><p id="Dehghani2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Dehghani2019-marker" data-fragment="Dehghani2019-marker">35</a>] Zhamak Dehghani.
+<a href="https://martinfowler.com/articles/data-monolith-to-mesh.html">“How to Move Beyond a
+Monolithic Data Lake to a Distributed Data Mesh.”</a> <em>martinfowler.com</em>, May 2019.
+Archived at <a href="https://perma.cc/LN2L-L4VC"><em>perma.cc/LN2L-L4VC</em></a></p><p id="Riccomini2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Riccomini2021-marker" data-fragment="Riccomini2021-marker">36</a>] Chris Riccomini.
+<a href="https://cnr.sh/essays/what-the-heck-data-mesh">“What the Heck Is a Data Mesh?!”</a>
+<em>cnr.sh</em>, June 2021.
+Archived at <a href="https://perma.cc/NEJ2-BAX3"><em>perma.cc/NEJ2-BAX3</em></a></p><p id="Sanderson2024" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Sanderson2024-marker" data-fragment="Sanderson2024-marker">37</a>] Chad Sanderson, Mark Freeman, and
+B. E. Schmidt.
+<a href="https://www.oreilly.com/library/view/data-contracts/9781098157623/"><em>Data
+Contracts</em></a>.
+O’Reilly Media, 2025. ISBN: 9781098157623</p><p id="Abadi2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Abadi2021-marker" data-fragment="Abadi2021-marker">38</a>] Daniel Abadi.
+<a href="https://www.starburst.io/blog/data-fabric-vs-data-mesh-whats-the-difference/">“Data Fabric
+vs. Data Mesh: What’s the Difference?”</a> <em>starburst.io</em>, November 2021.
+Archived at <a href="https://perma.cc/RSK3-HXDK"><em>perma.cc/RSK3-HXDK</em></a></p><p id="Armbrust2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Armbrust2021-marker" data-fragment="Armbrust2021-marker">39</a>] Michael Armbrust,
+Ali Ghodsi, Reynold Xin, and Matei Zaharia.
+<a href="https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf">“Lakehouse: A New Generation of
+Open Platforms That Unify Data Warehousing and Advanced Analytics.”</a> At <em>11th Annual Conference
+on Innovative Data Systems Research</em> (CIDR), January 2021.
+Archived at <a href="https://perma.cc/7C6D-T9NR"><em>perma.cc/7C6D-T9NR</em></a></p><p id="Valiant1990" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Valiant1990-marker" data-fragment="Valiant1990-marker">40</a>] Leslie G. Valiant.
+<a href="https://dl.acm.org/doi/pdf/10.1145/79173.79181">“A Bridging Model for Parallel Computation.”</a>
+<em>Communications of the ACM</em>, volume 33, issue 8, pages 103–111, August 1990.
+<a href="https://doi.org/10.1145/79173.79181"><em>doi:10.1145/79173.79181</em></a></p><p id="Ewen2012" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ewen2012-marker" data-fragment="Ewen2012-marker">41</a>] Stephan Ewen, Kostas Tzoumas, Moritz Kaufmann, and
+Volker Markl. <a href="https://vldb.org/pvldb/vol5/p1268_stephanewen_vldb2012.pdf">“Spinning Fast
+Iterative Data Flows.”</a> <em>Proceedings of the VLDB Endowment</em>, volume 5, issue 11, pages 1268–1279, July 2012.
+<a href="https://doi.org/10.14778/2350229.2350245"><em>doi:10.14778/2350229.2350245</em></a></p><p id="Malewicz2010" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Malewicz2010-marker" data-fragment="Malewicz2010-marker">42</a>] Grzegorz Malewicz, Matthew H.
+Austern, Aart J. C. Bik, James C. Dehnert, Ilan Horn, Naty Leiser, and Grzegorz Czajkowski.
+<a href="https://kowshik.github.io/JPregel/pregel_paper.pdf">“Pregel: A System for Large-Scale Graph
+Processing.”</a> At <em>ACM International Conference on Management of Data</em> (SIGMOD), June 2010.
+<a href="https://doi.org/10.1145/1807167.1807184"><em>doi:10.1145/1807167.1807184</em></a></p><p id="MacManus2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/MacManus2023-marker" data-fragment="MacManus2023-marker">43</a>] Richard MacManus.
+<a href="https://thenewstack.io/openai-chats-about-scaling-llms-at-anyscales-ray-summit/">“OpenAI
+Chats About Scaling LLMs at Anyscale’s Ray Summit.”</a> <em>thenewstack.io</em>, September 2023.
+Archived at <a href="https://perma.cc/YJD6-KUXU"><em>perma.cc/YJD6-KUXU</em></a></p><p id="Kreps2014local_ch11" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Kreps2014local_ch11-marker" data-fragment="Kreps2014local_ch11-marker">44</a>] Jay Kreps.
+<a href="https://www.oreilly.com/ideas/why-local-state-is-a-fundamental-primitive-in-stream-processing">“Why
+Local State Is a Fundamental Primitive in Stream Processing.”</a> <em>oreilly.com</em>, July 2014.
+Archived at <a href="https://perma.cc/P8HU-R5LA"><em>perma.cc/P8HU-R5LA</em></a></p><p id="GV2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/GV2022-marker" data-fragment="GV2022-marker">45</a>] Félix GV.
+<a href="https://www.linkedin.com/blog/engineering/open-source/open-sourcing-venice-linkedin-s-derived-data-platform">“Open
+Sourcing Venice—LinkedIn’s Derived Data Platform.”</a> <em>linkedin.com</em>, September 2022.
+Archived at <a href="https://web.archive.org/web/20250226160927/https://www.linkedin.com/blog/engineering/open-source/open-sourcing-venice-linkedin-s-derived-data-platform"><em>archive.org</em></a></p></div></div></section></article>

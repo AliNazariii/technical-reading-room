@@ -1,0 +1,1016 @@
+<article><section data-type="chapter" id="block-52ff4eb9c51d40d8" data-anchor=""><div id="ch_nonfunctional" class="chapter" data-anchor="">
+<h1 id="block-21b079d08bc31ce4" data-anchor=""><span class="label">فصل <bdi dir="ltr">2</bdi>. </span>تعریف nonfunctional requirements</h1>
+
+<blockquote data-type="epigraph" id="block-1cc8dafe614c95df" data-anchor="">
+  <p id="block-07c0424cfe789fc2" data-anchor=""><em>اینترنت آن‌قدر خوب ساخته شد که بیشتر مردم فکر می‌کنند یک منبع طبیعی مثل اقیانوس آرام است و یادشان نمی‌آید ساختهٔ بشر است. آخرین بار کی فناوری‌ای به این بزرگی تا این حد بی‌خطا بود؟</em></p>
+  <p data-type="attribution" id="block-304850ca05ffe6f2" data-anchor=""><a href="https://web.archive.org/web/20121018004959/http://www.drdobbs.com/architecture-and-design/interview-with-alan-kay/240003442">Alan Kay</a>، در مصاحبه با <em>Dr. Dobb’s Journal</em> (<bdi dir="ltr">2012</bdi>)</p>
+</blockquote>
+
+<p id="block-477fe5c754091bc1" data-anchor=""><span id="id858" data-type="indexterm" data-anchor=""></span> اگر برنامه‌ای می‌سازید، فهرستی از requirements مسیر کار را تعیین می‌کند. احتمالاً بالای فهرست قابلیت‌هایی قرار دارند که برنامه باید ارائه کند. مثلاً چه صفحه‌هایی و چه دکمه‌هایی لازم است و هر عملیات باید چه کند تا نرم‌افزار به هدفی که برایش ساخته شده برسد. این‌ها <em>functional requirements</em> شما هستند.</p>
+
+<p id="block-d1eb5042d1657f6e" data-anchor=""><span id="id859" data-type="indexterm" data-anchor=""></span> احتمالاً <em>nonfunctional requirements</em> هم دارید. مثلاً برنامه باید سریع، قابل‌اعتماد، امن، مطابق قانون و آسان برای نگهداری باشد. شاید این نیازها صریحاً نوشته نشوند، چون تا حدی بدیهی به نظر می‌آیند. اما به‌اندازهٔ قابلیت‌های برنامه مهم‌اند. برنامه‌ای که به‌شدت کند یا غیرقابل‌اعتماد است عملاً فرقی با برنامه‌ای که وجود ندارد ندارد.</p>
+
+<p class="fix_tracking" id="block-e8210b50924f7bc1" data-anchor="">بسیاری از nonfunctional requirements، مانند security، خارج از محدودهٔ این کتاب‌اند. چند مورد را بررسی می‌کنیم تا بتوانید آن‌ها را برای سیستم‌های خودتان دقیق‌تر بیان کنید. به این موارد می‌پردازیم:</p>
+
+<ul id="block-0a9ff6b90d777088" data-anchor="">
+<li id="block-fdea12f1068d3a4a" data-anchor="">
+<p id="block-895bbfc04f6c21f5" data-anchor="">تعریف و اندازه‌گیری <em>performance</em> یک سیستم</p>
+</li>
+<li id="block-9ade2569b6aceaa3" data-anchor="">
+<p id="block-d5ba8b1146f00c0a" data-anchor="">اینکه <em>reliable</em> بودن یک سرویس چه معنایی دارد، یعنی وقتی مشکلی پیش می‌آید همچنان درست کار کند</p>
+</li>
+<li id="block-9f404d2c7800ee43" data-anchor="">
+<p id="block-672a1d73e043c44d" data-anchor=""><em>Scalable</em> کردن سیستم با روش‌هایی کارآمد برای افزودن ظرفیت پردازش هم‌زمان با رشد بار</p>
+</li>
+<li id="block-9e5fc7b968f128e0" data-anchor="">
+<p id="block-c315dfe4c4b006a9" data-anchor="">آسان‌تر کردن نگهداری بلندمدت سیستم</p>
+</li>
+</ul>
+
+<p id="block-ebf578bdae25cbc7" data-anchor="">اصطلاح‌های این فصل در فصل‌های بعد هم به کار می‌آیند، وقتی وارد جزئیات پیاده‌سازی data-intensive systems می‌شویم. تعریف‌های انتزاعی می‌توانند خشک باشند. برای ملموس‌تر شدن بحث، با مطالعهٔ موردی یک سرویس social networking شروع می‌کنیم که نمونه‌های عملی performance و scalability را نشان می‌دهد.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-bafa2671883f241b" data-anchor=""><div id="sec_introduction_twitter" class="sect1" data-anchor="">
+<h1 id="block-a59ea5617e2dedd1" data-anchor="">مطالعه موردی: تایم‌لاین‌های خانگی شبکه‌های اجتماعی</h1>
+
+<p id="block-2fc1f5d193656f06" data-anchor=""><span id="id860" data-type="indexterm" data-anchor=""></span> <span id="id861" data-type="indexterm" data-anchor=""></span> فرض کنید وظیفه داریم social networkی شبیه X، همان Twitter سابق، بسازیم که کاربران بتوانند پیام منتشر کنند و کاربران دیگر را دنبال کنند. در این مثال طرز کار واقعی چنین سرویسی را بسیار ساده می‌کنیم [<a id="Cvet2016-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Cvet2016" data-fragment="Cvet2016" role="doc-noteref" data-anchor="">1</a>، <a id="Krikorian2012_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Krikorian2012_ch2" data-fragment="Krikorian2012_ch2" role="doc-noteref" data-anchor="">2</a>، <a id="Twitter2023-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Twitter2023" data-fragment="Twitter2023" role="doc-noteref" data-anchor="">3</a>]، ولی همین مثال به نشان دادن بعضی مسائل سیستم‌های بزرگ‌مقیاس کمک می‌کند.</p>
+
+<p id="block-8afcdcfa1c94a1c9" data-anchor="">فرض کنیم کاربران در مجموع روزانه <bdi dir="ltr">500</bdi> میلیون پست منتشر می‌کنند، یعنی به‌طور متوسط <bdi dir="ltr">5,800</bdi> پست در ثانیه. گاهی نرخ انتشار می‌تواند تا <bdi dir="ltr">150,000</bdi> پست در ثانیه بالا برود [<a id="Krikorian2013-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Krikorian2013" data-fragment="Krikorian2013" role="doc-noteref" data-anchor="">4</a>]. همچنین فرض کنیم کاربر متوسط <bdi dir="ltr">200</bdi> نفر را دنبال می‌کند و <bdi dir="ltr">200</bdi> <bdi dir="ltr" lang="en">followers</bdi> دارد. البته این تعداد بسیار متغیر است. بیشتر مردم فقط چند <bdi dir="ltr" lang="en">follower</bdi> دارند، ولی بعضی چهره‌های مشهور مانند Barack Obama بیش از <bdi dir="ltr">100</bdi> میلیون <bdi dir="ltr" lang="en">followers</bdi> دارند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-c63601c965b4fe68" data-anchor=""><div id="id20" class="sect2" data-anchor="">
+<h2 id="block-4ae415b771e7a40b" data-anchor="">نمایش کاربران، پست‌ها و پیوندها</h2>
+
+<p id="block-b1f0c69be41f5ed4" data-anchor=""><span id="id862" data-type="indexterm" data-anchor=""></span><span id="id863" data-type="indexterm" data-anchor=""></span> همان‌طور که در <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/fig_twitter_relational" data-fragment="fig_twitter_relational">شکل <bdi dir="ltr">2-1</bdi></a> می‌بینید، همهٔ داده‌ها را در یک relational database نگه می‌داریم. یک table برای کاربران، یکی برای پست‌ها و یکی برای رابطه‌های follow داریم.</p>
+
+<figure id="fig_twitter_relational" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0201-f285bcf33248.png" alt="نمودار یک relational schema ساده برای social network. جدول‌های کاربران، پست‌ها و رابطه‌های follow با دادهٔ نمونه نشان داده شده‌اند." width="600" height="173" id="block-355e36942e754c0e" data-anchor="">
+<figcaption id="block-29ffa994ae1b089d" data-anchor=""><span class="label">شکل <bdi dir="ltr">2-1</bdi>. </span>یک relational <bdi dir="ltr" lang="en">schema</bdi> ساده برای social network که کاربران می‌توانند یکدیگر را دنبال کنند</figcaption>
+</figure>
+
+<p id="block-f38fd39451fa71d2" data-anchor="">فرض کنیم اصلی‌ترین عملیات read که social network ما باید داشته باشد <em>home timeline</em> است که پست‌های اخیر کسانی را که کاربر دنبال می‌کند نشان می‌دهد. برای ساده کردن بحث از تبلیغات، پیشنهاد پست از حساب‌هایی که کاربر دنبال نمی‌کند و امکانات دیگر می‌گذریم. برای گرفتن home timeline یک کاربر معین می‌توانیم <bdi dir="ltr" lang="en">SQL</bdi> query زیر را بنویسیم:</p>
+
+<pre class="pagebreak-before less_space" data-type="programlisting" translate="no" dir="ltr" id="block-b5f7a5c6b159d794" data-anchor=""><code class="k" dir="ltr">SELECT</code> <code class="n" dir="ltr">posts</code><code class="p" dir="ltr">.</code><code class="o" dir="ltr">*</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">users</code><code class="p" dir="ltr">.</code><code class="o" dir="ltr">*</code> <code class="k" dir="ltr">FROM</code> <code class="n" dir="ltr">posts</code>
+  <code class="k" dir="ltr">JOIN</code> <code class="n" dir="ltr">follows</code> <code class="k" dir="ltr">ON</code> <code class="n" dir="ltr">posts</code><code class="p" dir="ltr">.</code><code class="n" dir="ltr">sender_id</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">follows</code><code class="p" dir="ltr">.</code><code class="n" dir="ltr">followee_id</code>
+  <code class="k" dir="ltr">JOIN</code> <code class="n" dir="ltr">users</code>   <code class="k" dir="ltr">ON</code> <code class="n" dir="ltr">posts</code><code class="p" dir="ltr">.</code><code class="n" dir="ltr">sender_id</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">users</code><code class="p" dir="ltr">.</code><code class="n" dir="ltr">id</code>
+  <code class="k" dir="ltr">WHERE</code> <code class="n" dir="ltr">follows</code><code class="p" dir="ltr">.</code><code class="n" dir="ltr">follower_id</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">current_user</code>
+  <code class="k" dir="ltr">ORDER</code> <code class="k" dir="ltr">BY</code> <code class="n" dir="ltr">posts</code><code class="p" dir="ltr">.</code><code class="k" dir="ltr">timestamp</code> <code class="k" dir="ltr">DESC</code>
+  <code class="k" dir="ltr">LIMIT</code> <code class="mi" dir="ltr">1000</code></pre>
+
+<p id="block-e4d77b53b621a81d" data-anchor="">برای اجرای این query، ‏database از table ‏<code translate="no" dir="ltr">follows</code> استفاده می‌کند تا همهٔ کسانی را که <code translate="no" dir="ltr">current_user</code> دنبال می‌کند پیدا کند، پست‌های اخیرشان را بازیابی کند و آن‌ها را با timestamp مرتب کند تا <bdi dir="ltr">1,000</bdi> پست تازه از میان همهٔ آن کاربران به دست آید.</p>
+
+<p id="block-366f661393380355" data-anchor=""><span id="id864" data-type="indexterm" data-anchor=""></span> پست‌ها باید به‌موقع دیده شوند. فرض کنیم وقتی کسی پستی منتشر می‌کند، می‌خواهیم <bdi dir="ltr" lang="en">followers</bdi> او بتوانند ظرف پنج ثانیه آن را ببینند. یک راه این است که <bdi dir="ltr" lang="en">client</bdi> کاربر، تا زمانی که کاربر online است، query قبلی را هر پنج ثانیه تکرار کند. به این کار <em>polling</em> می‌گویند. اگر فرض کنیم <bdi dir="ltr">10</bdi> میلیون کاربر هم‌زمان online هستند و وارد حسابشان شده‌اند، باید query را <bdi dir="ltr">2</bdi> میلیون بار در ثانیه اجرا کنیم. حتی اگر با فاصلهٔ بیشتری polling کنیم، این تعداد زیاد است.</p>
+
+<p id="block-c0912e2bf8e4e27b" data-anchor="">این query پرهزینه هم هست. اگر کاربری <bdi dir="ltr">200</bdi> نفر را دنبال کند، query باید فهرست پست‌های اخیر هر یک از آن <bdi dir="ltr">200</bdi> نفر را بگیرد و فهرست‌ها را ادغام کند. دو میلیون timeline queries در ثانیه، ضرب‌در <bdi dir="ltr">200</bdi> حساب دنبال‌شده، می‌شود <bdi dir="ltr">400</bdi> میلیون lookup در ثانیه که عدد بسیار بزرگی است. تازه این حالت میانگین است. بعضی کاربران ده‌ها هزار حساب را دنبال می‌کنند. برای آن‌ها اجرای query بسیار پرهزینه است و سرعت دادن به آن دشوار است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a5e30f2835e7db49" data-anchor=""><div id="sec_introduction_materializing" class="sect2" data-anchor="">
+<h2 id="block-81710ef84d5623ab" data-anchor="">ماده‌شدن و به‌روزرسانی تایم‌لاین‌ها</h2>
+
+<p id="block-14ddbf6f17d838c2" data-anchor="">چطور می‌توانیم بهتر عمل کنیم؟ اول، به‌جای polling بهتر است server فعالانه پست‌های تازه را برای <bdi dir="ltr" lang="en">followers</bdi> که در همان لحظه online هستند push کند. دوم، باید نتیجهٔ query را از قبل محاسبه کنیم تا درخواست کاربر برای home timeline را از cache پاسخ بدهیم.</p>
+
+<p id="block-8c3d3c2d9dbed62f" data-anchor="">فرض کنید برای هر کاربر یک data structure شامل home timeline او نگه می‌داریم، یعنی پست‌های اخیر کسانی که دنبال می‌کند. هر بار که کاربری پستی منتشر می‌کند، همهٔ <bdi dir="ltr" lang="en">followers</bdi> او را پیدا می‌کنیم و پست را در home timeline هر کدام درج می‌کنیم، مثل رساندن نامه به صندوق پستی. حالا وقتی کاربری وارد حساب می‌شود، کافی است همین home timeline ازپیش‌محاسبه‌شده را به او بدهیم. برای دریافت notification دربارهٔ پست‌های تازه نیز کافی است <bdi dir="ltr" lang="en">client</bdi> کاربر در stream پست‌هایی که به home timeline او اضافه می‌شوند subscribe کند.</p>
+
+<p id="block-1522ae9c0aeb08cf" data-anchor=""><span id="id865" data-type="indexterm" data-anchor=""></span> <span id="id866" data-type="indexterm" data-anchor=""></span> عیب این روش این است که با انتشار هر پست، کار بیشتری داریم، زیرا home timelines نوعی derived data هستند و باید به‌روزرسانی شوند. فرایند در <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/fig_twitter_timelines" data-fragment="fig_twitter_timelines">شکل <bdi dir="ltr">2-2</bdi></a> آمده است. وقتی از یک درخواست اولیه چند درخواست در مراحل بعدی به‌وجود می‌آید، ضریبی را که تعداد درخواست‌ها با آن افزایش می‌یابد <em>fan-out</em> می‌نامیم.</p>
+
+<figure id="fig_twitter_timelines" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0202-47dfa913d17b.png" alt="نمودار فرایند fan-out را نشان می‌دهد. پست کاربر به home timeline هر follower می‌رسد و به این ترتیب derived data در messaging system به‌روز می‌شود." width="600" height="183" id="block-63895405bbb74c52" data-anchor="">
+<figcaption id="block-52320f728d5431e5" data-anchor=""><span class="label"> شکل <bdi dir="ltr">2-2</bdi>. </span> انتشار محتوا: ارسال پست‌های جدید به تمام <bdi dir="ltr" lang="en">follower</bdi> کاربری که پستی ایجاد کرده است</figcaption>
+</figure>
+
+<p id="block-25c946bc87d8e6bf" data-anchor="">با نرخ <bdi dir="ltr">5,800</bdi> پست در ثانیه، اگر هر پست به‌طور میانگین به <bdi dir="ltr">200</bdi> <bdi dir="ltr" lang="en">followers</bdi> برسد، یعنی fan-out factor برابر <bdi dir="ltr">200</bdi> باشد، باید اندکی بیش از <bdi dir="ltr">1</bdi> میلیون home timeline writes در ثانیه انجام دهیم. این تعداد زیاد است، اما در مقایسه با <bdi dir="ltr">400</bdi> میلیون lookup در ثانیه برای پست‌های تک‌تک فرستنده‌ها که در روش قبلی لازم بود، صرفه‌جویی قابل‌توجهی است.</p>
+
+<p id="block-2609f045691586b1" data-anchor="">اگر به‌دلیل رویدادی خاص نرخ پست‌ها ناگهان بالا برود، لازم نیست بلافاصله آن‌ها را به timelineها برسانیم. می‌توانیم تحویل‌ها را در queue بگذاریم و بپذیریم که برای مدتی، رسیدن پست‌ها به timelineهای <bdi dir="ltr" lang="en">followers</bdi> کمی بیشتر طول می‌کشد. حتی هنگام جهش بار هم بارگیری timeline سریع می‌ماند، چون آن را از cache ارائه می‌کنیم.</p>
+
+<p id="block-455a652668d8098a" data-anchor=""><span id="id867" data-type="indexterm" data-anchor=""></span> فرایند پیش‌محاسبه و به‌روزرسانی نتیجهٔ query را <em>materialization</em> می‌نامیم. cache مربوط به timeline نمونه‌ای از <em>materialized view</em> است که در فصل‌های بعد بیشتر بررسی می‌کنیم. materialized view سرعت readها را بالا می‌برد و در عوض هنگام write باید کار بیشتری انجام دهیم. هزینهٔ writeها برای بیشتر کاربران کم است، ولی social network باید چند حالت حدی را هم در نظر بگیرد:</p>
+
+<ul id="block-e80abbd9cbae8aa6" data-anchor="">
+<li id="block-fc8cb8f10fd0f10d" data-anchor="">
+<p id="block-a80279263ee3f724" data-anchor="">اگر کاربری حساب‌های بسیار زیادی را دنبال کند و آن حساب‌ها زیاد پست بگذارند، نرخ write در materialized timeline او بالا می‌رود. بعید است آن کاربر همهٔ پست‌های timeline خود را بخواند. پس می‌توان بعضی timeline writes او را کنار گذاشت و فقط نمونه‌ای از پست‌های حساب‌هایی را که دنبال می‌کند نشان داد [<a id="Volpert2025-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Volpert2025" data-fragment="Volpert2025" role="doc-noteref" data-anchor="">5</a>].</p>
+</li>
+<li id="block-71a6d361d429d8a1" data-anchor="">
+<p id="block-1b2a3acf7c325019" data-anchor="">وقتی حساب یک چهرهٔ مشهور با تعداد بسیار زیادی <bdi dir="ltr" lang="en">followers</bdi> پستی منتشر می‌کند، درج آن پست در home timelines تک‌تک میلیون‌ها <bdi dir="ltr" lang="en">follower</bdi> کار زیادی می‌طلبد. اینجا کنار گذاشتن بعضی writeها قابل‌قبول نیست. یک راه این است که پست چهره‌های مشهور را جدا پردازش کنیم. آن‌ها را جداگانه ذخیره می‌کنیم و هنگام read با materialized timeline ادغام می‌کنیم، پس لازم نیست آن‌ها را به میلیون‌ها timeline بنویسیم. حتی با چنین بهینه‌سازی‌هایی، رسیدگی به حساب‌های مشهور در social network می‌تواند زیرساخت زیادی بخواهد [<a id="Axon2010_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Axon2010_ch2" data-fragment="Axon2010_ch2" role="doc-noteref" data-anchor="">6</a>].</p>
+</li>
+</ul>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-97d8cafe72b3ae2c" data-anchor=""><div id="sec_introduction_percentiles" class="sect1" data-anchor="">
+<h1 id="block-c3629fc4113403aa" data-anchor="">توصیف عملکرد</h1>
+
+<p id="block-62b2c4606c243e90" data-anchor=""><span id="id868" data-type="indexterm" data-anchor=""></span> <span id="id869" data-type="indexterm" data-anchor=""></span> بیشتر بحث‌های software performance دو نوع اصلی metric را در نظر می‌گیرند:</p>
+<dl id="block-9748d8594d8dc51d" data-anchor="">
+<dt id="block-7a0f04944d678d13" data-anchor="">زمان پاسخگویی</dt>
+<dd id="block-7eb7696dadeb5404" data-anchor="">
+<p id="block-ad442171f29f7237" data-anchor=""><span id="id870" data-type="indexterm" data-anchor=""></span> زمان سپری‌شده از لحظه‌ای که کاربر درخواست می‌فرستد تا وقتی جواب مورد نظر را می‌گیرد. واحد اندازه‌گیری ثانیه، میلی‌ثانیه یا میکروثانیه است.</p>
+</dd>
+<dt id="block-0a31df39217a95d4" data-anchor=""><bdi dir="ltr" lang="en">Throughput</bdi></dt>
+<dd id="block-c98a419aa4694dbe" data-anchor="">
+<p id="block-45c5828c6c136d84" data-anchor=""><span id="id871" data-type="indexterm" data-anchor=""></span> تعداد requestها در ثانیه یا حجم داده‌ای که سیستم در هر ثانیه پردازش می‌کند. برای مقدار معینی از منابع سخت‌افزاری، سیستم تا یک <em>maximum <bdi dir="ltr" lang="en">throughput</bdi></em> معین را تحمل می‌کند. واحد اندازه‌گیری «تعداد چیزی در ثانیه» است.</p>
+</dd>
+</dl>
+
+<p id="block-5600a1860c470900" data-anchor="">در مطالعهٔ موردی social network، «تعداد پست در ثانیه» و «تعداد timeline writes در ثانیه» <bdi dir="ltr" lang="en">throughput</bdi> metrics هستند. «زمان لازم برای بارگیری home timeline» و «زمان لازم تا رسیدن پست به <bdi dir="ltr" lang="en">followers</bdi>» response time metrics هستند.</p>
+
+<p id="block-29e3b0122d88fd26" data-anchor=""><bdi dir="ltr" lang="en">Throughput</bdi> و response time اغلب به هم مربوط‌اند. نمونه‌ای از این رابطه برای یک سرویس online در <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/fig_throughput" data-fragment="fig_throughput">شکل <bdi dir="ltr">2-3</bdi></a> رسم شده است. وقتی request <bdi dir="ltr" lang="en">throughput</bdi> کم است، response time سرویس پایین است، ولی با افزایش بار بالا می‌رود. علت آن <span id="id872" data-type="indexterm" data-anchor=""></span> <em>queueing</em> است. وقتی request به سیستم پربار می‌رسد، احتمالاً CPU هنوز مشغول درخواست قبلی است و request تازه باید تا پایان کار قبلی منتظر بماند. هرچه <bdi dir="ltr" lang="en">throughput</bdi> به حداکثر ظرفیت سخت‌افزار نزدیک شود، queueing delays به‌سرعت زیاد می‌شوند.</p>
+
+<figure id="fig_throughput" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0203-d5cfebc3d6c9.png" alt="یک نمودار رابطه بین Throughput و زمان پاسخگویی را نشان می‌دهد؛ این نمودار بیان می‌کند که زمانی که Throughput به ظرفیت سخت‌افزار نزدیک می‌شود، به دلیل صف‌بندی، زمان پاسخگویی به‌شدت افزایش می‌یابد." width="600" height="232" id="block-d4f32229016511d3" data-anchor="">
+<figcaption id="block-1dd1a6d0d10e8429" data-anchor=""><span class="label">شکل <bdi dir="ltr">2-3</bdi>. </span>هنگامی که <bdi dir="ltr" lang="en">Throughput</bdi> یک سرویس به ظرفیت خود نزدیک می‌شود، زمان پاسخگویی به‌شدت افزایش می‌یابد زیرا به دلیل صف‌بندی است.</figcaption>
+</figure>
+<aside data-type="sidebar" id="block-99f86de9ef2a5a5e" data-anchor=""><div id="sidebar_metastable" class="sidebar" data-anchor="">
+<h1 id="block-d470192a44aa79e1" data-anchor="">وقتی یک سیستم بیش‌بار شده از بازیابی ناتوان است</h1>
+<p id="block-a604f5cc6a86becb" data-anchor=""><span id="id873" data-type="indexterm" data-anchor=""></span><span id="id874" data-type="indexterm" data-anchor=""></span><span id="id875" data-type="indexterm" data-anchor=""></span> اگر بار سیستم نزدیک overload باشد و <bdi dir="ltr" lang="en">throughput</bdi> به حد نهایی برسد، گاهی چرخه‌ای معیوب شکل می‌گیرد. سیستم کم‌بازده‌تر می‌شود و در نتیجه بار بیش از حد بیشتری را تجربه می‌کند. مثلاً اگر صف طولانی‌ای از requestها در انتظار باشد، response times ممکن است آن‌قدر بالا بروند که <bdi dir="ltr" lang="en">clients</bdi> به <bdi dir="ltr" lang="en">timeout</bdi> برسند و requestها را دوباره بفرستند. این کار نرخ requestها را باز هم بالا می‌برد و وضع بدتر می‌شود. به این حالت <em>retry storm</em> می‌گویند. حتی پس از کم شدن بار، سیستم ممکن است تا reboot یا reset به شیوه‌ای دیگر در وضعیت overload بماند. این پدیده <em>metastable failure</em> نام دارد و در production systems می‌تواند قطعی‌های جدی ایجاد کند [<a id="Bronson2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Bronson2021" data-fragment="Bronson2021" role="doc-noteref" data-anchor="">7</a>، <a id="Brooker2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2021" data-fragment="Brooker2021" role="doc-noteref" data-anchor="">8</a>، <a id="Huang2022-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Huang2022" data-fragment="Huang2022" role="doc-noteref" data-anchor="">9</a>].</p>
+
+<p id="block-00195525dad3ad5e" data-anchor=""><span id="id876" data-type="indexterm" data-anchor=""></span><span id="id877" data-type="indexterm" data-anchor=""></span> <span id="id878" data-type="indexterm" data-anchor=""></span><span id="id879" data-type="indexterm" data-anchor=""></span> <span id="id880" data-type="indexterm" data-anchor=""></span><span id="id881" data-type="indexterm" data-anchor=""></span><span id="id882" data-type="indexterm" data-anchor=""></span> برای اینکه retries بار بیش از حد به سرویس وارد نکنند، می‌توانید فاصلهٔ بین retries متوالی را در سمت <bdi dir="ltr" lang="en">client</bdi> زیاد و تصادفی کنید (<em><bdi dir="ltr" lang="en">exponential backoff</bdi></em>‏ [<a id="Brooker2015-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2015" data-fragment="Brooker2015" role="doc-noteref" data-anchor="">10</a>، <a id="Brooker2022backoff-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2022backoff" data-fragment="Brooker2022backoff" role="doc-noteref" data-anchor="">11</a>]) و ارسال request به سرویسی را که به‌تازگی error یا <bdi dir="ltr" lang="en">timeout</bdi> داشته موقتاً متوقف کنید (با <em>circuit breaker</em>‏ [<a id="Nygard2018-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Nygard2018" data-fragment="Nygard2018" role="doc-noteref" data-anchor="">12</a>، <a id="Chen2022-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Chen2022" data-fragment="Chen2022" role="doc-noteref" data-anchor="">13</a>] یا الگوریتم <em>token bucket</em>‏ [<a id="Brooker2022retries-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2022retries" data-fragment="Brooker2022retries" role="doc-noteref" data-anchor="">14</a>]). خود server هم می‌تواند نزدیک شدن به overload را تشخیص دهد و پیش‌دستانه بعضی requestها را رد کند (<em>load shedding</em>‏ [<a id="YanacekLoadShedding-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/YanacekLoadShedding" data-fragment="YanacekLoadShedding" role="doc-noteref" data-anchor="">15</a>]) یا responseی بدهد که از <bdi dir="ltr" lang="en">clients</bdi> می‌خواهد سرعت ارسال را کم کنند (<em><bdi dir="ltr" lang="en">backpressure</bdi></em>‏ [<a data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Cvet2016" data-fragment="Cvet2016" role="doc-noteref">1</a>، <a id="Sackman2016_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Sackman2016_ch2" data-fragment="Sackman2016_ch2" role="doc-noteref" data-anchor="">16</a>]). انتخاب الگوریتم‌های queueing و load balancing هم می‌تواند اثر بگذارد [<a id="Kopytkov2018-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Kopytkov2018" data-fragment="Kopytkov2018" role="doc-noteref" data-anchor="">17</a>].</p>
+</div></aside>
+
+<p id="block-a3258b20b09e3ac5" data-anchor="">از میان performance metrics، معمولاً response time بیشترین اهمیت را برای کاربران دارد. <bdi dir="ltr" lang="en">Throughput</bdi> مشخص می‌کند چه منابع محاسباتی لازم است، مثلاً چند server، و در نتیجه هزینهٔ سرویس‌دهی به یک workload را تعیین می‌کند. اگر احتمال دارد <bdi dir="ltr" lang="en">throughput</bdi> از ظرفیت سخت‌افزار فعلی بالاتر برود، باید ظرفیت را افزایش داد. سیستم <em>scalable</em> است اگر بتوان maximum <bdi dir="ltr" lang="en">throughput</bdi> آن را با افزودن منابع محاسباتی به میزان قابل‌توجه بالا برد.</p>
+
+<p id="block-d43ebecaf5ec33e9" data-anchor="">در این بخش بیشتر روی response times تمرکز می‌کنیم. در <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_scalability" data-fragment="sec_introduction_scalability">«Scalability»</a> به <bdi dir="ltr" lang="en">throughput</bdi> و scalability برمی‌گردیم.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-45ff71d10cd43645" data-anchor=""><div id="id23" class="sect2" data-anchor="">
+<h2 id="block-b5593a77f2db65a8" data-anchor="">تاخیر و زمان پاسخگویی</h2>
+
+<p id="block-5eb6525b1aea9510" data-anchor=""><span id="id883" data-type="indexterm" data-anchor=""></span> <span id="id884" data-type="indexterm" data-anchor=""></span> <span id="id885" data-type="indexterm" data-anchor=""></span> «Latency» و «response time» گاهی به‌جای هم به کار می‌روند، ولی در این کتاب این دو و چند اصطلاح مرتبط را به معنای مشخصی استفاده می‌کنیم، همان‌طور که در <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/fig_response_time" data-fragment="fig_response_time">شکل <bdi dir="ltr">2-4</bdi></a> می‌بینید:</p>
+
+<ul id="block-35ff9fb2ed68b1e6" data-anchor="">
+<li id="block-ddb52b30f4a1cc58" data-anchor="">
+<p id="block-6beb973df638668d" data-anchor=""><em>Response time</em> همان زمانی است که <bdi dir="ltr" lang="en">client</bdi> مشاهده می‌کند و همهٔ تأخیرهایی را که در هر نقطه از سیستم رخ می‌دهند در بر می‌گیرد.</p>
+</li>
+<li id="block-1052716964941ff6" data-anchor="">
+<p id="block-d2f70bd086de932c" data-anchor=""><span id="id886" data-type="indexterm" data-anchor=""></span> <em>Service time</em> مدت زمانی است که سرویس فعالانه request مربوط به <bdi dir="ltr" lang="en">client</bdi> را پردازش می‌کند.</p>
+</li>
+<li id="block-5a7795d094ced109" data-anchor="">
+<p id="block-264c01051a11942c" data-anchor=""><span id="id887" data-type="indexterm" data-anchor=""></span> <em>Queueing delays</em> می‌توانند در چند جای مسیر رخ دهند. مثلاً بعد از دریافت request، ممکن است لازم باشد منتظر آزاد شدن CPU بماند. یا اگر taskهای دیگری روی همان ماشین دادهٔ زیادی از outbound network interface می‌فرستند، ممکن است response packet پیش از ارسال روی شبکه مدتی در buffer بماند.</p>
+</li>
+<li id="block-6455277df7eccb55" data-anchor="">
+<p id="block-dd4efb5646754985" data-anchor=""><em>Latency</em> <span id="id888" data-type="indexterm" data-anchor=""></span>اصطلاحی کلی برای زمانی است که request به‌طور فعال پردازش نمی‌شود، یعنی در حالت <em>latent</em> است. به‌طور خاص، <em>network latency</em> یا <em>network delay</em> زمانی است که request و response در مسیر عبور از شبکه می‌گذرانند.</p>
+</li>
+</ul>
+
+<figure id="fig_response_time" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0204-d6a62158c9fa.png" alt="نموداری که اجزای زمان پاسخگویی را نشان می‌دهد؛ تعامل کاربر و سرویس با تاخیر شبکه، تاخیر صف‌بندی و زمان سرویس را نمایش می‌دهد." width="600" height="207" id="block-f276283ee51bfa5d" data-anchor="">
+<figcaption id="block-58e8a40eb7b33d54" data-anchor=""><span class="label">شکل <bdi dir="ltr">2-4</bdi>. </span>زمان پاسخگویی، زمان سرویس، تأخیر شبکه و تاخیر صف‌بندی</figcaption>
+</figure>
+
+<p id="block-78477db17368a7bb" data-anchor="">در <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/fig_response_time" data-fragment="fig_response_time">شکل <bdi dir="ltr">2-4</bdi></a>، زمان از چپ به راست پیش می‌رود. هر node که در ارتباط شرکت دارد با یک خط افقی نمایش داده شده و هر پیام request یا response با فلش موربِ ضخیمی از یک node به دیگری. در طول کتاب بارها چنین نموداری می‌بینید.</p>
+
+<p id="block-788ce9c840fb0219" data-anchor=""><span id="id889" data-type="indexterm" data-anchor=""></span> <span id="id890" data-type="indexterm" data-anchor=""></span> <span id="id891" data-type="indexterm" data-anchor=""></span> <span id="id892" data-type="indexterm" data-anchor=""></span> ‏Response time از requestی به request دیگر می‌تواند تفاوت زیادی داشته باشد، حتی اگر یک request یکسان را مدام تکرار کنید. عوامل زیادی ممکن است تأخیر تصادفی ایجاد کنند. برای نمونه، context switch به یک فرایند پس‌زمینه، از دست رفتن network packet و TCP retransmission، توقف ناشی از garbage collection، ‏page fault که خواندن از دیسک را ضروری می‌کند یا لرزش مکانیکی رک server‏ [<a id="Gunawi2018_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Gunawi2018_ch2" data-fragment="Gunawi2018_ch2" role="doc-noteref" data-anchor="">18</a>]. این موضوع را در <a data-type="xref" data-chapter="ch09" href="#/read/ddia-2e/ch09/sec_distributed_queueing" data-fragment="sec_distributed_queueing">«<bdi dir="ltr" lang="en">Timeouts</bdi> و تأخیرهای Unbounded»</a> دقیق‌تر بررسی می‌کنیم.</p>
+
+<p id="block-3b181b8f92ef4773" data-anchor=""><span id="id893" data-type="indexterm" data-anchor=""></span> <span id="id894" data-type="indexterm" data-anchor=""></span> ‏Queueing delays اغلب بخش بزرگی از تغییرپذیری response times را توضیح می‌دهند. چون server فقط تعداد کمی کار را به‌صورت parallel انجام می‌دهد، مثلاً ظرفیت آن به شمار CPU cores محدود است، کافی است چند request کند باشند تا requestهای بعدی عقب بمانند. به این اثر <em>head-of-line blocking</em> می‌گویند. حتی اگر service times مربوط به requestهای بعدی کوتاه باشند، <bdi dir="ltr" lang="en">client</bdi> به‌دلیل انتظار برای پایان request قبلی response time کلی بلندی می‌بیند. ‏Queueing delay جزو service time نیست و به همین دلیل اندازه‌گیری response times در سمت <bdi dir="ltr" lang="en">client</bdi> مهم است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-be04923741d93fae" data-anchor=""><div id="id24" class="sect2" data-anchor="">
+<h2 id="block-95355cbcf7ac80c0" data-anchor="">میانگین، میانه و درصدها</h2>
+
+<p id="block-c0d8647b36d0249f" data-anchor=""><span id="id895" data-type="indexterm" data-anchor=""></span> چون response time از درخواستی به درخواست دیگر فرق می‌کند، بهتر است آن را <em>توزیعی</em> از مقادیر قابل‌اندازه‌گیری بدانیم که با یک عدد خلاصه نمی‌شود. در <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/fig_lognormal" data-fragment="fig_lognormal">شکل <bdi dir="ltr">2-5</bdi></a> هر میلهٔ خاکستری یک درخواست به سرویس را نشان می‌دهد و ارتفاع آن مدت انجام درخواست است. بیشتر درخواست‌ها به‌اندازهٔ کافی سریع انجام می‌شوند، اما گاهی <em>outliers</em> بسیار بیشتر طول می‌کشند. <span id="id896" data-type="indexterm" data-anchor=""></span> به تغییرپذیری network delay، <em>jitter</em> هم می‌گویند.</p>
+
+<figure id="fig_lognormal" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0205-bb6560297ce0.png" alt="نموداری که زمان‌های پاسخگویی درخواست‌های 100 سرویس را نشان می‌دهد و میانگین، میانه و درصدهای نودوم و نودونهم را برجسته می‌کند تا توزیع و نقاط پرت را آشکار سازد." width="600" height="174" id="block-7d1529a1c9beb5b9" data-anchor="">
+<figcaption id="block-edb0b1113c8d932d" data-anchor=""><span class="label">شکل <bdi dir="ltr">2-5</bdi>. </span>نمایش میانگین و درصدها: زمان‌های پاسخگویی برای نمونه‌ای از <bdi dir="ltr">100</bdi> درخواست به یک سرویس</figcaption>
+</figure>
+
+<p id="block-ba4691522c7d5039" data-anchor=""><span id="id897" data-type="indexterm" data-anchor=""></span><span id="id898" data-type="indexterm" data-anchor=""></span> <span id="id899" data-type="indexterm" data-anchor=""></span> معمول است که <em>میانگین</em> response time یک سرویس را گزارش کنند. از نظر فنی منظور <em>arithmetic mean</em> است که با جمع کردن همهٔ response times و تقسیم آن بر تعداد requestها به‌دست می‌آید. میانگین response time برای تخمین حد <bdi dir="ltr" lang="en">throughput</bdi> مفید است [<a id="Brooker2017-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2017" data-fragment="Brooker2017" role="doc-noteref" data-anchor="">19</a>]. اما اگر می‌خواهید response time «معمول» را بدانید، میانگین معیار چندان خوبی نیست، چون نمی‌گوید چند کاربر در عمل چنین تأخیری را تجربه کرده‌اند.</p>
+
+<p id="block-094de4e5a378ff95" data-anchor=""><span id="id900" data-type="indexterm" data-anchor=""></span><span id="id901" data-type="indexterm" data-anchor=""></span> معمولاً استفاده از <em>percentiles</em> بهتر است. اگر response times را از سریع‌ترین به کندترین مرتب کنید، <em>median</em> نقطهٔ میانی است. برای مثال، اگر median response time برابر <bdi dir="ltr">200 ms</bdi> باشد، نصف requestها در کمتر از <bdi dir="ltr">200</bdi> میلی‌ثانیه (ms) پاسخ می‌گیرند و نصفشان بیشتر طول می‌کشند. بنابراین، median معیار خوبی است برای اینکه بدانید کاربر معمولاً چقدر منتظر می‌ماند. median را <em>50th percentile</em> هم می‌نامند که گاهی به‌شکل <em>p50</em> کوتاه می‌شود.</p>
+
+<p id="block-4f2519ed0ea03dda" data-anchor="">برای اینکه بفهمید outlierها چقدر کندند، می‌توانید percentiles بالاتر را ببینید. <em>95th</em>، <em>99th</em> و <em><bdi dir="ltr">99</bdi>.9th percentiles</em> رایج‌اند و به‌ترتیب <em>p95</em>، <em>p99</em> و <em>p999</em> نوشته می‌شوند. مثلاً اگر 95th percentile مربوط به response time برابر <bdi dir="ltr">1.5</bdi> ثانیه باشد، یعنی <bdi dir="ltr">95</bdi> از هر <bdi dir="ltr">100</bdi> request کمتر از <bdi dir="ltr">1.5</bdi> ثانیه طول می‌کشند و <bdi dir="ltr">5</bdi> از هر <bdi dir="ltr">100</bdi> request، ‏<bdi dir="ltr">1.5</bdi> ثانیه یا بیشتر طول می‌کشند. <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/fig_lognormal" data-fragment="fig_lognormal">شکل <bdi dir="ltr">2-5</bdi></a> این را نشان می‌دهد.</p>
+
+<p id="block-26a7446c779cbe5c" data-anchor=""><span id="id902" data-type="indexterm" data-anchor=""></span><span id="id903" data-type="indexterm" data-anchor=""></span> <span id="id904" data-type="indexterm" data-anchor=""></span> ‏Percentiles بالای response time که <em>tail latencies</em> هم نامیده می‌شوند مهم‌اند، چون مستقیماً روی تجربهٔ کاربر سرویس اثر می‌گذارند. مثلاً Amazon نیازهای response time سرویس‌های داخلی را با <bdi dir="ltr">99</bdi>.9th percentile بیان می‌کند، با اینکه فقط <bdi dir="ltr">1</bdi> از هر <bdi dir="ltr">1,000</bdi> request را درگیر می‌کند. دلیل این است که مشتریانی با کندترین requestها اغلب کسانی‌اند که به خاطر خرید بیشتر، دادهٔ بیشتری در حسابشان دارند. یعنی ارزشمندترین مشتریان‌اند [<a id="DeCandia2007_ch1-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/DeCandia2007_ch1" data-fragment="DeCandia2007_ch1" role="doc-noteref" data-anchor="">20</a>]. مهم است که وب‌سایت برایشان سریع باشد تا راضی بمانند.</p>
+
+<p id="block-9855b94e6a6126fc" data-anchor="">بهینه‌سازی <bdi dir="ltr">99</bdi>.99th percentile، یعنی کندترین <bdi dir="ltr">1</bdi> از هر <bdi dir="ltr">10,000</bdi> request، از نظر Amazon بسیار پرهزینه بود و برای هدفش فایدهٔ کافی نداشت. کاهش response times در percentiles بسیار بالا دشوار است، چون رویدادهای تصادفی بیرون از کنترل شما به‌راحتی روی آن‌ها اثر می‌گذارند و سود حاصل هم کمتر و کمتر می‌شود.</p>
+<aside data-type="sidebar" id="block-4beb913b1a38099c" data-anchor=""><div id="sidebar_response_time_impact" class="sidebar" data-anchor="">
+<h1 id="block-5b15ae62cbd7d46d" data-anchor="">تأثیر کاربر بر زمان‌های پاسخگویی</h1>
+<p id="block-90414b22641136fb" data-anchor="">به نظر بدیهی است که یک سرویس سریع برای کاربران بهتر از سرویس کند است [<a id="Whitenton2020-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Whitenton2020" data-fragment="Whitenton2020" role="doc-noteref" data-anchor="">21</a>]. با این حال، به دست آوردن دادهٔ قابل‌اتکا برای اندازه‌گیری اثر latency بر رفتار کاربر به‌طرز شگفت‌آوری دشوار است.</p>
+
+<p id="block-7d9c3ed111350b51" data-anchor=""><span id="id905" data-type="indexterm" data-anchor=""></span> <span id="id906" data-type="indexterm" data-anchor=""></span> <span id="id907" data-type="indexterm" data-anchor=""></span> بعضی آمارهایی که زیاد نقل می‌شوند قابل‌اتکا نیستند. مثلاً در <bdi dir="ltr">2006</bdi>، ‏Google گزارش کرد که کند شدن نتایج جست‌وجو از <bdi dir="ltr">400 ms</bdi> به <bdi dir="ltr">900 ms</bdi> با افت <bdi dir="ltr">20%</bdi> در traffic و درآمد همراه بود [<a id="Linden2006-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Linden2006" data-fragment="Linden2006" role="doc-noteref" data-anchor="">22</a>]. اما مطالعهٔ دیگری از Google در <bdi dir="ltr">2009</bdi> گزارش کرد که افزایش <bdi dir="ltr">400 ms</bdi> در latency فقط <bdi dir="ltr">0.6%</bdi> کاهش تعداد جست‌وجوهای روزانه به همراه داشت [<a id="Brutlag2009-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Brutlag2009" data-fragment="Brutlag2009" role="doc-noteref" data-anchor="">23</a>]. همان سال Bing دریافت که افزایش دوثانیه‌ای load time، درآمد تبلیغات را <bdi dir="ltr">4.3%</bdi> کمتر کرد [<a id="Schurman2009-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Schurman2009" data-fragment="Schurman2009" role="doc-noteref" data-anchor="">24</a>]. به نظر می‌رسد داده‌های تازه‌تر این شرکت‌ها در دسترس عموم نیست.</p>
+
+<p id="block-abe4d5fa084ae1fc" data-anchor=""><span id="id908" data-type="indexterm" data-anchor=""></span> مطالعهٔ تازه‌تری از Akamai ادعا می‌کند که افزایش <bdi dir="ltr">100 ms</bdi> در response time، ‏conversion rate سایت‌های ecommerce را تا <bdi dir="ltr">7%</bdi> کم کرده است [<a id="Akamai2017-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Akamai2017" data-fragment="Akamai2017" role="doc-noteref" data-anchor="">25</a>]. با نگاه دقیق‌تر، همان مطالعه نشان می‌دهد load timeهای بسیار <em>سریع</em> هم با conversion rates پایین‌تر همبستگی دارند. توضیح این نتیجهٔ به‌ظاهر متناقض این است که صفحات با سریع‌ترین load time اغلب محتوای مفیدی ندارند، مثلاً صفحهٔ خطای <bdi dir="ltr">404</bdi>. چون مطالعه تلاش نکرده اثر محتوای صفحه را از اثر load time جدا کند، نتایجش احتمالاً معنادار نیستند.</p>
+
+<p id="block-9e653c0652056363" data-anchor=""><span id="id909" data-type="indexterm" data-anchor=""></span> ‏Yahoo سال بعد در مطالعه‌ای click-through rates را در نتایج جست‌وجوی سریع و کند مقایسه کرد و کیفیت نتایج را کنترل کرد [<a id="Bai2017-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Bai2017" data-fragment="Bai2017" role="doc-noteref" data-anchor="">26</a>]. مطالعه گزارش می‌دهد وقتی اختلاف بین responseهای سریع و کند دست‌کم <bdi dir="ltr">1.25</bdi> ثانیه است، تعداد کلیک‌ها در جست‌وجوهای سریع <bdi dir="ltr">20%</bdi> تا <bdi dir="ltr">30%</bdi> بیشتر است.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-c4795c6447327cd8" data-anchor=""><div id="sec_introduction_slo_sla" class="sect2" data-anchor="">
+<h2 id="block-96ae021b1cec2578" data-anchor="">کاربرد شاخص‌های زمان پاسخگویی</h2>
+
+<p id="block-fa6382b0e1cb8798" data-anchor=""><span id="id910" data-type="indexterm" data-anchor=""></span> <span id="id911" data-type="indexterm" data-anchor=""></span> ‏<span id="id912" data-type="indexterm" data-anchor=""></span><span id="id913" data-type="indexterm" data-anchor=""></span>Percentiles بالا به‌خصوص برای backend services مهم‌اند که برای پاسخ به یک end-user request چند بار فراخوانی می‌شوند. حتی اگر callها را parallel انجام دهید، request همچنان باید منتظر پایان کندترین call بماند. همان‌طور که در <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/fig_tail_amplification" data-fragment="fig_tail_amplification">شکل <bdi dir="ltr">2-6</bdi></a> می‌بینید، تنها یک call کند کافی است تا کل end-user request کند شود. حتی اگر درصد کمی از backend calls کند باشند، وقتی یک end-user request به چند backend calls نیاز دارد احتمال برخورد با call کند بالا می‌رود. در نتیجه سهم بیشتری از end-user requests کند می‌شوند. این پدیده <em><bdi dir="ltr" lang="en">tail latency</bdi> amplification</em> نام دارد [<a id="Dean2013_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Dean2013_ch2" data-fragment="Dean2013_ch2" role="doc-noteref" data-anchor="">27</a>].</p>
+
+<figure id="fig_tail_amplification" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0206-28c746e8d046.png" alt="نموداری که نشان می‌دهد چگونه یک درخواست کند پس‌زمینه می‌تواند کل درخواست کاربر نهایی را به تأخیر بیندازد و انواع مختلف زمان‌های پاسخگویی پس‌زمینه با یکی از تأخیرهای بسیار بزرگتر را نمایش می‌دهد." width="600" height="264" id="block-882a7a7056d983ab" data-anchor="">
+<figcaption id="block-28c18c39035c3b04" data-anchor=""><span class="label">شکل <bdi dir="ltr">2-6</bdi>. </span>وقتی برای پاسخ به یک درخواست نیاز به چندین تماس پس‌زمینه است، تنها یک تماس کند می‌تواند کل درخواست کاربر نهایی را کند کند.</figcaption>
+</figure>
+
+<p id="block-4553a9555a54357c" data-anchor=""><span id="id914" data-type="indexterm" data-anchor=""></span> <span id="id915" data-type="indexterm" data-anchor=""></span><span id="id916" data-type="indexterm" data-anchor=""></span><span id="id917" data-type="indexterm" data-anchor=""></span><span id="id918" data-type="indexterm" data-anchor=""></span> <span id="id919" data-type="indexterm" data-anchor=""></span> اغلب از percentiles <span id="id920" data-type="indexterm" data-anchor=""></span>در <em>service level objectives</em> یا SLOs و <em>service level agreements</em> یا SLAs استفاده می‌کنند تا performance و availability مورد انتظار یک سرویس را تعریف کنند [<a id="Hidalgo2020-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Hidalgo2020" data-fragment="Hidalgo2020" role="doc-noteref" data-anchor="">28</a>]. برای مثال، SLO می‌تواند هدف بگذارد که median response time کمتر از <bdi dir="ltr">200 ms</bdi>، ‏99th percentile کمتر از <bdi dir="ltr">1</bdi> ثانیه، و سهم valid requests با response بدون خطا دست‌کم <bdi dir="ltr">99.9%</bdi> باشد. SLA قراردادی است که مشخص می‌کند اگر SLO محقق نشود چه می‌شود، مثلاً ممکن است مشتریان حق پس‌گرفتن بخشی از مبلغ را داشته باشند. ایدهٔ کلی همین است، ولی در عمل تعریف availability metrics خوب برای SLOs و SLAs آسان نیست [<a id="Mogul2019-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Mogul2019" data-fragment="Mogul2019" role="doc-noteref" data-anchor="">29</a>، <a id="Hauer2020-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Hauer2020" data-fragment="Hauer2020" role="doc-noteref" data-anchor="">30</a>].</p>
+<aside data-type="sidebar" id="block-35977ce6caf8fafd" data-anchor=""><div id="sidebar_percentiles" class="sidebar" data-anchor="">
+<h1 id="block-6e2c0c9cbbd245af" data-anchor="">محاسبه درصدها</h1>
+<p id="block-d6b085a754fe238f" data-anchor=""><span id="id921" data-type="indexterm" data-anchor=""></span> <span id="id922" data-type="indexterm" data-anchor=""></span> اگر <span id="id923" data-type="indexterm" data-anchor=""></span>بخواهید response time percentiles را به monitoring dashboards سرویس‌هایتان اضافه کنید، باید بتوانید پیوسته و کارآمد آن‌ها را محاسبه کنید. مثلاً ممکن است یک rolling window از response times مربوط به requestهای <bdi dir="ltr">10</bdi> دقیقهٔ اخیر نگه دارید. هر دقیقه median و percentiles مختلفِ مقادیر آن window را حساب می‌کنید و metrics را روی نمودار می‌کشید.</p>
+
+<p id="block-664851f9bb766d91" data-anchor=""><span id="id924" data-type="indexterm" data-anchor=""></span> <span id="id925" data-type="indexterm" data-anchor=""></span> ساده‌ترین پیاده‌سازی این است که فهرست response times همهٔ requestهای window را نگه دارید و هر دقیقه آن را مرتب کنید. اگر این روش برایتان ناکارآمد است، الگوریتم‌هایی هستند که با حداقل هزینهٔ CPU و حافظه، برآورد خوبی از percentiles می‌دهند. از کتابخانه‌های open source برای این کار می‌توان به <span id="id926" data-type="indexterm" data-anchor=""></span><span id="id927" data-type="indexterm" data-anchor=""></span>HdrHistogram‏ [<a id="Tene-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Tene" data-fragment="Tene" role="doc-noteref" data-anchor="">31</a>]، ‏t-digest‏ [<a id="Dunning2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Dunning2021" data-fragment="Dunning2021" role="doc-noteref" data-anchor="">32</a>، <a id="Kohn2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Kohn2021" data-fragment="Kohn2021" role="doc-noteref" data-anchor="">33</a>]، ‏OpenHistogram‏ [<a id="Hartmann2020-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Hartmann2020" data-fragment="Hartmann2020" role="doc-noteref" data-anchor="">34</a>] و DDSketch‏ [<a id="Masson2019-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Masson2019" data-fragment="Masson2019" role="doc-noteref" data-anchor="">35</a>] اشاره کرد.</p>
+
+<p id="block-bf8a869c1063c1dc" data-anchor="">توجه کنید که میانگین گرفتن از percentiles، مثلاً برای کاهش time resolution یا ترکیب داده‌های چند ماشین، از نظر ریاضی معنایی ندارد. راه درست aggregation دادهٔ response time این است که histograms را با هم جمع کنیم [<a id="Schwartz2015-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Schwartz2015" data-fragment="Schwartz2015" role="doc-noteref" data-anchor="">36</a>].</p>
+</div></aside>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-090aadbecc84fc1f" data-anchor=""><div id="sec_introduction_reliability" class="sect1" data-anchor="">
+<h1 id="block-ed96b89e23fd9f6b" data-anchor="">قابلیت اطمینان و <bdi dir="ltr" lang="en">fault tolerance</bdi></h1>
+
+<p id="block-a88c6798d5d0f61e" data-anchor=""><span id="ix_reliable" data-type="indexterm" data-anchor=""></span> <span id="ix_DSreliable" data-type="indexterm" data-anchor=""></span> <span id="ix_faulttolintro" data-type="indexterm" data-anchor=""></span> <span id="id928" data-type="indexterm" data-anchor=""></span> <span id="id929" data-type="indexterm" data-anchor=""></span> <span id="id930" data-type="indexterm" data-anchor=""></span> <span id="id931" data-type="indexterm" data-anchor=""></span> همه به‌طور شهودی می‌دانند قابل‌اعتماد یا غیرقابل‌اعتماد بودن چیزی یعنی چه. انتظارهای معمول از نرم‌افزار عبارت‌اند از:</p>
+
+<ul id="block-90009f1c0accd75b" data-anchor="">
+<li id="block-a23170578cae1954" data-anchor="">
+<p id="block-f847d0b45b410ada" data-anchor="">برنامه همان کاری را انجام دهد که کاربر انتظار داشت.</p>
+</li>
+<li id="block-24ea400563a587a0" data-anchor="">
+<p id="block-268b9bde8588e8a1" data-anchor="">برنامه بتواند اشتباه کاربر یا استفاده از نرم‌افزار به شیوه‌ای پیش‌بینی‌نشده را تحمل کند.</p>
+</li>
+<li id="block-d29fea081ce47cc6" data-anchor="">
+<p id="block-afaac423f2632665" data-anchor="">با بار و حجم دادهٔ مورد انتظار، performance برای کاربرد مورد نیاز کافی باشد.</p>
+</li>
+<li id="block-89be4ba292583cdb" data-anchor="">
+<p id="block-0b365b58fc820b2c" data-anchor="">سیستم جلوی دسترسی غیرمجاز و سوءاستفاده را بگیرد.</p>
+</li>
+</ul>
+
+<p id="block-9d5b22c35df2af09" data-anchor=""><span id="id932" data-type="indexterm" data-anchor=""></span><span id="id933" data-type="indexterm" data-anchor=""></span> اگر مجموع این موارد «درست کار کردن» باشد، <em>reliability</em> تقریباً یعنی «حتی وقتی مشکلی پیش می‌آید، همچنان درست کار کردن». برای اینکه دقیق‌تر بگوییم چه چیزی از کار افتاده، بین faults و failures فرق می‌گذاریم [<a id="Heimerdinger1992-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Heimerdinger1992" data-fragment="Heimerdinger1992" role="doc-noteref" data-anchor="">37</a>، <a id="Gaertner1999-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Gaertner1999" data-fragment="Gaertner1999" role="doc-noteref" data-anchor="">38</a>، <a id="Avizienis2004-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Avizienis2004" data-fragment="Avizienis2004" role="doc-noteref" data-anchor="">39</a>]:</p>
+<dl id="block-7f163fc9961a93db" data-anchor="">
+<dt id="block-c2e22cd9374e1e30" data-anchor="">خطا</dt>
+<dd id="block-378c74e6be7f92a3" data-anchor="">
+<p id="block-f9b02b3b73ccf1c4" data-anchor="">Fault وقتی رخ می‌دهد که <em>بخشی</em> از سیستم درست کار نکند. مثلاً یک hard drive خراب شود، یک ماشین crash کند یا external serviceی که سیستم به آن وابسته است دچار outage شود.</p>
+</dd>
+<dt id="block-6a2d6bdd76d74294" data-anchor="">ناتوانی</dt>
+<dd id="block-f421cc8b0941908e" data-anchor="">
+<p id="block-cc9f6704bd19b10b" data-anchor="">Failure وقتی رخ می‌دهد که سیستم <em>به‌عنوان یک کل</em> دیگر سرویس مورد نیاز را به کاربر ندهد. به بیان دیگر، SLO را برآورده نکند.</p>
+</dd>
+</dl>
+
+<p id="block-7b48d3295ef6fe6c" data-anchor="">تفاوت faults و failures می‌تواند گیج‌کننده باشد، چون پدیدهٔ یکسانی را در دو سطح نام‌گذاری می‌کنیم. مثلاً اگر hard drive از کار بیفتد، می‌گوییم hard drive دچار failure شده است. اگر کل سیستم فقط از همان hard drive تشکیل شده باشد، دیگر سرویس لازم را به کاربر نمی‌دهد و خود سیستم هم دچار failure شده است. اما اگر سیستم چند hard drive داشته باشد، failure یک hard drive از دید سیستم بزرگ‌تر تنها یک fault است. سیستم ممکن است با داشتن یک نسخه از داده روی hard drive دیگری آن fault را تحمل کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1d99c9c041775311" data-anchor=""><div id="id27" class="sect2" data-anchor="">
+<h2 id="block-fb2b0f5e3dc1870b" data-anchor="">تحمل خطا (<bdi dir="ltr" lang="en">Fault Tolerance</bdi>)</h2>
+
+<p id="block-30be04c57ba780fc" data-anchor="">سامانه‌ای را که با وجود رخ‌دادن بعضی faultها همچنان سرویس لازم را به کاربرها می‌رساند، <em>fault-tolerant</em> می‌نامیم. اگر سامانه نتواند خرابی یک قطعهٔ خاص را تاب بیاورد، آن قطعه یک <em>single point of failure</em> یا SPOF است، چون fault در آن قطعه می‌تواند به خرابی کل سامانه بینجامد.</p>
+
+<p id="block-778e43710cbfbf79" data-anchor="">برای نمونه، در مطالعهٔ موردی social network ممکن است حین fan-out یکی از ماشین‌هایی که materialized timelines را به‌روزرسانی می‌کند crash کند یا از دسترس خارج شود. برای fault-tolerant کردن این فرایند باید اطمینان پیدا کنیم ماشین دیگری می‌تواند کار را تحویل بگیرد، به‌گونه‌ای که هیچ پستی که باید تحویل داده شود از قلم نیفتد و هیچ <span id="id934" data-type="indexterm" data-anchor=""></span>پستی هم دوبار تحویل داده نشود. (این مفهوم <em><bdi dir="ltr" lang="en">exactly-once</bdi> semantics</em> نام دارد و در <a data-type="xref" data-chapter="ch12" href="#/read/ddia-2e/ch12/ch_stream" data-fragment="ch_stream">فصل <bdi dir="ltr">12</bdi></a> به‌تفصیل آن را بررسی می‌کنیم.)</p>
+
+<p id="block-d92e6a4247a86da1" data-anchor=""><bdi dir="ltr" lang="en">Fault tolerance</bdi> همیشه به تعداد معینی از انواع مشخص faults محدود است. ممکن است سیستم بتواند خرابی هم‌زمان حداکثر دو hard drive، یا crash حداکثر یکی از سه node را تحمل کند. تحمل هر تعداد faults معنایی ندارد. اگر همهٔ nodeها crash کنند کاری نمی‌شود کرد. اگر سیاه‌چاله‌ای کل زمین و همهٔ serverهایش را ببلعد، تحمل آن fault مستلزم web hosting در فضاست. موفق باشید در گرفتن بودجه‌اش.</p>
+
+<p class="fix_tracking" id="block-6e0f8d4a4380cb7f" data-anchor=""><span id="id935" data-type="indexterm" data-anchor=""></span> <span id="id936" data-type="indexterm" data-anchor=""></span> برخلاف شهود، در چنین fault-tolerant systems ممکن است خوب باشد نرخ faults را عمداً <em>بالا ببریم</em>، مثلاً با متوقف کردن تصادفی تک‌تک processها بدون هشدار. این کار <em>fault injection</em> نام دارد. در واقع بسیاری از bugهای بحرانی ناشی از error handling ضعیف‌اند [<a id="Yuan2014-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Yuan2014" data-fragment="Yuan2014" role="doc-noteref" data-anchor="">40</a>]. با ایجاد عمدی faults مدام سازوکار <bdi dir="ltr" lang="en">fault tolerance</bdi> را به کار می‌گیرید و آزمایش می‌کنید و می‌توانید بیشتر مطمئن شوید که faults طبیعی هم درست مدیریت می‌شوند. <em>Chaos engineering</em> حوزه‌ای است که می‌خواهد با آزمایش‌هایی مثل fault injection عمدی، اعتماد به سازوکارهای <bdi dir="ltr" lang="en">fault tolerance</bdi> را بالا ببرد [<a id="Rosenthal2020-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Rosenthal2020" data-fragment="Rosenthal2020" role="doc-noteref" data-anchor="">41</a>].</p>
+
+<p id="block-1a268dfa710e8736" data-anchor="">معمولاً ترجیح می‌دهیم سیستم faultها را تاب بیاورد، اما گاهی پیشگیری بهتر از رفع پیامد است، مثلاً وقتی راه جبرانی وجود ندارد. نمونه‌اش مسائل security است. اگر مهاجمی سیستم را compromise کرده و به داده‌های حساس دسترسی پیدا کرده باشد، نمی‌توان آن اتفاق را برگرداند. با این حال، این کتاب عمدتاً به faultهای قابل‌جبران می‌پردازد که در بخش‌های بعدی توضیح داده می‌شوند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-fb03d38ee7ec0dc5" data-anchor=""><div id="sec_introduction_hardware_faults" class="sect2" data-anchor="">
+<h2 id="block-2bc2cf686323b662" data-anchor="">خطاهای سخت‌افزاری و نرم‌افزاری</h2>
+
+<p id="block-9479c411c11cf0e6" data-anchor=""><span id="id937" data-type="indexterm" data-anchor=""></span> <span id="id938" data-type="indexterm" data-anchor=""></span> <span id="id939" data-type="indexterm" data-anchor=""></span> <span id="id940" data-type="indexterm" data-anchor=""></span> <span id="id941" data-type="indexterm" data-anchor=""></span> وقتی به علت‌های system failure فکر می‌کنیم، hardware faults زود به ذهن می‌آیند:</p>
+
+<ul id="block-705659e3ade5c14b" data-anchor="">
+<li id="block-7e17d085308bea26" data-anchor="">
+<p id="block-1e121ae181f35255" data-anchor="">حدود <bdi dir="ltr">2%</bdi> تا <bdi dir="ltr">5%</bdi> از magnetic hard drives سالانه خراب می‌شوند [<a id="Pinheiro2007-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Pinheiro2007" data-fragment="Pinheiro2007" role="doc-noteref" data-anchor="">42</a>، <a id="Schroeder2007-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Schroeder2007" data-fragment="Schroeder2007" role="doc-noteref" data-anchor="">43</a>]. بنابراین در storage cluster با <bdi dir="ltr">10,000</bdi> دیسک، به‌طور میانگین باید انتظار یک disk failure در روز را داشته باشیم. داده‌های تازه حاکی از آن است که دیسک‌ها قابل‌اعتمادتر می‌شوند، ولی failure rates هنوز قابل‌توجه‌اند [<a id="Klein2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Klein2021" data-fragment="Klein2021" role="doc-noteref" data-anchor="">44</a>].</p>
+</li>
+<li id="block-ef896eeae29340e5" data-anchor="">
+<p id="block-dcaffaa9d0a3431d" data-anchor=""><span id="id942" data-type="indexterm" data-anchor=""></span> حدود <bdi dir="ltr">0.5%</bdi> تا <bdi dir="ltr">1%</bdi> از solid state drives یا SSDs در سال خراب می‌شوند [<a id="Narayanan2016-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Narayanan2016" data-fragment="Narayanan2016" role="doc-noteref" data-anchor="">45</a>]. تعداد کم bit errors خودکار اصلاح می‌شود [<a id="Alibaba2019_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Alibaba2019_ch2" data-fragment="Alibaba2019_ch2" role="doc-noteref" data-anchor="">46</a>]، ولی هر drive تقریباً سالی یک بار با uncorrectable error روبه‌رو می‌شود، حتی در driveهای نسبتاً نو که فرسودگی کمی دارند. این error rate از magnetic hard drives بالاتر است [<a id="Schroeder2016_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Schroeder2016_ch2" data-fragment="Schroeder2016_ch2" role="doc-noteref" data-anchor="">47</a>، <a id="Alter2019-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Alter2019" data-fragment="Alter2019" role="doc-noteref" data-anchor="">48</a>].</p>
+</li>
+<li id="block-74a7ef43482acd5b" data-anchor="">
+<p id="block-e4375d6007964809" data-anchor="">سایر قطعات سخت‌افزاری، مانند power supplies، ‏RAID controllers و memory modules، هم خراب می‌شوند، ولی کمتر از hard drives‏ [<a id="Ford2010-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Ford2010" data-fragment="Ford2010" role="doc-noteref" data-anchor="">49</a>، <a id="Vishwanath2010-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Vishwanath2010" data-fragment="Vishwanath2010" role="doc-noteref" data-anchor="">50</a>].</p>
+</li>
+<li id="block-14d81dbdbced3400" data-anchor="">
+<p id="block-a2433dc04fab0815" data-anchor=""><span id="id943" data-type="indexterm" data-anchor=""></span> حدود <bdi dir="ltr">1</bdi> ماشین از هر <bdi dir="ltr">1,000</bdi> ماشین CPU coreی دارد که گاهی نتیجهٔ محاسبه‌اش اشتباه است، احتمالاً به‌دلیل نقص ساخت [<a id="Hochschild2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Hochschild2021" data-fragment="Hochschild2021" role="doc-noteref" data-anchor="">51</a>، <a id="Dixit2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Dixit2021" data-fragment="Dixit2021" role="doc-noteref" data-anchor="">52</a>، <a id="Behrens2015-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Behrens2015" data-fragment="Behrens2015" role="doc-noteref" data-anchor="">53</a>]. گاهی محاسبهٔ اشتباه باعث crash می‌شود و گاهی برنامه صرفاً نتیجهٔ غلط می‌دهد.</p>
+</li>
+<li id="block-508cec8f1f7e2e4d" data-anchor="">
+<p id="block-1eacf43429117bb9" data-anchor=""><span id="id944" data-type="indexterm" data-anchor=""></span><span id="id945" data-type="indexterm" data-anchor=""></span> <span id="id946" data-type="indexterm" data-anchor=""></span><span id="id947" data-type="indexterm" data-anchor=""></span> داده‌های RAM ممکن است به‌دلیل رویداد تصادفی مثل پرتو کیهانی یا به‌دلیل نقص فیزیکی دائمی خراب شوند. حتی با memory مجهز به error-correcting codes یا ECC، بیش از <bdi dir="ltr">1%</bdi> ماشین‌ها در یک سال با uncorrectable error روبه‌رو می‌شوند. معمولاً ماشین crash می‌کند و باید memory module آسیب‌دیده را عوض کرد [<a id="Schroeder2009-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Schroeder2009" data-fragment="Schroeder2009" role="doc-noteref" data-anchor="">54</a>]. <span id="id948" data-type="indexterm" data-anchor=""></span> علاوه بر این، بعضی memory access patterns نامتعارف می‌توانند با احتمال بالا bitها را برگردانند [<a id="Kim2014-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Kim2014" data-fragment="Kim2014" role="doc-noteref" data-anchor="">55</a>].</p>
+</li>
+<li id="block-b2408246cec7c690" data-anchor="">
+<p id="block-bf76c62daa9097c5" data-anchor=""><span id="id949" data-type="indexterm" data-anchor=""></span> ممکن است یک datacenter کامل از دسترس خارج شود، مثلاً به‌دلیل قطع برق یا پیکربندی اشتباه شبکه. حتی ممکن است برای همیشه از بین برود، مثلاً در آتش‌سوزی، سیل یا زلزله [<a id="Bray2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Bray2021" data-fragment="Bray2021" role="doc-noteref" data-anchor="">56</a>]. <span id="id950" data-type="indexterm" data-anchor=""></span><span id="id951" data-type="indexterm" data-anchor=""></span> وقتی خورشید جرم بزرگی از ذرات باردار را به فضا پرتاب می‌کند، طوفان خورشیدی ناشی از آن می‌تواند در سیم‌های با طول زیاد جریان‌های الکتریکی شدیدی القا کند و به شبکهٔ برق و کابل‌های ارتباطی زیر دریا آسیب بزند [<a id="AbduJyothi2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/AbduJyothi2021" data-fragment="AbduJyothi2021" role="doc-noteref" data-anchor="">57</a>]. خرابی‌هایی در چنین مقیاسی کم پیش می‌آیند، ولی اگر یک سرویس از دست‌رفتن یک datacenter را تاب نیاورد، اثرشان می‌تواند فاجعه‌بار باشد [<a id="Cockcroft2019-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Cockcroft2019" data-fragment="Cockcroft2019" role="doc-noteref" data-anchor="">58</a>].</p>
+</li>
+</ul>
+
+<p id="block-c41787d549b97526" data-anchor="">این اتفاق‌ها آن‌قدر نادرند که در یک سیستم کوچک معمولاً می‌توانید از آن‌ها بگذرید، به شرط آنکه قطعهٔ خراب را به‌راحتی جایگزین کنید. در یک سیستم بزرگ‌مقیاس، hardware faults آن‌قدر زیاد اتفاق می‌افتند که بخشی از کار عادی سیستم می‌شوند.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-6288ae9e6296beb0" data-anchor=""><div id="id29" class="sect3" data-anchor="">
+<h3 id="block-089c50c278534bf3" data-anchor="">تحمل خطاهای سخت‌افزاری از طریق افزونگی</h3>
+
+<p id="block-207c70029983a690" data-anchor=""><span id="id952" data-type="indexterm" data-anchor=""></span> <span id="id953" data-type="indexterm" data-anchor=""></span> واکنش اولیهٔ ما به سخت‌افزار غیرقابل‌اعتماد معمولاً افزودن redundancy به تک‌تک قطعات است تا failure rate سیستم کم شود. می‌توان دیسک‌ها را با <span id="id954" data-type="indexterm" data-anchor=""></span>RAID پیکربندی کرد و داده را روی چند دیسک همان ماشین پخش کرد تا خرابی یک دیسک باعث از دست رفتن داده نشود. Serverها می‌توانند dual power supplies و hot-swappable CPUs، و datacenterها برای برق پشتیبان باتری و دیزل‌ژنراتور داشته باشند. چنین redundancyای اغلب امکان می‌دهد یک ماشین سال‌ها بی‌وقفه کار کند.</p>
+
+<p id="block-aa78af7906c6ebc1" data-anchor="">Redundancy زمانی مؤثرتر است که component faults مستقل باشند. یعنی وقوع یک fault، احتمال رخ دادن fault دیگر را عوض نکند. تجربه، با این حال، همبستگی قابل‌توجهی میان component failures نشان داده است [<a data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Schroeder2007" data-fragment="Schroeder2007" role="doc-noteref">43</a>، <a id="Han2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Han2021" data-fragment="Han2021" role="doc-noteref" data-anchor="">59</a>، <a id="Nightingale2011-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Nightingale2011" data-fragment="Nightingale2011" role="doc-noteref" data-anchor="">60</a>]. خارج شدن یک server rack کامل یا یک datacenter کامل از دسترس، هنوز بیشتر از چیزی که می‌خواهیم اتفاق می‌افتد.</p>
+
+<p id="block-f41170ea1cf3be60" data-anchor="">Hardware redundancy، ‏uptime یک ماشین را افزایش می‌دهد. همان‌طور که در <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_distributed" data-fragment="sec_introduction_distributed">«<bdi dir="ltr" lang="en">Distributed Systems</bdi> و Single-Node Systems»</a> گفتیم، distributed system مزیت‌هایی دارد. مثلاً می‌تواند قطعی کامل یک datacenter را تحمل کند. <span id="id955" data-type="indexterm" data-anchor=""></span><span id="id956" data-type="indexterm" data-anchor=""></span> به همین دلیل، cloud systems معمولاً کمتر روی reliability تک‌تک ماشین‌ها تکیه می‌کنند و تلاش می‌کنند با تحمل nodeهای faulty در سطح نرم‌افزار، availability سرویس را بالا ببرند. Cloud providers از <em>availability zones</em> استفاده می‌کنند تا نشان دهند کدام منابع از نظر فیزیکی کنار هم قرار دارند. منابع هم‌مکان بیشتر از منابعی که فاصلهٔ جغرافیایی دارند با هم از کار می‌افتند.</p>
+
+<p id="block-ee7b4757017d057e" data-anchor="">تکنیک‌های <bdi dir="ltr" lang="en">fault tolerance</bdi> در این کتاب برای تحمل از دست رفتن کامل ماشین‌ها، rackها یا availability zones طراحی شده‌اند. معمولاً به این شکل کار می‌کنند که وقتی ماشینی در یک datacenter خراب یا غیرقابل‌دسترس می‌شود، ماشینی در datacenter دیگر می‌تواند جای آن را بگیرد. این تکنیک‌ها را در فصل‌های <a data-chapter="ch06" href="#/read/ddia-2e/ch06/ch_replication" data-fragment="ch_replication">6</a> و <a data-chapter="ch10" href="#/read/ddia-2e/ch10/ch_consistency" data-fragment="ch_consistency">10</a> و جاهای دیگر کتاب بررسی می‌کنیم.</p>
+
+<p id="block-bf6f3e0701de3fa4" data-anchor=""><span id="id957" data-type="indexterm" data-anchor=""></span> سیستم‌هایی که از دست رفتن کامل یک ماشین را تاب می‌آورند از نظر عملیاتی هم مزیت دارند. برای reboot کردن یک single-server system، مثلاً برای نصب security patches در operating system، به downtime برنامه‌ریزی‌شده نیاز دارید. اما در یک fault-tolerant system چندnodeای می‌توانید هر بار یک node را restart و patch کنید، بدون اینکه سرویس کاربر مختل شود. این کار <em>rolling upgrade</em> نام دارد و در <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/ch_encoding" data-fragment="ch_encoding">فصل <bdi dir="ltr">5</bdi></a> بیشتر به آن می‌پردازیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-8a35591338b7cba4" data-anchor=""><div id="id30" class="sect3" data-anchor="">
+<h3 id="block-6aed1e3c454cda71" data-anchor="">خطاهای نرم‌افزاری</h3>
+
+<p id="block-5efd4e3da3de7289" data-anchor=""><span id="id958" data-type="indexterm" data-anchor=""></span> <span id="id959" data-type="indexterm" data-anchor=""></span> <span id="id960" data-type="indexterm" data-anchor=""></span> <span id="id961" data-type="indexterm" data-anchor=""></span> خرابی‌های سخت‌افزاری ممکن است کمی به هم وابسته باشند، اما در بیشتر موارد مستقل‌اند. برای مثال، وقتی یک دیسک از کار بیفتد، احتمالاً دیسک‌های دیگر همان ماشین دست‌کم تا مدتی سالم می‌مانند. در مقابل، faultهای نرم‌افزاری اغلب همبستگی زیادی دارند، چون معمولاً nodeهای زیادی یک نرم‌افزار یکسان را اجرا می‌کنند و در نتیجه bugهای مشترکی دارند [<a id="Gunawi2014-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Gunawi2014" data-fragment="Gunawi2014" role="doc-noteref" data-anchor="">61</a>، <a id="Kreps2012_ch1-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Kreps2012_ch1" data-fragment="Kreps2012_ch1" role="doc-noteref" data-anchor="">62</a>]. پیش‌بینی این faultها سخت‌تر است و معمولاً به failureهای سیستمی بسیار بیشتری نسبت به faultهای سخت‌افزاریِ بدون همبستگی می‌انجامند [<a data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Ford2010" data-fragment="Ford2010" role="doc-noteref">49</a>]. برای مثال:</p>
+
+<ul id="block-f2cfd3a1f757c42b" data-anchor="">
+<li id="block-b4ebd0eee5e71564" data-anchor="">
+<p id="block-dc2c6d3f3854fb94" data-anchor=""><span id="id962" data-type="indexterm" data-anchor=""></span><span id="id963" data-type="indexterm" data-anchor=""></span><span id="id964" data-type="indexterm" data-anchor=""></span> یک software bug که در وضعیتی خاص همهٔ nodeها را هم‌زمان از کار می‌اندازد. مثلاً در <bdi dir="ltr">30</bdi> ژوئن <bdi dir="ltr">2012</bdi> یک leap second به‌دلیل bugی در Linux kernel باعث شد چندین Java application هم‌زمان هنگ کنند و چند سرویس اینترنتی از دسترس خارج شوند [<a id="Minar2012_ch1-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Minar2012_ch1" data-fragment="Minar2012_ch1" role="doc-noteref" data-anchor="">63</a>]. <span id="id965" data-type="indexterm" data-anchor=""></span><span id="id966" data-type="indexterm" data-anchor=""></span> همچنین به‌دلیل یک firmware bug، همهٔ SSDs از مدل‌های معینی دقیقاً بعد از <bdi dir="ltr">32,768</bdi> ساعت کار (کمتر از چهار سال) ناگهان خراب می‌شوند و دادهٔ آن‌ها را نمی‌توان بازیابی کرد [<a id="HPE2019_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/HPE2019_ch2" data-fragment="HPE2019_ch2" role="doc-noteref" data-anchor="">64</a>].</p>
+</li>
+<li id="block-0c354332298ca0bb" data-anchor="">
+<p id="block-148de36efe330db1" data-anchor="">یک runaway process که تمام یک منبع محدود و مشترک، مثل CPU time، حافظه، فضای دیسک، network bandwidth یا threads را مصرف می‌کند [<a id="Hochstein2020-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Hochstein2020" data-fragment="Hochstein2020" role="doc-noteref" data-anchor="">65</a>]. برای نمونه اگر processی هنگام پردازش request بزرگی بیش از اندازه حافظه مصرف کند، operating system ممکن است آن را متوقف کند. یک bug در <bdi dir="ltr" lang="en">client</bdi> library هم می‌تواند request volume بسیار بالاتر از پیش‌بینی ایجاد کند [<a id="McCaffrey2015-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/McCaffrey2015" data-fragment="McCaffrey2015" role="doc-noteref" data-anchor="">66</a>].</p>
+</li>
+<li id="block-660556eb62f3e5f3" data-anchor="">
+<p id="block-a4a567970d2695da" data-anchor="">سرویسی که سیستم به آن وابسته است کند می‌شود، پاسخ نمی‌دهد یا responseهای خراب برمی‌گرداند.</p>
+</li>
+<li id="block-05647a1f71778310" data-anchor="">
+<p id="block-02955787c4fd1f26" data-anchor="">تعامل میان چند سیستم باعث emergent behavior می‌شود که هنگام آزمایش جداگانهٔ هر سیستم پدیدار نمی‌شود [<a id="Tang2023-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Tang2023" data-fragment="Tang2023" role="doc-noteref" data-anchor="">67</a>].</p>
+</li>
+<li id="block-7b0ba9e646525806" data-anchor="">
+<p id="block-02952561f866414a" data-anchor=""><span id="id967" data-type="indexterm" data-anchor=""></span> ‏Cascading failures، یعنی مشکل در یک component بار دیگری را از حد می‌گذراند و آن را کند می‌کند و این کندی به نوبهٔ خود component دیگری را از کار می‌اندازد [<a id="Ulrich2016-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Ulrich2016" data-fragment="Ulrich2016" role="doc-noteref" data-anchor="">68</a>، <a id="Fassbender2022-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Fassbender2022" data-fragment="Fassbender2022" role="doc-noteref" data-anchor="">69</a>].</p>
+</li>
+</ul>
+
+<p id="block-eebd58eeababfe25" data-anchor="">Bugهایی که چنین software faults را ایجاد می‌کنند اغلب مدت‌ها پنهان می‌مانند تا مجموعه‌ای از شرایط غیرعادی آن‌ها را فعال کند. آن‌وقت معلوم می‌شود نرم‌افزار دربارهٔ محیط خود فرضی داشته است. آن فرض <em>معمولاً</em> درست است، ولی بالاخره به دلیلی دیگر برقرار نیست [<a id="Cook2000-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Cook2000" data-fragment="Cook2000" role="doc-noteref" data-anchor="">70</a>، <a id="Woods2017-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Woods2017" data-fragment="Woods2017" role="doc-noteref" data-anchor="">71</a>].</p>
+
+<p id="block-012ea40b6cbbaca9" data-anchor=""><span id="id968" data-type="indexterm" data-anchor=""></span> برای systematic faults در نرم‌افزار راه‌حل سریعی وجود ندارد. کارهای کوچک زیادی کمک می‌کنند، از جمله فکر کردن دقیق به فرض‌ها و تعامل‌ها، testing کامل، تضمین process <bdi dir="ltr" lang="en">isolation</bdi>، اجازه دادن به crash و restart شدن processها، پرهیز از feedback loops مثل retry storms (ببینید <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sidebar_metastable" data-fragment="sidebar_metastable">«وقتی سیستمِ زیر بار بیش از حد به حالت عادی برنمی‌گردد»</a>) و سنجش، monitoring و تحلیل رفتار سیستم در production.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-617cf137194fa8b9" data-anchor=""><div id="id31" class="sect2" data-anchor="">
+<h2 id="block-f57e4cbb5bef227c" data-anchor="">انسان‌ها و قابلیت اطمینان</h2>
+
+<p class="fix_tracking" id="block-128b256d30866ed3" data-anchor=""><span id="id969" data-type="indexterm" data-anchor=""></span> <span id="id970" data-type="indexterm" data-anchor=""></span> <span id="id971" data-type="indexterm" data-anchor=""></span> انسان‌ها سیستم‌های نرم‌افزاری را طراحی می‌کنند و می‌سازند. Operatorهایی هم که سیستم‌ها را فعال نگه می‌دارند انسان‌اند. یکی از توانایی‌های انسان‌ها این است که برای انجام کارشان خلاق‌اند و خود را با شرایط سازگار می‌کنند. آن‌ها فقط از قواعد پیروی نمی‌کنند. همین ویژگی، با وجود حسن نیت، گاهی رفتار پیش‌بینی‌ناپذیر و اشتباه‌هایی ایجاد می‌کند که می‌تواند به failure منجر شود. برای مثال، مطالعه‌ای روی سرویس‌های بزرگ اینترنتی نشان داد تغییر configuration به دست operatorها علت اصلی outages بود، در حالی که hardware faults مربوط به serverها یا شبکه فقط در <bdi dir="ltr">10%</bdi> تا <bdi dir="ltr">25%</bdi> موارد نقش داشتند [<a id="Oppenheimer2003-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Oppenheimer2003" data-fragment="Oppenheimer2003" role="doc-noteref" data-anchor="">72</a>].</p>
+
+<p id="block-2e430a5955f4985c" data-anchor=""><span id="id972" data-type="indexterm" data-anchor=""></span> وسوسه‌انگیز است که چنین مشکلاتی را «human error» بنامیم و امید داشته باشیم با کنترل بیشتر رفتار انسان، فرایندهای سخت‌گیرانه‌تر و پیروی از قواعد آن‌ها را حل کنیم. ولی سرزنش افراد برای اشتباه نتیجهٔ معکوس دارد. چیزی که «human error» می‌نامیم در واقع علت incident نیست. نشانه‌ای از مشکلی در sociotechnical system است که افراد می‌کوشند در آن کارشان را به بهترین شکل انجام دهند [<a id="Dekker2017-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Dekker2017" data-fragment="Dekker2017" role="doc-noteref" data-anchor="">73</a>]. سیستم‌های پیچیده اغلب emergent behavior دارند و تعامل پیش‌بینی‌نشدهٔ componentها نیز می‌تواند به failures منجر شود [<a id="Dekker2011-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Dekker2011" data-fragment="Dekker2011" role="doc-noteref" data-anchor="">74</a>].</p>
+
+<p id="block-a7485179a81ca94f" data-anchor=""><span id="id973" data-type="indexterm" data-anchor=""></span><span id="id974" data-type="indexterm" data-anchor=""></span><span id="id975" data-type="indexterm" data-anchor=""></span><span id="id976" data-type="indexterm" data-anchor=""></span> روش‌های فنی گوناگونی می‌توانند اثر اشتباه‌های انسانی را کم کنند. مانند testing دقیق، هم تست‌های دست‌نویس و هم <em>property testing</em> روی تعداد زیادی ورودی تصادفی [<a data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Yuan2014" data-fragment="Yuan2014" role="doc-noteref">40</a>]، سازوکار <bdi dir="ltr" lang="en">rollback</bdi> برای برگرداندن سریع تغییرات configuration، rollout تدریجی کد جدید، monitoring روشن و دقیق، ابزارهای observability برای تشخیص مشکل در production (ببینید <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_dist_sys_problems" data-fragment="sec_introduction_dist_sys_problems">«مشکلات <bdi dir="ltr" lang="en">Distributed Systems</bdi>»</a>) و interfaceهایی که افراد را به انجام «کار درست» و دوری از «کار اشتباه» سوق می‌دهند.</p>
+
+<p class="pagebreak-before less_space" id="block-f88140c380a8c102" data-anchor="">با این حال، همهٔ این کارها زمان و هزینه می‌خواهند و در کار روزمرهٔ شرکت، سازمان‌ها اغلب <span class="keep-together">فعالیت‌های</span> درآمدزا را بر اقداماتی مقدم می‌دانند که تاب‌آوری سیستم در برابر اشتباه را بالا می‌برند. وقتی باید بین قابلیت‌های بیشتر و testing بیشتر انتخاب کنند، قابل‌درک است که بسیاری قابلیت‌های بیشتر را انتخاب کنند. وقتی بالاخره اشتباهی قابل‌پیشگیری پیش می‌آید، سرزنش فردی که آن را انجام داده منطقی نیست. مسئله اولویت‌های سازمان است.</p>
+
+<p id="block-43afd20813dfce9e" data-anchor=""><span id="id977" data-type="indexterm" data-anchor=""></span><span id="id978" data-type="indexterm" data-anchor=""></span> <span id="id979" data-type="indexterm" data-anchor=""></span> سازمان‌های بیشتری فرهنگ <em>blameless postmortems</em> را به کار می‌گیرند. پس از incident، افراد درگیر ترغیب می‌شوند جزئیات رخداد را بدون ترس از تنبیه کامل بیان کنند تا دیگران در سازمان یاد بگیرند چگونه جلوی مشکل‌های مشابه را بگیرند [<a id="Allspaw2012-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Allspaw2012" data-fragment="Allspaw2012" role="doc-noteref" data-anchor="">75</a>]. این فرایند ممکن است نشان دهد که باید اولویت‌های کسب‌وکار تغییر کند، روی بخش‌های نادیده‌گرفته‌شده سرمایه‌گذاری شود، مشوق‌های افراد درگیر تغییر کند یا مشکل سیستمی دیگری به اطلاع مدیریت برسد.</p>
+
+<p id="block-672007c607d37252" data-anchor="">به‌عنوان قاعده‌ای کلی، هنگام بررسی incident باید به پاسخ‌های ساده‌انگارانه شک کرد. «Bob موقع deploy کردن آن تغییر باید بیشتر دقت می‌کرد» راه به جایی نمی‌برد. «باید backend را با Haskell بازنویسی کنیم» هم همین‌طور. مدیریت باید از این فرصت استفاده کند تا از دید افرادی که هر روز با sociotechnical system کار می‌کنند، جزئیات کار آن را بفهمد و با توجه به بازخوردشان برای بهبودش اقدام کند [<a data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Dekker2017" data-fragment="Dekker2017" role="doc-noteref">73</a>].</p>
+<aside data-type="sidebar" id="block-5feabb2f3c88d0e9" data-anchor=""><div id="sidebar_reliability_importance" class="sidebar" data-anchor="">
+<h1 id="block-93c5f9b8798759b2" data-anchor="">چقدر قابلیت اطمینان مهم است؟</h1>
+<p id="block-3db242ec6da337fe" data-anchor=""><span id="id980" data-type="indexterm" data-anchor=""></span> <span id="id981" data-type="indexterm" data-anchor=""></span> ‏Reliability فقط برای نیروگاه هسته‌ای یا کنترل ترافیک هوایی مهم نیست. از برنامه‌های روزمره‌تر هم انتظار داریم مطمئن کار کنند. bugهای برنامه‌های کسب‌وکار productivity را پایین می‌آورند و اگر ارقام اشتباه گزارش شوند، خطر حقوقی دارند. قطعی سایت‌های ecommerce هم می‌تواند از نظر درآمد ازدست‌رفته و آسیب به اعتبار بسیار پرهزینه باشد.</p>
+
+<p id="block-da31924afef12a67" data-anchor="">در بسیاری از برنامه‌ها، چند دقیقه یا حتی چند ساعت outage قابل‌تحمل است [<a id="Sabo2023-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Sabo2023" data-fragment="Sabo2023" role="doc-noteref" data-anchor="">76</a>]، اما از دست رفتن دائمی یا خراب شدن داده فاجعه است. پدر یا مادری را در نظر بگیرید که همهٔ عکس‌ها و ویدیوهای فرزندانش را در برنامهٔ عکس شما نگه می‌دارد [<a id="Jurewitz2013-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Jurewitz2013" data-fragment="Jurewitz2013" role="doc-noteref" data-anchor="">77</a>]. اگر database ناگهان خراب شود چه حالی پیدا می‌کند؟ آیا بلد است مجموعه‌اش را از backup برگرداند؟</p>
+
+<p id="block-3a6c9f6b3a3a7416" data-anchor=""><span id="id982" data-type="indexterm" data-anchor=""></span><span id="id983" data-type="indexterm" data-anchor=""></span><span id="id984" data-type="indexterm" data-anchor=""></span> <span id="id985" data-type="indexterm" data-anchor=""></span> نمونهٔ دیگری از آسیبی که نرم‌افزار غیرقابل‌اعتماد می‌تواند به مردم بزند، رسوایی Post Office Horizon است. بین <bdi dir="ltr">1999</bdi> و <bdi dir="ltr">2019</bdi>، صدها نفر از مدیران شعب Post Office در بریتانیا به سرقت یا کلاهبرداری محکوم شدند، چون نرم‌افزار حسابداری در حساب‌هایشان کسری نشان می‌داد. سرانجام معلوم شد بسیاری از این کسری‌ها ناشی از bugهای نرم‌افزار بود و در نتیجه بسیاری از این احکام نقض شدند [<a id="Halper2025-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Halper2025" data-fragment="Halper2025" role="doc-noteref" data-anchor="">78</a>]. آنچه به این ماجرا، که احتمالاً بزرگ‌ترین خطای قضایی تاریخ بریتانیاست، انجامید این فرض در حقوق انگلستان بود که رایانه‌ها درست کار می‌کنند و در نتیجه شواهدی که تولید می‌کنند قابل اتکاست، مگر اینکه شواهدی خلاف آن وجود داشته باشد [<a id="Bohm2022-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Bohm2022" data-fragment="Bohm2022" role="doc-noteref" data-anchor="">79</a>]. شاید مهندسان نرم‌افزار به این فکر بخندند که اصلاً می‌شود نرم‌افزاری بدون bug داشت، اما این برای کسانی که به‌دلیل محکومیت نادرست ناشی از یک سیستم رایانه‌ای غیرقابل‌اعتماد زندانی شدند، اعلام ورشکستگی کردند یا حتی جان خود را گرفتند، تسلی چندانی نیست.</p>
+
+<p id="block-5cdcd8576df8dd45" data-anchor="">گاهی ممکن است برای کم کردن هزینهٔ توسعه از بخشی از reliability بگذریم، مثلاً هنگام ساخت prototype محصولی برای بازاری که هنوز آزموده نشده است. اما باید دقیقاً بدانیم کجا از کیفیت کم می‌کنیم و پیامدهای احتمالی را در نظر بگیریم. <span id="id986" data-type="indexterm" data-anchor=""></span> <span id="id987" data-type="indexterm" data-anchor=""></span> <span id="id988" data-type="indexterm" data-anchor=""></span></p>
+</div></aside>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-885d41b03758b49f" data-anchor=""><div id="sec_introduction_scalability" class="sect1" data-anchor="">
+<h1 id="block-0e132a15fd13b2a5" data-anchor="">مقیاس‌پذیری</h1>
+
+<p id="block-58f82230790d1427" data-anchor=""><span id="ix_DSscale" data-type="indexterm" data-anchor=""></span> <span id="ix_scale" data-type="indexterm" data-anchor=""></span> حتی اگر سیستم امروز مطمئن کار کند، لزوماً در آینده هم چنین نخواهد بود. یکی از علت‌های رایج افت کیفیت افزایش بار است. شاید سیستم از <bdi dir="ltr">10,000</bdi> concurrent users به <bdi dir="ltr">100,000</bdi> concurrent users رسیده باشد یا از <bdi dir="ltr">1</bdi> میلیون به <bdi dir="ltr">10</bdi> میلیون. شاید هم حجم داده‌ای که پردازش می‌کند بسیار بیشتر از قبل شده است.</p>
+
+<p id="block-aad8af2acc117ba6" data-anchor=""><em>Scalability</em> توانایی سیستم برای کنار آمدن با افزایش بار است. در گفت‌وگو دربارهٔ scalability گاهی می‌شنوید «تو Google یا Amazon نیستی. به scale فکر نکن و از یک relational database استفاده کن.» اینکه این حرف دربارهٔ شما صدق کند به نوع برنامه‌ای که می‌سازید بستگی دارد.</p>
+
+<p id="block-75aef5956fb1c4be" data-anchor="">اگر محصول تازه‌ای می‌سازید که فعلاً کاربران کمی دارد، مثلاً در یک استارتاپ، معمولاً مهم‌ترین هدف مهندسی این است که سیستم تا جای ممکن ساده و منعطف بماند تا وقتی نیازهای مشتری را بهتر فهمیدید، قابلیت‌ها را راحت تغییر دهید و تطبیق دهید [<a id="McKinley2015-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/McKinley2015" data-fragment="McKinley2015" role="doc-noteref" data-anchor="">80</a>]. در این شرایط نگرانی دربارهٔ scale فرضی آینده نتیجهٔ معکوس دارد. در بهترین حالت، سرمایه‌گذاری روی scalability وقت تلف کردن و premature optimization است. در بدترین حالت، شما را درگیر طراحی انعطاف‌ناپذیری می‌کند که تکامل برنامه را دشوارتر می‌کند.</p>
+
+<p id="block-b9989351370b3629" data-anchor="">Scalability ویژگی یک‌بُعدی نیست. گفتن اینکه «<em>X</em> مقیاس می‌گیرد» یا «<em>Y</em> مقیاس نمی‌گیرد» به‌تنهایی معنایی ندارد. بحث scalability یعنی پرسیدن سؤال‌هایی از این دست:</p>
+
+<ul id="block-66d340d794337e00" data-anchor="">
+<li id="block-9c5b0bebba68362f" data-anchor="">
+<p id="block-cb83fb087cc110ee" data-anchor="">اگر سیستم به شیوهٔ معینی رشد کند، چه گزینه‌هایی برای مدیریت آن رشد داریم؟</p>
+</li>
+<li id="block-ea8116dcda0b6138" data-anchor="">
+<p id="block-f4aa37477f9fdfe7" data-anchor="">چطور می‌توانیم منابع محاسباتی اضافه کنیم تا از پس بار اضافی برآییم؟</p>
+</li>
+<li id="block-5863c04685aa1d9a" data-anchor="">
+<p id="block-e5047a6ec797ff15" data-anchor="">با توجه به پیش‌بینی فعلیِ رشد، چه زمانی به حد ظرفیت architecture فعلی می‌رسیم؟</p>
+</li>
+</ul>
+
+<p id="block-14fab2e567d59b9e" data-anchor="">اگر موفق شوید برنامه را محبوب کنید و در نتیجه بار رو به رشد داشته باشید، می‌فهمید performance bottlenecks کجا هستند و در چه ابعادی باید scale کنید. آن وقت باید سراغ تکنیک‌های scalability بروید.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e181165ec3a0435d" data-anchor=""><div id="id33" class="sect2" data-anchor="">
+<h2 id="block-b9d21a100b1f128d" data-anchor="">درک بار کاری</h2>
+
+<p id="block-b78ee5ac7d69d8ee" data-anchor=""><span id="id989" data-type="indexterm" data-anchor=""></span> <span id="id990" data-type="indexterm" data-anchor=""></span> <span id="id991" data-type="indexterm" data-anchor=""></span> ابتدا باید بار فعلی سیستم را روشن و دقیق بشناسید. بعد می‌توان دربارهٔ رشد پرسید، مثلاً «اگر بارمان دو برابر شود چه اتفاقی می‌افتد؟» این بار را اغلب با <bdi dir="ltr" lang="en">throughput</bdi> می‌سنجند، مثلاً تعداد request در ثانیه به یک سرویس، تعداد گیگابایت دادهٔ تازه در روز یا دفعات نهایی کردن خرید در ساعت. گاهی اوج مقدار متغیری مهم است، مثل شمار کاربران هم‌زمان online در مطالعهٔ موردی social network.</p>
+
+<p id="block-5f22414d6c513a4c" data-anchor="">اغلب مشخصه‌های آماری دیگری از بار بر access patterns و در نتیجه بر نیازهای scalability اثر می‌گذارند. شاید لازم باشد نسبت reads به writes در database، ‏hit rate یک cache یا تعداد آیتم‌های داده به ازای هر کاربر را بدانید (در مطالعهٔ ما، شمار <bdi dir="ltr" lang="en">followers</bdi>). شاید حالت میانگین برایتان مهم باشد یا bottleneck شما عمدتاً ناشی از چند مورد حدی باشد. همه‌چیز به جزئیات برنامهٔ خودتان بستگی دارد.</p>
+
+<p id="block-7a1d95290f599115" data-anchor="">وقتی بار سیستم را شناختید، می‌توانید بررسی کنید با بالا رفتن بار چه می‌شود. از دو زاویه می‌توان به این مسئله نگاه کرد:</p>
+
+<ul id="block-11e0f19057adf053" data-anchor="">
+<li id="block-0702c27f90d8fece" data-anchor="">
+<p id="block-9b1d15a22d7d7294" data-anchor="">اگر بار را به شیوه‌ای معین زیاد کنید و منابع سیستم مثل CPUs، حافظه و network bandwidth را ثابت نگه دارید، performance سیستم چه تغییری می‌کند؟</p>
+</li>
+<li id="block-bd208e006a522d0c" data-anchor="">
+<p id="block-9d695425500ed760" data-anchor="">اگر بار را به شیوه‌ای معین زیاد کنید و بخواهید performance ثابت بماند، باید منابع را چقدر افزایش دهید؟</p>
+</li>
+</ul>
+
+<p id="block-30e196fdac0fc0d0" data-anchor=""><span id="id992" data-type="indexterm" data-anchor=""></span> هدف معمولاً این است که performance سیستم در محدودهٔ خواسته‌های <span id="id993" data-type="indexterm" data-anchor=""></span>SLA بماند (ببینید <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_slo_sla" data-fragment="sec_introduction_slo_sla">«کاربرد Response Time Metrics»</a>) و هم‌زمان هزینهٔ اجرای آن هم حداقل شود. هرچه منابع محاسباتی بیشتری لازم باشد، هزینه بیشتر است. برخی انواع سخت‌افزار ممکن است مقرون‌به‌صرفه‌تر باشند و با عرضهٔ سخت‌افزار جدید این تناسب می‌تواند تغییر کند.</p>
+
+<p id="block-fa2714f34f3be01a" data-anchor=""><span id="id994" data-type="indexterm" data-anchor=""></span><span id="id995" data-type="indexterm" data-anchor=""></span> اگر دوبرابر کردن منابع بتواند دو برابر بار را با performance یکسان تحمل کند، می‌گوییم <em>linear scalability</em> داریم و این مطلوب است. گاهی به‌دلیل economies of scale یا توزیع بهتر peak load، تحمل دو برابر بار با کمتر از دو برابر منابع ممکن می‌شود [<a id="Warfield2023_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Warfield2023_ch2" data-fragment="Warfield2023_ch2" role="doc-noteref" data-anchor="">81</a>، <a id="Brooker2023multitenancy-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2023multitenancy" data-fragment="Brooker2023multitenancy" role="doc-noteref" data-anchor="">82</a>]. حالت بسیار محتمل‌تر این است که هزینه سریع‌تر از خطی رشد کند. ناکارآمدی می‌تواند علت‌های زیادی داشته باشد. مثلاً وقتی داده زیاد است، پردازش یک write request می‌تواند از حالتی که داده کم است کار بیشتری بخواهد، حتی اگر اندازهٔ request یکی باشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d041ff9dd6677153" data-anchor=""><div id="sec_introduction_shared_nothing" class="sect2" data-anchor="">
+<h2 id="block-ad746fcd74751f59" data-anchor="">معماری‌های حافظه-اشتراکی، دیسک-اشتراکی و بدون-اشتراک</h2>
+
+<p id="block-aed58626bad3e7aa" data-anchor=""><span id="id996" data-type="indexterm" data-anchor=""></span> <span id="id997" data-type="indexterm" data-anchor=""></span> <span id="id998" data-type="indexterm" data-anchor=""></span> آسان‌ترین راه افزایش منابع سخت‌افزاری سرویس، انتقال آن به ماشین قوی‌تر است. تک‌تک CPU cores دیگر خیلی سریع‌تر نمی‌شوند، ولی می‌توانید ماشین یا cloud instance با CPU cores بیشتر، ‏RAM بیشتر و فضای دیسک بیشتر بگیرید. به این روش <em>vertical scaling</em> یا <em>scaling up</em> می‌گویند.</p>
+
+<p id="block-04b3b8b5e7a4b00d" data-anchor=""><span id="id999" data-type="indexterm" data-anchor=""></span> با چند process یا thread می‌توانید روی یک ماشین parallelism داشته باشید. همهٔ threadهای یک process به RAM مشترک دسترسی دارند. برای همین این رویکرد را <em>shared-memory architecture</em> هم می‌نامند. مشکل shared-memory این است که هزینه سریع‌تر از خطی رشد می‌کند. ماشین رده‌بالایی که منابع سخت‌افزاری آن دو برابر دستگاه ساده‌تر است، معمولاً به‌مراتب بیشتر از دو برابر قیمت دارد. همچنین به‌دلیل bottlenecks بعید است در عمل بتواند دو برابر بار را تحمل کند.</p>
+
+<p id="block-00010d89d6a8063d" data-anchor=""><span id="id1000" data-type="indexterm" data-anchor=""></span> <span id="id1001" data-type="indexterm" data-anchor=""></span> <span id="id1002" data-type="indexterm" data-anchor=""></span> <span id="id1003" data-type="indexterm" data-anchor=""></span>راه دیگر <em>shared-disk architecture</em> است. چند ماشین با CPUs و RAM مستقل، داده را روی disk array مشترکی ذخیره می‌کنند که با یک <span id="id1004" data-type="indexterm" data-anchor=""></span>شبکهٔ سریع به آن متصل‌اند، مانند <em>network-attached storage</em> یا NAS و <em>storage area network</em> یا SAN. این architecture به‌طور سنتی برای on-premises data warehousing workloads استفاده شده است، ولی contention و هزینهٔ locking، ‏scalability رویکرد shared-disk را محدود می‌کنند [<a id="Stopford2009-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Stopford2009" data-fragment="Stopford2009" role="doc-noteref" data-anchor="">83</a>].</p>
+
+<p id="block-d1f2670c3563f51b" data-anchor=""><span id="id1005" data-type="indexterm" data-anchor=""></span> <span id="id1006" data-type="indexterm" data-anchor=""></span> <span id="id1007" data-type="indexterm" data-anchor=""></span> در <em>shared-nothing architecture</em>‏ [<a id="Stonebraker1986-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Stonebraker1986" data-fragment="Stonebraker1986" role="doc-noteref" data-anchor="">84</a>] که <em>horizontal scaling</em> یا <em>scaling out</em> هم نام دارد، distributed system چند node دارد و هر کدام CPUs، ‏RAM و دیسک‌های خودش را دارد. هرگونه هماهنگی میان nodeها در سطح نرم‌افزار و از طریق یک شبکهٔ معمولی انجام می‌شود.</p>
+
+<p id="block-5b98e2f86d45f5e7" data-anchor="">این رویکرد که در چند سال اخیر رواج گرفته، امکان linear scaling دارد و می‌تواند از هر سخت‌افزاری که بهترین نسبت قیمت به performance را می‌دهد استفاده کند، به‌ویژه در cloud. با کم‌وزیاد شدن بار، منابع سخت‌افزاری را هم راحت‌تر تنظیم می‌کند و با توزیع سیستم در چند datacenter و region می‌تواند <bdi dir="ltr" lang="en">fault tolerance</bdi> بیشتری به‌دست آورد. در عوض به <bdi dir="ltr" lang="en">sharding</bdi> صریح نیاز دارد (ببینید <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/ch_sharding" data-fragment="ch_sharding">فصل <bdi dir="ltr">7</bdi></a>) و همهٔ پیچیدگی‌های <bdi dir="ltr" lang="en">distributed systems</bdi> را به همراه می‌آورد (در <a data-type="xref" data-chapter="ch09" href="#/read/ddia-2e/ch09/ch_distributed" data-fragment="ch_distributed">فصل <bdi dir="ltr">9</bdi></a> بررسی می‌شود).</p>
+
+<p id="block-3374a92f647188fb" data-anchor="">برخی <bdi dir="ltr" lang="en">cloud native</bdi> database systems، ‏storage و <bdi dir="ltr" lang="en">transaction</bdi> execution را در سرویس‌های جدا انجام می‌دهند (ببینید <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_storage_compute" data-fragment="sec_introduction_storage_compute">«جداسازی Storage و Compute»</a>). چند compute nodes به یک storage service دسترسی مشترک دارند. این مدل شباهتی به shared-disk architecture دارد، ولی از مشکلات scalability سیستم‌های قدیمی دوری می‌کند. Storage service به‌جای abstraction از نوع filesystem یا NAS یا block device یا SAN، یک <bdi dir="ltr" lang="en">API</bdi> تخصصی ارائه می‌دهد که برای نیازهای مشخص database طراحی شده است [<a id="Antonopoulos2019_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Antonopoulos2019_ch2" data-fragment="Antonopoulos2019_ch2" role="doc-noteref" data-anchor="">85</a>].</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7be1e2176831920c" data-anchor=""><div id="id35" class="sect2" data-anchor="">
+<h2 id="block-2d2d9fab8875a90a" data-anchor="">اصول مقیاس‌پذیری</h2>
+
+<p id="block-f38ef5f0e3dbe6ee" data-anchor=""><span id="id1008" data-type="indexterm" data-anchor=""></span> <span id="id1009" data-type="indexterm" data-anchor=""></span> معماری سیستم‌های بزرگ‌مقیاس معمولاً به‌شدت به خود برنامه وابسته است. معماریِ scalable عمومی که برای همه مناسب باشد وجود ندارد، چیزی که به شوخی <em>magic scaling sauce</em> نامیده می‌شود. مثلاً سیستمی که برای <bdi dir="ltr">100,000</bdi> request در ثانیه، هر کدام با اندازهٔ <bdi dir="ltr">1 kB</bdi>، طراحی شده بسیار متفاوت از سیستمی است که <bdi dir="ltr">3</bdi> request در دقیقه، هر کدام با اندازهٔ <bdi dir="ltr">2 GB</bdi>، می‌پذیرد، با اینکه data <bdi dir="ltr" lang="en">throughput</bdi> هر دو برابر است (<bdi dir="ltr">100 MB</bdi> در ثانیه).</p>
+
+<p id="block-601d8a61c627963a" data-anchor=""><span id="id1010" data-type="indexterm" data-anchor=""></span> افزون بر این، معماری مناسب یک سطح بار احتمالاً از پس <bdi dir="ltr">10</bdi> برابر آن برنمی‌آید. اگر روی سرویسی با رشد سریع کار می‌کنید، احتمالاً با هر افزایش یک مرتبهٔ بزرگی در بار باید معماری را بازنگری کنید. چون نیازهای برنامه هم احتمالاً تغییر می‌کند، معمولاً ارزش ندارد برای scaling بیش از یک مرتبهٔ بزرگی جلوتر برنامه‌ریزی کنید.</p>
+
+<p id="block-acb68d90f49b2300" data-anchor="">اصل مفیدی برای scalability این است که سیستم را به componentهای کوچک‌تر تقسیم کنید تا بتوانند تا حد زیادی مستقل کار کنند. همین اصل پشت microservices (ببینید <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_microservices" data-fragment="sec_introduction_microservices">«Microservices و Serverless»</a>)، ‏<bdi dir="ltr" lang="en">sharding</bdi> (<a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/ch_sharding" data-fragment="ch_sharding">فصل <bdi dir="ltr">7</bdi></a>)، ‏<bdi dir="ltr" lang="en">stream processing</bdi> (<a data-type="xref" data-chapter="ch12" href="#/read/ddia-2e/ch12/ch_stream" data-fragment="ch_stream">فصل <bdi dir="ltr">12</bdi></a>) و shared-nothing architectures است. دشواری کار این است که مرز میان چیزهایی را که باید کنار هم باشند و آن‌هایی را که باید جدا باشند پیدا کنید. راهنماهای طراحی microservices در کتاب‌های دیگر آمده‌اند [<a id="Newman2021_ch2-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Newman2021_ch2" data-fragment="Newman2021_ch2" role="doc-noteref" data-anchor="">86</a>] و در <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/ch_sharding" data-fragment="ch_sharding">فصل <bdi dir="ltr">7</bdi></a> دربارهٔ <bdi dir="ltr" lang="en">sharding</bdi> در shared-nothing systems صحبت می‌کنیم.</p>
+
+<p id="block-9351545fc18ad88d" data-anchor="">اصل مفید دیگری این است که سیستم را بیش از نیاز پیچیده نکنید. اگر database تک‌ماشینه کار شما را راه می‌اندازد، احتمالاً از راهکاری پیچیده و توزیع‌شده بهتر است. Autoscaling systems که منابع را خودکار بر اساس تقاضا کم و زیاد می‌کنند، جالب‌اند، ولی اگر بار نسبتاً قابل‌پیش‌بینی باشد، scaling دستی ممکن است غافلگیری عملیاتی کمتری داشته باشد (ببینید <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/sec_sharding_operations" data-fragment="sec_sharding_operations">«Operations، ‏Rebalancing خودکار و دستی»</a>). سیستمی با <bdi dir="ltr">5</bdi> سرویس ساده‌تر از سیستمی با <bdi dir="ltr">50</bdi> سرویس است. معماری خوب معمولاً ترکیبی عمل‌گرایانه از رویکردهاست. <span id="id1011" data-type="indexterm" data-anchor=""></span> <span id="id1012" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-cbc818fbfabcd707" data-anchor=""><div id="sec_introduction_maintainability" class="sect1" data-anchor="">
+<h1 id="block-c6aaa9db9d5891db" data-anchor="">قابلیت نگهداری</h1>
+
+<p id="block-d68943a4a3127b6b" data-anchor=""><span id="ix_DSmaintain" data-type="indexterm" data-anchor=""></span> <span id="ix_maintain" data-type="indexterm" data-anchor=""></span> نرم‌افزار دچار فرسودگی یا خستگی مواد نمی‌شود، بنابراین مانند وسایل مکانیکی خراب نمی‌شود. ولی نیازهای برنامه مرتب تغییر می‌کنند، محیط اجرای نرم‌افزار از جمله dependencies و platform زیرین عوض می‌شود، و ممکن است bugهایی برای رفع کردن وجود داشته باشند.</p>
+
+<p id="block-8b193876138f0bab" data-anchor="">معمولاً پذیرفته شده که بیشترین هزینهٔ نرم‌افزار مربوط به نگهداری مداوم آن است. این هزینه شامل رفع bugs، فعال نگه داشتن سیستم‌ها، بررسی failures، سازگار کردن نرم‌افزار با platformهای تازه، تغییر دادن آن برای موارد کاربرد تازه، بازپرداخت technical debt و افزودن قابلیت‌های تازه است [<a id="Ensmenger2016-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Ensmenger2016" data-fragment="Ensmenger2016" role="doc-noteref" data-anchor="">87</a>، <a id="Glass2002-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Glass2002" data-fragment="Glass2002" role="doc-noteref" data-anchor="">88</a>].</p>
+
+<p id="block-4f1b03e6d3c6685d" data-anchor=""><span id="id1013" data-type="indexterm" data-anchor=""></span> نگهداری می‌تواند پیچیده باشد، به‌ویژه برای legacy systems. سیستمی که مدت‌ها با موفقیت کار کرده ممکن است از فناوری‌های قدیمی مانند mainframes و کد COBOL استفاده کند که امروزه مهندسان کمی آن‌ها را می‌شناسند. با رفتن افراد از سازمان، شاید دانش سازمان دربارهٔ چگونگی و دلیل طراحی سیستم هم از دست رفته باشد. شاید لازم شود اشتباه‌های دیگران را هم اصلاح کنید. چون سیستم‌های رایانه‌ای اغلب با سازمان‌هایی که به آن‌ها خدمت می‌کنند درهم‌تنیده‌اند، نگهداری آن‌ها به همان اندازه که مسئله‌ای فنی است مسئله‌ای انسانی هم هست [<a id="Bellotti2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Bellotti2021" data-fragment="Bellotti2021" role="doc-noteref" data-anchor="">89</a>].</p>
+
+<p id="block-2df23bb27969b635" data-anchor="">هر سیستمی که امروز می‌سازیم، اگر ارزش آن‌قدر زیاد باشد که مدت‌ها باقی بماند، روزی به یک legacy system تبدیل می‌شود. برای کم کردن زحمت نسل‌هایی که بعداً باید نرم‌افزار ما را نگهداری کنند، از زمان طراحی باید به نگهداری فکر کنیم. گرچه همیشه نمی‌توانیم پیش‌بینی کنیم کدام تصمیم‌ها ممکن است بعدها نگهداری را دشوار کنند، در این کتاب به چند اصل با کاربرد گسترده توجه می‌کنیم:</p>
+<dl id="block-3ea9f97722459e0b" data-anchor="">
+<dt id="block-fcb8dd823dd1a536" data-anchor="">عمل‌پذیری</dt>
+<dd id="block-c093ce6626fe97f7" data-anchor="">
+<p id="block-72ba553d21a09b3d" data-anchor="">کاری کنید که سازمان بتواند سیستم را بدون دردسر فعال نگه دارد.</p>
+</dd>
+<dt id="block-ff11d1346e8a923b" data-anchor="">سادگی</dt>
+<dd id="block-a1aa91d7ed0c660a" data-anchor="">
+<p id="block-c681f156d6dd9c0c" data-anchor="">با پیاده‌سازی سیستم بر اساس الگوها و ساختارهای جاافتاده و یکدست و پرهیز از پیچیدگی غیرضروری، فهم سیستم را برای مهندسان تازه آسان کنید.</p>
+</dd>
+<dt id="block-a90332e6cfa131e1" data-anchor="">قابلیت تکامل‌پذیری</dt>
+<dd id="block-d0ac410f27149561" data-anchor="">
+<p id="block-0510f568cc703044" data-anchor="">تغییر سیستم را برای مهندسان آینده آسان کنید تا با تغییر requirements آن را با موارد کاربرد پیش‌بینی‌نشده تطبیق دهند و گسترش دهند.</p>
+</dd>
+</dl>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cdc120db7bcde5f8" data-anchor=""><div id="id37" class="sect2" data-anchor="">
+<h2 id="block-41b627882c80e951" data-anchor="">عملکردپذیری: آسان کردن کار برای عملیات</h2>
+
+<p id="block-fb3a77cf07fe613e" data-anchor=""><span id="id1014" data-type="indexterm" data-anchor=""></span><span id="id1015" data-type="indexterm" data-anchor=""></span> پیش‌تر در <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_operations" data-fragment="sec_introduction_operations">«Operations در عصر Cloud»</a> نقش operations را بررسی کردیم و دیدیم که برای انجام مطمئن آن، فرایندهای انسانی دست‌کم به‌اندازهٔ ابزارهای نرم‌افزاری اهمیت دارند. در واقع، گفته‌اند «تیم operations خوب اغلب می‌تواند محدودیت‌های نرم‌افزار بد یا ناقص را جبران کند، ولی نرم‌افزار خوب با operations ضعیف به‌طور قابل‌اتکا کار نمی‌کند» [<a data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Kreps2012_ch1" data-fragment="Kreps2012_ch1" role="doc-noteref">62</a>].</p>
+
+<p id="block-741ef00031d37dd3" data-anchor="">در سیستم‌های بزرگ‌مقیاس با هزاران ماشین، نگهداری دستی بیش از اندازه پرهزینه است و automation ضروری است. با این حال، automation می‌تواند شمشیر دولبه باشد. همیشه edge caseهایی مثل سناریوهای نادر failure هست که دخالت دستی تیم operations را لازم می‌کند. چون مواردی که نمی‌توان خودکار حل کرد معمولاً پیچیده‌ترین‌اند، automation بیشتر به تیم operations <em>ماهرتر</em> نیاز دارد که بتواند آن‌ها را حل کند [<a id="Bainbridge1983-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Bainbridge1983" data-fragment="Bainbridge1983" role="doc-noteref" data-anchor="">90</a>].</p>
+
+<p id="block-4f4bde4d0db83826" data-anchor="">همچنین وقتی automated system دچار مشکل شود، عیب‌یابی آن اغلب از سیستمی که operator در آن بعضی کارها را دستی انجام می‌دهد سخت‌تر است. به همین دلیل، automation بیشتر همیشه operability را بهتر نمی‌کند. مقداری automation اهمیت دارد و میزان مناسب آن به جزئیات برنامه و سازمان شما بستگی دارد.</p>
+
+<p id="block-56e6793779600c6d" data-anchor="">Operability خوب یعنی آسان کردن کارهای معمول تا تیم operations بتواند روی فعالیت‌های باارزش تمرکز کند. Data systems از راه‌های زیر می‌توانند کمک کنند [<a id="Hamilton2007-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Hamilton2007" data-fragment="Hamilton2007" role="doc-noteref" data-anchor="">91</a>]:</p>
+
+<ul id="block-8deb8b0f0017f00e" data-anchor="">
+<li id="block-1b02ac25e176f72e" data-anchor="">
+<p id="block-6bf1b14f3e21b191" data-anchor=""><span id="id1016" data-type="indexterm" data-anchor=""></span><span id="id1017" data-type="indexterm" data-anchor=""></span> اجازه دهند monitoring tools، ‏metrics اصلی سیستم را بررسی کنند و از observability tools پشتیبانی کنند (ببینید <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_dist_sys_problems" data-fragment="sec_introduction_dist_sys_problems">«مشکلات <bdi dir="ltr" lang="en">Distributed Systems</bdi>»</a>) تا رفتار runtime سیستم بهتر دیده شود. ابزارهای تجاری و open source گوناگونی در این کار کمک می‌کنند [<a id="Horovits2021-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Horovits2021" data-fragment="Horovits2021" role="doc-noteref" data-anchor="">92</a>].</p>
+</li>
+<li id="block-3d55d5556a20dbd3" data-anchor="">
+<p id="block-5b293938089acbd7" data-anchor="">وابستگی به تک‌ماشین‌ها را حذف کنند تا بشود ماشینی را برای نگهداری خاموش کرد و کل سیستم همچنان بدون وقفه کار کند.</p>
+</li>
+<li id="block-08cdb4b5f004178a" data-anchor="">
+<p id="block-71a893d04045e113" data-anchor="">مستندات خوب و operational model قابل‌فهمی بدهند، مثلاً «اگر <em>X</em> را انجام دهم، <em>Y</em> اتفاق می‌افتد.»</p>
+</li>
+<li id="block-2df751ace862c975" data-anchor="">
+<p id="block-7403afafd20a8772" data-anchor="">رفتار پیش‌فرض مناسبی داشته باشند و اجازه دهند administratorها در صورت نیاز پیش‌فرض‌ها را عوض کنند.</p>
+</li>
+<li id="block-b0eeb0ad71c48047" data-anchor="">
+<p id="block-28a6c3852506b0c2" data-anchor="">هرجا مناسب است self-healing داشته باشند و در صورت نیاز، کنترل دستی state سیستم را به administratorها بسپارند.</p>
+</li>
+<li id="block-42aa7f461339634e" data-anchor="">
+<p id="block-de33fc59599d34bb" data-anchor="">رفتار پیش‌بینی‌پذیر داشته باشند تا کمترین غافلگیری پیش بیاید.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-095ef5d9de3f5c05" data-anchor=""><div id="id38" class="sect2" data-anchor="">
+<h2 id="block-77d0c63bfec5c13a" data-anchor="">سادگی: مدیریت پیچیدگی</h2>
+
+<p id="block-b36fa15ee232361c" data-anchor=""><span id="id1018" data-type="indexterm" data-anchor=""></span> <span id="id1019" data-type="indexterm" data-anchor=""></span> <span id="id1020" data-type="indexterm" data-anchor=""></span> پروژه‌های نرم‌افزاری کوچک می‌توانند کدی ساده و گویا داشته باشند، ولی با بزرگ شدن پروژه معمولاً بسیار پیچیده و سخت‌فهم می‌شوند. این پیچیدگی سرعت همهٔ کسانی را که باید روی سیستم کار کنند کم می‌کند و هزینهٔ نگهداری را باز هم بالا می‌برد. به پروژهٔ نرم‌افزاری گرفتار چنین پیچیدگی‌ای گاهی <em>big ball of mud</em> می‌گویند [<a id="Foote1997-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Foote1997" data-fragment="Foote1997" role="doc-noteref" data-anchor="">93</a>].</p>
+
+<p id="block-d4060d16e5cc9e2f" data-anchor=""><span id="id1021" data-type="indexterm" data-anchor=""></span> وقتی پیچیدگی نگهداری را دشوار کند، کار اغلب از بودجه و برنامهٔ زمانی فراتر می‌رود. در نرم‌افزار پیچیده احتمال اینکه تغییر جدید bug وارد کند هم بالاتر است. وقتی فهم و استدلال دربارهٔ سیستم برای توسعه‌دهنده دشوار باشد، راحت‌تر از فرض‌های پنهان، نتایج ناخواسته و تعامل‌های غیرمنتظره غافل می‌شود [<a data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Woods2017" data-fragment="Woods2017" role="doc-noteref">71</a>]. کم کردن پیچیدگی، maintainability را به‌میزان زیادی بهبود می‌دهد. پس سادگی باید از هدف‌های اصلی ساخت سیستم باشد.</p>
+
+<p id="block-8228f075919bb949" data-anchor="">فهم سیستم ساده آسان‌تر است، پس باید بکوشیم مسئله را به ساده‌ترین شکل ممکن حل کنیم. البته گفتن این از انجام دادنش آسان‌تر است. تشخیص اینکه چیزی ساده است اغلب ذهنی است، چون معیار عینی ثابتی برای سادگی وجود ندارد [<a id="Brooker2022-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2022" data-fragment="Brooker2022" role="doc-noteref" data-anchor="">94</a>]. مثلاً سیستمی ممکن است implementation پیچیده را پشت interface ساده پنهان کند و سیستمی دیگر implementation ساده‌ای داشته باشد ولی جزئیات داخلی بیشتری را به کاربر نشان دهد. کدام واقعاً ساده‌تر است؟</p>
+
+<p id="block-6775c0090465b9a5" data-anchor=""><span id="id1022" data-type="indexterm" data-anchor=""></span> <span id="id1023" data-type="indexterm" data-anchor=""></span><span id="id1024" data-type="indexterm" data-anchor=""></span> یکی از روش‌های استدلال دربارهٔ پیچیدگی آن را به دو دستهٔ essential و accidental تقسیم می‌کند [<a id="Brooks1995-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooks1995" data-fragment="Brooks1995" role="doc-noteref" data-anchor="">95</a>]. ایده این است که پیچیدگی <em>essential</em> ذاتی problem domain برنامه است و پیچیدگی <em>accidental</em> صرفاً از محدودیت ابزارهایمان ایجاد می‌شود. این مرزبندی هم ایراد دارد، چون با تکامل ابزارها، مرز بین essential و accidental تغییر می‌کند [<a id="Luu2020-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Luu2020" data-fragment="Luu2020" role="doc-noteref" data-anchor="">96</a>].</p>
+
+<p id="block-228d643375202ab0" data-anchor=""><span id="id1025" data-type="indexterm" data-anchor=""></span> یکی از بهترین ابزارهای مدیریت پیچیدگی <em>abstraction</em> است. Abstraction خوب می‌تواند جزئیات فراوانی از implementation را پشت نمایی تمیز و ساده پنهان کند و در طیف وسیعی از کاربردها مفید باشد. این reuse از چند بار پیاده‌سازی چیزی مشابه کارآمدتر است و کیفیت نرم‌افزار را هم بالا می‌برد، چون بهبود کیفیت در component انتزاعی به همهٔ برنامه‌هایی که از آن استفاده می‌کنند می‌رسد.</p>
+
+<p id="block-e925e5cb06e1e72c" data-anchor=""><span id="id1026" data-type="indexterm" data-anchor=""></span> برای مثال، high-level programming languages نوعی abstraction هستند که machine code، ‏CPU registers و system calls را پنهان می‌کنند. <bdi dir="ltr" lang="en">SQL</bdi> نوعی abstraction است که ساختارهای پیچیدهٔ داده روی دیسک و در حافظه، درخواست‌های هم‌زمان <bdi dir="ltr" lang="en">clients</bdi> دیگر و inconsistencyهای بعد از crashes را پنهان می‌کند. البته وقتی با high-level language برنامه می‌نویسیم باز هم از machine code استفاده می‌کنیم، ولی <em>مستقیم</em> از آن استفاده نمی‌کنیم، چون abstraction زبان نیاز به فکر کردن دربارهٔ آن را برطرف می‌کند.</p>
+
+<p id="block-76fca18bdb50d65d" data-anchor=""><span id="id1027" data-type="indexterm" data-anchor=""></span><span id="id1028" data-type="indexterm" data-anchor=""></span> برای ساختن abstraction در application code و کاستن از پیچیدگی آن می‌توان از روش‌هایی <span id="id1029" data-type="indexterm" data-anchor=""></span>مانند <em>design patterns</em>‏ [<a id="Gamma1994-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Gamma1994" data-fragment="Gamma1994" role="doc-noteref" data-anchor="">97</a>] و <em>domain-driven design</em> یا DDD‏ [<a id="Evans2003-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Evans2003" data-fragment="Evans2003" role="doc-noteref" data-anchor="">98</a>] استفاده کرد. موضوع این کتاب abstractionهای عمومی مانند database <bdi dir="ltr" lang="en">transactions</bdi>، ‏<bdi dir="ltr" lang="en">indexes</bdi> و event <bdi dir="ltr" lang="en">logs</bdi> است که می‌توانید برنامه‌هایتان را روی آن‌ها بسازید. برای استفاده از روش‌هایی مثل DDD، می‌توانید آن‌ها را بر پایهٔ زیرساختی که در کتاب شرح داده می‌شود پیاده کنید.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9c6a3ee00a6eb58b" data-anchor=""><div id="sec_introduction_evolvability" class="sect2" data-anchor="">
+<h2 id="block-d70cdfb885b23eee" data-anchor="">قابلیت تکامل: آسان کردن تغییرات</h2>
+
+<p id="block-79ff54a6894545c3" data-anchor=""><span id="id1030" data-type="indexterm" data-anchor=""></span> <span id="id1031" data-type="indexterm" data-anchor=""></span> احتمال اینکه requirements سیستم تا همیشه ثابت بمانند بسیار کم است. بیشتر احتمال دارد مدام تغییر کنند. اطلاعات تازه پیدا می‌کنید، موارد کاربردی که پیش‌بینی نشده‌اند پدیدار می‌شوند، اولویت‌های کسب‌وکار عوض می‌شوند، کاربران قابلیت‌های تازه می‌خواهند، platformهای جدید جای قبلی‌ها را می‌گیرند، requirements قانونی و مقرراتی عوض می‌شوند و رشد سیستم، تغییر معماری را ضروری می‌کند.</p>
+
+<p id="block-5d13bb4a622f073d" data-anchor=""><span id="id1032" data-type="indexterm" data-anchor=""></span><span id="id1033" data-type="indexterm" data-anchor=""></span> در سطح فرایندهای سازمانی، روش کار <em>Agile</em> چارچوبی برای سازگاری با تغییر فراهم می‌کند. جامعهٔ Agile ابزارها و فرایندهای فنی‌ای هم ساخته است که برای توسعهٔ نرم‌افزار در محیطی با تغییرات مکرر مفیدند، مانند test-driven development یا TDD و refactoring. در این کتاب دنبال راه‌هایی برای افزایش agility در سطح سیستمی متشکل از چند برنامه یا سرویس با ویژگی‌های گوناگون هستیم.</p>
+
+<p id="block-98a3595067fb4cea" data-anchor=""><span id="id1034" data-type="indexterm" data-anchor=""></span> آسانیِ تغییر یک data system و سازگار کردن آن با requirements تازه به سادگی و abstractionهای آن وابسته است. تغییر سیستم‌های ساده و loosely coupled معمولاً از تغییر سیستم‌های پیچیده و tightly coupled آسان‌تر است. چون این مفهوم اهمیت زیادی دارد، برای agility در سطح data system از واژهٔ <em>evolvability</em> استفاده می‌کنیم [<a id="Breivold2008-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Breivold2008" data-fragment="Breivold2008" role="doc-noteref" data-anchor="">99</a>].</p>
+
+<p id="block-b89cab2b223e5d45" data-anchor=""><span id="id1035" data-type="indexterm" data-anchor=""></span> یکی از عوامل اصلی که تغییر را در سیستم بزرگ دشوار می‌کند irreversibility است [<a id="Zaninotto2002-marker" data-type="noteref" data-chapter="ch02" href="#/read/ddia-2e/ch02/Zaninotto2002" data-fragment="Zaninotto2002" role="doc-noteref" data-anchor="">100</a>]. فرض کنید از یک database به database دیگری migration می‌کنید. اگر هنگام مشکل در سیستم جدید نتوانید به سیستم قدیمی برگردید، خطر به‌مراتب بیشتر از حالتی است که بازگشت آسان باشد. بنابراین اقدام‌هایی را که نمی‌شود برگرداند باید با دقت زیادی انجام داد. به حداقل رساندن irreversibility انعطاف را بیشتر می‌کند. <span id="id1036" data-type="indexterm" data-anchor=""></span> <span id="id1037" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-842cf3b8ebf90fc2" data-anchor=""><div id="sec_introduction_summary" class="sect1" data-anchor="">
+<h1 id="block-21a41c6878d4ad9b" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-593f6de6413a3a35" data-anchor=""><span id="id1038" data-type="indexterm" data-anchor=""></span> در این فصل چند نمونه از nonfunctional requirements را بررسی کردیم، یعنی performance، ‏reliability، ‏scalability و maintainability. در خلال بحث با اصول و اصطلاح‌هایی آشنا شدیم که در سرتاسر کتاب به کار می‌آیند.</p>
+
+<p id="block-9e110e7414957972" data-anchor="">با مطالعهٔ موردی پیاده‌سازی home timelines در social network شروع کردیم تا بعضی چالش‌هایی را که در scale بالا رخ می‌دهند ببینیم. بعد دربارهٔ اندازه‌گیری performance، مثلاً با response time percentiles، و بار سیستم، مثلاً با <bdi dir="ltr" lang="en">throughput</bdi> metrics، و نحوهٔ استفاده از این metrics در SLAs صحبت کردیم. Scalability مفهوم نزدیکی است و روی ثابت نگه داشتن performance با افزایش بار تمرکز دارد. اصولی کلی مانند شکستن کار به بخش‌های کوچک‌تر که مستقل کار می‌کنند دیدیم. در فصل‌های بعد جزئیات فنی روش‌های scalability را بیشتر بررسی می‌کنیم.</p>
+
+<p id="block-5a6c65d76c58f173" data-anchor="">برای دستیابی به reliability می‌توانید از تکنیک‌های <bdi dir="ltr" lang="en">fault tolerance</bdi> کمک بگیرید تا سیستم حتی در صورت خرابی یک component، مثلاً دیسک، ماشین یا سرویس دیگر، به سرویس‌دهی ادامه دهد. نمونه‌هایی از hardware faults دیدیم و آن‌ها را از software faults متمایز کردیم. رسیدگی به software faults ممکن است دشوارتر باشد، چون اغلب همبستگی شدیدی دارند. جنبهٔ دیگر reliability این است که سیستم در برابر اشتباه کردن افراد تاب‌آور باشد. برای یادگیری از incidentها، blameless postmortems را به‌عنوان یک روش بررسی کردیم.</p>
+
+<p id="block-5cebc9aeee93ccbd" data-anchor="">در پایان، چند جنبهٔ maintainability را بررسی کردیم، از جمله پشتیبانی از تیم‌های operations، مدیریت پیچیدگی و آسان کردن تکامل قابلیت‌های برنامه در طول زمان. رسیدن به این هدف‌ها جواب ساده‌ای ندارد، ولی یک راه مفید ساخت برنامه بر پایهٔ اجزای شناخته‌شده‌ای است که abstractionهای مناسبی ارائه می‌دهند. بقیهٔ کتاب مجموعه‌ای از چنین اجزایی را بررسی می‌کند که در عمل ارزش خود را نشان داده‌اند.</p>
+</div></section>
+<div data-type="footnotes" id="block-38ba9bbe3c1ba6a7" data-anchor=""><h5 id="block-39018dbe7616b1c3" data-anchor="">پانویس‌ها</h5></div><div data-type="footnotes" id="block-64878675a15c5086" data-anchor=""><h5 id="block-38751f1495ab0a67" data-anchor="">منابع</h5><p id="Cvet2016" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Cvet2016-marker" data-fragment="Cvet2016-marker">1</a>] Mike Cvet.
+<a href="https://www.youtube.com/watch?v=WEgCjwyXvwc">“How We Learned to Stop Worrying and Love
+Fan-in at Twitter.”</a> At <em>QCon San Francisco</em>, December 2016.</p><p id="Krikorian2012_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Krikorian2012_ch2-marker" data-fragment="Krikorian2012_ch2-marker">2</a>] Raffi Krikorian.
+<a href="https://www.infoq.com/presentations/Twitter-Timeline-Scalability/">“Timelines at Scale.”</a>
+At <em>QCon San Francisco</em>, November 2012.
+Archived at <a href="https://perma.cc/V9G5-KLYK"><em>perma.cc/V9G5-KLYK</em></a></p><p id="Twitter2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Twitter2023-marker" data-fragment="Twitter2023-marker">3</a>] Twitter.
+<a href="https://blog.twitter.com/engineering/en_us/topics/open-source/2023/twitter-recommendation-algorithm">“Twitter’s
+Recommendation Algorithm.”</a> <em>blog.x.com</em>, March 2023.
+Archived at <a href="https://perma.cc/L5GT-229T"><em>perma.cc/L5GT-229T</em></a></p><p id="Krikorian2013" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Krikorian2013-marker" data-fragment="Krikorian2013-marker">4</a>] Raffi Krikorian.
+<a href="https://blog.twitter.com/engineering/en_us/a/2013/new-tweets-per-second-record-and-how">“New
+Tweets per Second Record, and How!”</a> <em>blog.x.com</em>, August 2013.
+Archived at <a href="https://perma.cc/6JZN-XJYN"><em>perma.cc/6JZN-XJYN</em></a></p><p id="Volpert2025" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Volpert2025-marker" data-fragment="Volpert2025-marker">5</a>] Jaz Volpert.
+<a href="https://jazco.dev/2025/02/19/imperfection/">“When Imperfect Systems Are Good, Actually:
+Bluesky’s Lossy Timelines.”</a> <em>jazco.dev</em>, February 2025.
+Archived at <a href="https://perma.cc/2PVE-L2MX"><em>perma.cc/2PVE-L2MX</em></a></p><p id="Axon2010_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Axon2010_ch2-marker" data-fragment="Axon2010_ch2-marker">6</a>] Samuel Axon.
+<a href="https://mashable.com/archive/justin-bieber-twitter">“3% of Twitter’s Servers
+Dedicated to Justin Bieber.”</a> <em>mashable.com</em>, September 2010.
+Archived at <a href="https://perma.cc/F35N-CGVX"><em>perma.cc/F35N-CGVX</em></a></p><p id="Bronson2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Bronson2021-marker" data-fragment="Bronson2021-marker">7</a>] Nathan Bronson, Abutalib Aghayev, Aleksey
+Charapko, and Timothy Zhu.
+<a href="https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s11-bronson.pdf">“Metastable
+Failures in Distributed Systems.”</a>
+At <em>Workshop on Hot Topics in Operating Systems</em> (HotOS), May 2021.
+<a href="https://doi.org/10.1145/3458336.3465286"><em>doi:10.1145/3458336.3465286</em></a></p><p id="Brooker2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2021-marker" data-fragment="Brooker2021-marker">8</a>] Marc Brooker.
+<a href="https://brooker.co.za/blog/2021/05/24/metastable.html">“Metastability and Distributed
+Systems.”</a> <em>brooker.co.za</em>, May 2021.
+Archived at <a href="https://perma.cc/7FGJ-7XRK"><em>perma.cc/7FGJ-7XRK</em></a></p><p id="Huang2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Huang2022-marker" data-fragment="Huang2022-marker">9</a>] Lexiang Huang, Matthew Magnusson, Abishek Bangalore
+Muralikrishna, Salman Estyak, Rebecca Isaacs, Abutalib Aghayev, Timothy Zhu, and Aleksey Charapko.
+<a href="https://www.usenix.org/system/files/osdi22-huang-lexiang.pdf">“Metastable Failures in the
+Wild.”</a> At <em>16th USENIX Symposium on Operating Systems Design and Implementation</em> (OSDI), July
+2022.</p><p id="Brooker2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2015-marker" data-fragment="Brooker2015-marker">10</a>] Marc Brooker.
+<a href="https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/">“Exponential
+Backoff and Jitter.”</a> <em>aws.amazon.com</em>, March 2015.
+Archived at <a href="https://perma.cc/R6MS-AZKH"><em>perma.cc/R6MS-AZKH</em></a></p><p id="Brooker2022backoff" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2022backoff-marker" data-fragment="Brooker2022backoff-marker">11</a>] Marc Brooker.
+<a href="https://brooker.co.za/blog/2022/08/11/backoff.html">“What Is Backoff For?”</a>
+<em>brooker.co.za</em>, August 2022.
+Archived at <a href="https://perma.cc/PW9N-55Q5"><em>perma.cc/PW9N-55Q5</em></a></p><p id="Nygard2018" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Nygard2018-marker" data-fragment="Nygard2018-marker">12</a>] Michael T. Nygard.
+<a href="https://learning.oreilly.com/library/view/release-it-2nd/9781680504552/"><em>Release It!</em></a>,
+2nd edition. Pragmatic Bookshelf, 2018. ISBN: 9781680502398</p><p id="Chen2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Chen2022-marker" data-fragment="Chen2022-marker">13</a>] Frank Chen.
+<a href="https://slack.engineering/circuit-breakers/">“Slowing Down to Speed Up—Circuit Breakers
+for Slack’s CI/CD.”</a> <em>slack.engineering</em>, August 2022.
+Archived at <a href="https://perma.cc/5FGS-ZPH3"><em>perma.cc/5FGS-ZPH3</em></a></p><p id="Brooker2022retries" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2022retries-marker" data-fragment="Brooker2022retries-marker">14</a>] Marc Brooker.
+<a href="https://brooker.co.za/blog/2022/02/28/retries.html">“Fixing Retries with Token Buckets and
+Circuit Breakers.”</a> <em>brooker.co.za</em>, February 2022.
+Archived at <a href="https://perma.cc/MD6N-GW26"><em>perma.cc/MD6N-GW26</em></a></p><p id="YanacekLoadShedding" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/YanacekLoadShedding-marker" data-fragment="YanacekLoadShedding-marker">15</a>] David Yanacek.
+<a href="https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/">“Using Load
+Shedding to Avoid Overload.”</a> Amazon Builders’ Library, <em>aws.amazon.com</em>.
+Archived at <a href="https://perma.cc/9SAW-68MP"><em>perma.cc/9SAW-68MP</em></a></p><p id="Sackman2016_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Sackman2016_ch2-marker" data-fragment="Sackman2016_ch2-marker">16</a>] Matthew Sackman.
+<a href="https://wellquite.org/posts/lshift/pushing_back/">“Pushing Back.”</a>
+<em>wellquite.org</em>, May 2016.
+Archived at <a href="https://perma.cc/3KCZ-RUFY"><em>perma.cc/3KCZ-RUFY</em></a></p><p id="Kopytkov2018" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Kopytkov2018-marker" data-fragment="Kopytkov2018-marker">17</a>] Dmitry Kopytkov and Patrick Lee.
+<a href="https://dropbox.tech/infrastructure/meet-bandaid-the-dropbox-service-proxy">“Meet Bandaid,
+the Dropbox Service Proxy.”</a> <em>dropbox.tech</em>, March 2018.
+Archived at <a href="https://perma.cc/KUU6-YG4S"><em>perma.cc/KUU6-YG4S</em></a></p><p id="Gunawi2018_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Gunawi2018_ch2-marker" data-fragment="Gunawi2018_ch2-marker">18</a>] Haryadi S. Gunawi, Riza O. Suminto, Russell Sears,
+Casey Golliher, Swaminathan Sundararaman, Xing Lin, Tim Emami, Weiguang Sheng, Nematollah Bidokhti,
+Caitie McCaffrey, Gary Grider, Parks M. Fields, Kevin Harms, Robert B. Ross, Andree Jacobson, Robert
+Ricci, Kirk Webb, Peter Alvaro, H. Birali Runesha, Mingzhe Hao, and Huaicheng Li.
+<a href="https://www.usenix.org/system/files/conference/fast18/fast18-gunawi.pdf">“Fail-Slow at
+Scale: Evidence of Hardware Performance Faults in Large Production Systems.”</a>
+At <em>16th USENIX Conference on File and Storage Technologies</em>, February 2018.</p><p id="Brooker2017" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2017-marker" data-fragment="Brooker2017-marker">19</a>] Marc Brooker.
+<a href="https://brooker.co.za/blog/2017/12/28/mean.html">“Is the Mean Really Useless?”</a>
+<em>brooker.co.za</em>, December 2017.
+Archived at <a href="https://perma.cc/U5AE-CVEM"><em>perma.cc/U5AE-CVEM</em></a></p><p id="DeCandia2007_ch1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/DeCandia2007_ch1-marker" data-fragment="DeCandia2007_ch1-marker">20</a>] Giuseppe DeCandia, Deniz Hastorun, Madan
+Jampani, Gunavardhan Kakulapati, Avinash Lakshman, Alex Pilchin, Swaminathan Sivasubramanian, Peter
+Vosshall, and Werner Vogels.
+<a href="https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf">“Dynamo:
+Amazon’s Highly Available Key-Value Store.”</a> At <em>21st ACM Symposium on Operating
+Systems Principles</em> (SOSP), October 2007.
+<a href="https://doi.org/10.1145/1294261.1294281"><em>doi:10.1145/1294261.1294281</em></a></p><p id="Whitenton2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Whitenton2020-marker" data-fragment="Whitenton2020-marker">21</a>] Kathryn Whitenton.
+<a href="https://www.nngroup.com/articles/the-need-for-speed/">“The Need for Speed, 23 Years Later.”</a>
+<em>nngroup.com</em>, May 2020.
+Archived at <a href="https://perma.cc/C4ER-LZYA"><em>perma.cc/C4ER-LZYA</em></a></p><p id="Linden2006" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Linden2006-marker" data-fragment="Linden2006-marker">22</a>] Greg Linden.
+<a href="https://glinden.blogspot.com/2006/11/marissa-mayer-at-web-20.html">“Marissa Mayer at Web 2.0.”</a>
+<em>glinden.blogspot.com</em>, November 2005.
+Archived at <a href="https://perma.cc/V7EA-3VXB"><em>perma.cc/V7EA-3VXB</em></a></p><p id="Brutlag2009" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Brutlag2009-marker" data-fragment="Brutlag2009-marker">23</a>] Jake Brutlag.
+<a href="https://services.google.com/fh/files/blogs/google_delayexp.pdf">“Speed Matters for Google
+Web Search.”</a> <em>services.google.com</em>, June 2009.
+Archived at <a href="https://perma.cc/BK7R-X7M2"><em>perma.cc/BK7R-X7M2</em></a></p><p id="Schurman2009" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Schurman2009-marker" data-fragment="Schurman2009-marker">24</a>] Eric Schurman and Jake Brutlag.
+<a href="https://www.youtube.com/watch?v=bQSE51-gr2s">“Performance Related Changes and Their User Impact.”</a>
+Talk at <em>Velocity 2009</em>.</p><p id="Akamai2017" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Akamai2017-marker" data-fragment="Akamai2017-marker">25</a>] Akamai Technologies, Inc.
+<a href="https://web.archive.org/web/20210729180749/https://www.akamai.com/us/en/multimedia/documents/report/akamai-state-of-online-retail-performance-spring-2017.pdf">“The
+State of Online Retail Performance.”</a> <em>akamai.com</em>, April 2017.
+Archived at <a href="https://perma.cc/UEK2-HYCS"><em>perma.cc/UEK2-HYCS</em></a></p><p id="Bai2017" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Bai2017-marker" data-fragment="Bai2017-marker">26</a>] Xiao Bai, Ioannis Arapakis, B. Barla Cambazoglu, and Ana Freire.
+<a href="http://hdl.handle.net/10230/32777">“Understanding and Leveraging the Impact of
+Response Latency on User Behaviour in Web Search.”</a> <em>ACM Transactions on Information Systems</em>,
+volume 36, issue 2, article 21, April 2018.
+<a href="https://doi.org/10.1145/3106372"><em>doi:10.1145/3106372</em></a></p><p id="Dean2013_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Dean2013_ch2-marker" data-fragment="Dean2013_ch2-marker">27</a>] Jeffrey Dean and Luiz André Barroso.
+<a href="https://cacm.acm.org/research/the-tail-at-scale/">“The Tail at Scale.”</a>
+<em>Communications of the ACM</em>, volume 56, issue 2, pages 74–80, February 2013.
+<a href="https://doi.org/10.1145/2408776.2408794"><em>doi:10.1145/2408776.2408794</em></a></p><p id="Hidalgo2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Hidalgo2020-marker" data-fragment="Hidalgo2020-marker">28</a>] Alex Hidalgo.
+<a href="https://www.oreilly.com/library/view/implementing-service-level/9781492076803/"><em>Implementing
+Service Level Objectives: A Practical Guide to SLIs, SLOs, and Error Budgets</em></a>. O’Reilly
+Media, 2020. ISBN: 9781492076813</p><p id="Mogul2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Mogul2019-marker" data-fragment="Mogul2019-marker">29</a>] Jeffrey C. Mogul and John Wilkes.
+<a href="https://research.google/pubs/pub48033/">“Nines Are Not Enough: Meaningful Metrics for
+Clouds.”</a> At <em>17th Workshop on Hot Topics in Operating Systems</em> (HotOS), May 2019.
+<a href="https://doi.org/10.1145/3317550.3321432"><em>doi:10.1145/3317550.3321432</em></a></p><p id="Hauer2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Hauer2020-marker" data-fragment="Hauer2020-marker">30</a>] Tamás Hauer, Philipp Hoffmann, John Lunney, Dan Ardelean, and Amer Diwan.
+<a href="https://www.usenix.org/conference/nsdi20/presentation/hauer">“Meaningful Availability.”</a>
+At <em>17th USENIX Symposium on Networked Systems Design and Implementation</em> (NSDI), February 2020.</p><p id="Tene" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Tene-marker" data-fragment="Tene-marker">31</a>] 
+Gil Tene. <a href="https://hdrhistogram.github.io/HdrHistogram">“HdrHistogram: A High Dynamic Range Histogram.”</a>
+<em>hdrhistogram.github.io/HdrHistogram</em></p><p id="Dunning2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Dunning2021-marker" data-fragment="Dunning2021-marker">32</a>] Ted Dunning.
+<a href="https://www.sciencedirect.com/science/article/pii/S2665963820300403">“The <em>t</em>-digest:
+Efficient Estimates of Distributions.”</a> <em>Software Impacts</em>, volume 7, article 100049, February 2021.
+<a href="https://doi.org/10.1016/j.simpa.2020.100049"><em>doi:10.1016/j.simpa.2020.100049</em></a></p><p id="Kohn2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Kohn2021-marker" data-fragment="Kohn2021-marker">33</a>] David Kohn.
+<a href="https://www.timescale.com/blog/how-percentile-approximation-works-and-why-its-more-useful-than-averages/">“How
+Percentile Approximation Works (and Why It’s More Useful than Averages).”</a> <em>timescale.com</em>,
+September 2021. Archived at <a href="https://perma.cc/3PDP-NR8B"><em>perma.cc/3PDP-NR8B</em></a></p><p id="Hartmann2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Hartmann2020-marker" data-fragment="Hartmann2020-marker">34</a>] Heinrich Hartmann and Theo Schlossnagle.
+<a href="https://arxiv.org/pdf/2001.06561.pdf">“Circllhist—A Log-Linear Histogram Data Structure
+for IT Infrastructure Monitoring.”</a> <em>arXiv:2001.06561</em>, January 2020.</p><p id="Masson2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Masson2019-marker" data-fragment="Masson2019-marker">35</a>] Charles Masson, Jee E. Rim, and Homin K. Lee.
+<a href="https://www.vldb.org/pvldb/vol12/p2195-masson.pdf">“DDSketch: A Fast and Fully-Mergeable
+Quantile Sketch with Relative-Error Guarantees.”</a> <em>Proceedings of the VLDB Endowment</em>,
+volume 12, issue 12, pages 2195–2205, August 2019.
+<a href="https://doi.org/10.14778/3352063.3352135"><em>doi:10.14778/3352063.3352135</em></a></p><p id="Schwartz2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Schwartz2015-marker" data-fragment="Schwartz2015-marker">36</a>] Baron Schwartz.
+<a href="https://orangematter.solarwinds.com/2016/11/18/why-percentiles-dont-work-the-way-you-think/">“Why
+Percentiles Don’t Work the Way You Think.”</a> <em>solarwinds.com</em>, November 2016.
+Archived at <a href="https://perma.cc/469T-6UGB"><em>perma.cc/469T-6UGB</em></a></p><p id="Heimerdinger1992" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Heimerdinger1992-marker" data-fragment="Heimerdinger1992-marker">37</a>] Walter L. Heimerdinger and Charles B. Weinstock.
+<a href="https://resources.sei.cmu.edu/asset_files/TechnicalReport/1992_005_001_16112.pdf">“A Conceptual
+Framework for System Fault Tolerance.”</a> Technical Report CMU/SEI-92-TR-033, Software Engineering
+Institute, Carnegie Mellon University, October 1992.
+Archived at <a href="https://perma.cc/GD2V-DMJW"><em>perma.cc/GD2V-DMJW</em></a></p><p id="Gaertner1999" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Gaertner1999-marker" data-fragment="Gaertner1999-marker">38</a>] Felix C. Gärtner.
+<a href="https://dl.acm.org/doi/pdf/10.1145/311531.311532">“Fundamentals of Fault-Tolerant
+Distributed Computing in Asynchronous Environments.”</a> <em>ACM Computing Surveys</em>, volume 31,
+issue 1, pages 1–26, March 1999.
+<a href="https://doi.org/10.1145/311531.311532"><em>doi:10.1145/311531.311532</em></a></p><p id="Avizienis2004" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Avizienis2004-marker" data-fragment="Avizienis2004-marker">39</a>] Algirdas Avižienis, Jean-Claude Laprie, Brian Randell,
+and Carl Landwehr.
+<a href="https://hdl.handle.net/1903/6459">“Basic Concepts and Taxonomy of Dependable and Secure
+Computing.”</a> <em>IEEE Transactions on Dependable and Secure Computing</em>, volume 1, issue 1,
+pages 11–⁠33, January 2004. <a href="https://doi.org/10.1109/TDSC.2004.2"><em>doi:10.1109/TDSC.2004.2</em></a></p><p id="Yuan2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Yuan2014-marker" data-fragment="Yuan2014-marker">40</a>] Ding Yuan, Yu Luo, Xin Zhuang, Guilherme
+Renna Rodrigues, Xu Zhao, Yongle Zhang, Pranay U. Jain, and Michael Stumm.
+<a href="https://www.usenix.org/system/files/conference/osdi14/osdi14-paper-yuan.pdf">“Simple
+Testing Can Prevent Most Critical Failures: An Analysis of Production Failures in Distributed
+Data-Intensive Systems.”</a> At <em>11th USENIX Symposium on Operating Systems Design
+and Implementation</em> (OSDI), October 2014.</p><p id="Rosenthal2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Rosenthal2020-marker" data-fragment="Rosenthal2020-marker">41</a>] Casey Rosenthal and Nora Jones.
+<a href="https://learning.oreilly.com/library/view/chaos-engineering/9781492043850/"><em>Chaos
+Engineering</em></a>. O’Reilly Media, 2020. ISBN: 9781492043867</p><p id="Pinheiro2007" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Pinheiro2007-marker" data-fragment="Pinheiro2007-marker">42</a>] Eduardo Pinheiro, Wolf-Dietrich Weber, and
+Luiz Andre Barroso.
+<a href="https://www.usenix.org/legacy/events/fast07/tech/full_papers/pinheiro/pinheiro_old.pdf">“Failure
+Trends in a Large Disk Drive Population.”</a> At <em>5th USENIX Conference on File and Storage
+Technologies</em> (FAST), February 2007.</p><p id="Schroeder2007" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Schroeder2007-marker" data-fragment="Schroeder2007-marker">43</a>] Bianca Schroeder and Garth A. Gibson.
+<a href="https://www.usenix.org/legacy/events/fast07/tech/schroeder/schroeder.pdf">“Disk Failures
+in the Real World: What Does an Mttf of 1,000,000 Hours Mean to You?”</a> At <em>5th USENIX
+Conference on File and Storage Technologies</em> (FAST), February 2007.</p><p id="Klein2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Klein2021-marker" data-fragment="Klein2021-marker">44</a>] Andy Klein.
+<a href="https://www.backblaze.com/blog/backblaze-drive-stats-for-q2-2021/">“Backblaze Drive Stats
+for Q2 2021.”</a> <em>backblaze.com</em>, August 2021.
+Archived at <a href="https://perma.cc/2943-UD5E"><em>perma.cc/2943-UD5E</em></a></p><p id="Narayanan2016" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Narayanan2016-marker" data-fragment="Narayanan2016-marker">45</a>] Iyswarya Narayanan, Di Wang, Myeongjae Jeon,
+Bikash Sharma, Laura Caulfield, Anand Sivasubramaniam, Ben Cutler, Jie Liu, Badriddine Khessib, and
+Kushagra Vaid.
+<a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2016/08/a7-narayanan.pdf">“SSD
+Failures in Datacenters: What? When? And Why?”</a> At <em>9th ACM International on Systems and
+Storage Conference</em> (SYSTOR), June 2016.
+<a href="https://doi.org/10.1145/2928275.2928278"><em>doi:10.1145/2928275.2928278</em></a></p><p id="Alibaba2019_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Alibaba2019_ch2-marker" data-fragment="Alibaba2019_ch2-marker">46</a>] Alibaba Cloud Storage Team.
+<a href="https://www.alibabacloud.com/blog/594375">“Storage System Design Analysis: Factors
+Affecting NVMe SSD Performance (1).”</a> <em>alibabacloud.com</em>, January 2019. Archived at
+<a href="https://web.archive.org/web/20230522005034/https://www.alibabacloud.com/blog/594375"><em>archive.org</em></a></p><p id="Schroeder2016_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Schroeder2016_ch2-marker" data-fragment="Schroeder2016_ch2-marker">47</a>] Bianca Schroeder, Raghav Lagisetty, and Arif Merchant.
+<a href="https://www.usenix.org/system/files/conference/fast16/fast16-papers-schroeder.pdf">“Flash
+Reliability in Production: The Expected and the Unexpected.”</a> At <em>14th USENIX Conference on
+File and Storage Technologies</em> (FAST), February 2016.</p><p id="Alter2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Alter2019-marker" data-fragment="Alter2019-marker">48</a>] Jacob Alter, Ji Xue, Alma Dimnaku, and Evgenia Smirni.
+<a href="https://dl.acm.org/doi/pdf/10.1145/3295500.3356172">“SSD Failures in the Field: Symptoms,
+Causes, and Prediction Models.”</a> At <em>International Conference for High Performance Computing,
+Networking, Storage and Analysis</em> (SC), November 2019.
+<a href="https://doi.org/10.1145/3295500.3356172"><em>doi:10.1145/3295500.3356172</em></a></p><p id="Ford2010" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Ford2010-marker" data-fragment="Ford2010-marker">49</a>] Daniel Ford, François Labelle, Florentina I.
+Popovici, Murray Stokely, Van-Anh Truong, Luiz Barroso, Carrie Grimes, and Sean Quinlan.
+<a href="https://www.usenix.org/legacy/event/osdi10/tech/full_papers/Ford.pdf">“Availability in
+Globally Distributed Storage Systems.”</a> At <em>9th USENIX Symposium on Operating Systems Design
+and Implementation</em> (OSDI), October 2010.</p><p id="Vishwanath2010" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Vishwanath2010-marker" data-fragment="Vishwanath2010-marker">50</a>] Kashi Venkatesh Vishwanath and Nachiappan Nagappan.
+<a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2010/06/socc088-vishwanath.pdf">“Characterizing
+Cloud Computing Hardware Reliability.”</a> At <em>1st ACM Symposium on Cloud Computing</em> (SoCC),
+June 2010. <a href="https://doi.org/10.1145/1807128.1807161"><em>doi:10.1145/1807128.1807161</em></a></p><p id="Hochschild2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Hochschild2021-marker" data-fragment="Hochschild2021-marker">51</a>] Peter H. Hochschild, Paul Turner, Jeffrey C.
+Mogul, Rama Govindaraju, Parthasarathy Ranganathan, David E. Culler, and Amin Vahdat.
+<a href="https://sigops.org/s/conferences/hotos/2021/papers/hotos21-s01-hochschild.pdf">“Cores That
+Don’t Count.”</a> At <em>Workshop on Hot Topics in Operating Systems</em> (HotOS), June 2021.
+<a href="https://doi.org/10.1145/3458336.3465297"><em>doi:10.1145/3458336.3465297</em></a></p><p id="Dixit2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Dixit2021-marker" data-fragment="Dixit2021-marker">52</a>] Harish Dattatraya Dixit, Sneha Pendharkar, Matt Beadon,
+Chris Mason, Tejasvi Chakravarthy, Bharath Muthiah, and Sriram Sankar.
+<a href="https://arxiv.org/abs/2102.11245">Silent Data Corruptions at Scale</a>.
+<em>arXiv:2102.11245</em>, February 2021.</p><p id="Behrens2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Behrens2015-marker" data-fragment="Behrens2015-marker">53</a>] Diogo Behrens, Marco Serafini, Sergei Arnautov, Flavio P.
+Junqueira, and Christof Fetzer.
+<a href="https://www.usenix.org/conference/nsdi15/technical-sessions/presentation/behrens">“Scalable
+Error Isolation for Distributed Systems.”</a> At <em>12th USENIX Symposium on Networked Systems
+Design and Implementation</em> (NSDI), May 2015.</p><p id="Schroeder2009" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Schroeder2009-marker" data-fragment="Schroeder2009-marker">54</a>] Bianca Schroeder, Eduardo Pinheiro, and Wolf-Dietrich Weber.
+<a href="https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/35162.pdf">“DRAM
+Errors in the Wild: A Large-Scale Field Study.”</a> At <em>11th International Joint Conference on
+Measurement and Modeling of Computer Systems</em> (SIGMETRICS), June 2009.
+<a href="https://doi.org/10.1145/1555349.1555372"><em>doi:10.1145/1555349.1555372</em></a></p><p id="Kim2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Kim2014-marker" data-fragment="Kim2014-marker">55</a>] Yoongu Kim, Ross Daly, Jeremie Kim, Chris Fallin,
+Ji Hye Lee, Donghyuk Lee, Chris Wilkerson, Konrad Lai, and Onur Mutlu.
+<a href="https://users.ece.cmu.edu/~yoonguk/papers/kim-isca14.pdf">“Flipping Bits in Memory Without
+Accessing Them: An Experimental Study of DRAM Disturbance Errors.”</a> At <em>41st Annual
+International Symposium on Computer Architecture</em> (ISCA), June 2014.
+<a href="https://doi.org/10.5555/2665671.2665726"><em>doi:10.5555/2665671.2665726</em></a></p><p id="Bray2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Bray2021-marker" data-fragment="Bray2021-marker">56</a>] Tim Bray.
+<a href="https://www.tbray.org/ongoing/When/202x/2021/10/08/The-WOrst-Case">“Worst Case.”</a>
+<em>tbray.org</em>, October 2021.
+Archived at <a href="https://perma.cc/4QQM-RTHN"><em>perma.cc/4QQM-RTHN</em></a></p><p id="AbduJyothi2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/AbduJyothi2021-marker" data-fragment="AbduJyothi2021-marker">57</a>] Sangeetha Abdu Jyothi.
+<a href="https://ics.uci.edu/~sabdujyo/papers/sigcomm21-cme.pdf">“Solar Superstorms: Planning for
+an Internet Apocalypse.”</a> At <em>ACM SIGCOMM Conference</em>, August 2021.
+<a href="https://doi.org/10.1145/3452296.3472916"><em>doi:10.1145/3452296.3472916</em></a></p><p id="Cockcroft2019" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Cockcroft2019-marker" data-fragment="Cockcroft2019-marker">58</a>] Adrian Cockcroft.
+<a href="https://adrianco.medium.com/failure-modes-and-continuous-resilience-6553078caad5">“Failure
+Modes and Continuous Resilience.”</a> <em>adrianco.medium.com</em>, November 2019.
+Archived at <a href="https://perma.cc/7SYS-BVJP"><em>perma.cc/7SYS-BVJP</em></a></p><p id="Han2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Han2021-marker" data-fragment="Han2021-marker">59</a>] Shujie Han, Patrick P. C. Lee, Fan Xu, Yi Liu, Cheng He, and Jiongzhou Liu.
+<a href="https://www.usenix.org/conference/fast21/presentation/han">“An In-Depth Study of Correlated
+Failures in Production SSD-Based Data Centers.”</a> At <em>19th USENIX Conference on File and Storage
+Technologies</em> (FAST), February 2021.</p><p id="Nightingale2011" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Nightingale2011-marker" data-fragment="Nightingale2011-marker">60</a>] Edmund B. Nightingale, John R. Douceur, and Vince Orgovan.
+<a href="https://eurosys2011.cs.uni-salzburg.at/pdf/eurosys2011-nightingale.pdf">“Cycles, Cells and
+Platters: An Empirical Analysis of Hardware Failures on a Million Consumer PCs.”</a>
+At <em>6th European Conference on Computer Systems</em> (EuroSys), April 2011.
+<a href="https://doi.org/10.1145/1966445.1966477"><em>doi:10.1145/1966445.1966477</em></a></p><p id="Gunawi2014" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Gunawi2014-marker" data-fragment="Gunawi2014-marker">61</a>] Haryadi S. Gunawi, Mingzhe Hao, Tanakorn
+Leesatapornwongsa, Tiratat Patana-anake, Thanh Do, Jeffry Adityatama, Kurnia J. Eliazar,
+Agung Laksono, Jeffrey F. Lukman, Vincentius Martin, and Anang D. Satria.
+<a href="https://ucare.cs.uchicago.edu/pdf/socc14-cbs.pdf">“What Bugs Live in the Cloud? A Study of 3000+ Issues in Cloud Systems.”</a>
+At <em>5th ACM Symposium on Cloud Computing</em> (SoCC), November 2014.
+<a href="https://doi.org/10.1145/2670979.2670986"><em>doi:10.1145/2670979.2670986</em></a></p><p id="Kreps2012_ch1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Kreps2012_ch1-marker" data-fragment="Kreps2012_ch1-marker">62</a>] Jay Kreps.
+<a href="https://blog.empathybox.com/post/19574936361/getting-real-about-distributed-system-reliability">“Getting
+Real About Distributed System Reliability.”</a> <em>blog.empathybox.com</em>, March 2012.
+Archived at <a href="https://perma.cc/9B5Q-AEBW"><em>perma.cc/9B5Q-AEBW</em></a></p><p id="Minar2012_ch1" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Minar2012_ch1-marker" data-fragment="Minar2012_ch1-marker">63</a>] Nelson Minar.
+<a href="https://www.somebits.com/weblog/tech/bad/leap-second-2012.html">“Leap Second Crashes Half
+the Internet.”</a> <em>somebits.com</em>, July 2012.
+Archived at <a href="https://perma.cc/2WB8-D6EU"><em>perma.cc/2WB8-D6EU</em></a></p><p id="HPE2019_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/HPE2019_ch2-marker" data-fragment="HPE2019_ch2-marker">64</a>] Hewlett Packard Enterprise.
+<a href="https://support.hpe.com/hpesc/public/docDisplay?docId=emr_na-a00092491en_us">“Support
+Alerts—Customer Bulletin a00092491en_us.”</a> <em>support.hpe.com</em>, November 2019.
+Archived at <a href="https://perma.cc/S5F6-7ZAC"><em>perma.cc/S5F6-7ZAC</em></a></p><p id="Hochstein2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Hochstein2020-marker" data-fragment="Hochstein2020-marker">65</a>] Lorin Hochstein.
+<a href="https://github.com/lorin/awesome-limits">“Awesome Limits.”</a> <em>github.com</em>,
+November 2020. Archived at <a href="https://perma.cc/3R5M-E5Q4"><em>perma.cc/3R5M-E5Q4</em></a></p><p id="McCaffrey2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/McCaffrey2015-marker" data-fragment="McCaffrey2015-marker">66</a>] Caitie McCaffrey.
+<a href="https://www.caitiem.com/2015/06/23/clients-are-jerks-aka-how-halo-4-dosed-the-services-at-launch-how-we-survived/">“Clients
+Are Jerks: AKA How Halo 4 DoSed the Services at Launch &amp; How We Survived.”</a> <em>caitiem.com</em>,
+June 2015. Archived at <a href="https://perma.cc/MXX4-W373"><em>perma.cc/MXX4-W373</em></a></p><p id="Tang2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Tang2023-marker" data-fragment="Tang2023-marker">67</a>] Lilia Tang,
+Chaitanya Bhandari, Yongle Zhang, Anna Karanika, Shuyang Ji, Indranil Gupta, and Tianyin Xu.
+<a href="https://tianyin.github.io/pub/csi-failures.pdf">“Fail Through the Cracks: Cross-System
+Interaction Failures in Modern Cloud Systems.”</a> At <em>18th European Conference on Computer
+Systems</em> (EuroSys), May 2023.
+<a href="https://doi.org/10.1145/3552326.3587448"><em>doi:10.1145/3552326.3587448</em></a></p><p id="Ulrich2016" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Ulrich2016-marker" data-fragment="Ulrich2016-marker">68</a>] Mike Ulrich.
+<a href="https://sre.google/sre-book/addressing-cascading-failures/">Addressing Cascading Failures</a>.
+In Betsy Beyer, Jennifer Petoff, Chris Jones, and Niall Richard Murphy (ed).
+<a href="https://www.oreilly.com/library/view/site-reliability-engineering/9781491929117/"><em>Site
+Reliability Engineering: How Google Runs Production Systems</em></a>.
+O’Reilly Media, 2016. ISBN: 9781491929124</p><p id="Fassbender2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Fassbender2022-marker" data-fragment="Fassbender2022-marker">69</a>] Harri Faßbender.
+<a href="https://blog.mi.hdm-stuttgart.de/index.php/2022/03/03/cascading-failures-in-large-scale-distributed-systems/">“Cascading
+Failures in Large-Scale Distributed Systems.”</a> <em>blog.mi.hdm-stuttgart.de</em>, March 2022.
+Archived at <a href="https://perma.cc/K7VY-YJRX"><em>perma.cc/K7VY-YJRX</em></a></p><p id="Cook2000" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Cook2000-marker" data-fragment="Cook2000-marker">70</a>] Richard I. Cook.
+<a href="https://www.adaptivecapacitylabs.com/HowComplexSystemsFail.pdf">“How Complex
+Systems Fail.”</a> Cognitive Technologies Laboratory, April 2000.
+Archived at <a href="https://perma.cc/RDS6-2YVA"><em>perma.cc/RDS6-2YVA</em></a></p><p id="Woods2017" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Woods2017-marker" data-fragment="Woods2017-marker">71</a>] David D. Woods.
+<a href="https://snafucatchers.github.io/">“STELLA: Report from the SNAFUcatchers Workshop on Coping
+with Complexity.”</a> <em>snafucatchers.github.io</em>, March 2017. Archived at
+<a href="https://web.archive.org/web/20230306130131/https://snafucatchers.github.io/"><em>archive.org</em></a></p><p id="Oppenheimer2003" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Oppenheimer2003-marker" data-fragment="Oppenheimer2003-marker">72</a>] David Oppenheimer, Archana Ganapathi, and David A. Patterson.
+<a href="https://static.usenix.org/events/usits03/tech/full_papers/oppenheimer/oppenheimer.pdf">“Why
+Do Internet Services Fail, and What Can Be Done About It?”</a> At <em>4th USENIX Symposium on
+Internet Technologies and Systems</em> (USITS), March 2003.</p><p id="Dekker2017" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Dekker2017-marker" data-fragment="Dekker2017-marker">73</a>] Sidney Dekker.
+<a href="https://learning.oreilly.com/library/view/the-field-guide/9781317031833/"><em>The Field
+Guide to Understanding “Human Error”</em>, 3rd edition</a>. CRC Press, 2017.
+ISBN: 9781472439055</p><p id="Dekker2011" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Dekker2011-marker" data-fragment="Dekker2011-marker">74</a>] Sidney Dekker.
+<a href="https://www.taylorfrancis.com/books/mono/10.1201/9781315257396/drift-failure-sidney-dekker"><em>Drift
+into Failure: From Hunting Broken Components to Understanding Complex Systems</em></a>.
+CRC Press, 2011. ISBN: 9781315257396</p><p id="Allspaw2012" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Allspaw2012-marker" data-fragment="Allspaw2012-marker">75</a>] John Allspaw.
+<a href="https://www.etsy.com/codeascraft/blameless-postmortems/">“Blameless PostMortems and a Just
+Culture.”</a> <em>etsy.com</em>, May 2012.
+Archived at <a href="https://perma.cc/YMJ7-NTAP"><em>perma.cc/YMJ7-NTAP</em></a></p><p id="Sabo2023" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Sabo2023-marker" data-fragment="Sabo2023-marker">76</a>] Itzy Sabo.
+<a href="https://world.hey.com/itzy/uptime-guarantees-a-pragmatic-perspective-736d7ea4">“Uptime
+Guarantees—A Pragmatic Perspective.”</a> <em>world.hey.com</em>, March 2023.
+Archived at <a href="https://perma.cc/F7TU-78JB"><em>perma.cc/F7TU-78JB</em></a></p><p id="Jurewitz2013" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Jurewitz2013-marker" data-fragment="Jurewitz2013-marker">77</a>] Michael Jurewitz.
+<a href="http://jury.me/blog/2013/3/14/the-human-impact-of-bugs">“The Human Impact of Bugs.”</a>
+<em>jury.me</em>, March 2013.
+Archived at <a href="https://perma.cc/5KQ4-VDYL"><em>perma.cc/5KQ4-VDYL</em></a></p><p id="Halper2025" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Halper2025-marker" data-fragment="Halper2025-marker">78</a>] Mark Halper.
+<a href="https://cacm.acm.org/news/how-software-bugs-led-to-one-of-the-greatest-miscarriages-of-justice-in-british-history/">“How
+Software Bugs Led to ‘One of the Greatest Miscarriages of Justice’ in British History.”</a>
+<em>Communications of the ACM</em>, volume 68, issue 3, pages 12–14, January 2025.
+<a href="https://doi.org/10.1145/3703779"><em>doi:10.1145/3703779</em></a></p><p id="Bohm2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Bohm2022-marker" data-fragment="Bohm2022-marker">79</a>] Nicholas Bohm, James Christie, Peter Bernard Ladkin,
+Bev Littlewood, Paul Marshall, Stephen Mason, Martin Newby, Steven J. Murdoch, Harold Thimbleby, and Martyn Thomas.
+<a href="https://www.benthamsgaze.org/wp-content/uploads/2022/06/briefing-presumption-that-computers-are-reliable.pdf">“The
+Legal Rule That Computers Are Presumed to be Operating Correctly—Unforeseen and Unjust
+Consequences.”</a> Briefing note, <em>benthamsgaze.org</em>, June 2022.
+Archived at <a href="https://perma.cc/WQ6X-TMW4"><em>perma.cc/WQ6X-TMW4</em></a></p><p id="McKinley2015" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/McKinley2015-marker" data-fragment="McKinley2015-marker">80</a>] Dan McKinley.
+<a href="https://mcfunley.com/choose-boring-technology">“Choose Boring Technology.”</a>
+<em>mcfunley.com</em>, March 2015.
+Archived at <a href="https://perma.cc/7QW7-J4YP"><em>perma.cc/7QW7-J4YP</em></a></p><p id="Warfield2023_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Warfield2023_ch2-marker" data-fragment="Warfield2023_ch2-marker">81</a>] Andy Warfield.
+<a href="https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html">“Building
+and Operating a Pretty Big Storage System Called S3.”</a> <em>allthingsdistributed.com</em>, July 2023.
+Archived at <a href="https://perma.cc/7LPK-TP7V"><em>perma.cc/7LPK-TP7V</em></a></p><p id="Brooker2023multitenancy" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2023multitenancy-marker" data-fragment="Brooker2023multitenancy-marker">82</a>] Marc Brooker.
+<a href="https://brooker.co.za/blog/2023/03/23/economics.html">“Surprising Scalability of
+Multitenancy.”</a> <em>brooker.co.za</em>, March 2023.
+Archived at <a href="https://perma.cc/ZZD9-VV8T"><em>perma.cc/ZZD9-VV8T</em></a></p><p id="Stopford2009" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Stopford2009-marker" data-fragment="Stopford2009-marker">83</a>] Ben Stopford.
+<a href="http://www.benstopford.com/2009/11/24/understanding-the-shared-nothing-architecture/">“Shared
+Nothing vs. Shared Disk Architectures: An Independent View.”</a> <em>benstopford.com</em>,
+November 2009. Archived at <a href="https://perma.cc/7BXH-EDUR"><em>perma.cc/7BXH-EDUR</em></a></p><p id="Stonebraker1986" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Stonebraker1986-marker" data-fragment="Stonebraker1986-marker">84</a>] Michael Stonebraker.
+<a href="https://dsf.berkeley.edu/papers/hpts85-nothing.pdf">“The Case for Shared Nothing.”</a>
+<em>IEEE Database Engineering Bulletin</em>, volume 9, issue 1, pages 4–9, March 1986. <a href="https://perma.cc/P9YL-C4PS">perma.cc/P9YL-C4PS</a></p><p id="Antonopoulos2019_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Antonopoulos2019_ch2-marker" data-fragment="Antonopoulos2019_ch2-marker">85</a>] Panagiotis Antonopoulos,
+Alex Budovski, Cristian Diaconu, Alejandro Hernandez Saenz, Jack Hu, Hanuma Kodavalla, Donald
+Kossmann, Sandeep Lingam, Umar Farooq Minhas, Naveen Prakash, Vijendra Purohit, Hugh Qu, Chaitanya
+Sreenivas Ravella, Krystyna Reisteter, Sheetal Shrotri, Dixin Tang, and Vikram Wakade.
+<a href="https://www.microsoft.com/en-us/research/uploads/prod/2019/05/socrates.pdf">“Socrates: The
+New SQL Server in the Cloud.”</a> At <em>ACM International Conference on Management of Data</em>
+(SIGMOD), June 2019.
+<a href="https://doi.org/10.1145/3299869.3314047"><em>doi:10.1145/3299869.3314047</em></a></p><p id="Newman2021_ch2" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Newman2021_ch2-marker" data-fragment="Newman2021_ch2-marker">86</a>] Sam Newman.
+<a href="https://www.oreilly.com/library/view/building-microservices-2nd/9781492034018/"><em>Building
+Microservices</em>, 2nd edition</a>. O’Reilly Media, 2021. ISBN: 9781492034025</p><p id="Ensmenger2016" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Ensmenger2016-marker" data-fragment="Ensmenger2016-marker">87</a>] Nathan Ensmenger.
+<a href="https://themaintainers.wpengine.com/wp-content/uploads/2021/04/ensmenger-maintainers-v2.pdf">“When
+Good Software Goes Bad: The Surprising Durability of an Ephemeral Technology.”</a>
+At <em>The Maintainers Conference</em>, April 2016.
+Archived at <a href="https://perma.cc/ZXT4-HGZB"><em>perma.cc/ZXT4-HGZB</em></a></p><p id="Glass2002" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Glass2002-marker" data-fragment="Glass2002-marker">88</a>] Robert L. Glass.
+<a href="https://learning.oreilly.com/library/view/facts-and-fallacies/0321117425/"><em>Facts and
+Fallacies of Software Engineering</em></a>.
+Addison-Wesley Professional, 2002. ISBN: 9780321117427</p><p id="Bellotti2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Bellotti2021-marker" data-fragment="Bellotti2021-marker">89</a>] Marianne Bellotti.
+<a href="https://learning.oreilly.com/library/view/kill-it-with/9781098128883/"><em>Kill It with
+Fire</em></a>. No Starch Press, 2021. ISBN: 9781718501188</p><p id="Bainbridge1983" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Bainbridge1983-marker" data-fragment="Bainbridge1983-marker">90</a>] Lisanne Bainbridge.
+<a href="https://www.adaptivecapacitylabs.com/IroniesOfAutomation-Bainbridge83.pdf">“Ironies of
+Automation.”</a> <em>Automatica</em>, volume 19, issue 6, pages 775–779, November 1983.
+<a href="https://doi.org/10.1016/0005-1098(83)90046-8"><em>doi:10.1016/0005-1098(83)90046-8</em></a></p><p id="Hamilton2007" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Hamilton2007-marker" data-fragment="Hamilton2007-marker">91</a>] James Hamilton.
+<a href="https://www.usenix.org/legacy/events/lisa07/tech/full_papers/hamilton/hamilton.pdf">“On
+Designing and Deploying Internet-Scale Services.”</a> At <em>21st Large Installation
+System Administration Conference</em> (LISA), November 2007.</p><p id="Horovits2021" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Horovits2021-marker" data-fragment="Horovits2021-marker">92</a>] Dotan Horovits.
+<a href="https://horovits.medium.com/open-source-for-better-observability-8c65b5630561">“Open Source
+for Better Observability.”</a> <em>horovits.medium.com</em>, October 2021.
+Archived at <a href="https://perma.cc/R2HD-U2ZT"><em>perma.cc/R2HD-U2ZT</em></a></p><p id="Foote1997" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Foote1997-marker" data-fragment="Foote1997-marker">93</a>] Brian Foote and Joseph Yoder.
+<a href="http://www.laputan.org/pub/foote/mud.pdf">“Big Ball of Mud.”</a> At
+<em>4th Conference on Pattern Languages of Programs</em> (PLoP), September 1997.
+Archived at <a href="https://perma.cc/4GUP-2PBV"><em>perma.cc/4GUP-2PBV</em></a></p><p id="Brooker2022" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooker2022-marker" data-fragment="Brooker2022-marker">94</a>] Marc Brooker.
+<a href="https://brooker.co.za/blog/2022/05/03/simplicity.html">“What Is a Simple System?”</a>
+<em>brooker.co.za</em>, May 2022.
+Archived at <a href="https://perma.cc/U72T-BFVE"><em>perma.cc/U72T-BFVE</em></a></p><p id="Brooks1995" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Brooks1995-marker" data-fragment="Brooks1995-marker">95</a>] Frederick P. Brooks.
+<a href="https://worrydream.com/refs/Brooks_1986_-_No_Silver_Bullet.pdf">“No Silver Bullet—Essence and
+Accident in Software Engineering.”</a> In
+<a href="https://www.oreilly.com/library/view/mythical-man-month-the/0201835959/"><em>The Mythical
+Man-Month</em></a>, Anniversary edition, Addison-Wesley, 1995. ISBN: 9780201835953</p><p id="Luu2020" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Luu2020-marker" data-fragment="Luu2020-marker">96</a>] Dan Luu.
+<a href="https://danluu.com/essential-complexity/">“Against Essential and Accidental Complexity.”</a>
+<em>danluu.com</em>, December 2020.
+Archived at <a href="https://perma.cc/H5ES-69KC"><em>perma.cc/H5ES-69KC</em></a></p><p id="Gamma1994" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Gamma1994-marker" data-fragment="Gamma1994-marker">97</a>] Erich Gamma, Richard Helm, Ralph Johnson, and John Vlissides.
+<a href="https://learning.oreilly.com/library/view/design-patterns-elements/0201633612/"><em>Design Patterns:
+Elements of Reusable Object-Oriented Software</em></a>. Addison-Wesley Professional, 1994.
+ISBN: 9780201633610</p><p id="Evans2003" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Evans2003-marker" data-fragment="Evans2003-marker">98</a>] Eric Evans.
+<a href="https://learning.oreilly.com/library/view/domain-driven-design-tackling/0321125215/"><em>Domain-Driven
+Design: Tackling Complexity in the Heart of Software</em></a>. Addison-Wesley Professional, 2003.
+ISBN: 9780321125217</p><p id="Breivold2008" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Breivold2008-marker" data-fragment="Breivold2008-marker">99</a>] Hongyu Pei Breivold, Ivica Crnkovic, and Peter J. Eriksson.
+<a href="https://www.es.mdh.se/pdf_publications/1251.pdf">“Analyzing Software Evolvability.”</a>
+At <em>32nd Annual IEEE International Computer Software and Applications Conference</em> (COMPSAC), July 2008.
+<a href="https://doi.org/10.1109/COMPSAC.2008.50"><em>doi:10.1109/COMPSAC.2008.50</em></a></p><p id="Zaninotto2002" data-type="footnote" role="doc-footnote" data-anchor="" lang="en" dir="ltr">[<a data-chapter="ch02" href="#/read/ddia-2e/ch02/Zaninotto2002-marker" data-fragment="Zaninotto2002-marker">100</a>] Enrico Zaninotto.
+<a href="https://martinfowler.com/articles/zaninotto.pdf">“From X Programming to the X Organisation.”</a>
+At <em>XP Conference</em>, May 2002.
+Archived at <a href="https://perma.cc/R9AR-QCKZ"><em>perma.cc/R9AR-QCKZ</em></a></p></div></div></section></article>
