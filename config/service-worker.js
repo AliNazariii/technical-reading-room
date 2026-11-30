@@ -1,5 +1,5 @@
-const version = '4d1d1db69fca1e81';
-const assets = ["assets/import-worker-qsYVNdcE.js","assets/index-5cdmcxIK.js","assets/index-BTkE-OjP.css","fonts/Inter-OFL.txt","fonts/Vazirmatn-OFL.txt","fonts/inter.woff2","fonts/vazirmatn.woff2","index.html"];
+const version = '__BUILD_VERSION__';
+const assets = /* BUILT_ASSETS */ [];
 const scope = new URL(self.registration.scope);
 const cachePrefix = `technical-reading-room:${scope.href}:`;
 const cacheName = cachePrefix + version;
