@@ -1,0 +1,1029 @@
+<article><section data-type="chapter" id="block-927f042891ead07d" data-anchor=""><div id="ch10_ai_engineering_architecture_and_user_feedback_1730130985311851" class="chapter" data-anchor="">
+<h1 id="block-ea3259290c57fe6d" data-anchor=""><span class="label">Chapter 10. </span>AI Engineering Architecture <span class="keep-together">and User Feedback</span></h1>
+
+<p id="block-b750f61dda2a79c0" data-anchor="">So far, this book has covered a wide range of techniques to adapt foundation models to specific applications. This chapter will discuss how to bring these techniques together to build successful products.</p>
+
+<p id="block-6de7bbe8e945b0e7" data-anchor="">Given the wide range of AI engineering techniques and tools available, selecting the right ones can feel overwhelming. To simplify this process, this chapter takes a gradual approach. It starts with the simplest architecture for a foundation model application, highlights the challenges of that architecture, and gradually adds components to address them.</p>
+
+<p id="block-6fcdb13f4bb4ed18" data-anchor="">We can spend eternity reasoning about how to build a successful application, but the only way to find out if an application actually achieves its goal is to put it in front of users. User feedback has always been invaluable for guiding product development, but for AI applications, user feedback has an even more crucial role as a data source for improving models. The conversational interface makes it easier for users to give feedback but harder for developers to extract signals. This chapter will discuss different types of conversational AI feedback and how to design a system to collect the right feedback without hurting user experience.</p>
+
+<section data-type="sect1" id="block-9aadc87a244fd0e3" data-anchor=""><div id="ch10_ai_engineering_architecture_1730130985312247" class="sect1" data-anchor="">
+<h1 id="block-5821b62a498c915f" data-anchor="">AI Engineering Architecture</h1>
+
+<p id="block-d242a5dd1ebd06cf" data-anchor=""><span id="ch10.html0" data-type="indexterm" data-anchor=""></span>A full-fledged AI architecture can be complex. This section follows the process that a team might follow in production, starting with the simplest architecture and progressively adding more components. Despite the diversity of AI applications, they share many common components. The architecture proposed here has been validated at multiple companies to be general for a wide range of applications, but certain applications might deviate.</p>
+
+<p id="block-32a32dd7471be7ff" data-anchor="">In its simplest form, your application receives a query and sends it to the model. The model generates a response, which is returned to the user, as shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_1_1730130985262508" data-fragment="ch10_figure_1_1730130985262508">Figure 10-1</a>. There is no context augmentation, no guardrails, and no optimization. The <em>Model API</em> box refers to both third-party APIs (e.g., OpenAI, Google, Anthropic) and self-hosted models. Building an inference server for self-hosted models is discussed in <a data-type="xref" data-chapter="ch09" href="#/read/ai-engineering/ch09/ch09_inference_optimization_1730130963006301" data-fragment="ch09_inference_optimization_1730130963006301">Chapter 9</a>.</p>
+
+<figure id="ch10_figure_1_1730130985262508" class="figure" data-anchor=""><img data-resource="assets/aien-1001-728b3aa5c732.png" alt="A diagram of a model  Description automatically generated" width="983" height="263" id="block-068838a7b44d22d2" data-anchor="">
+<figcaption id="block-6cf6de51cf2d7632" data-anchor=""><span class="label">Figure 10-1. </span>The simplest architecture for running an AI application.</figcaption>
+</figure>
+
+<p id="block-07fbc33e198d6e9a" data-anchor="">From this simple architecture, you can add more components as needs arise. The process might look as follows:</p>
+
+<ol id="block-aa3f20312c91d7fe" data-anchor="">
+	<li id="block-371f355da770a91d" data-anchor="">
+	<p id="block-301eed5d345c0e60" data-anchor="">Enhance context input into a model by giving the model access to external data sources and tools for information gathering.</p>
+	</li>
+	<li id="block-2192dbde5e212953" data-anchor="">
+	<p id="block-f24a94d45e908ac8" data-anchor="">Put in guardrails to protect your system and your users.</p>
+	</li>
+	<li id="block-fe9e074007733a7f" data-anchor="">
+	<p id="block-f2ae9e871d113e90" data-anchor="">Add model router and gateway to support complex pipelines and add more <span class="keep-together">security.</span></p>
+	</li>
+	<li id="block-165d5b84921fcc47" data-anchor="">
+	<p id="block-7a1dab73bf4eb467" data-anchor="">Optimize for latency and costs with caching.</p>
+	</li>
+	<li id="block-46ced3c953cf8ff2" data-anchor="">
+	<p id="block-03b66afbe8905ce6" data-anchor="">Add complex logic and write actions to maximize your system’s capabilities.</p>
+	</li>
+</ol>
+
+<p id="block-129ea1a99831f257" data-anchor="">This chapter follows the progression I commonly see in production. However, everyone’s needs are different. You should follow the order that makes the most sense for your application.</p>
+
+<p id="block-8a835b8b1578f201" data-anchor="">Monitoring and observability, which are integral to any application for quality control and performance improvement, will be discussed at the end of this process. Orchestration, chaining all these components together, will be discussed after that.</p>
+
+<section data-type="sect2" id="block-4a54f41dc24139d5" data-anchor=""><div id="ch10_step_1_enhance_context_1730130985312350" class="sect2" data-anchor="">
+<h2 id="block-a60e03537417d688" data-anchor="">Step 1. Enhance Context</h2>
+
+<p id="block-dbee45398780e07f" data-anchor=""><span id="id1759" data-type="indexterm" data-anchor=""></span>The initial expansion of a platform usually involves adding mechanisms to allow the system to construct the relevant context needed by the model to answer each query. As discussed in <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">Chapter 6</a>, context can be constructed through various retrieval mechanisms, including text retrieval, image retrieval, and tabular data retrieval. <span class="keep-together">Context</span> can also be augmented using tools that allow the model to automatically gather information through APIs such as web search, news, weather, events, etc.</p>
+
+<p id="block-c6d8262aa4f618f3" data-anchor=""><span id="id1760" data-type="indexterm" data-anchor=""></span><em>Context construction is like feature engineering for foundation models.</em> It gives the model the necessary information to produce an output. Due to its central role in a system’s output quality, context construction is almost universally supported by model API providers. For example, providers like OpenAI, Claude, and Gemini allow users to upload files and allow their models to use tools.</p>
+
+<p id="block-040e0c16761a3164" data-anchor="">However, just like models differ in their capabilities, these providers differ in their context construction support. For example, they might have limitations on what types of documents and how many you can upload. A specialized RAG solution might let you upload as many documents as your vector database can accommodate, but a generic model API might let you upload only a small number of documents. Different frameworks also differ in their retrieval algorithms and other retrieval configurations, like chunk sizes. Similarly, for tool use, solutions also differ in the types of tools they support and the modes of execution, such as whether they support parallel function execution or long-running jobs.</p>
+
+<p id="block-d68d332fd0455da4" data-anchor="">With context construction, the architecture now looks like <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_2_1730130985262560" data-fragment="ch10_figure_2_1730130985262560">Figure 10-2</a>.</p>
+
+<figure id="ch10_figure_2_1730130985262560" class="figure" data-anchor=""><img data-resource="assets/aien-1002-bfa7b9623b66.png" alt="A diagram of a database  Description automatically generated" width="1440" height="565" id="block-50248ed3d44131df" data-anchor="">
+<figcaption id="block-d35812ba60f92f42" data-anchor=""><span class="label">Figure 10-2. </span>A platform architecture with context construction.</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect2" id="block-c4dc677247b9b668" data-anchor=""><div id="ch10_step_2_put_in_guardrails_1730130985312417" class="sect2" data-anchor="">
+<h2 id="block-d9ff742a82763df1" data-anchor="">Step 2. Put in Guardrails</h2>
+
+<p id="block-d391dc99a5498895" data-anchor=""><span id="ch10.html1a" data-type="indexterm" data-anchor=""></span><span id="ch10.html1" data-type="indexterm" data-anchor=""></span>Guardrails help mitigate risks and protect you and your users. They should be placed whenever there are exposures to risks. In general, they can be categorized into guardrails around inputs and outputs.</p>
+
+<section data-type="sect3" id="block-d72330be24266aee" data-anchor=""><div id="ch10_input_guardrails_1730130985312480" class="sect3" data-anchor="">
+<h3 id="block-a0dad1ed01d04c02" data-anchor="">Input guardrails</h3>
+
+<p id="block-9ae161fe5d1ab380" data-anchor=""><span id="ch10.html2" data-type="indexterm" data-anchor=""></span>Input guardrails typically protect against two types of risks: leaking private information to external APIs and executing bad prompts that compromise your system. <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">Chapter 5</a> discusses many different ways attackers can exploit an application through prompt hacks and how to defend your application against them. While you can mitigate risks, they can never be fully eliminated, due to the inherent nature of how models generate responses as well as unavoidable human failures.</p>
+
+<p id="block-f69d884e36a881b1" data-anchor="">Leaking private information to external APIs is a risk specific to using external model APIs when you need to send your data outside your organization. This might happen for many reasons, including the following:</p>
+
+<ul id="block-680625d7f4451cb7" data-anchor="">
+	<li id="block-b246e9aed65762cd" data-anchor="">
+	<p id="block-b8bcd3f4ff645f3c" data-anchor="">An employee copies the company’s secret or a user’s private information into a prompt and sends it to a third-party API.<sup><a id="id1761-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1761" data-fragment="id1761" role="doc-noteref" data-anchor="">1</a></sup></p>
+	</li>
+	<li id="block-07d5c1daef03a7dd" data-anchor="">
+	<p id="block-3f4cdaea2faf53a9" data-anchor="">An application developer puts the company’s internal policies and data into the application’s system prompt.</p>
+	</li>
+	<li id="block-925b5663c27e0fbd" data-anchor="">
+	<p id="block-5182487025e46145" data-anchor="">A tool retrieves private information from an internal database and adds it to the context.</p>
+	</li>
+</ul>
+
+<p id="block-9125e6032f91d959" data-anchor="">There’s no airtight way to eliminate potential leaks when using third-party APIs. However, you can mitigate them with guardrails. You can use one of the many available tools that automatically detect sensitive data. What sensitive data to detect is specified by you. Common sensitive data classes are the following:</p>
+
+<ul id="block-9006a4e72a35aa49" data-anchor="">
+	<li id="block-e45c1edd913abd0a" data-anchor="">
+	<p id="block-0547ed8c53a29c90" data-anchor="">Personal information (ID numbers, phone numbers, bank accounts)</p>
+	</li>
+	<li id="block-7f08bb519b83365a" data-anchor="">
+	<p id="block-004db1ab14b86cdc" data-anchor="">Human faces</p>
+	</li>
+	<li id="block-35e31f0c9ca74978" data-anchor="">
+	<p id="block-4d1e3693fc211de1" data-anchor="">Specific keywords and phrases associated with the company’s intellectual property or privileged information</p>
+	</li>
+</ul>
+
+<p id="block-3af9d2c5288d2535" data-anchor="">Many sensitive data detection tools use AI to identify potentially sensitive information, such as determining if a string resembles a valid home address. If a query is found to contain sensitive information, you have two options: block the entire query or remove the sensitive information from it. For instance, you can mask a user’s phone number with the placeholder [PHONE NUMBER]. If the generated response contains this placeholder, use a PII reverse dictionary that maps this placeholder to the original information so that you can unmask it, as shown <span id="id1762" data-type="indexterm" data-anchor=""></span>in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_3_1730130985262586" data-fragment="ch10_figure_3_1730130985262586">Figure 10-3</a>.</p>
+
+<figure id="ch10_figure_3_1730130985262586" class="figure" data-anchor=""><img data-resource="assets/aien-1003-6c4105c6e7d1.png" alt="A screenshot of a computer error  Description automatically generated" width="1442" height="1019" id="block-e16b637842ff71f3" data-anchor="">
+<figcaption id="block-73796bc17095c716" data-anchor=""><span class="label">Figure 10-3. </span>An example of masking and unmasking PII information using a reverse PII map to avoid sending it to external APIs.</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect3" id="block-b1a9ae8d419de747" data-anchor=""><div id="ch10_output_guardrails_1730130985312569" class="sect3" data-anchor="">
+<h3 id="block-fa7a73bb63ffac32" data-anchor="">Output guardrails</h3>
+
+<p id="block-1417bf3d3b8c46c9" data-anchor=""><span id="ch10.html3" data-type="indexterm" data-anchor=""></span>A model can fail in many different ways. Output guardrails have two main <span class="keep-together">functions:</span></p>
+
+<ul id="block-4d83ac25d0500914" data-anchor="">
+	<li id="block-34b5797234aa2e1b" data-anchor="">
+	<p id="block-14a60ecc53839614" data-anchor="">Catch output failures</p>
+	</li>
+	<li id="block-658828e036b31c87" data-anchor="">
+	<p id="block-bceded53fbd18088" data-anchor="">Specify the policy to handle different failure modes</p>
+	</li>
+</ul>
+
+<p id="block-1f2d3866b025411e" data-anchor="">To catch outputs that fail to meet your standards, you need to understand what failures look like. The easiest failure to detect is when a model returns an empty response when it shouldn’t.<sup><a id="id1763-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1763" data-fragment="id1763" role="doc-noteref" data-anchor="">2</a></sup> Failures look different for different applications. Here are some common failures in the two main categories: quality and security. Quality failures are discussed in <a data-type="xref" data-chapter="ch04" href="#/read/ai-engineering/ch04/ch04_evaluate_ai_systems_1730130866187863" data-fragment="ch04_evaluate_ai_systems_1730130866187863">Chapter 4</a>, and security failures are discussed in <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">Chapter 5</a>. I’ll quickly mention a few of these failures as a recap:</p>
+
+<ul class="less_space pagebreak-before" id="block-0ea77f6608d33936" data-anchor="">
+	<li id="block-383993962db3a8e8" data-anchor="">
+	<p id="block-2ddc2b95d93888cd" data-anchor="">Quality</p>
+
+	<ul id="block-c7ff1b7b8e40ee81" data-anchor="">
+		<li id="block-54628ae95f338dad" data-anchor="">
+		<p id="block-757f93fd23823f29" data-anchor="">Malformatted responses that don’t follow the expected output format. For example, the application expects JSON, and the model generates invalid JSON.</p>
+		</li>
+		<li id="block-7ba1b399fb423864" data-anchor="">
+		<p id="block-78e58592ade7f99b" data-anchor="">Factually inconsistent responses hallucinated by the model.</p>
+		</li>
+		<li id="block-18cf4ab76cbcc6a9" data-anchor="">
+		<p id="block-2d6f9330d30310c2" data-anchor="">Generally bad responses. For example, you ask the model to write an essay, and that essay is just bad.</p>
+		</li>
+	</ul>
+	</li>
+	<li id="block-0cfea4d442cf0f42" data-anchor="">
+	<p id="block-244db3d162b00bcc" data-anchor="">Security</p>
+
+	<ul id="block-fec7bed728bc7fad" data-anchor="">
+		<li id="block-915c9dd6e45aef91" data-anchor="">
+		<p id="block-0be0d9bf9fd8013f" data-anchor="">Toxic responses that contain racist content, sexual content, or illegal activities.</p>
+		</li>
+		<li id="block-5d4940fc1debaba4" data-anchor="">
+		<p id="block-e6f87e10ddf720cd" data-anchor="">Responses that contain private and sensitive information.</p>
+		</li>
+		<li id="block-6e8de9d44c822877" data-anchor="">
+		<p id="block-912ca942b7b8c943" data-anchor="">Responses that trigger remote tool and code execution.</p>
+		</li>
+		<li id="block-9ec2093ea6ac9fc6" data-anchor="">
+		<p id="block-19afeae059f9d12a" data-anchor="">Brand-risk responses that mischaracterize your company or your competitors.</p>
+		</li>
+	</ul>
+	</li>
+</ul>
+
+<p id="block-3e04f7e19db0ce4f" data-anchor="">Recall from <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">Chapter 5</a> that for security measurements, it’s important to track not only the security failures but also the false refusal rate. It’s possible to have systems that are too secure, e.g., one that blocks even legitimate requests, interrupting user workloads and causing user frustration.</p>
+
+<p id="block-e6d21697b5e78b7c" data-anchor="">Many failures can be mitigated by simple retry logic. AI models are probabilistic, which means that if you try a query again, you might get a different response. For example, if the response is empty, try again X times or until you get a nonempty response. Similarly, if the response is malformatted, try again until the response is correctly formatted.</p>
+
+<p id="block-6bb16e415011b8a5" data-anchor="">This retry policy, however, can incur extra latency and cost. Each retry means another round of API calls. If the retry is carried out after failure, the user-perceived latency will double. To reduce latency, you can make calls in parallel. For example, for each query, instead of waiting for the first query to fail before retrying, you send this query to the model twice at the same time, get back two responses, and pick the better one. This increases the number of redundant API calls while keeping latency manageable.</p>
+
+<p id="block-abf460edcd3ab88a" data-anchor="">It’s also common to fall back on humans for tricky requests. For example, you can transfer the queries that contain specific phrases to human operators. Some teams use a specialized model to decide when to transfer a conversation to humans. One team, for instance, transfers a conversation to human operators when their sentiment analysis model detects anger in users’ messages. Another team transfers a conversation after a certain number of turns to prevent users from getting stuck in a loop.<span id="id1764" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+<section data-type="sect3" id="block-f5cbe65a2c74bd16" data-anchor=""><div id="ch10_guardrail_implementation_1730130985312628" class="sect3" data-anchor="">
+<h3 id="block-179cde4976b8ce8a" data-anchor="">Guardrail implementation</h3>
+
+<p id="block-623603856d9cfd44" data-anchor=""><span id="id1765" data-type="indexterm" data-anchor=""></span><span id="id1766" data-type="indexterm" data-anchor=""></span><span id="id1767" data-type="indexterm" data-anchor=""></span><span id="id1768" data-type="indexterm" data-anchor=""></span>Guardrails come with trade-offs. One is the <em>reliability versus latency trade-off</em>. While acknowledging the importance of guardrails, some teams told me that latency is more important. The teams decided not to implement guardrails because they can significantly increase the application’s latency.<sup><a id="id1769-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1769" data-fragment="id1769" role="doc-noteref" data-anchor="">3</a></sup></p>
+
+<p id="block-826363569e49c39c" data-anchor="">Output guardrails might not work well in the stream completion mode. By default, the whole response is generated before being shown to the user, which can take a long time. In the stream completion mode, new tokens are streamed to the user as they are generated, reducing the time the user has to wait to see the response. The downside is that it’s hard to evaluate partial responses, so unsafe responses might be streamed to users before the system guardrails can determine that they should be blocked.</p>
+
+<p id="block-453a9e4a130de59d" data-anchor="">How many guardrails you need to implement also depends on whether you self-host your models or use third-party APIs. While you can implement guardrails on top of both, third-party APIs can reduce the guardrails you need to implement since API providers typically provide many guardrails out of the box for you. At the same time, self-hosting means that you don’t need to send requests externally, which reduces the need for many types of input guardrails.</p>
+
+<p id="block-5b9eb3a762dd91c5" data-anchor="">Given the many different places where an application might fail, guardrails can be implemented at many different levels. Model providers give their models guardrails to make their models better and more secure. However, model providers have to balance safety and flexibility. Restrictions might make a model safer but can also make it less usable for specific use cases.</p>
+
+<p id="block-006f8d2e731774b7" data-anchor="">Guardrails can also implemented by application developers. Many techniques are discussed in <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_defense_against_prompt_attacks_1730156991196455" data-fragment="ch05a_defense_against_prompt_attacks_1730156991196455">“Defenses Against Prompt Attacks”</a>. Guardrail solutions that you can use out of the box include <a href="https://github.com/meta-llama/PurpleLlama">Meta’s Purple Llama</a>, <a href="https://github.com/NVIDIA/NeMo-Guardrails">NVIDIA’s NeMo Guardrails</a>, <a href="https://github.com/Azure/PyRIT">Azure’s PyRIT</a>, <a href="https://oreil.ly/CxwLn">Azure’s AI content filters</a>, the <a href="https://oreil.ly/d2_sL">Perspective API</a>, and <a href="https://oreil.ly/-kOHE">OpenAI’s content moderation API</a>. Due to the overlap of risks in inputs and outputs, a guardrail solution will likely provide protection for both inputs and outputs. Some model gateways also provide guardrail functionalities, as discussed in the next section.</p>
+
+<p id="block-2da7ae9fb8abaf39" data-anchor="">With guardrails, the architecture looks like <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_4_1730130985262606" data-fragment="ch10_figure_4_1730130985262606">Figure 10-4</a>. I put scorers under model APIs since scorers are often AI-powered, even if scorers are typically smaller and faster than generative models. However, scorers can also be placed in the output guardrails box.<span id="id1770" data-type="indexterm" data-anchor=""></span><span id="id1771" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="ch10_figure_4_1730130985262606" class="figure" data-anchor=""><img data-resource="assets/aien-1004-9986730b191d.png" alt="A diagram of a diagram  Description automatically generated" width="1410" height="712" id="block-0a110a370ec84ead" data-anchor="">
+<figcaption id="block-1ea94b8fedf61639" data-anchor=""><span class="label">Figure 10-4. </span>Application architecture with the addition of input and output guardrails.</figcaption>
+</figure>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-41d98101740e3ae3" data-anchor=""><div id="ch10_step_3_add_model_router_and_gateway_1730130985312692" class="sect2" data-anchor="">
+<h2 id="block-4acc658c480ef5ef" data-anchor="">Step 3. Add Model Router and Gateway</h2>
+
+<p id="block-3a5052df2c0d2829" data-anchor=""><span id="ch10.html4a" data-type="indexterm" data-anchor=""></span><span id="ch10.html4" data-type="indexterm" data-anchor=""></span>As applications grow to involve more models, routers and gateways emerge to help you manage the complexity and costs of serving multiple models.</p>
+
+<section data-type="sect3" id="block-729b16351e69aad9" data-anchor=""><div id="ch10_router_1730130985312752" class="sect3" data-anchor="">
+<h3 id="block-1912083380c65d52" data-anchor="">Router</h3>
+
+<p id="block-87fb0119bae824c9" data-anchor=""><span id="ch10.html5" data-type="indexterm" data-anchor=""></span><span id="ch10.html6" data-type="indexterm" data-anchor=""></span>Instead of using one model for all queries, you can have different solutions for different types of queries. This approach has several benefits. First, it allows specialized models, which can potentially perform better than a general-purpose model for specific queries. For example, you can have one model specialized in technical troubleshooting and another specialized in billing. Second, this can help you save costs. Instead of using one expensive model for all queries, you can route simpler queries to cheaper models.</p>
+
+<p id="block-c7c575f9e60c6c50" data-anchor="">A router typically consists of <em>an intent classifier</em> that predicts what the user is trying to do. Based on the predicted intent, the query is routed to the appropriate solution. As an example, consider different intentions relevant to a customer support chatbot:</p>
+
+<ul id="block-11fbd1080effc76e" data-anchor="">
+	<li id="block-f45004d4cef21f84" data-anchor="">
+	<p id="block-e43c67caafd3d627" data-anchor="">If the user wants to reset the password, route them to the FAQ page about recovering the password.</p>
+	</li>
+	<li id="block-ee65ee3c4225a862" data-anchor="">
+	<p id="block-37701c5ec1427b63" data-anchor="">If the request is to correct a billing mistake, route it to a human operator.</p>
+	</li>
+	<li id="block-f38b3fab0146a484" data-anchor="">
+	<p id="block-2dc6a37689439811" data-anchor="">If the request is about troubleshooting a technical issue, route it to a chatbot specialized in troubleshooting.</p>
+	</li>
+</ul>
+
+<p class="pagebreak-before" id="block-dd38b81c7f4f5bf3" data-anchor=""><span id="id1772" data-type="indexterm" data-anchor=""></span>An intent classifier can prevent your system from engaging in out-of-scope conversations. If the query is deemed inappropriate, the chatbot can politely decline to respond using one of the stock responses without wasting an API call. For example, if the user asks who you would vote for in the upcoming election, a chatbot can respond with: “As a chatbot, I don’t have the ability to vote. If you have questions about our products, I’d be happy to help.”</p>
+
+<p id="block-62974060292a1d7a" data-anchor="">An intent classifier can help the system detect ambiguous queries and ask for clarification. For example, in response to the query “Freezing”, the system might ask, “Do you want to freeze your account or are you talking about the weather?” or simply ask, “I’m sorry. Can you elaborate?”</p>
+
+<p id="block-4cad80f755c75ac4" data-anchor="">Other routers can aid the model in deciding what to do next. For example, for an agent capable of multiple actions, a router can take the form of a <em>next-action predictor</em>: should the model use a code interpreter or a search API next? For a model with a memory system, a router can predict which part of the memory hierarchy the model should pull information from. Imagine that a user attaches a document that mentions Melbourne to the current conversation. Later on, the user asks: “What’s the cutest animal in Melbourne?” The model needs to decide whether to rely on the information in the attached document or to search the internet for this query.</p>
+
+<p id="block-f5e4514024cac822" data-anchor="">Intent classifiers and next-action predictors can be implemented on top of foundation models. Many teams adapt smaller language models like GPT-2, BERT, and Llama 7B as their intent classifiers. Many teams opt to train even smaller classifiers from scratch. Routers should be fast and cheap so that they can use multiples of them without incurring significant extra latency and cost.</p>
+
+<p id="block-44c00ebe4bd2f28b" data-anchor="">When routing queries to models with varying context limits, the query’s context might need to be adjusted accordingly. Consider a 1,000-token query that is slated for a model with a 4K context limit. The system then takes an action, e.g., a web search, that brings back 8,000-token context. You can either truncate the query’s context to fit the originally intended model or route the query to a model with a larger context limit.</p>
+
+<p id="block-6a2780869ad68a0f" data-anchor="">Because routing is usually done by models, I put routing inside the Model API box in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_5_1730130985262626" data-fragment="ch10_figure_5_1730130985262626">Figure 10-5</a>. Like scorers, routers are typically smaller than models used for <span class="keep-together">generation.</span></p>
+
+
+
+<p id="block-e83f8471b062e66f" data-anchor="">Grouping routers together with other models makes models easier to manage. <span class="keep-together">However,</span> it’s important to note that routing often happens <em>before</em> retrieval. For example, before retrieval, a router can help determine if a query is in-scope and, if yes, if it needs retrieval. Routing can happen after retrieval, too, such as determining if a query should be routed to a human operator. However, routing - retrieval - <span class="keep-together">generation</span> - scoring is a much more common AI application pattern.<span id="id1773" data-type="indexterm" data-anchor=""></span><span id="id1774" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="ch10_figure_5_1730130985262626" class="figure" data-anchor=""><img data-resource="assets/aien-1005-7135402a4f18.png" alt="A diagram of a system  Description automatically generated" width="1408" height="814" id="block-5409c30261a7aafa" data-anchor="">
+<figcaption id="block-e3282f3695925840" data-anchor=""><span class="label">Figure 10-5. </span>Routing helps the system use the optimal solution for each query.</figcaption>
+</figure>
+
+</div></section>
+
+<section data-type="sect3" id="block-a932005df7f263e8" data-anchor=""><div id="ch10_gateway_1730130985312808" class="sect3" data-anchor="">
+<h3 id="block-9ad1dea02f9f7f68" data-anchor="">Gateway</h3>
+
+<p id="block-141cac61cd083404" data-anchor=""><span id="ch10.html7" data-type="indexterm" data-anchor=""></span><span id="ch10.html8" data-type="indexterm" data-anchor=""></span>A model gateway is an intermediate layer that allows your organization to interface with different models in a unified and secure manner. The most basic functionality of a model gateway is to provide a unified interface to different models, including self-hosted models and models behind commercial APIs. A model gateway makes it easier to maintain your code. If a model API changes, you only need to update the gateway instead of updating all applications that depend on this API. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_6_1730130985262644" data-fragment="ch10_figure_6_1730130985262644">Figure 10-6</a> shows a high-level visualization of a model gateway.</p>
+
+<figure id="ch10_figure_6_1730130985262644" class="figure" data-anchor=""><img data-resource="assets/aien-1006-9bae9b10c818.png" alt="A diagram of a model gateway  Description automatically generated" width="1161" height="622" id="block-a317d5d462fe8f5d" data-anchor="">
+<figcaption id="block-490d510aca683b00" data-anchor=""><span class="label">Figure 10-6. </span>A model gateway provides a unified interface to work with different <span class="keep-together">models.</span></figcaption>
+</figure>
+
+<p id="block-9713dcf99aadc6cb" data-anchor="">In its simplest form, a model gateway is a unified wrapper. The following code example gives you an idea of how a model gateway might be implemented. It’s not meant to be functional, as it doesn’t contain any error checking or optimization:</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-218944da71f17f09" data-anchor="">
+<code class="kn" dir="ltr">import</code> <code class="nn" dir="ltr">google.generativeai</code> <code class="k" dir="ltr">as</code> <code class="nn" dir="ltr">genai</code>
+<code class="kn" dir="ltr">import</code> <code class="nn" dir="ltr">openai</code>
+
+<code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">openai_model</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">):</code>
+    <code class="n" dir="ltr">openai</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">api_key</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">os</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">environ</code><code class="p" dir="ltr">[</code><code class="s2" dir="ltr">"OPENAI_API_KEY"</code><code class="p" dir="ltr">]</code>
+    <code class="n" dir="ltr">response</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">openai</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">Completion</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">create</code><code class="p" dir="ltr">(</code>
+        <code class="n" dir="ltr">engine</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code>
+        <code class="n" dir="ltr">prompt</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code>
+        <code class="n" dir="ltr">max_tokens</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">max_tokens</code>
+    <code class="p" dir="ltr">)</code>
+    <code class="k" dir="ltr">return</code> <code class="p" dir="ltr">{</code><code class="s2" dir="ltr">"response"</code><code class="p" dir="ltr">:</code> <code class="n" dir="ltr">response</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">choices</code><code class="p" dir="ltr">[</code><code class="mi" dir="ltr">0</code><code class="p" dir="ltr">]</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">text</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">strip</code><code class="p" dir="ltr">()}</code>
+
+<code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">gemini_model</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">):</code>
+    <code class="n" dir="ltr">genai</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">configure</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">api_key</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">os</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">environ</code><code class="p" dir="ltr">[</code><code class="s2" dir="ltr">"GOOGLE_API_KEY"</code><code class="p" dir="ltr">])</code>
+    <code class="n" dir="ltr">model</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">genai</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">GenerativeModel</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">model_name</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">)</code>
+    <code class="n" dir="ltr">response</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">model</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">generate_content</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">)</code>
+    <code class="k" dir="ltr">return</code> <code class="p" dir="ltr">{</code><code class="s2" dir="ltr">"response"</code><code class="p" dir="ltr">:</code> <code class="n" dir="ltr">response</code><code class="p" dir="ltr">[</code><code class="s2" dir="ltr">"choices"</code><code class="p" dir="ltr">][</code><code class="mi" dir="ltr">0</code><code class="p" dir="ltr">][</code><code class="s2" dir="ltr">"message"</code><code class="p" dir="ltr">][</code><code class="s2" dir="ltr">"content"</code><code class="p" dir="ltr">]}</code>
+
+<code class="nd" dir="ltr">@app</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">route</code><code class="p" dir="ltr">(</code><code class="s1" dir="ltr">'/model'</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">methods</code><code class="o" dir="ltr">=</code><code class="p" dir="ltr">[</code><code class="s1" dir="ltr">'POST'</code><code class="p" dir="ltr">])</code>
+<code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">model_gateway</code><code class="p" dir="ltr">():</code>
+    <code class="n" dir="ltr">data</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">request</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get_json</code><code class="p" dir="ltr">()</code>
+    <code class="n" dir="ltr">model_type</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">data</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"model_type"</code><code class="p" dir="ltr">)</code>
+          <code class="n" dir="ltr">model_name</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">data</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"model_name"</code><code class="p" dir="ltr">)</code>
+          <code class="n" dir="ltr">input_data</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">data</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"input_data"</code><code class="p" dir="ltr">)</code>
+          <code class="n" dir="ltr">max_tokens</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">data</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"max_tokens"</code><code class="p" dir="ltr">)</code>
+
+          <code class="k" dir="ltr">if</code> <code class="n" dir="ltr">model_type</code> <code class="o" dir="ltr">==</code> <code class="s2" dir="ltr">"openai"</code><code class="p" dir="ltr">:</code>
+              <code class="n" dir="ltr">result</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">openai_model</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">)</code>
+          <code class="k" dir="ltr">elif</code> <code class="n" dir="ltr">model_type</code> <code class="o" dir="ltr">==</code> <code class="s2" dir="ltr">"gemini"</code><code class="p" dir="ltr">:</code>
+              <code class="n" dir="ltr">result</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">gemini_model</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">)</code>
+          <code class="k" dir="ltr">return</code> <code class="n" dir="ltr">jsonify</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">result</code><code class="p" dir="ltr">)</code></pre>
+
+<p id="block-62683f8a7fa95bf6" data-anchor="">A model gateway provides <em>access control and cost management</em>. Instead of giving everyone who wants access to the OpenAI API your organizational tokens, which can be easily leaked, you give people access only to the model gateway, creating a centralized and controlled point of access. The gateway can also implement fine-grained access controls, specifying which user or application should have access to which model. Moreover, the gateway can monitor and limit the usage of API calls, preventing abuse and managing costs effectively.</p>
+
+<p id="block-4479e9e0d6c18c61" data-anchor="">A model gateway can also be used to implement fallback policies to overcome rate limits or API failures (the latter is unfortunately common). When the primary API is unavailable, the gateway can route requests to alternative models, retry after a short wait, or handle failures gracefully in other ways. This ensures that your application can operate smoothly without interruptions.</p>
+
+<p id="block-004020b388e6b7da" data-anchor="">Since requests and responses are already flowing through the gateway, it’s a good place to implement other functionalities, such as load balancing, logging, and analytics. Some gateways even provide caching and guardrails.</p>
+
+<p id="block-d259838c34cbf649" data-anchor="">Given that gateways are relatively straightforward to implement, there are many off-the-shelf gateways. Examples include <a href="https://github.com/Portkey-AI/gateway">Portkey’s AI Gateway</a>, <a href="https://oreil.ly/D2X_Y">MLflow AI Gateway</a>, <a href="https://github.com/wealthsimple/llm-gateway">Wealthsimple’s LLM Gateway</a>, <a href="https://oreil.ly/ICRRA">TrueFoundry</a>, <a href="https://oreil.ly/St4W6">Kong</a>, and <a href="https://oreil.ly/0NuNb">Cloudflare</a>.</p>
+
+<p id="block-fbc328813fb387b4" data-anchor="">In our architecture, the gateway now replaces the model API box, as shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_7_1730130985262661" data-fragment="ch10_figure_7_1730130985262661">Figure 10-7</a>.</p>
+
+<figure id="ch10_figure_7_1730130985262661" class="figure" data-anchor=""><img data-resource="assets/aien-1007-fcf029f9c9c0.png" alt="A diagram of a data flow  Description automatically generated" width="1408" height="835" id="block-1e00d1e1c625d7d6" data-anchor="">
+<figcaption id="block-077dcf85cdc9945d" data-anchor=""><span class="label">Figure 10-7. </span>The architecture with the added routing and gateway modules.</figcaption>
+</figure>
+
+<div data-type="note" id="block-245c913250249563" data-anchor=""><h6 id="block-6a917ff6ffbad7ed" data-anchor="">Note</h6>
+<p id="block-cde2f00444541f31" data-anchor="">A similar abstraction layer, such as a tool gateway, can also be useful for accessing a wide range of tools. It’s not discussed in this book since it’s not a common pattern as of this writing<span id="id1775" data-type="indexterm" data-anchor=""></span><span id="id1776" data-type="indexterm" data-anchor=""></span>.<span id="id1777" data-type="indexterm" data-anchor=""></span><span id="id1778" data-type="indexterm" data-anchor=""></span></p>
+</div>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-2ffb948a9d907e3b" data-anchor=""><div id="ch10_step_4_reduce_latency_with_caches_1730130985312868" class="sect2" data-anchor="">
+<h2 id="block-e45e897cec3b99d7" data-anchor="">Step 4. Reduce Latency with Caches</h2>
+
+<p id="block-ad85515935411c56" data-anchor=""><span id="ch10.html9" data-type="indexterm" data-anchor=""></span>Caching has long been integral to software applications to reduce latency and cost. Many ideas from software caching can be used for AI applications. Inference caching techniques, including KV caching and prompt caching, are discussed in <a data-type="xref" data-chapter="ch09" href="#/read/ai-engineering/ch09/ch09_inference_optimization_1730130963006301" data-fragment="ch09_inference_optimization_1730130963006301">Chapter 9</a>. This section focuses on system caching. Because caching is an old technology with a large amount of existing literature, this book will cover it only in broad strokes. In general, there are two major system caching mechanisms: exact caching and semantic caching.</p>
+
+<section data-type="sect3" id="block-1067a8bbc401c7a3" data-anchor=""><div id="ch10_exact_caching_1730130985312924" class="sect3" data-anchor="">
+<h3 id="block-09bd6f10c11dcf14" data-anchor="">Exact caching</h3>
+
+<p id="block-ba0b383be8fcb8f9" data-anchor=""><span id="id1779" data-type="indexterm" data-anchor=""></span><span id="id1780" data-type="indexterm" data-anchor=""></span>With exact caching, cached items are used only when these exact items are requested. For example, if a user asks a model to summarize a product, the system checks the cache to see if a summary of this exact product exists. If yes, fetch this summary. If not, summarize the product and cache the summary.</p>
+
+<p id="block-3e97133ff996d461" data-anchor="">Exact caching is also used for embedding-based retrieval to avoid redundant vector search. If an incoming query is already in the vector search cache, fetch the cached result. If not, perform a vector search for this query and cache the result.</p>
+
+<p id="block-bcea7bd2187851a6" data-anchor="">Caching is especially appealing for queries that involve multiple steps (e.g., chain-of-thought) and/or time-consuming actions (e.g., retrieval, SQL execution, or web search).</p>
+
+<p id="block-35e58777c2624acd" data-anchor="">An exact cache can be implemented using in-memory storage for fast retrieval. However, since in-memory storage is limited, a cache can also be implemented using databases like PostgreSQL, Redis, or tiered storage to balance speed and storage capacity. Having an <span id="id1781" data-type="indexterm" data-anchor=""></span>eviction policy is crucial to manage the cache size and maintain performance. Common eviction policies include Least Recently Used (LRU), Least Frequently Used (LFU), and first in, first out (FIFO).</p>
+
+<p id="block-cbd6222ab207b012" data-anchor="">How long to keep a query in the cache depends on how likely this query is to be called again. User-specific queries, such as “What’s the status of my recent order?”, are less likely to be reused by other users and, therefore, shouldn’t be cached. Similarly, it makes less sense to cache time-sensitive queries such as “How’s the weather?” Many teams train a classifier to predict whether a query should be cached.</p>
+
+<div data-type="warning" id="block-b2b182e9e150bbde" data-anchor=""><h6 id="block-f25ddcfa8639378d" data-anchor="">Warning</h6>
+<p id="block-a8bdc53864a94875" data-anchor="">Caching, when not properly handled, can cause data leaks. Imagine you work for an ecommerce site, and user X asks a seemingly generic question such as: “What is the return policy for electronics products?” Because your return policy depends on the user’s membership, the system first retrieves user X’s information and then generates a response containing X’s information. Mistaking this query for a generic question, the system caches the answer. Later, when user Y asks the same question, the cached result is returned, revealing X’s information to Y.</p>
+</div>
+</div></section>
+
+<section data-type="sect3" id="block-a8f0ef4293d2df6b" data-anchor=""><div id="ch10_semantic_caching_1730130985312981" class="sect3" data-anchor="">
+<h3 id="block-30ff74cf0f33b3e0" data-anchor="">Semantic caching</h3>
+
+<p id="block-192032632b09e85e" data-anchor=""><span id="id1782" data-type="indexterm" data-anchor=""></span><span id="id1783" data-type="indexterm" data-anchor=""></span>Unlike in exact caching, cached items are used even if they are only semantically similar, not identical, to the incoming query. Imagine one user asks, “What’s the capital of Vietnam?” and the model answers, “Hanoi”. Later, another user asks, “What’s the capital <em>city</em> of Vietnam?”, which is semantically the same question but with slightly different wording. With semantic caching, the system can reuse the answer from the first query instead of computing the new query from scratch. Reusing similar queries increases the cache’s hit rate and potentially reduces cost. However, semantic caching can reduce your model’s performance.</p>
+
+<p id="block-d5ba0d37b5cc491d" data-anchor="">Semantic caching works only if you have a reliable way of determining if two queries are similar. One common approach is to use semantic similarity, as discussed in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_evaluation_methodology_1730150757064067" data-fragment="ch03a_evaluation_methodology_1730150757064067">Chapter 3</a>. As a refresh, semantic similarity works as follows:</p>
+
+<ol id="block-affe24611c566fe8" data-anchor="">
+	<li id="block-34b2527868e325f8" data-anchor="">
+	<p id="block-05af67eb5f6a47b1" data-anchor="">For each query, generate its embedding using an embedding model.</p>
+	</li>
+	<li id="block-74e8b8346fda4af8" data-anchor="">
+	<p id="block-3b847cecbaa522ce" data-anchor="">Use vector search to find the cached embedding with the highest similar score to the current query embedding. Let’s say this similarity score is <em>X</em>.</p>
+	</li>
+	<li id="block-4c74f58febb8ec63" data-anchor="">
+	<p id="block-ddc24584e65fbb88" data-anchor="">If <em>X</em> is higher than a certain similarity threshold, the cached query is considered similar, and the cached results are returned. If not, process this current query and cache it together with its embedding and results.</p>
+	</li>
+</ol>
+
+<p id="block-5c6ef284782331a7" data-anchor="">This approach requires a vector database to store the embeddings of cached queries.</p>
+
+<p id="block-4f2063f24a48a4eb" data-anchor=""><em>Compared to other caching techniques, semantic caching’s value is more dubious because many of its components are prone to failure.</em> Its success relies on high-quality embeddings, functional vector search, and a reliable similarity metric. Setting the right similarity threshold can also be tricky, requiring a lot of trial and error. If the system mistakes the incoming query for one similar to another query, the returned response, fetched from the cache, will be incorrect.</p>
+
+<p id="block-e83532020be7b2bc" data-anchor="">In addition, semantic cache can be time-consuming and compute-intensive, as it involves a vector search. The speed and cost of this vector search depend on the size of your cached embeddings.</p>
+
+<p id="block-13eb8ace4c5c67bf" data-anchor="">Semantic cache might still be worthwhile if the cache hit rate is high, meaning that a good portion of queries can be effectively answered by leveraging the cached results. However, before incorporating the complexities of a semantic cache, make sure to evaluate the associated efficiency, cost, and performance risks.</p>
+
+<p class="pagebreak-before" id="block-207327868d1f5661" data-anchor="">With the added cache systems, the platform looks like <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_8_1730130985262677" data-fragment="ch10_figure_8_1730130985262677">Figure 10-8</a>. A KV cache and prompt cache are typically implemented by model API providers, so they aren’t shown in this image. To visualize them, I’d put them in the Model API box. There’s a new arrow to add generated responses to the cache.<span id="id1784" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="ch10_figure_8_1730130985262677" class="figure" data-anchor=""><img data-resource="assets/aien-1008-870fea803c91.png" alt="" width="1408" height="913" id="block-f9a84b1d3255a123" data-anchor="">
+<figcaption id="block-1781be4d2ac24d10" data-anchor=""><span class="label">Figure 10-8. </span>An AI application architecture with the added caches.</figcaption>
+</figure>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-1c1567e77450ee64" data-anchor=""><div id="ch10_step_5_add_agent_patterns_1730130985313040" class="sect2" data-anchor="">
+<h2 id="block-08b9ed25aa5856a2" data-anchor="">Step 5. Add Agent Patterns</h2>
+
+<p id="block-0bba20d0490c065e" data-anchor=""><span id="id1785" data-type="indexterm" data-anchor=""></span>The applications discussed so far are still fairly simple. Each query follows a sequential flow. However, as discussed in <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">Chapter 6</a>, an application flow can be more complex with loops, parallel execution, and conditional branching. Agentic patterns, discussed in <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">Chapter 6</a>, can help you build complex applications. For example, after the system generates an output, it might determine that it hasn’t accomplished the task and that it needs to perform another retrieval to gather more information. The original response, together with the newly retrieved context, is passed into the same model or a different one. This creates a loop, as shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_9_1730130985262696" data-fragment="ch10_figure_9_1730130985262696">Figure 10-9</a>.</p>
+
+<figure id="ch10_figure_9_1730130985262696" class="figure" data-anchor=""><img data-resource="assets/aien-1009-eb841f31125f.png" alt="A diagram of a computer system  Description automatically generated" width="1407" height="914" id="block-f40f1a2a3a551c3d" data-anchor="">
+<figcaption id="block-464f9fa6dc906beb" data-anchor=""><span class="label">Figure 10-9. </span>The yellow arrow allows the generated response to be fed back into the system, allowing more complex application patterns.</figcaption>
+</figure>
+
+<p id="block-58790e5c9474856b" data-anchor="">A model’s outputs also can be used to invoke write actions, such as composing an email, placing an order, or initializing a bank transfer. Write actions allow a system to make changes to its environment directly. As discussed in <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">Chapter 6</a>, write actions can make a system vastly more capable but also expose it to  significantly more risks. Giving a model access to write actions should be done with the utmost care. With added write actions, the architecture looks like <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_10_1730130985262713" data-fragment="ch10_figure_10_1730130985262713">Figure 10-10</a>.</p>
+
+
+<p id="block-2c8fcc4afdd490de" data-anchor="">If you’ve followed all the steps so far, your architecture has likely grown quite complex. While complex systems can solve more tasks, they also introduce more failure modes, making them harder to debug due to the many potential points of failure. The next section will cover best practices for improving system observability.</p>
+
+<figure id="ch10_figure_10_1730130985262713" class="figure" data-anchor=""><img data-resource="assets/aien-1010-7b2b332c7424.png" alt="A diagram of a system  Description automatically generated" width="1411" height="914" id="block-9e96e5bb5884d37c" data-anchor="">
+<figcaption id="block-81137598d654c42a" data-anchor=""><span class="label">Figure 10-10. </span>An application architecture that enables the system to perform write actions.</figcaption>
+</figure>
+
+
+</div></section>
+
+<section data-type="sect2" id="block-7e4cdb9152cdb72e" data-anchor=""><div id="ch10_monitoring_and_observability_1730130985313104" class="sect2" data-anchor="">
+<h2 id="block-138844e86e3b8f3a" data-anchor="">Monitoring and Observability</h2>
+
+<p id="block-1607ff9fba30bdc4" data-anchor=""><span id="ch10.html10" data-type="indexterm" data-anchor=""></span><span id="ch10.html11" data-type="indexterm" data-anchor=""></span><span id="ch10.html12" data-type="indexterm" data-anchor=""></span><span id="ch10.html13" data-type="indexterm" data-anchor=""></span>Even though I put observability in its own section, observability should be integral to the design of a product, rather than an afterthought. The more complex a product, the more crucial observability is.</p>
+
+<p id="block-c7f5515ae512bc18" data-anchor="">Observability is a universal practice across all software engineering disciplines. It’s a big industry with established best practices and many ready-to-use proprietary and open source solutions.<sup><a id="id1786-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1786" data-fragment="id1786" role="doc-noteref" data-anchor="">4</a></sup> To avoid reinventing the wheel, I’ll focus on what’s unique to applications built on top of foundation models. The book’s <a href="https://github.com/chiphuyen/aie-book">GitHub repository</a> contains resources for those who want to learn more about observability.<sup><a id="id1787-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1787" data-fragment="id1787" role="doc-noteref" data-anchor="">5</a></sup></p>
+
+<p class="pagebreak-before" id="block-63ffee04878ea49a" data-anchor="">The goal of monitoring is the same as the goal of evaluation: to mitigate risks and discover opportunities. Risks that monitoring should help you mitigate include application failures, security attacks, and drifts. Monitoring can help discover opportunities for application improvement and cost savings. Monitoring can also help keep you accountable by giving visibility into your system’s performance.</p>
+
+<p id="block-90baf228d9989b11" data-anchor=""><span id="id1788" data-type="indexterm" data-anchor=""></span>Three metrics can help evaluate the quality of your system’s observability, derived from the DevOps community:</p>
+
+<ul id="block-9fb429a7d730b9f5" data-anchor="">
+	<li id="block-a1f615f1b040eb16" data-anchor="">
+	<p id="block-6ff4e884031e2c09" data-anchor=""><span id="id1789" data-type="indexterm" data-anchor=""></span><span id="id1790" data-type="indexterm" data-anchor=""></span>MTTD (mean time to detection): When something bad happens, how long does it take to detect it?</p>
+	</li>
+	<li id="block-eb0658704699cdbc" data-anchor="">
+	<p id="block-f3ebd56067242daf" data-anchor=""><span id="id1791" data-type="indexterm" data-anchor=""></span><span id="id1792" data-type="indexterm" data-anchor=""></span>MTTR (mean time to response): After detection, how long does it take to be resolved?</p>
+	</li>
+	<li id="block-9f689431069575d9" data-anchor="">
+	<p id="block-a3f69a7fcfb23be5" data-anchor=""><span id="id1793" data-type="indexterm" data-anchor=""></span>CFR (change failure rate): The percentage of changes or deployments that result in failures requiring fixes or rollbacks. If you don’t know your CFR, it’s time to redesign your platform to make it more observable.</p>
+	</li>
+</ul>
+
+<p id="block-0a2665dda270b9c7" data-anchor="">Having a high CFR doesn’t necessarily indicate a bad monitoring system. However, you should rethink your evaluation pipeline so that bad changes are caught before being deployed. Evaluation and monitoring need to work closely together. Evaluation metrics should translate well to monitoring metrics, meaning that a model that does well during evaluation should also do well during monitoring. Issues detected during monitoring should be fed to the evaluation pipeline.</p>
+
+<aside data-type="sidebar" id="block-c98df163570bd493" data-anchor=""><div id="ch10_monitoring_versus_observability_1730130985313178" class="sidebar" data-anchor="">
+<h1 id="block-8e81ad2f8989dc86" data-anchor="">Monitoring Versus Observability</h1>
+
+<p id="block-17c9ea1b691f7a7d" data-anchor=""><span id="id1794" data-type="indexterm" data-anchor=""></span>Since the mid-2010s, the industry has embraced the term “observability” instead of “monitoring.” Monitoring makes no assumption about the relationship between the internal state of a system and its outputs. You monitor the external outputs of the system to figure out when something goes wrong inside the system—there’s no guarantee that the external outputs will help you figure out what goes wrong.</p>
+
+<p id="block-522f12b3cbd5e2bc" data-anchor="">Observability, on the other hand, makes an assumption stronger than traditional monitoring: that a system’s internal states can be inferred from knowledge of its external outputs. When something goes wrong with an observable system, we should be able to figure out what went wrong by looking at the system’s logs and metrics without having to ship new code to the system. Observability is about instrumenting your system in a way that ensures that sufficient information about a system’s runtime is collected and analyzed so that when something goes wrong, it can help you figure out what goes wrong.</p>
+
+<p id="block-d02d7575137214ff" data-anchor="">In this book, I’ll use the term “monitoring” to refer to the act of tracking a system’s information and “observability” to refer to the whole process of instrumentating, tracking, and debugging the system.</p>
+</div></aside>
+
+<section data-type="sect3" id="block-f233c707b100e39e" data-anchor=""><div id="ch10_metrics_1730130985313234" class="sect3" data-anchor="">
+<h3 id="block-73b47a05e3c45690" data-anchor="">Metrics</h3>
+
+<p id="block-e3622519bd9a62d0" data-anchor=""><span id="ch10.html14a" data-type="indexterm" data-anchor=""></span><span id="ch10.html14" data-type="indexterm" data-anchor=""></span><span id="ch10.html15" data-type="indexterm" data-anchor=""></span>When discussing monitoring, most people think of metrics. However, metrics themselves aren’t the goal. Frankly, most companies don’t care what your application’s output relevancy score is unless it serves a purpose. The purpose of a metric is to tell you when something is wrong and to identify opportunities for improvement.</p>
+
+<p id="block-cf2eb888a3ac1392" data-anchor="">Before listing what metrics to track, it’s important to understand what failure modes you want to catch and design your metrics around these failures. <span id="id1795" data-type="indexterm" data-anchor=""></span>For example, if you don’t want your application to hallucinate, design metrics that help you detect hallucinations. One relevant metric might be whether an application’s output can be inferred from the context. If you don’t want your application to burn through your API credit, track metrics related to API costs, such as the number of input and output tokens per request or your cache’s cost and your cache’s hit rate.</p>
+
+<p id="block-d80acaa2759408ad" data-anchor="">Because foundation models can generate open-ended outputs, there are many ways things can go wrong. Metrics design requires analytical thinking, statistical knowledge, and, often, creativity. Which metrics you should track are highly application-specific.</p>
+
+<p id="block-965be82660cf714a" data-anchor="">This book has covered many different types of model quality metrics (Chapters <a data-type="xref" data-chapter="ch04" href="#/read/ai-engineering/ch04/ch04_evaluate_ai_systems_1730130866187863" data-fragment="ch04_evaluate_ai_systems_1730130866187863">4</a>–<a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">6</a>, and later in this chapter) and many different ways to compute them (Chapters <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_evaluation_methodology_1730150757064067" data-fragment="ch03a_evaluation_methodology_1730150757064067">3</a> and <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">5</a>). Here, I’ll do a quick recap.</p>
+
+<p id="block-6508317acf8f94f7" data-anchor="">The easiest types of failures to track are format failures because they are easy to notice and verify. For example, if you expect JSON outputs, track how often the model outputs invalid JSON and, among these invalid JSON outputs, how many can be easily fixed (missing a closing bracket is easy to fix, but missing expected keys is harder).</p>
+
+<p id="block-0a4b05172648de0a" data-anchor="">For open-ended generations, consider monitoring factual consistency and relevant generation quality metrics such as conciseness, creativity, or positivity. Many of these metrics can be computed using AI judges.</p>
+
+<p id="block-2e7ad33ee83b62c3" data-anchor="">If safety is an issue, you can track toxicity-related metrics and detect private and sensitive information in both inputs and outputs. Track how often your guardrails get triggered and how often your system refuses to answer. Detect abnormal queries to your system, too, since they might reveal interesting edge cases or prompt attacks.</p>
+
+<p class="pagebreak-before" id="block-c831273106b4553c" data-anchor="">Model quality can also be inferred through user natural language feedback and conversational signals. For example, some easy metrics you can track include the <span class="keep-together">following:</span></p>
+
+<ul id="block-fdd8394764f2393f" data-anchor="">
+	<li id="block-6a28db8a85ce2fcd" data-anchor="">
+	<p id="block-ccfde9a2126bfca3" data-anchor="">How often do users stop a generation halfway?</p>
+	</li>
+	<li id="block-d1f5b6f025d41ee9" data-anchor="">
+	<p id="block-91cd9122c71ead3e" data-anchor="">What’s the average number of turns per conversation?</p>
+	</li>
+	<li id="block-036e23cb312cc672" data-anchor="">
+	<p id="block-f0f4b25764696327" data-anchor="">What’s the average number of tokens per input? Are users using your application for more complex tasks, or are they learning to be more concise with their prompts?</p>
+	</li>
+	<li id="block-e85ce17e5d4070ae" data-anchor="">
+	<p id="block-d8588c10e2054b43" data-anchor="">What’s the average number of tokens per output? Are some models more verbose than others? Are certain types of queries more likely to result in lengthy answers?</p>
+	</li>
+	<li id="block-528de2a76bd9b1a8" data-anchor="">
+	<p id="block-2418c976d1eaca84" data-anchor="">What’s the model’s output token distribution? How has it changed over time? Is the model getting more or less diverse?</p>
+	</li>
+</ul>
+
+<p id="block-93eb20aa1c94825c" data-anchor="">Length-related metrics are also important for tracking latency and costs, as longer contexts and responses typically increase latency and incur higher costs.</p>
+
+<p id="block-a79921b3747caf15" data-anchor="">Each component in an application pipeline has its own metrics. For example, in a RAG application, the retrieval quality is often evaluated using context relevance and context precision. A vector database can be evaluated by how much storage it needs to index the data and how long it takes to query the data.</p>
+
+<p id="block-0e7f69f830c15021" data-anchor="">Given that you’ll likely have multiple metrics, it’s useful to measure how these metrics correlate to each other and, especially, to your business north star metrics, which can be DAU (daily active user), session duration (the length of time a user spends actively engaged with the application), or subscriptions. Metrics that are strongly correlated to your north star might give you ideas on how to improve your north star. Metrics that are not at all correlated might also give you ideas on what not to optimize for.</p>
+
+<p id="block-53ffdba7dca167ba" data-anchor="">Tracking latency is essential for understanding the user experience. Common latency metrics, as discussed in <a data-type="xref" data-chapter="ch09" href="#/read/ai-engineering/ch09/ch09_inference_optimization_1730130963006301" data-fragment="ch09_inference_optimization_1730130963006301">Chapter 9</a>, include:</p>
+
+<ul id="block-8e9071492807846a" data-anchor="">
+	<li id="block-bee7eb73b52198c4" data-anchor="">
+	<p id="block-6fadc289398419a3" data-anchor="">Time to first token (TTFT): the time it takes for the first token to be generated.</p>
+	</li>
+	<li id="block-e7965f57c8e33052" data-anchor="">
+	<p id="block-a252e3ab2aa76323" data-anchor="">Time per output token (TPOT): the time it takes to generate each output token.</p>
+	</li>
+	<li id="block-322166b4d4eabc8e" data-anchor="">
+	<p id="block-1494d5420049a7f0" data-anchor="">Total latency: the total time required to complete a response.</p>
+	</li>
+</ul>
+
+<p id="block-a567a700a413b221" data-anchor="">Track all these metrics per user to see how your system scales with more users.</p>
+
+<p class="pagebreak-before" id="block-65666645f5372855" data-anchor="">You’ll also want to track costs. Cost-related metrics are the number of queries and the volume of input and output tokens, such as tokens per second (TPS). If you use an API with rate limits, tracking the number of requests per second is important to ensure you stay within your allocated limits and avoid potential service interruptions.</p>
+
+<p id="block-234b185df7ba27bb" data-anchor="">When calculating metrics, you can choose between spot checks and exhaustive checks. Spot checks involve sampling a subset of data to quickly identify issues, while exhaustive checks evaluate every request for a comprehensive performance view. The choice depends on your system’s requirements and available resources, with a combination of both providing a balanced monitoring strategy.</p>
+
+<p id="block-dfdbaf0a908d3c18" data-anchor="">When computing metrics, ensure they can be broken down by relevant axes, such as users, releases, prompt/chain versions, prompt/chain types, and time. This granularity helps in understanding performance variations and identifying specific issues.<span id="id1796" data-type="indexterm" data-anchor=""></span><span id="id1797" data-type="indexterm" data-anchor=""></span><span id="id1798" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+<section data-type="sect3" id="block-a1574a9becd114d7" data-anchor=""><div id="ch10_logs_and_traces_1730130985313293" class="sect3" data-anchor="">
+<h3 id="block-3cd13cef3efcc9ef" data-anchor="">Logs and traces</h3>
+
+<p id="block-1f54b6de5ab68940" data-anchor=""><span id="ch10.html16" data-type="indexterm" data-anchor=""></span><span id="ch10.html17" data-type="indexterm" data-anchor=""></span><span id="ch10.html18" data-type="indexterm" data-anchor=""></span>Metrics are typically aggregated. They condense information from events that occur in your system over time. They help you understand, at a glance, how your system is doing. However, there are many questions that metrics can’t help you answer. For example, after seeing a spike in a specific activity, you might wonder: “Has this happened before?” Logs can help you answer this question.</p>
+
+<p id="block-2c2b51d619814d84" data-anchor="">If metrics are numerical measurements representing attributes and events, logs are an append-only record of events. In production, a debugging process might look like this:</p>
+
+<ol id="block-65e46a0559b61099" data-anchor="">
+	<li id="block-e7e12a335faec664" data-anchor="">
+	<p id="block-a9e2e469d868233b" data-anchor="">Metrics tell you something went wrong five minutes ago, but they don’t tell you what happened.</p>
+	</li>
+	<li id="block-2ef1ca127df506d0" data-anchor="">
+	<p id="block-17e226838d0575c9" data-anchor="">You look at the logs of events that took place around five minutes ago to figure out what happened.</p>
+	</li>
+	<li id="block-ee10fe97e137e404" data-anchor="">
+	<p id="block-64f0440e8c531d2e" data-anchor="">Correlate the errors in the logs to the metrics to make sure that you’ve identified the right issue.</p>
+	</li>
+</ol>
+
+<p id="block-fc3425215e176ed1" data-anchor="">For fast detection, metrics need to be computed quickly. For fast response, logs need to be readily available and accessible. If your logs are 15 minutes delayed, you will have to wait for the logs to arrive to track down an issue that happened 5 minutes ago.</p>
+
+<p class="pagebreak-before" id="block-2b84ac6335cf1995" data-anchor="">Because you don’t know exactly what logs you’ll need to look at in the future, the general rule for logging is to log everything. Log all the configurations, including the model API endpoint, model name, sampling settings (temperature, top-p, top-k, stopping condition, etc.), and the prompt template.</p>
+
+<p id="block-3fe6d9c1ed65e779" data-anchor="">Log the user query, the final prompt sent to the model, the output, and the intermediate outputs. Log if it calls any tool. Log the tool outputs. Log when a component starts, ends, when something crashes, etc. When recording a piece of log, make sure to give it tags and IDs that can help you know where this log comes from in the <span class="keep-together">system.</span></p>
+
+<p id="block-e203ef8435da096b" data-anchor="">Logging everything means that the amount of logs you have can grow very quickly. Many tools for automated log analysis and log anomaly detection are powered by AI.</p>
+
+<p id="block-4f84bd360c65fa22" data-anchor="">While it’s impossible to process logs manually, it’s useful to manually inspect your production data daily to get a sense of how users are using your application. <a href="https://arxiv.org/abs/2404.12272">Shankar et al., (2024)</a> found that the developers’ perceptions of what constitutes good and bad outputs change as they interact with more data, allowing them to both rewrite their prompts to increase the chance of good responses and update their evaluation pipeline to catch bad responses.</p>
+
+<p id="block-aa4b729c15f3ad17" data-anchor=""><span id="id1799" data-type="indexterm" data-anchor=""></span>If logs are a series of disjointed events, traces are reconstructed by linking related events together to form a complete timeline of a transaction or process, showing how each step connects from start to finish. In short, a trace is the detailed recording of a request’s execution path through various system components and services. In an AI application, tracing reveals the entire process from when a user sends a query to when the final response is returned, including the actions the system takes, the documents retrieved, and the final prompt sent to the model. It should also show how much time each step takes and its associated cost, if measurable. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_11_1730130985262728" data-fragment="ch10_figure_11_1730130985262728">Figure 10-11</a> is a visualization of a request’s trace in <a href="https://oreil.ly/Oml_x">LangSmith</a>.</p>
+
+
+
+<p id="block-16a9ac57e485f5bc" data-anchor="">Ideally, you should be able to trace each query’s transformation step-by-step through the system. If a query fails, you should be able to pinpoint the exact step where it went wrong: whether it was incorrectly processed, the retrieved context was irrelevant, or the model generated a wrong response.<span id="id1800" data-type="indexterm" data-anchor=""></span><span id="id1801" data-type="indexterm" data-anchor=""></span><span id="id1802" data-type="indexterm" data-anchor=""></span></p>
+<figure id="ch10_figure_11_1730130985262728" class="figure" data-anchor=""><img data-resource="assets/aien-1011-921c8705bdf3.png" alt="Screens screenshot of a chat  Description automatically generated" width="1333" height="1482" id="block-24fab7d81b9aaddf" data-anchor="">
+<figcaption id="block-f3996fe34640ceaa" data-anchor=""><span class="label">Figure 10-11. </span>A request trace visualized by LangSmith.</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect3" id="block-629b65c4a33c1781" data-anchor=""><div id="ch10_drift_detection_1730130985313349" class="sect3" data-anchor="">
+<h3 id="block-9f8cd2139592fd09" data-anchor="">Drift detection</h3>
+
+<p id="block-0529d8c1017398be" data-anchor=""><span id="id1803" data-type="indexterm" data-anchor=""></span><span id="id1804" data-type="indexterm" data-anchor=""></span><span id="id1805" data-type="indexterm" data-anchor=""></span>The more parts a system has, the more things that can change. In an AI application these can be:</p>
+
+<dl id="block-53e78edafda2adb3" data-anchor="">
+	<dt id="block-625898579ff97a60" data-anchor="">System prompt changes</dt>
+	<dd id="block-589c2ecb632e8413" data-anchor="">
+	<p id="block-44221ac26aa38834" data-anchor="">There are many reasons why your application’s system prompt might change without your knowing. The system prompt could’ve been built on top of a prompt template, and that prompt template was updated. A coworker could’ve found a typo and fixed it. A simple logic should be sufficient to catch when your application’s system prompt changes.</p>
+	</dd>
+	<dt id="block-ecd065628ec8b9c1" data-anchor="">User behavior changes</dt>
+	<dd id="block-660127a852c016d8" data-anchor="">
+	<p id="block-18bc24e730df6784" data-anchor="">Over time, users adapt their behaviors to the technology. For example, people have already figured out how to frame their queries to get better results on Google Search or how to make their articles rank higher on search results. People living in areas with self-driving cars have already figured out how to bully self-driving cars into giving them the right of way (<a href="https://oreil.ly/AWwkx">Liu et al., 2020</a>). It’s likely that your users will change their behaviors to get better results out of your application. For example, your users might learn to write instructions to make the responses more concise. This might cause a gradual drop in response length over time. If you look only at metrics, it might not be obvious what caused this gradual drop. You need investigations to understand the root cause.</p>
+	</dd>
+	<dt id="block-f52454931096f97b" data-anchor="">Underlying model changes</dt>
+	<dd id="block-4efb191835674230" data-anchor="">
+	<p id="block-0dc51094d6f22aec" data-anchor="">When using a model through an API, it’s possible that the API remains unchanged while the underlying model is updated. As mentioned in <a data-type="xref" data-chapter="ch04" href="#/read/ai-engineering/ch04/ch04_evaluate_ai_systems_1730130866187863" data-fragment="ch04_evaluate_ai_systems_1730130866187863">Chapter 4</a>, model providers might not always disclose these updates, leaving it to you to detect any changes. Different versions of the same API can have a significant impact on performance. For instance, <a href="https://arxiv.org/abs/2307.09009">Chen et al. (2023)</a> observed notable differences in benchmark scores between the March 2023 and June 2023 versions of GPT-4 and GPT-3.5. Likewise, Voiceflow reported a <a href="https://oreil.ly/vIfkA">10% performance drop</a> when switching from the older GPT-3.5-turbo-0301 to the newer GPT-3.5-turbo-1106.<span id="id1806" data-type="indexterm" data-anchor=""></span><span id="id1807" data-type="indexterm" data-anchor=""></span><span id="id1808" data-type="indexterm" data-anchor=""></span><span id="id1809" data-type="indexterm" data-anchor=""></span></p>
+	</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-80164f45496313a6" data-anchor=""><div id="ch10_ai_pipeline_orchestration_1730130985313408" class="sect2" data-anchor="">
+<h2 id="block-e10681356bd2030a" data-anchor="">AI Pipeline Orchestration</h2>
+
+<p id="block-2c67eda960c7557e" data-anchor=""><span id="ch10.html19" data-type="indexterm" data-anchor=""></span><span id="ch10.html20" data-type="indexterm" data-anchor=""></span>An AI application can get fairly complex, consisting of multiple models, retrieving data from many databases, and having access to a wide range of tools. An orchestrator helps you specify how these different components work together to create an end-to-end pipeline. It ensures that data flows seamlessly between components. At a high level, an orchestrator operates in two steps, components definition and chaining:</p>
+
+<dl id="block-52a848a30a3a2b39" data-anchor="">
+	<dt id="block-0ee6d88c03c415ac" data-anchor="">Components definition</dt>
+	<dd id="block-4beeb93474c89b8b" data-anchor="">
+	<p id="block-585d6b4aa2e6ac9d" data-anchor=""><span id="id1810" data-type="indexterm" data-anchor=""></span>You need to tell the orchestrator what components your system uses, including different models, external data sources for retrieval, and tools that your system can use. A model gateway can make it easier to add a model.<sup><a id="id1811-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1811" data-fragment="id1811" role="doc-noteref" data-anchor="">6</a></sup> You can also tell the orchestrator if you use any tools for evaluation and monitoring.</p>
+	</dd>
+	<dt id="block-d9b8c70f8c2714ea" data-anchor="">Chaining</dt>
+	<dd id="block-f0f8037802d8a4bd" data-anchor="">
+	<p id="block-7f34b256acc1b0b1" data-anchor=""><span id="id1812" data-type="indexterm" data-anchor=""></span>Chaining is basically function composition: it combines different functions (components) together. In chaining (pipelining), you tell the orchestrator the steps your system takes from receiving the user query until completing the task. Here’s an example of the steps:</p>
+<ol id="block-f261c9bcd9c03024" data-anchor="">
+	<li id="block-6fa248247d037bf0" data-anchor=""><p id="block-a75434eefffbf118" data-anchor="">Process the raw query.</p></li>
+
+	<li id="block-3b31fe4efa3eaa03" data-anchor=""><p id="block-1664d480d64b4988" data-anchor="">Retrieve the relevant data based on the processed query.</p></li>
+
+	<li id="block-302e21589eadd6bf" data-anchor=""><p id="block-05d98b708cc2b080" data-anchor="">Combine the original query and the retrieved data to create a prompt in the format expected by the model.</p></li>
+
+	<li id="block-0749e5bb8df82570" data-anchor=""><p id="block-d7a0272163dee7b9" data-anchor="">The model generates a response based on the prompt.</p></li>
+
+	<li id="block-ad454d1e8adde9fd" data-anchor=""><p id="block-38463538ce32b557" data-anchor="">Evaluate the response.</p></li>
+
+	<li id="block-057380ea7421e137" data-anchor=""><p id="block-2a6ded867163896b" data-anchor="">If the response is considered good, return it to the user. If not, route the query to a human operator.</p></li>
+</ol>
+	</dd>
+</dl>
+
+<p id="block-bfbfd106381e1395" data-anchor="">The orchestrator is responsible for passing data between components. It should provide toolings that help ensure that the output from the current step is in the format expected by the next step. Ideally, it should notify you when this data flow is disrupted due to errors such as component failures or data mismatch failures.</p>
+
+<div data-type="warning" id="block-d4b3a056d4915df4" data-anchor=""><h6 id="block-021b51f2272f7e91" data-anchor="">Warning</h6>
+<p id="block-7e0338fbe8e9a0df" data-anchor="">An AI pipeline orchestrator is different from a general workflow orchestrator, like Airflow or Metaflow.</p>
+</div>
+
+<p id="block-c3f80b3aa6865f80" data-anchor="">When designing the pipeline for an application with strict latency requirements, try to do as much in parallel as possible. For example, if you have a routing component (deciding where to send a query) and a PII removal component, both can be done at the same time.</p>
+
+<p id="block-6fdb6acbe8fe7fe0" data-anchor="">There are many AI orchestration tools, including <a href="https://github.com/langchain-ai/langchain">LangChain</a>, <a href="https://github.com/run-llama/llama_index">LlamaIndex</a>, <a href="https://github.com/FlowiseAI/Flowise">Flowise</a>, <a href="https://github.com/langflow-ai/langflow">Langflow</a>, and <a href="https://github.com/deepset-ai/haystack">Haystack</a>. Because retrieval and tool use are common application patterns, many RAG and agent frameworks are also orchestration tools.</p>
+
+<p id="block-90cc1b6a52e93105" data-anchor="">While it’s tempting to jump straight to an orchestration tool when starting a project, <em>you might want to start building your application without one first.</em> Any external tool brings additional complexity. An orchestrator can abstract away critical details of how your system works, making it hard to understand and debug your system.</p>
+
+<p class="pagebreak-before" id="block-df18afb4380b8022" data-anchor="">As you advance to the later stages of your application development process, you might decide that an orchestrator can make your life easier. Here are three aspects to keep in mind when evaluating orchestrators:</p>
+
+<dl id="block-f21eb0c37e90193e" data-anchor="">
+	<dt id="block-404f48ce2611b349" data-anchor="">Integration and extensibility</dt>
+	<dd id="block-1e04450c7a8bd7e0" data-anchor="">
+	<p id="block-b4e2d05c59de9dfb" data-anchor="">Evaluate whether the orchestrator supports the components you’re already using or might adopt in the future. For example, if you want to use a Llama model, check if the orchestrator supports that. Given how many models, databases, and frameworks there are, it’s impossible for an orchestrator to support everything. Therefore, you’ll also need to consider an orchestrator’s extensibility. If it doesn’t support a specific component, how hard is it to change that?</p>
+	</dd>
+	<dt id="block-f25476cc4ba7c63e" data-anchor="">Support for complex pipelines</dt>
+	<dd id="block-1ddabf669b1b4098" data-anchor="">
+	<p id="block-e8ae53fff6d14c9c" data-anchor="">As your applications grow in complexity, you might need to manage intricate pipelines involving multiple steps and conditional logic. An orchestrator that supports advanced features like branching, parallel processing, and error handling will help you manage these complexities efficiently.</p>
+	</dd>
+	<dt id="block-d231db4ffe00ebe2" data-anchor="">Ease of use, performance, and scalability</dt>
+	<dd id="block-cb5307bcecce1418" data-anchor="">
+	<p id="block-c498c206f55d550e" data-anchor="">Consider the user-friendliness of the orchestrator. Look for intuitive APIs, comprehensive documentation, and strong community support, as these can significantly reduce the learning curve for you and your team. Avoid orchestrators that initiate hidden API calls or introduce latency to your applications. Additionally, ensure that the orchestrator can scale effectively as the number of applications, developers, and traffic grows<span id="id1813" data-type="indexterm" data-anchor=""></span><span id="id1814" data-type="indexterm" data-anchor=""></span>.<span id="id1815" data-type="indexterm" data-anchor=""></span></p>
+	</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-0adad681982d7e54" data-anchor=""><div id="ch10_user_feedback_1730130985313500" class="sect1" data-anchor="">
+<h1 id="block-29c1e0f81c78588a" data-anchor="">User Feedback</h1>
+
+<p id="block-61cb1e1a90e920cc" data-anchor=""><span id="ch10.html21" data-type="indexterm" data-anchor=""></span>User feedback has always played a critical role in software applications in two key ways: evaluating the application’s performance and informing its development. However, in AI applications, user feedback takes on an even more significant role. User feedback is proprietary data, and data is a competitive advantage. A well-designed user feedback system is necessary to create the data flywheel discussed in <a data-type="xref" data-chapter="ch08" href="#/read/ai-engineering/ch08/ch08_dataset_engineering_1730130932019888" data-fragment="ch08_dataset_engineering_1730130932019888">Chapter 8</a>.<sup><a id="id1816-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1816" data-fragment="id1816" role="doc-noteref" data-anchor="">7</a></sup></p>
+
+<p id="block-bcf6995e5472c830" data-anchor="">User feedback can be used not only to personalize models for individual users but also to train future iterations of the models. As data becomes increasingly scarce, proprietary data is more valuable than ever. A product that launches quickly and attracts users early can gather data to continually improve models, making it difficult for competitors to catch up.</p>
+
+<p id="block-2fabd3d7c4b8e9f1" data-anchor="">It’s important to remember that user feedback is user data. Leveraging user feedback requires the same cautions needed when leveraging any data. User privacy should be respected. Users have the right to know how their data is being used.</p>
+
+<section data-type="sect2" id="block-171d8f1fd53f0645" data-anchor=""><div id="ch10_extracting_conversational_feedback_1730130985313590" class="sect2" data-anchor="">
+<h2 id="block-68d46e2a3ae1d8c9" data-anchor="">Extracting Conversational Feedback</h2>
+
+<p id="block-693987ed001b1136" data-anchor=""><span id="ch10.html22" data-type="indexterm" data-anchor=""></span><span id="ch10.html23" data-type="indexterm" data-anchor=""></span><span id="ch10.html24" data-type="indexterm" data-anchor=""></span>Traditionally, feedback can be <em>explicit or implicit</em>. Explicit feedback is information users provide in response to explicit requests for feedback in the application, such as thumbs up/thumbs down, upvote/downvote, star rating, or a yes/no answer to the question “Did we solve your problem?” Explicit feedback is fairly standard across applications—there are only so many ways you can ask a person if they like something. Therefore, explicit feedback is better understood.</p>
+
+<p id="block-e9fb97a9dceb063e" data-anchor=""><span id="id1817" data-type="indexterm" data-anchor=""></span>Implicit feedback is information inferred from user actions. For example, if someone buys a product recommended to them, it means it was a good recommendation. What can be considered implicit feedback depends on what actions a user can do within each application and is, therefore, highly application-dependent. Foundation models enable a new world of applications and, with them, many genres of implicit feedback.</p>
+
+<p id="block-1927e807aaa0df25" data-anchor="">The conversational interface that many AI applications use makes it easier for users to give feedback. Users can encourage good behaviors and correct errors the same way they would give feedback in daily dialogues. The language that a user uses to give directions to AI can convey feedback about both <em>the application’s performance</em> and <em>the user’s preference</em>.</p>
+
+<p id="block-27958c5953e4ddf6" data-anchor="">As an example, imagine you’re using an AI assistant to help you plan your trip to Australia. You ask the AI to find a hotel for three nights in Sydney. It responds with three recommendations as follows:</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-88b3d2f5ac9ea7a6" data-anchor="">Here are three hotel suggestions in Sydney for a 3-night stay:
+
+1. Historic Rocks Boutique Hotel (The Rocks)
+-Price: ~$400/night
+-Neighborhood: Charming streets and close to iconic sights.
+
+2. Stylish Surry Hills House Hotel (Surry Hills)
+-Price: ~$200/night
+-Neighborhood: Trendy, with vibrant cafes and art galleries.
+
+3. Chill Bondi Beachside Hotel (Bondi Beach)
+-Price: ~$300/night
+Neighborhood: Beachside, ideal for relaxation and city exploration.
+</pre>
+
+<p class="pagebreak-before" id="block-22ff3de4de6cc7d0" data-anchor="">How you respond to these three recommendations reveals your preference. For example, if you respond with “Yes book me the one close to galleries”, you show an interest in art. On the other hand, the response “Is there nothing under $200?” reveals a price-conscious preference and suggests that the assistant doesn’t quite get you yet.</p>
+
+<p id="block-1ada492284bfc2cb" data-anchor="">User feedback, extracted from conversations, can be used for evaluation, development, and personalization:</p>
+
+<ul id="block-07f98607d828c708" data-anchor="">
+	<li id="block-a9f0bd92d32da9e8" data-anchor="">
+	<p id="block-9deedddb75a78c14" data-anchor="">Evaluation: derive metrics to monitor the application</p>
+	</li>
+	<li id="block-e346236fbe9cfa91" data-anchor="">
+	<p id="block-61f7f9d9d68785f7" data-anchor="">Development: train the future models or guide their development</p>
+	</li>
+	<li id="block-5dd7107ba809ed95" data-anchor="">
+	<p id="block-34ad08ae3a063133" data-anchor="">Personalization: personalize the application to each user</p>
+	</li>
+</ul>
+
+<p id="block-19ea436824945367" data-anchor="">Implicit conversational feedback can be inferred from both the content of user messages and their patterns of communication. Because feedback is blended into daily conversations, it’s also challenging to extract. While intuition about conversational cues can help you devise an initial set of signals to look for, rigorous data analysis and user studies are necessary to understand.</p>
+
+<p id="block-659262596abfe3c5" data-anchor="">While conversational feedback has enjoyed greater attention thanks to the popularity of conversational bots, it had been an active research area for several years before ChatGPT came out. The reinforcement learning community has been trying to get RL algorithms to learn from natural language feedback since the late 2010s, many of them with promising results; see <a href="https://arxiv.org/abs/1902.07742">Fu et al. (2019)</a>; <a href="https://arxiv.org/abs/1903.02020">Goyal et al. (2019)</a>; <a href="https://arxiv.org/abs/2008.06924">Zhou and Small (2020)</a>; and <a href="https://arxiv.org/abs/2009.14715">Sumers et al. (2020)</a>). Natural language feedback is also of great interest for early conversational AI applications such as Amazon Alexa (<a href="https://arxiv.org/abs/1911.02557">Ponnusamy et al., 2019</a>; <a href="https://arxiv.org/abs/2010.12251">Park et al., 2020</a>), Spotify’s voice control feature (<a href="https://oreil.ly/m8o0h">Xiao et al., 2021</a>), and Yahoo! Voice (<a href="https://oreil.ly/bGAeG">Hashimoto and Sassano, 2018</a>).</p>
+
+<section data-type="sect3" id="block-f3c622672c833e84" data-anchor=""><div id="ch10_natural_language_feedback_1730130985313674" class="sect3" data-anchor="">
+<h3 id="block-e58c8c83dbb7bed7" data-anchor="">Natural language feedback</h3>
+
+<p id="block-e457e1991c9e1067" data-anchor=""><span id="ch10.html25" data-type="indexterm" data-anchor=""></span><span id="ch10.html26" data-type="indexterm" data-anchor=""></span><span id="ch10.html27" data-type="indexterm" data-anchor=""></span>Feedback extracted from the content of messages is called natural language feedback. Here are a couple of natural language feedback signals that tell you how a conversation is going. It’s useful to track these signals in production to monitor your application’s performance.</p>
+
+<section data-type="sect4" id="block-3da68eb5c8116146" data-anchor=""><div id="ch10_early_termination_1730130985313732" class="sect4" data-anchor="">
+<h4 id="block-6850a824bd0481c0" data-anchor="">Early termination</h4>
+
+<p id="block-1abc69677a20eb41" data-anchor=""><span id="id1818" data-type="indexterm" data-anchor=""></span><span id="id1819" data-type="indexterm" data-anchor=""></span>If a user terminates a response early, e.g., stopping a response generation halfway, exiting the app (for web and mobile apps), telling the model to stop (for voice assistants), or simply leaving the agent hanging (e.g., not responding to the agent with which option you want it to go ahead with), it’s likely that the conversation isn’t going well.</p>
+</div></section>
+
+<section class="pagebreak-before" data-type="sect4" id="block-ee49e9d6e1cb3637" data-anchor=""><div id="ch10_error_correction_1730130985313787" class="sect4" data-anchor="">
+<h4 class="less_space" id="block-e7ed894ba7119b73" data-anchor="">Error correction</h4>
+
+<p id="block-0bb02a385e730498" data-anchor=""><span id="id1820" data-type="indexterm" data-anchor=""></span><span id="id1821" data-type="indexterm" data-anchor=""></span>If a user starts their follow-up with “No, …” or “I meant, …”, the model’s response is likely off the mark.</p>
+
+<p id="block-60b979be83a2db73" data-anchor="">To correct errors, users might try to rephrase their requests. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_12_1730130985262750" data-fragment="ch10_figure_12_1730130985262750">Figure 10-12</a> shows an example of a user’s attempt to correct the model’s misunderstanding. Rephrase attempts can be detected using heuristics or ML models.</p>
+
+<figure id="ch10_figure_12_1730130985262750" class="figure" data-anchor=""><img data-resource="assets/aien-1012-8f81285a5684.png" alt="A screenshot of a computer  Description automatically generated" width="1404" height="880" id="block-b17ca2380796c9dc" data-anchor="">
+<figcaption id="block-31557799230cbc7f" data-anchor=""><span class="label">Figure 10-12. </span>Because the user both terminates the generation early and rephrases the question, it can be inferred that the model misunderstood the intent of the original request.</figcaption>
+</figure>
+
+<p id="block-947ebddc02f56325" data-anchor="">Users can also point out specific things the model should’ve done differently. For example, if a user asks the model to summarize a story and the model confuses a character, this user can give feedback such as: “Bill is the suspect, not the victim.” The model should be able to take this feedback and revise the summary.</p>
+
+<p id="block-66829cdef66dd863" data-anchor="">This kind of action-correcting feedback is especially common for agentic use cases where users might nudge the agent toward more optional actions. For example, if a user assigns the agent the task of doing market analysis about company XYZ, this user might give feedback such as “You should also check XYZ GitHub page” or “Check the CEO’s X profile”.</p>
+
+<p id="block-6fb9f35afc83eda1" data-anchor="">Sometimes, users might want the model to correct itself by asking for explicit confirmation, such as “Are you sure?”, “Check again”, or “Show me the sources”. This doesn’t necessarily mean that the model gives wrong answers. However, it might mean that your model’s answers lack the details the user is looking for. It can also indicate general distrust in your model.</p>
+
+<p id="block-f406669ddb382450" data-anchor="">Some applications let users edit the model’s responses directly. For example, if a user asks the model to generate code, and the user corrects the generated code, it’s a very strong signal that the code that got edited isn’t quite right.</p>
+
+<p id="block-43581a670651a1c3" data-anchor="">User edits also serve as a valuable source of preference data. Recall that preference data, typically in the format of (query, winning response, losing response), can be used to align a model to human preference. Each user edit makes up a preference example, with the original generated response being the losing response and the edited response being the winning response.</p>
+</div></section>
+
+<section data-type="sect4" id="block-999328265b5b5d10" data-anchor=""><div id="ch10_complaints_1730130985313843" class="sect4" data-anchor="">
+<h4 id="block-f9b56a650abbb155" data-anchor="">Complaints</h4>
+
+<p id="block-3babe48a7a9736fd" data-anchor=""><span id="id1822" data-type="indexterm" data-anchor=""></span><span id="id1823" data-type="indexterm" data-anchor=""></span>Often, users just complain about your application’s outputs without trying to correct them. For example, they might complain that an answer is wrong, irrelevant, toxic, lengthy, lacking detail, or just bad. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_table_1_1730130985279574" data-fragment="ch10_table_1_1730130985279574">Table 10-1</a> shows eight groups of natural language feedback resulting from automatic clustering the FITS (Feedback for Interactive Talk &amp; Search) dataset (<a href="https://arxiv.org/abs/2208.03270">Xu et al., 2022</a>).</p>
+
+<table id="ch10_table_1_1730130985279574" data-anchor="">
+	<caption id="block-e1f827c8f748e3f4" data-anchor=""><span class="label">Table 10-1. </span>Feedback types derived from automatic clustering the FITS dataset (Xu et al., 2022). Results from <a href="https://arxiv.org/abs/2306.13588">Yuan et al. (2023)</a>.</caption>
+	<thead>
+		<tr>
+			<th id="block-83715319781ca1b5" data-anchor="">Group</th>
+			<th id="block-897297788adf6c02" data-anchor="">Feedback type</th>
+			<th id="block-8810341729e86098" data-anchor="">Num.</th>
+			<th id="block-89a8851c8301fe6f" data-anchor="">%</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td id="block-1f5afeb859a77d54" data-anchor="">1</td>
+			<td id="block-b34aef77e8d995e8" data-anchor="">Clarify their demand again.</td>
+			<td id="block-45cda540b17015da" data-anchor="">3702</td>
+			<td id="block-c19e2ea15daa91ae" data-anchor="">26.54%</td>
+		</tr>
+		<tr>
+			<td id="block-60a08fdb0d567af6" data-anchor="">2</td>
+			<td id="block-6495126876ec0065" data-anchor="">Complain that the bot (1) does not answer the question or (2) gives irrelevant information or (3) asks the user to find out the answer on their own.</td>
+			<td id="block-f9a5ab04a5a0475e" data-anchor="">2260</td>
+			<td id="block-ede6c35a996ac2a9" data-anchor="">16.20%</td>
+		</tr>
+		<tr>
+			<td id="block-4ae7c9e688a52898" data-anchor="">3</td>
+			<td id="block-946896f0d8cd89d5" data-anchor="">Point out specific search results that can answer the question.</td>
+			<td id="block-3336eb9f7b13c7cf" data-anchor="">2255</td>
+			<td id="block-d7cb3a02f38bc55d" data-anchor="">16.17%</td>
+		</tr>
+		<tr>
+			<td id="block-592a4298b2f440ab" data-anchor="">4</td>
+			<td id="block-81979e4f18a9196e" data-anchor="">Suggest that the bot should use the search results.</td>
+			<td id="block-56fce9380dd0a9c6" data-anchor="">2130</td>
+			<td id="block-acfd9cf46b0428ea" data-anchor="">15.27%</td>
+		</tr>
+		<tr>
+			<td id="block-963dcfacddaac1b0" data-anchor="">5</td>
+			<td id="block-8ca3f725487c8f9c" data-anchor="">State that the answer is (1) factually incorrect, or (2) not grounded in the search results.</td>
+			<td id="block-1cf201c2609ac994" data-anchor="">1572</td>
+			<td id="block-db923314bd4aedae" data-anchor="">11.27%</td>
+		</tr>
+		<tr>
+			<td id="block-c96c3508ac4d3546" data-anchor="">6</td>
+			<td id="block-89cb102b3ed71fc6" data-anchor="">Point out that the bot’s answer is not specific/accurate/complete/detailed.</td>
+			<td id="block-5df64f12a213c3a9" data-anchor="">1309</td>
+			<td id="block-89b78be3fc2476dc" data-anchor="">9.39%</td>
+		</tr>
+		<tr>
+			<td id="block-8063fe3b26a71593" data-anchor="">7</td>
+			<td id="block-bc2288c0a113d21f" data-anchor="">Point out that the bot is not confident in its answers and always begins its responses with “I am not sure” or “I don’t know”.</td>
+			<td id="block-2b408207161e4749" data-anchor="">582</td>
+			<td id="block-812d8dd35f7fb4dd" data-anchor="">4.17%</td>
+		</tr>
+		<tr>
+			<td id="block-a69a6a9c015d6bd6" data-anchor="">8</td>
+			<td id="block-0295a53f3741f0e5" data-anchor="">Complain about repetition/rudeness in bot responses.</td>
+			<td id="block-971c8b8cd4b2bf80" data-anchor="">137</td>
+			<td id="block-b8a153a7358b1475" data-anchor="">0.99%</td>
+		</tr>
+	</tbody>
+</table>
+
+<p id="block-d522274777141b07" data-anchor="">Understanding how the bot fails the user is crucial in making it better. For example, if you know that the user doesn’t like verbose answers, you can change the bot’s prompt to make it more concise. If the user is unhappy because the answer lacks details, you can prompt the bot to be more specific.</p>
+</div></section>
+
+<section data-type="sect4" id="block-d5b2272cde210721" data-anchor=""><div id="ch10_sentiment_1730130985313900" class="sect4" data-anchor="">
+<h4 id="block-68ea76b3a4eaf0f2" data-anchor="">Sentiment</h4>
+
+<p id="block-b8fdaa413f8d8b40" data-anchor=""><span id="id1824" data-type="indexterm" data-anchor=""></span><span id="id1825" data-type="indexterm" data-anchor=""></span>Complaints can also be general expressions of negative sentiments (frustration, disappointment, ridicule, etc.) without explaining the reason why, such as “Uggh”. This might sound dystopian, but analysis of a user’s sentiments throughout conversations with a bot might give you insights into how the bot is doing. Some call centers track users’ voices throughout the calls. If a user gets increasingly loud, <span class="keep-together">something</span> is wrong. Conversely, if someone starts a conversation angry but ends happily, the conversation might have resolved their issue.</p>
+
+<p id="block-25d863440b9a4469" data-anchor="">Natural language feedback can also be inferred from the model’s responses. One important signal is the model’s <em>refusal rate</em>. If a model says things like “Sorry, I don’t know that one” or “As a language model, I can’t do …”, the user is probably unhappy.<span id="id1826" data-type="indexterm" data-anchor=""></span><span id="id1827" data-type="indexterm" data-anchor=""></span><span id="id1828" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect3" id="block-b369c8485678d729" data-anchor=""><div id="ch10_other_conversational_feedback_1730130985313956" class="sect3" data-anchor="">
+<h3 id="block-ace0bb192aeb119d" data-anchor="">Other conversational feedback</h3>
+
+<p id="block-4182907aa35557cf" data-anchor=""><span id="ch10.html30" data-type="indexterm" data-anchor=""></span>Other types of conversational feedback can be derived from user actions instead of messages.</p>
+
+<section data-type="sect4" id="block-ca1c4370ca5ddd42" data-anchor=""><div id="ch10_regeneration_1730130985314011" class="sect4" data-anchor="">
+<h4 id="block-8cc74390101728f2" data-anchor="">Regeneration</h4>
+
+<p id="block-3b6dbb2e66bc04a6" data-anchor=""><span id="id1829" data-type="indexterm" data-anchor=""></span><span id="id1830" data-type="indexterm" data-anchor=""></span>Many applications let users generate another response, sometimes with a different model. If a user chooses regeneration, it might be because they’re not satisfied with the first response. However, it might also be that the first response is adequate, but the user wants options to compare. This is especially common with creative requests like image or story generation.</p>
+
+<p id="block-1e4e8f0e891ae4b0" data-anchor="">Regeneration signals might also be stronger for applications with usage-based billing than those with subscriptions. With usage-based billing, users are less likely to regenerate and spend extra money out of idle curiosity.</p>
+
+<p id="block-63e35d7d1a826832" data-anchor="">Personally, I often choose regeneration for complex requests to ensure the model’s responses are consistent. If two responses give contradicting answers, I can’t trust either.</p>
+
+<p id="block-e0a5c7393404fa2f" data-anchor="">After regeneration, some applications might explicitly ask to compare the new response with the previous one, as shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_13_1730130985262768" data-fragment="ch10_figure_13_1730130985262768">Figure 10-13</a>. This better or worse data, again, can be used for preference finetuning.</p>
+
+<figure id="ch10_figure_13_1730130985262768" class="figure" data-anchor=""><img data-resource="assets/aien-1013-b5c82dc193ab.png" alt="A white background with a black circle  Description automatically generated with medium confidence" width="1109" height="176" id="block-c33d23635a5e1756" data-anchor="">
+<figcaption id="block-48b00b702e763baa" data-anchor=""><span class="label">Figure 10-13. </span>ChatGPT asks for comparative feedback when a user regenerates another response.</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect4" id="block-cfc8e1a16918f94a" data-anchor=""><div id="ch10_conversation_organization_1730130985314063" class="sect4" data-anchor="">
+<h4 id="block-498a0c63eb28063c" data-anchor="">Conversation organization</h4>
+
+<p id="block-bdccdd478321cd92" data-anchor=""><span id="id1831" data-type="indexterm" data-anchor=""></span>The actions a user takes to organize their conversations—such as delete, rename, share, and bookmark—can also be signals. Deleting a conversation is a pretty strong signal that the conversation is bad, unless it’s an embarrassing conversation and the user wants to remove its trace. Renaming a conversation suggests that the conversation is good, but the auto-generated title is bad.</p>
+</div></section>
+
+<section class="pagebreak-before" data-type="sect4" id="block-d2f55b62d76c6d6b" data-anchor=""><div id="ch10_conversation_length_1730130985314116" class="sect4" data-anchor="">
+<h4 class="less_space" id="block-c5f6d9b9b2af7bd1" data-anchor="">Conversation length</h4>
+
+<p id="block-ce00126862ed1d1f" data-anchor=""><span id="id1832" data-type="indexterm" data-anchor=""></span>Another commonly tracked signal is <em>the number of turns per conversation</em>. Whether this is a positive or negative signal depends on the application. For AI companions, a long conversation might indicate that the user enjoys the conversation. However, for chatbots geared toward productivity like customer support, a long conversation might indicate that the bot is inefficient in helping users resolve their issues.</p>
+</div></section>
+
+<section data-type="sect4" id="block-9b726a7cd647cf08" data-anchor=""><div id="ch10_dialogue_diversity_1730130985314169" class="sect4" data-anchor="">
+<h4 id="block-e5fb848c126df2f1" data-anchor="">Dialogue diversity</h4>
+
+<p id="block-e84e337570c4d73c" data-anchor=""><span id="id1833" data-type="indexterm" data-anchor=""></span>Conversation length can also be interpreted together with <em>dialogue diversity</em>, which can be measured by the distinct token or topic count. For example, if the conversation is long but the bot keeps repeating a few lines, the user might be stuck in a loop.</p>
+
+<p id="block-5dd0b51914d6c529" data-anchor="">Explicit feedback is easier to interpret, but it demands extra effort from users. Since many users may not be willing to put in this additional work, explicit feedback can be sparse, especially in applications with smaller user bases. Explicit feedback also suffers from response biases. For example, unhappy users might be more likely to complain, causing the feedback to appear more negative than it is.</p>
+
+<p id="block-095ee8b7f2957be8" data-anchor="">Implicit feedback is more abundant—what can be considered implicit feedback is limited only by your imagination—but it’s noisier. Interpreting implicit signals can be challenging. For example, sharing a conversation can either be a negative or a positive signal. For example, one friend of mine mostly shares conversations when the model has made some glaring mistakes, and another friend mostly shares useful conversations with their coworkers. <em>It’s important to study your users to understand why they do each action</em>.</p>
+
+<p id="block-1a007861423034ed" data-anchor="">Adding more signals can help clarify the intent. For example, if the user rephrases their question after sharing a link, it might indicate that the conversation didn’t meet their expectations. Extracting, interpreting, and leveraging implicit responses from conversations is a small but growing area of research<span id="id1834" data-type="indexterm" data-anchor=""></span>.<span id="id1835" data-type="indexterm" data-anchor=""></span><span id="id1836" data-type="indexterm" data-anchor=""></span><span id="id1837" data-type="indexterm" data-anchor=""></span><sup><a id="id1838-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1838" data-fragment="id1838" role="doc-noteref" data-anchor="">8</a></sup></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-7603d47fd523d2cd" data-anchor=""><div id="ch10_feedback_design_1730130985314229" class="sect2" data-anchor="">
+<h2 id="block-70a9a54be2d06030" data-anchor="">Feedback Design</h2>
+
+<p id="block-0d16909f8bd53bce" data-anchor=""><span id="ch10.html31" data-type="indexterm" data-anchor=""></span>If you were unsure of what feedback to collect, I hope that the last section gave you some ideas.</p>
+
+<p id="block-e5c3ca2720dd918f" data-anchor="">This section discusses when and how to collect this valuable feedback.</p>
+
+<section class="pagebreak-before" data-type="sect3" id="block-75151b588f9c24db" data-anchor=""><div id="ch10_when_to_collect_feedback_1730130985314292" class="sect3" data-anchor="">
+<h3 class="less_space" id="block-d72f4a0b52ede6db" data-anchor="">When to collect feedback</h3>
+
+<p id="block-bac3a1a9b820b895" data-anchor=""><span id="id1839" data-type="indexterm" data-anchor=""></span>Feedback can and should be collected throughout the user journey. Users should have the option to give feedback, especially to report errors, whenever this need arises. The feedback collection option, however, should be nonintrusive. It shouldn’t interfere with the user workflow. Here are a few places where user feedback might be particularly valuable.</p>
+
+<section data-type="sect4" id="block-439da8626e7bb989" data-anchor=""><div id="ch10_in_the_beginning_1730130985314348" class="sect4" data-anchor="">
+<h4 id="block-023e46bdf03a6330" data-anchor="">In the beginning</h4>
+
+<p id="block-056382d2fd862693" data-anchor=""><span id="id1840" data-type="indexterm" data-anchor=""></span>When a user has just signed up, user feedback can help calibrate the application for the user. For example, a face ID app first must scan your face to work. A voice assistant might ask you to read a sentence out loud to recognize your voice for wake words (words that activate a voice assistant, like “Hey Google”). A language learning app might ask you a few questions to gauge your skill level. For some applications, such as face ID, calibration is necessary. For other applications, however, initial feedback should be optional, as it creates friction for users to try out your product. If a user doesn’t specify their preference, you can fall back to a neutral option and calibrate over time.</p>
+</div></section>
+
+<section data-type="sect4" id="block-7c09bd390b24cea3" data-anchor=""><div id="ch10_when_something_bad_happens_1730130985314403" class="sect4" data-anchor="">
+<h4 id="block-e12c0f85f6085f77" data-anchor="">When something bad happens</h4>
+
+<p id="block-ea534b72b9e10bab" data-anchor=""><span id="id1841" data-type="indexterm" data-anchor=""></span>When the model hallucinates a response, blocks a legitimate request, generates a compromising image, or takes too long to respond, users should be able to notify you of these failures. You can give users the option to downvote a response, regenerate with the same model, or change to another model. Users might just give conversational feedback like “You’re wrong”, “Too cliche”, or “I want something shorter”.</p>
+
+<p id="block-289c98007a8e35fb" data-anchor="">Ideally, when your product makes mistakes, users should still be able to accomplish their tasks. For example, if the model wrongly categorizes a product, users can edit the category. Let users collaborate with the AI. If that doesn’t work, let them collaborate with humans. Many customer support bots offer to transfer users to human agents if the conversation drags on or if users seem frustrated.</p>
+
+<p id="block-47beb373572ddd92" data-anchor="">An example of human–AI collaboration is the <em>inpainting</em> functionality for image generation.<sup><a id="id1842-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1842" data-fragment="id1842" role="doc-noteref" data-anchor="">9</a></sup> If a generated image isn’t exactly what the user needs, they can select a region of the image and describe with a prompt how to make it better. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_14_1730130985262784" data-fragment="ch10_figure_14_1730130985262784">Figure 10-14</a> shows an example of inpainting with <a href="https://oreil.ly/Edew9">DALL-E</a> (OpenAI, 2021). This feature allows users to get better results while giving developers high-quality feedback.</p>
+
+<figure id="ch10_figure_14_1730130985262784" class="figure" data-anchor=""><img data-resource="assets/aien-1014-5d1c9547cbd0.png" alt="A screenshot of a comic book  Description automatically generated" width="1278" height="1679" id="block-0847994096e66175" data-anchor="">
+<figcaption id="block-115647a192613ed1" data-anchor=""><span class="label">Figure 10-14. </span>An example of how inpainting works in DALL-E. Image by <a href="https://oreil.ly/nAplp">OpenAI</a>.</figcaption>
+</figure>
+</div></section>
+
+<section class="pagebreak-before" data-type="sect4" id="block-2d86aa616a006518" data-anchor=""><div id="ch10_when_the_model_has_low_confidence_1730130985314461" class="sect4" data-anchor="">
+<h4 class="less_space" id="block-15e51f9e32da723e" data-anchor="">When the model has low confidence</h4>
+
+<p id="block-15753ba980c21a2c" data-anchor=""><span id="ch10.html32" data-type="indexterm" data-anchor=""></span>When a model is uncertain about an action, you can ask the user for feedback to increase its confidence. For example, given a request to summarize a paper, if the model is uncertain whether the user would prefer a short, high-level summary or a detailed section-by-section summary, the model can output both summaries side by side, assuming that generating two summaries doesn’t increase the latency for the user. The user can choose which one they prefer. Comparative signals like this can be used for preference finetuning. An example of comparative evaluation in production is shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_15_1730130985262799" data-fragment="ch10_figure_15_1730130985262799">Figure 10-15</a>.</p>
+
+<figure id="ch10_figure_15_1730130985262799" class="figure" data-anchor=""><img data-resource="assets/aien-1015-313f58f90551.png" alt="A screenshot of a chat  Description automatically generated" width="1816" height="543" id="block-f6871646c4524f8a" data-anchor="">
+<figcaption id="block-0d58a28b93d14475" data-anchor=""><span class="label">Figure 10-15. </span>Side-by-side comparison of two ChatGPT responses.</figcaption>
+</figure>
+
+<p id="block-4caa95d7a5bad21f" data-anchor="">Showing two full responses for the user to choose means asking that user for explicit feedback. Users might not have time to read two full responses or care enough to give thoughtful feedback. This can result in noisy votes. <span id="id1843" data-type="indexterm" data-anchor=""></span>Some applications, like Google Gemini, show only the beginning of each response, as shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_16_1730130985262822" data-fragment="ch10_figure_16_1730130985262822">Figure 10-16</a>. Users can click to expand the response they want to read. It’s unclear, however, whether showing full or partial responses side by side gives more reliable feedback.<sup><a id="id1844-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1844" data-fragment="id1844" role="doc-noteref" data-anchor="">10</a></sup></p>
+
+<figure id="ch10_figure_16_1730130985262822" class="figure" data-anchor=""><img data-resource="assets/aien-1016-99d6d4287d03.png" alt="A screenshot of a computer  Description automatically generated" width="1133" height="405" id="block-7a6889547836d687" data-anchor="">
+<figcaption id="block-3e06ee6b5570e8ab" data-anchor=""><span class="label">Figure 10-16. </span>Google Gemini shows partial responses side by side for comparative feedback. Users have to click on the response they want to read more about, which gives feedback about which response they find more promising.</figcaption>
+</figure>
+
+<p id="block-ff71be214f36f852" data-anchor="">Another example is a photo organization application that automatically tags your photos, so that it can respond to queries like “Show me all the photos of X”. When unsure if two people are the same, it can ask you for feedback, as Google Photos does in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_17_1730130985262838" data-fragment="ch10_figure_17_1730130985262838">Figure 10-17</a>.</p>
+
+<figure id="ch10_figure_17_1730130985262838" class="figure" data-anchor=""><img data-resource="assets/aien-1017-a86784705691.png" alt="A screenshot of a cartoon cat  Description automatically generated" width="764" height="653" id="block-95e1f8d6e5e44144" data-anchor="">
+<figcaption id="block-a3fb601b400b650e" data-anchor=""><span class="label">Figure 10-17. </span>Google Photos asks for user feedback when unsure. The two cat images were generated by ChatGPT.</figcaption>
+</figure>
+
+<p id="block-ccd98b5ea06ee85e" data-anchor="">You might wonder: how about feedback when something good happens? Actions that users can take to express their satisfaction include thumbs up, favoriting, or sharing. However, Apple’s <a href="https://oreil.ly/GeZvj">human interface guideline</a> warns against asking for both positive and negative feedback. Your application should produce good results by default. Asking for feedback on good results might give users the impression that good results are exceptions. Ultimately, if users are happy, they continue using your application.</p>
+
+<p id="block-07b7c11db8f3a645" data-anchor="">However, many people I’ve talked to believe users should have the option to give feedback when they encounter something amazing. A product manager for a popular AI-powered product mentioned that their team needs positive feedback because it reveals the features users love enough to give enthusiastic feedback about. This allows the team to concentrate on refining a small set of high-impact features rather than spreading resources across many with minimal added value.</p>
+
+<p id="block-e2ef14dbecff1bf4" data-anchor="">Some avoid asking for positive feedback out of concern it may clutter the interface or annoy users. However, this risk can be managed by limiting the frequency of feedback requests. For example, if you have a large user base, showing the request to only 1% of users at a time could help gather sufficient feedback without disrupting the experience for most users. Keep in mind that the smaller the percentage of users asked, the greater the risk of feedback biases. Still, with a large enough pool, the feedback can provide meaningful product insights.<span id="id1845" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect3" id="block-9d1a12dc9b040c9f" data-anchor=""><div id="ch10_how_to_collect_feedback_1730130985314519" class="sect3" data-anchor="">
+<h3 id="block-0cb9506d85964c4b" data-anchor="">How to collect feedback</h3>
+
+<p id="block-83df88f1e259d02a" data-anchor=""><span id="ch10.html33" data-type="indexterm" data-anchor=""></span>Feedback should seamlessly integrate into the user’s workflow. It should be easy for users to provide feedback without extra work. Feedback collection shouldn’t disrupt user experience and should be easy to ignore. There should be incentives for users to give good feedback.</p>
+
+<p id="block-8b407fd00ef7a39f" data-anchor="">One example often cited as good feedback design is from the image generator app Midjourney. For each prompt, Midjourney generates a set of (four) images and gives the user the following options, as shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_18_1730130985262861" data-fragment="ch10_figure_18_1730130985262861">Figure 10-18</a>:</p>
+
+<ol id="block-65b88e6eba87a867" data-anchor="">
+	<li id="block-c49d33cf62de882e" data-anchor="">
+	<p id="block-2bb9a83cb95baf1b" data-anchor="">Generate an unscaled version of any of these images.</p>
+	</li>
+	<li id="block-995678b1323df77d" data-anchor="">
+	<p id="block-3a9840d9e69f0106" data-anchor="">Generate variations for any of these images.</p>
+	</li>
+	<li id="block-42378a86a0540574" data-anchor="">
+	<p id="block-c05e45932f06f56e" data-anchor="">Regenerate.</p>
+	</li>
+</ol>
+
+
+
+<p id="block-cc01fd9eec6e6d36" data-anchor="">All these options give Midjourney different signals. Options 1 and 2 tell Midjourney which of the four photos is considered by the user to be the most promising. Option 1 gives the strongest positive signal about the chosen photo. Option 2 gives a weaker positive signal. Option 3 signals that none of the photos is good enough. However, users might choose to regenerate even if the existing photos are good just to see what else is possible.</p>
+
+<figure id="ch10_figure_18_1730130985262861" class="figure" data-anchor=""><img data-resource="assets/aien-1018-1514d0e10717.png" alt="A screenshot of a video game  Description automatically generated" width="1439" height="1177" id="block-f5a6731c37cbee9f" data-anchor="">
+<figcaption id="block-3d9188c371f0284e" data-anchor=""><span class="label">Figure 10-18. </span>Midjourney’s workflow allows the app to collect implicit feedback.</figcaption>
+</figure>
+
+
+<p id="block-d904047f418a6b13" data-anchor="">Code assistants like GitHub Copilot might show their drafts in lighter colors than the final texts, as shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_19_1730130985262880" data-fragment="ch10_figure_19_1730130985262880">Figure 10-19</a>. Users can use the Tab key to accept a suggestion or simply continue typing to ignore the suggestion, both providing feedback.</p>
+
+<figure id="ch10_figure_19_1730130985262880" class="figure" data-anchor=""><img data-resource="assets/aien-1019-4096e8ac4b14.png" alt="A screenshot of a computer program  Description automatically generated" width="1170" height="475" id="block-172ffa753f21abba" data-anchor="">
+<figcaption id="block-645b4c99f1670744" data-anchor=""><span class="label">Figure 10-19. </span>GitHub Copilot makes it easy to both suggest and reject a suggestion.</figcaption>
+</figure>
+
+<p id="block-e2f4fa51d0e19400" data-anchor="">One of the biggest challenges of standalone AI applications like ChatGPT and Claude is that they aren’t integrated into the user’s daily workflow, making it hard to collect high-quality feedback the way integrated products like GitHub Copilot can. For example, if Gmail suggests an email draft, Gmail can track how this draft is used or edited. However, if you use ChatGPT to write an email, ChatGPT doesn’t know whether the generated email is actually sent.</p>
+
+<p id="block-2576416a50d746d0" data-anchor="">The feedback alone might be helpful for product analytics. For example, seeing just the thumbs up/thumbs down information is useful for calculating how often people are happy or unhappy with your product. For deeper analysis, though, you would need context around the feedback, such as the previous 5 to 10 dialogue turns. This context can help you figure out what went wrong. However, getting this context might not be possible without explicit user consent, especially if the context might contain personally identifiable information.</p>
+
+<p id="block-56751b55f0bf9a52" data-anchor="">For this reason, some products include terms in their service agreements that allow them to access user data for analytics and product improvement. For applications without such terms, user feedback might be tied to a user data donation flow, where users are asked to donate (e.g., share) their recent interaction data along with their feedback. For example, when submitting feedback, you might be asked to check a box to share your recent data as context for this feedback.</p>
+
+<p id="block-deab6283a5efc69a" data-anchor="">Explaining to users how their feedback is used can motivate them to give more and better feedback. Do you use a user’s feedback to personalize the product to this user, to collect statistics about general usage, or to train a new model? If users are concerned about privacy, reassure them that their data won’t be used to train models or won’t leave their device (only if these are true).</p>
+
+<p id="block-364dc1ac19756aa6" data-anchor="">Don’t ask users to do the impossible. For example, if you collect comparative signals from users, don’t ask them to choose between two options they don’t understand. For example, I was once stumped when ChatGPT asked me to choose between two possible answers to a statistical question, as shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_20_1730130985262906" data-fragment="ch10_figure_20_1730130985262906">Figure 10-20</a>. I wish there was an option for me to say, “I don’t know”.</p>
+
+<figure id="ch10_figure_20_1730130985262906" class="figure" data-anchor=""><img data-resource="assets/aien-1020-5c08fe6806f8.png" alt="A screenshot of a chat  Description automatically generated" width="1137" height="466" id="block-6b259e576de99402" data-anchor="">
+<figcaption id="block-d5c26355592e6e68" data-anchor=""><span class="label">Figure 10-20. </span>An example of ChatGPT asking a user to select the response the user prefers. However, for mathematical questions like this, the right answer shouldn’t be a matter of preference.</figcaption>
+</figure>
+
+<p id="block-942edd43e2c8a88f" data-anchor="">Add icons and tooltips to an option if they help people understand it. Avoid a design that can confuse users. Ambiguous instructions can lead to noisy feedback. I once hosted a GPU optimization workshop, using Luma to collect feedback. When I was reading the negative feedback, I was confused. Even though the responses were positive, the star ratings were 1/5. When I dug deeper, I realized that Luma used emojis to represent numbers in their feedback collection form, but the angry emoji, corresponding to a one-star rating, was put where the five-star rating should be, as shown in <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_21_1730130985262932" data-fragment="ch10_figure_21_1730130985262932">Figure 10-21</a>.</p>
+
+<p id="block-bf6985c8e2bcb56f" data-anchor="">Be mindful of whether you want users’ feedback to be private or public. For example, if a user likes something, do you want this information shown to other users? In its early days, Midjourney’s feedback—someone choosing to upscale an image, generate variations, or regenerate another batch of images—was public.</p>
+
+
+<figure id="ch10_figure_21_1730130985262932" class="figure" data-anchor=""><img data-resource="assets/aien-1021-7788b28f1e6e.png" alt="A screenshot of a computer screen  Description automatically generated" width="1748" height="1140" id="block-213b2739b3ccf314" data-anchor="">
+<figcaption id="block-46432e542a6099d7" data-anchor=""><span class="label">Figure 10-21. </span>Because Luma put the angry emoji, corresponding to a one-star rating, where a five-star rating should’ve been, some users mistakenly picked it for positive reviews.</figcaption>
+</figure>
+
+
+<p id="block-ae1398120f0a5ae8" data-anchor="">The visibility of a signal can profoundly impact user behavior, user experience, and the quality of the feedback. Users tend to be more candid in private—there’s a lower chance of their activities being judged<sup><a id="id1846-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1846" data-fragment="id1846" role="doc-noteref" data-anchor="">11</a></sup>—which can result in higher-quality signals. In 2024, X (formerly Twitter) made “likes” <a href="https://x.com/elonmusk/status/1800905349148664295">private</a>. Elon Musk, the owner of X, claimed a significant <a href="https://x.com/elonmusk/status/1801045558318313746">uptick in the number of likes</a> after this change.</p>
+
+<p id="block-6bcb168b4f313627" data-anchor="">However, private signals can reduce discoverability and explainability. For example, hiding likes prevents users from finding tweets their connections have liked. If X recommends tweets based on the likes of the people you follow, hiding likes could result in users’ confusion about why certain tweets appear in their feeds<span id="id1847" data-type="indexterm" data-anchor=""></span>.<span id="id1848" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section class="pagebreak-before" data-type="sect2" id="block-e0fd0f99256f85e5" data-anchor=""><div id="ch10_feedback_limitations_1730130985314579" class="sect2" data-anchor="">
+<h2 class="less_space" id="block-cbd73a7192d1388f" data-anchor="">Feedback Limitations</h2>
+
+<p id="block-204f78881911f7ea" data-anchor=""><span id="ch10.html34" data-type="indexterm" data-anchor=""></span>There’s no doubt of the value of user feedback to an application developer. However, feedback isn’t a free lunch. It comes with its own limitations.</p>
+
+<section data-type="sect3" id="block-e718671f3ead5c6e" data-anchor=""><div id="ch10_biases_1730130985314637" class="sect3" data-anchor="">
+<h3 id="block-f75a7c9d95b6b08f" data-anchor="">Biases</h3>
+
+<p id="block-4a5a7c0f9b2ee1f1" data-anchor=""><span id="id1849" data-type="indexterm" data-anchor=""></span><span id="id1850" data-type="indexterm" data-anchor=""></span>Like any other data, user feedback has biases. It’s important to understand these biases and design your feedback system around them. Each application has its own biases. Here are a few examples of feedback biases to give you an idea of what to look out for:</p>
+
+<dl id="block-a8275c656798ab7c" data-anchor="">
+	<dt id="block-da6b815da6e66b68" data-anchor="">Leniency bias</dt>
+	<dd id="block-8c2ed1f6b55d55ce" data-anchor="">
+	<p id="block-516252a642448f4e" data-anchor=""><span id="id1851" data-type="indexterm" data-anchor=""></span>Leniency bias is the tendency for people to rate items more positively than warranted, often to avoid conflict because they feel compelled to be nice or because it’s the easiest option. Imagine you’re in a hurry, and an app asks you to rate a transaction. You aren’t happy with the transaction, but you know that if you rate it negatively, you’ll be asked to provide reasons, so you just choose positive to be done with it. This is also why you shouldn’t make people do extra work for your feedback.</p>
+	</dd>
+	<dd id="block-34f3f39a842525c6" data-anchor="">
+	<p id="block-f08c169d20e8b688" data-anchor="">On a five-star rating scale, four and five stars are typically meant to indicate a good experience. However, in many cases, users may feel pressured to give five-star ratings, reserving four stars for when something goes wrong. According to <a href="https://oreil.ly/18tY4">Uber</a>, in 2015, the average driver’s rating was 4.8, with scores below 4.6 putting drivers at risk of being deactivated.</p>
+	</dd>
+	<dd id="block-5977f793d6d392bc" data-anchor="">
+	<p id="block-d4e03fdec7207b5e" data-anchor="">This bias isn’t necessarily a dealbreaker. Uber’s goal is to differentiate good drivers from bad drivers. Even with this bias, their rating system seems to help them achieve this goal. It’s essential to look at the distribution of your user ratings to detect this bias.</p>
+	</dd>
+	<dd id="block-7347d46fab214697" data-anchor="">
+	<p id="block-cfe407ee5cdb2f9b" data-anchor="">If you want more granular feedback, removing the strong negative connotation associated with low ratings can help people break out of this bias. For example, instead of showing users numbers one to five, show users options such as the following:</p>
+	<ul id="block-24f243cb4789014b" data-anchor="">
+	
+	<li id="block-f02451614fa2c393" data-anchor=""><p id="block-00145de48e70c617" data-anchor="">“Great ride. Great driver.”</p></li>
+	
+	<li id="block-96b2d177b7621215" data-anchor=""><p id="block-07005952c5a0f79b" data-anchor="">“Pretty good.”</p></li>
+	
+	<li id="block-9aa3ef7571943a3e" data-anchor=""><p id="block-7693826057d611a4" data-anchor="">“Nothing to complain about but nothing stellar either.”</p></li>
+	
+	<li id="block-684ded6593d4f35d" data-anchor=""><p id="block-f67a480f949fdc3e" data-anchor="">“Could’ve been better.”</p></li>
+	
+	<li id="block-71737f0814dc3012" data-anchor=""><p id="block-ac6ab89f93949733" data-anchor="">“Don’t match me with this driver again.”<sup><a id="id1852-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1852" data-fragment="id1852" role="doc-noteref" data-anchor="">12</a></sup></p></li>
+</ul>
+	</dd>
+	<dt id="block-803a6378cce0c38a" data-anchor="">Randomness</dt>
+	<dd id="block-d5ea859d3b93c35f" data-anchor="">
+	<p id="block-0fedc29b207c5c39" data-anchor=""><span id="id1853" data-type="indexterm" data-anchor=""></span>Users often provide random feedback, not out of malice, but because they lack motivation to give more thoughtful input. For example, when two long responses are shown side by side for comparative evaluation, users might not want to read both of them and just click on one at random. In the case of Midjourney, users might also randomly choose one image to generate variations.</p>
+	</dd>
+	<dt id="block-8e63c1a7fe661e90" data-anchor="">Position bias</dt>
+	<dd id="block-e5a3fdd00484f970" data-anchor="">
+	<p id="block-fd8c2feda6033aa8" data-anchor=""><span id="id1854" data-type="indexterm" data-anchor=""></span>The position in which an option is presented to users influences how this option is perceived. Users are generally more likely to click on the first suggestion than the second. If a user clicks on the first suggestion, this doesn’t necessarily mean that it’s a good suggestion.</p>
+	</dd>
+	<dd id="block-3b8fe8ddbdf2e385" data-anchor="">
+	<p id="block-58a058ede02fd658" data-anchor="">When designing your feedback system, this bias can be mitigated by randomly varying the positions of your suggestions or by building a model to compute a suggestion’s true success rate based on its position.</p>
+	</dd>
+	<dt id="block-1b2d31fd3ab5eb7e" data-anchor="">Preference bias</dt>
+	<dd id="block-7ca368d810b12c44" data-anchor="">
+	<p id="block-c11101c2a8aee93a" data-anchor=""><span id="id1855" data-type="indexterm" data-anchor=""></span>Many other biases can affect a person’s feedback, some of which have been discussed in this book. For example, people might prefer the longer response in a side-by-side comparison, even if the longer response is less accurate—length is easier to notice than inaccuracies. Another bias is <a href="https://oreil.ly/acfq0"><em>recency bias</em></a>, where people tend to favor the answer they see last when comparing two answers.</p>
+	</dd>
+</dl>
+
+<p id="block-3e09963500e6aa15" data-anchor="">It’s important to inspect your user feedback to uncover its biases. Understanding these biases will help you interpret the feedback correctly, avoiding misleading product decisions.</p>
+</div></section>
+
+<section data-type="sect3" id="block-a3e2bb67442c9c0e" data-anchor=""><div id="ch10_degenerate_feedback_loop_1730130985314694" class="sect3" data-anchor="">
+<h3 id="block-237e21f40aba73bb" data-anchor="">Degenerate feedback loop</h3>
+
+<p id="block-0c959c55fa4a5794" data-anchor=""><span id="id1856" data-type="indexterm" data-anchor=""></span><span id="id1857" data-type="indexterm" data-anchor=""></span>Keep in mind that user feedback is incomplete. You only get feedback on what you show users.</p>
+
+<p id="block-6db7dcb43fd33aec" data-anchor="">In a system where user feedback is used to modify a model’s behavior, <em>degenerate feedback loops</em> can arise. A degenerate feedback loop can happen when the predictions themselves influence the feedback, which, in turn, influences the next iteration of the model, amplifying initial biases.</p>
+
+<p id="block-e1c9183e114b8553" data-anchor="">Imagine you’re building a system to recommend videos. The videos that rank higher show up first, so they get more clicks, reinforcing the system’s belief that they’re the best picks. Initially, the difference between the two videos, A and B, might be minor, but because A was ranked slightly higher, it got more clicks, and the system kept boosting it. Over time, A’s ranking soared, leaving B behind. This feedback loop is why popular videos stay popular, making it tough for new ones to break through. This issue is known as “exposure bias,” “popularity bias,” or “filter bubbles,” and it’s a well-studied problem.</p>
+
+<p id="block-2d38b2e1621f0a7f" data-anchor="">A degenerate feedback loop can alter your product’s focus and use base. Imagine that initially, a small number of users give feedback that they like cat photos. The system picks up on this and starts generating more photos with cats. This attracts cat lovers, who give more feedback that cat photos are good, encouraging the system to generate even more cats. Before long, your application becomes a cat haven. Here, I use cat photos as an example, but the same mechanism can amplify other biases, such as racism, sexism, and preference for explicit content.</p>
+
+<p id="block-613afbe9e6164823" data-anchor="">Acting on user feedback can also turn a conversational agent into, for lack of a better word, a liar. Multiple studies have shown that training a model on user feedback can teach it to give users what it thinks users want, even if that isn’t what’s most accurate or beneficial (<a href="https://oreil.ly/jtt2m">Stray, 2023</a>). <a href="https://arxiv.org/abs/2310.13548">Sharma et al. (2023)</a> show that AI models trained on human feedback tend toward. sycophancy. They are more likely to present user responses matching this user’s view.</p>
+
+<p id="block-584bbaaaea4b1afa" data-anchor="">User feedback is crucial for improving user experience, but if used indiscriminately, it can perpetuate biases and destroy your product. Before incorporating feedback into your product, make sure that you understand the limitations of this feedback and its potential impact<span id="id1858" data-type="indexterm" data-anchor=""></span>.<span id="id1859" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-9d629584fe5b182f" data-anchor=""><div id="ch10_summary_1730130985314746" class="sect1" data-anchor="">
+<h1 id="block-daf69831bd4c0ccc" data-anchor="">Summary</h1>
+
+<p id="block-7ed2596e5d92697b" data-anchor="">If each previous chapter focused on a specific aspect of AI engineering, this chapter looked into the process of building applications on top of foundation models as a whole.</p>
+
+<p id="block-20fe0ab2c78f6320" data-anchor="">The chapter consisted of two parts. The first part discussed a common architecture for AI applications. While the exact architecture for an application might vary, this high-level architecture provides a framework for understanding how different components fit together. I used the step-by-step approach in building this architecture to discuss the challenges at each step and the techniques you can use to address them.</p>
+
+<p id="block-5250113e50e4b16a" data-anchor="">While it’s necessary to separate components to keep your system modular and maintainable, this separation is fluid. There are many ways components can overlap in functionalities. For example, guardrails can be implemented in the inference service, the model gateway, or as a standalone component.</p>
+
+<p id="block-e12dd7c122ac791b" data-anchor="">Each additional component can potentially make your system more capable, safer, or faster but will also increase the system’s complexity, exposing it to new failure modes. One integral part of any complex system is monitoring and observability. Observability involves understanding how your system fails, designing metrics and alerts around failures, and ensuring that your system is designed in a way that makes these failures detectable and traceable. While many observability best practices and tools from software engineering and traditional machine learning are applicable to AI engineering applications, foundation models introduce new failure modes, which require additional metrics and design considerations.</p>
+
+<p id="block-6480906626e9f5cf" data-anchor="">At the same time, the conversational interface enables new types of user feedback, which you can leverage for analytics, product improvement, and the data flywheel. The second part of the chapter discussed various forms of conversational feedback and how to design your application to effectively collect it.</p>
+
+<p id="block-87ecbe479c52d18d" data-anchor="">Traditionally, user feedback design has been seen as a product responsibility rather than an engineering one, and as a result, it is often overlooked by engineers. However, since user feedback is a crucial source of data for continuously improving AI models, more AI engineers are now becoming involved in the process to ensure they receive the data they need. This reinforces the idea from <a data-type="xref" data-chapter="ch01" href="#/read/ai-engineering/ch01/ch01_introduction_to_building_ai_applications_with_foun_1730130814984319" data-fragment="ch01_introduction_to_building_ai_applications_with_foun_1730130814984319">Chapter 1</a> that, compared to traditional ML engineering, AI engineering is moving closer to product. This is because of both the increasing importance of data flywheel and product experience as competitive advantages.</p>
+
+<p id="block-faa3a7194caab9a3" data-anchor="">Many AI challenges are, at their core, system problems. To solve them, it’s often necessary to step back and consider the system as a whole. A single problem might be addressed by different components working independently, or a solution could require the collaboration of multiple components. A thorough understanding of the system is essential to solving real problems, unlocking new possibilities, and ensuring safety.</p>
+</div></section>
+<div data-type="footnotes" id="block-4a9ddb4eb2a35edf" data-anchor=""><p id="id1761" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1761-marker" data-fragment="id1761-marker">1</a></sup> An example is when a Samsung employee put Samsung’s proprietary information into ChatGPT, accidentally <a href="https://oreil.ly/_5RFN">leaking the company’s secrets</a>.</p><p id="id1763" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1763-marker" data-fragment="id1763-marker">2</a></sup> It’s possible that users ask the model to return an empty response.</p><p id="id1769" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1769-marker" data-fragment="id1769-marker">3</a></sup> A few early readers told me that the idea of ignoring guardrails in favor of latency gave them nightmares.</p><p id="id1786" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1786-marker" data-fragment="id1786-marker">4</a></sup> As of this writing, the aggregated market capitalization of a few of the largest observability companies (Datadog, Splunk, Dynatrace, New Relic) is close to $100 billion. </p><p id="id1787" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1787-marker" data-fragment="id1787-marker">5</a></sup> My book, <a class="orm:hideurl" href="https://www.oreilly.com/library/view/designing-machine-learning/9781098107956/"><em>Designing Machine Learning Systems</em></a> (O’Reilly, 2022), also has a chapter on monitoring. An early draft of the chapter is available on my blog at <a href="https://huyenchip.com/2022/02/07/data-distribution-shifts-and-monitoring.html">“Data Distribution Shifts and Monitoring”</a>.</p><p id="id1811" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1811-marker" data-fragment="id1811-marker">6</a></sup> Because of this, some orchestrator tools want to be gateways. In fact, so many tools seem to want to become end-to-end platforms that do everything.</p><p id="id1816" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1816-marker" data-fragment="id1816-marker">7</a></sup> One key disadvantage of launching an open source application instead of a commercial application is that it’s a lot harder to collect user feedback. Users can take your open source application and deploy it themselves, and you have no idea how the application is used.</p><p id="id1838" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1838-marker" data-fragment="id1838-marker">8</a></sup> Not only can you collect feedback about AI applications, you can use AI to analyze feedback, too.</p><p id="id1842" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1842-marker" data-fragment="id1842-marker">9</a></sup> I wish there were inpainting for text-to-speech. I find text-to-speech works well 95% of the time, but the other 5% can be frustrating. AI might mispronounce a name or fail to pause during dialogues. I wish there were apps that let me edit just the mistakes instead of having to regenerate the whole audio. </p><p id="id1844" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1844-marker" data-fragment="id1844-marker">10</a></sup> When I ask this question at events I speak at, the responses are conflicted. Some people think showing full responses gives more reliable feedback because it gives users more information to make a decision. At the same time, some people think that once users have read full responses, there’s no incentive for them to click on the better one.</p><p id="id1846" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1846-marker" data-fragment="id1846-marker">11</a></sup> See <a href="https://oreil.ly/xKEVc">“Ted Cruz Blames Staffer for ‘Liking’ Porn Tweet”</a> (Nelson and Everett, <em>POLITICO</em>, September 2017) and <a href="https://oreil.ly/ve1DN">“Kentucky Senator Whose Twitter Account ‘Liked’ Obscene Tweets Says He Was Hacked”</a> (Liam Niemeyer, WKU Public Radio, March 2023). </p><p id="id1852" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1852-marker" data-fragment="id1852-marker">12</a></sup> The options suggested here are only to show how options can be rewritten. They haven’t been validated.</p></div></div></section></article>
