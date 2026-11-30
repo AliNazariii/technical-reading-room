@@ -1,5 +1,5 @@
-const version = '4705829b0848eca2';
-const assets = ["assets/import-worker-qsYVNdcE.js","assets/index-BhlwWgkM.js","assets/index-Dj_2J6D2.css","fonts/Inter-OFL.txt","fonts/Vazirmatn-OFL.txt","fonts/inter.woff2","fonts/vazirmatn.woff2","index.html"];
+const version = '4d1d1db69fca1e81';
+const assets = ["assets/import-worker-qsYVNdcE.js","assets/index-5cdmcxIK.js","assets/index-BTkE-OjP.css","fonts/Inter-OFL.txt","fonts/Vazirmatn-OFL.txt","fonts/inter.woff2","fonts/vazirmatn.woff2","index.html"];
 const scope = new URL(self.registration.scope);
 const cachePrefix = `technical-reading-room:${scope.href}:`;
 const cacheName = cachePrefix + version;
