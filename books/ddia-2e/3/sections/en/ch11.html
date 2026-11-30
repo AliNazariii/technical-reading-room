@@ -1,0 +1,2058 @@
+<article><section data-type="chapter" id="block-c6d5cd28fde2599c" data-anchor=""><div id="ch_batch" class="chapter" data-anchor="">
+<h1 id="block-00b44b216e82b0a1" data-anchor=""><span class="label">Chapter 11. </span>Batch Processing</h1>
+
+<blockquote data-type="epigraph" id="block-cc1dc0dc8bfdfb27" data-anchor="">
+<p id="block-f34766b831d2a1a0" data-anchor=""><em>A system cannot be successful if it is too strongly influenced by a single person. Once the initial
+design is complete and fairly robust, the real test begins as people with many different viewpoints
+undertake their own experiments.</em></p>
+<p data-type="attribution" id="block-c62acc885d273baa" data-anchor="">Donald Knuth, “The Errors of TeX” (1989)</p>
+</blockquote>
+
+<p id="block-15ff9294a50f9583" data-anchor=""><span id="ix_batch" data-type="indexterm" data-anchor=""></span>
+Much of this book so far has talked about <em>requests</em> and <em>queries</em> and the corresponding
+<em>responses</em> or <em>results</em>. This style of data processing is assumed in many modern data systems: you
+ask for something, or you send an instruction, and the system tries to give you an answer as quickly
+as possible.</p>
+
+<p id="block-c00dac3717b4f100" data-anchor=""><span id="id3470" data-type="indexterm" data-anchor=""></span>
+<span id="id3471" data-type="indexterm" data-anchor=""></span>
+<span id="id3472" data-type="indexterm" data-anchor=""></span>
+<span id="id3473" data-type="indexterm" data-anchor=""></span>
+A web browser requesting a page, a service calling a remote API, databases, caches, search indexes,
+and many other systems work this way. We call these <em>online systems</em>. Response time is usually their
+primary measure of performance, and they often require fault tolerance to ensure high availability.</p>
+
+<p id="block-8c371fefc64e5ef1" data-anchor=""><span id="id3474" data-type="indexterm" data-anchor=""></span>
+However, sometimes you need to run a bigger computation or process larger amounts of data than you
+can do in an interactive request. Maybe you need to train an AI model, or transform lots of data
+from one form into another, or compute analytics over a very large dataset. We call these tasks
+<em>batch processing</em> jobs, and the systems that handle them are sometimes referred to as <em>offline systems</em>.</p>
+
+<p id="block-39b76e5985bb522f" data-anchor=""><span id="id3475" data-type="indexterm" data-anchor=""></span>
+<span id="id3476" data-type="indexterm" data-anchor=""></span>
+A batch processing job takes input data (which is read-only) and produces output data
+(which is generated from scratch every time the job runs). It typically does not mutate data in the
+way a read/write transaction would. The output is therefore <em>derived</em> from the input (as discussed
+in <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_derived" data-fragment="sec_introduction_derived">“Systems of Record and Derived Data”</a>). If you don’t like the output, you can delete it, adjust the
+job’s logic, and run the job again.</p>
+
+<p class="pagebreak-before less_space" id="block-4a1896f2ca630747" data-anchor="">By treating inputs as immutable and avoiding side effects (such as
+writing to external databases), batch jobs achieve good performance as well as other
+benefits:</p>
+
+<ul id="block-90201f00dfd1def7" data-anchor="">
+<li id="block-1f040fa2b494b65b" data-anchor="">
+<p id="block-a8dfe1df1da7b398" data-anchor=""><span id="id3477" data-type="indexterm" data-anchor=""></span>
+If you introduce a bug into the code and the output is wrong or corrupted, you can simply roll
+back to a previous version of the code and rerun the job, and the output will be correct again. Or,
+even simpler, you can keep the old output in a different directory and switch back to it.
+Most object stores and open table formats (see <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">“Cloud Data Warehouses”</a>) support this feature,
+which is known <span id="id3478" data-type="indexterm" data-anchor=""></span>as <em>time travel</em>. Most databases with read/write transactions do not have this
+property: if you deploy buggy code that writes bad data to the database, rolling back the
+code will do nothing to fix that data.
+<span id="id3479" data-type="indexterm" data-anchor=""></span>
+  The idea of being able to recover from buggy code has been called <em>human fault tolerance</em>
+[<a id="Marz2011-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Marz2011" data-fragment="Marz2011" role="doc-noteref" data-anchor="">1</a>].</p>
+</li>
+<li id="block-2010c6c83d2e2b67" data-anchor="">
+<p id="block-76732922f88adbb3" data-anchor=""><span id="id3480" data-type="indexterm" data-anchor=""></span><span id="id3481" data-type="indexterm" data-anchor=""></span>
+As a consequence of this ease of rolling back, feature development can proceed more quickly than
+in an environment where mistakes could mean irreversible damage. This principle of <em>minimizing
+irreversibility</em> is beneficial for Agile software development
+[<a id="Bartlett2015_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Bartlett2015_ch11" data-fragment="Bartlett2015_ch11" role="doc-noteref" data-anchor="">2</a>].</p>
+</li>
+<li id="block-867872043c9e0b64" data-anchor="">
+<p id="block-4a57bee7ffb29843" data-anchor="">The same set of files can be used as input for various types of jobs, including monitoring jobs
+that calculate metrics and evaluate whether a job’s output has the expected characteristics (for
+example, by comparing it to the output from the previous run and measuring discrepancies).</p>
+</li>
+<li id="block-247e34749f40984c" data-anchor="">
+<p id="block-fc1d36709fba51a8" data-anchor="">Batch processing frameworks make efficient use of computing resources. Even though it’s possible
+to batch-process data via online data systems such as OLTP databases and application servers,
+doing so can be much more expensive in terms of the resources required.</p>
+</li>
+</ul>
+
+<p id="block-526b6cb53c5845ac" data-anchor=""><span id="id3482" data-type="indexterm" data-anchor=""></span>
+Batch processing has proven useful in a wide range of use cases, which we’ll
+revisit in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_output" data-fragment="sec_batch_output">“Batch Use Cases”</a>.
+However, it also presents challenges. With most frameworks, output can be processed
+by other jobs only after the whole job finishes. Batch processing can also be inefficient; any change to
+the input data—even a single byte—requires the batch job to reprocess the entire input dataset.</p>
+
+<p id="block-5380e2c5df0a8a36" data-anchor=""><span id="id3483" data-type="indexterm" data-anchor=""></span>
+<span id="id3484" data-type="indexterm" data-anchor=""></span>
+A batch job may take a long time to run: minutes, hours, or even days. Jobs may be scheduled to run
+periodically (e.g., once per day). The primary measure of performance is usually throughput:
+how much data the job can process per unit of time. Some batch systems handle faults by simply aborting
+and restarting the whole job, while others have fault tolerance so that a job can complete
+successfully despite some of its nodes crashing.</p>
+
+<p id="block-108c50d1ec4e7920" data-anchor=""><span id="id3485" data-type="indexterm" data-anchor=""></span>
+<span id="id3486" data-type="indexterm" data-anchor=""></span>
+The boundary between online and batch processing systems is not always clear; a long-running
+database query looks quite a bit like a batch process. But batch processing also has particular
+characteristics that make it a useful building block for building reliable, scalable, and
+maintainable applications. For example, it often plays a role in <em>data integration</em>—composing
+multiple data systems to achieve things that one system alone cannot do. ETL, as discussed in
+<a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_dwh" data-fragment="sec_introduction_dwh">“Data Warehousing”</a>, is an example of this.</p>
+<div data-type="note" id="block-4eb5ca2f5790e926" data-anchor=""><h6 id="block-f5fee5b82d04e188" data-anchor="">Note</h6>
+<p id="block-fb42f5dfde42154f" data-anchor=""><span id="id3487" data-type="indexterm" data-anchor=""></span>
+An alternative to batch processing is <em>stream processing</em>, in which the job doesn’t finish running
+when it has processed the input, but instead continues watching the input and processes changes in
+the input shortly after they happen. We will turn to stream processing in <a data-type="xref" data-chapter="ch12" href="#/read/ddia-2e/ch12/ch_stream" data-fragment="ch_stream">Chapter 12</a>.</p>
+</div>
+
+<p id="block-2942a99444533432" data-anchor=""><span id="id3488" data-type="indexterm" data-anchor=""></span>
+<span id="id3489" data-type="indexterm" data-anchor=""></span>
+<span id="id3490" data-type="indexterm" data-anchor=""></span>
+<span id="id3491" data-type="indexterm" data-anchor=""></span>
+Modern batch processing has been heavily influenced by MapReduce, a batch processing <span id="id3492" data-type="indexterm" data-anchor=""></span><span id="id3493" data-type="indexterm" data-anchor=""></span>algorithm
+that was published by Google in 2004
+[<a id="Dean2004_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Dean2004_ch11" data-fragment="Dean2004_ch11" role="doc-noteref" data-anchor="">3</a>]
+and subsequently implemented in various open source data systems, including Hadoop, CouchDB, and
+MongoDB. MapReduce is a fairly low-level programming model, less sophisticated than the parallel
+query execution engines found, for example, in data warehouses
+[<a id="Babu2013_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Babu2013_ch11" data-fragment="Babu2013_ch11" role="doc-noteref" data-anchor="">4</a>,
+<a id="DeWitt2008-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/DeWitt2008" data-fragment="DeWitt2008" role="doc-noteref" data-anchor="">5</a>].
+When it was new, MapReduce was a step forward in terms of the scale of processing that could be
+achieved on commodity hardware, but now it is largely obsolete and no longer used at Google
+[<a id="Robinson2014-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Robinson2014" data-fragment="Robinson2014" role="doc-noteref" data-anchor="">6</a>,
+<a id="Hoelzle2019-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Hoelzle2019" data-fragment="Hoelzle2019" role="doc-noteref" data-anchor="">7</a>].</p>
+
+<p id="block-4f581f322f07a6eb" data-anchor=""><span id="id3494" data-type="indexterm" data-anchor=""></span><span id="id3495" data-type="indexterm" data-anchor=""></span>
+<span id="id3496" data-type="indexterm" data-anchor=""></span><span id="id3497" data-type="indexterm" data-anchor=""></span>
+<span id="id3498" data-type="indexterm" data-anchor=""></span>
+<span id="id3499" data-type="indexterm" data-anchor=""></span>
+<span id="id3500" data-type="indexterm" data-anchor=""></span>
+<span id="id3501" data-type="indexterm" data-anchor=""></span>
+<span id="id3502" data-type="indexterm" data-anchor=""></span>
+<span id="id3503" data-type="indexterm" data-anchor=""></span>
+<span id="id3504" data-type="indexterm" data-anchor=""></span>
+<span id="id3505" data-type="indexterm" data-anchor=""></span><span id="id3506" data-type="indexterm" data-anchor=""></span>
+<span id="id3507" data-type="indexterm" data-anchor=""></span>
+<span id="id3508" data-type="indexterm" data-anchor=""></span>
+<span id="id3509" data-type="indexterm" data-anchor=""></span>
+Batch processing today is more often done using frameworks such as Spark or Flink, or data warehouse
+query engines. Like MapReduce, they rely heavily on sharding (see <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/ch_sharding" data-fragment="ch_sharding">Chapter 7</a>) and parallel
+execution, but they have far more sophisticated caching and execution strategies. As these
+systems have matured, operational concerns have been largely solved, so focus has shifted toward
+usability. New processing models such as dataflow APIs, query languages, and DataFrame APIs are now
+widely supported. Job and workflow orchestration has also matured. Hadoop-centric workflow
+schedulers such as Oozie and Azkaban have been replaced with more generalized solutions such as
+Airflow, Dagster, and Prefect, which support a wide array of batch processing frameworks and cloud
+data warehouses.</p>
+
+<p id="block-5185805fce064188" data-anchor=""><span id="id3510" data-type="indexterm" data-anchor=""></span>
+<span id="id3511" data-type="indexterm" data-anchor=""></span><span id="id3512" data-type="indexterm" data-anchor=""></span>
+<span id="id3513" data-type="indexterm" data-anchor=""></span>
+<span id="id3514" data-type="indexterm" data-anchor=""></span>
+<span id="id3515" data-type="indexterm" data-anchor=""></span>
+<span id="id3516" data-type="indexterm" data-anchor=""></span>
+Cloud computing has grown ubiquitous. Batch storage layers are shifting from distributed filesystems
+(DFSs) like HDFS (Hadoop Distributed File System), GlusterFS, and CephFS to object storage systems such as S3. Scalable cloud data
+warehouses like BigQuery and Snowflake are blurring the line between data warehouses and batch
+processing.</p>
+
+<p id="block-0a069da15ac7d9bb" data-anchor="">To build an intuition of what batch processing is about, we will start this chapter with an example
+that uses standard Unix tools on a single machine. We will then investigate how we can extend data
+processing to multiple machines in a distributed system. We will see that, much like an operating
+system, distributed batch processing frameworks have a scheduler and a filesystem. We will then
+explore various processing models that we use to write batch jobs. Finally, we will discuss common batch
+processing use cases.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-3f21d3ec214fbb83" data-anchor=""><div id="sec_batch_unix" class="sect1" data-anchor="">
+<h1 id="block-854eef06bc8c9054" data-anchor="">Batch Processing with Unix Tools</h1>
+
+<p id="block-b6691f2069d56fbb" data-anchor=""><span id="ix_batchUnix" data-type="indexterm" data-anchor=""></span>
+Say you have a web server that appends a line to a log file every time it serves a request. For
+example, using the NGINX default access log format, one line of the log might look like this:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-2d205278544bb22d" data-anchor="">216.58.210.78 - - [27/Jun/2025:17:55:11 +0000] "GET /css/typography.css HTTP/1.1"
+200 3377 "https://martin.kleppmann.com/" "Mozilla/5.0 (Macintosh; Intel Mac OS X
+10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/137.0.0.0 Safari/537.36"</pre>
+
+<p id="block-7367c8a1d1b6394b" data-anchor="">(That is actually one line; it’s split into multiple lines here for readability.) There’s a
+lot of information in that line. To interpret it, you need to look at the definition of
+the log format, which is as follows:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-41b760261bcd5248" data-anchor="">$remote_addr - $remote_user [$time_local] "$request"
+$status $body_bytes_sent "$http_referer" "$http_user_agent"</pre>
+
+<p id="block-84f4a26d78e1af98" data-anchor="">So, this one line of the log indicates that on June 27, 2025, at 17:55:11 UTC, the server
+received a request for the file <em>/css/typography.css</em> from the client IP address 216.58.210.78. The
+user was not authenticated, so <code translate="no" dir="ltr">$remote_user</code> is set to a hyphen (<code translate="no" dir="ltr">-</code>). The response status was 200
+(i.e., the request was successful), and the response was 3,377 bytes in size. The web browser was
+Chrome 137, and it loaded the file because it was referenced in the page at the URL
+<em><a class="bare" href="https://martin.kleppmann.com/"><em class="hyperlink">https://martin.kleppmann.com/</em></a></em>.</p>
+
+<p id="block-674e6c5d62396f9b" data-anchor="">Though log parsing might seem contrived, it’s a critical part of the operations of many modern technology
+companies and is used for everything from ad pipelines to payment processing. Indeed, it was a
+driving force behind the rapid adoption of MapReduce and the “big data” movement.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ed81462c8f494a6e" data-anchor=""><div id="sec_batch_log_analysis" class="sect2" data-anchor="">
+<h2 id="block-46b0adb4a5223bff" data-anchor="">Simple Log Analysis</h2>
+
+<p id="block-5725283234743812" data-anchor="">Various tools can take these log files and produce pretty reports about your website traffic, but
+for the sake of exercise, let’s build our own, using basic Unix tools. For example, say you want to
+find the five most popular pages on your website. You can do this in a Unix shell as follows:
+<span id="id3517" data-type="indexterm" data-anchor=""></span><span id="id3518" data-type="indexterm" data-anchor=""></span><span id="id3519" data-type="indexterm" data-anchor=""></span></p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-713fdb6ecdf67702" data-anchor=""><code dir="ltr">cat</code><code class="w" dir="ltr"> </code><code dir="ltr">/var/log/nginx/access.log</code><code class="w" dir="ltr"> </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-1" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-1" data-fragment="callout_batch_processing_CO1-1" data-anchor=""><img data-resource="assets/1-aa52a01ff4e5.png" alt="1" width="12" height="12" id="block-f540f3d812cd5662" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">awk</code><code class="w" dir="ltr"> </code><code class="s1" dir="ltr">'{print $7}'</code><code class="w" dir="ltr"> </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-2" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-2" data-fragment="callout_batch_processing_CO1-2" data-anchor=""><img data-resource="assets/2-daf8884a4c73.png" alt="2" width="12" height="12" id="block-503ab958496d4166" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">sort</code><code class="w" dir="ltr">             </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-3" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-3" data-fragment="callout_batch_processing_CO1-3" data-anchor=""><img data-resource="assets/3-96076b888fa1.png" alt="3" width="12" height="12" id="block-70f8feca05b08756" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">uniq</code><code class="w" dir="ltr"> </code><code dir="ltr">-c</code><code class="w" dir="ltr">          </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-4" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-4" data-fragment="callout_batch_processing_CO1-4" data-anchor=""><img data-resource="assets/4-4659be13b527.png" alt="4" width="12" height="12" id="block-756fa7dd9b637d42" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">sort</code><code class="w" dir="ltr"> </code><code dir="ltr">-r</code><code class="w" dir="ltr"> </code><code dir="ltr">-n</code><code class="w" dir="ltr">       </code><code class="p" dir="ltr">|</code><code class="w" dir="ltr"> </code><a id="co_batch_processing_CO1-5" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-5" data-fragment="callout_batch_processing_CO1-5" data-anchor=""><img data-resource="assets/5-936312d1061f.png" alt="5" width="12" height="12" id="block-31557023b57d0eba" data-anchor=""></a><code class="w" dir="ltr">
+  </code><code dir="ltr">head</code><code class="w" dir="ltr"> </code><code dir="ltr">-n</code><code class="w" dir="ltr"> </code><code class="m" dir="ltr">5</code><code class="w" dir="ltr">          </code><a id="co_batch_processing_CO1-6" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO1-6" data-fragment="callout_batch_processing_CO1-6" data-anchor=""><img data-resource="assets/6-46384865c260.png" alt="6" width="12" height="12" id="block-b4a4c87513720140" data-anchor=""></a></pre>
+<dl class="calloutlist" id="block-c9f797754ba9ba8b" data-anchor="">
+<dt id="block-93f52caeafd5fa8b" data-anchor=""><a id="callout_batch_processing_CO1-1" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-1" data-fragment="co_batch_processing_CO1-1" data-anchor=""><img data-resource="assets/1-aa52a01ff4e5.png" alt="1" width="12" height="12" id="block-482e3fd7241710a1" data-anchor=""></a></dt>
+<dd id="block-f221547b030521b9" data-anchor=""><p id="block-047dd124e4044bd0" data-anchor="">Read the log file. (Strictly speaking, <code translate="no" dir="ltr">cat</code> is unnecessary here, as the input file could be
+given directly as an argument to <code translate="no" dir="ltr">awk</code>. However, the linear pipeline is more apparent when it’s written
+like this.)</p></dd>
+<dt id="block-ba202682848a0784" data-anchor=""><a id="callout_batch_processing_CO1-2" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-2" data-fragment="co_batch_processing_CO1-2" data-anchor=""><img data-resource="assets/2-daf8884a4c73.png" alt="2" width="12" height="12" id="block-785e6f3ca8d6b859" data-anchor=""></a></dt>
+<dd id="block-80005747ddf416b1" data-anchor=""><p id="block-64780be2223a91c6" data-anchor="">Split each line into fields by whitespace, and output only the seventh field from each
+line, which happens to be the requested URL. In our example line, this URL is
+<em>/css/typography.css</em>.</p></dd>
+<dt id="block-65e87ec80f9cd2ab" data-anchor=""><a id="callout_batch_processing_CO1-3" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-3" data-fragment="co_batch_processing_CO1-3" data-anchor=""><img data-resource="assets/3-96076b888fa1.png" alt="3" width="12" height="12" id="block-b4099684ad5e783e" data-anchor=""></a></dt>
+<dd id="block-c2329aa6468f8d5c" data-anchor=""><p id="block-c88b8b15192008b1" data-anchor=""><span id="id3520" data-type="indexterm" data-anchor=""></span> Alphabetically <code translate="no" dir="ltr">sort</code> the list of requested URLs. The reason for sorting
+is to ensure that, if a URL has been
+requested <em>n</em> times, the sorted file will contain the same URL repeated <em>n</em> times in a row.</p></dd>
+<dt id="block-7dafc011ef546aa0" data-anchor=""><a id="callout_batch_processing_CO1-4" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-4" data-fragment="co_batch_processing_CO1-4" data-anchor=""><img data-resource="assets/4-4659be13b527.png" alt="4" width="12" height="12" id="block-6dd26154c4d612af" data-anchor=""></a></dt>
+<dd id="block-a7e68fd5fef06d57" data-anchor=""><p id="block-dec6912455a39ca1" data-anchor=""><span id="id3521" data-type="indexterm" data-anchor=""></span> The <code translate="no" dir="ltr">uniq</code> command filters out repeated lines in its input by checking
+whether two adjacent lines are the same. The <code translate="no" dir="ltr">-c</code> option tells it to also output a counter: for
+every distinct URL, it reports how many times that URL appeared in the input.</p></dd>
+<dt id="block-aeafe13c32cb7fd0" data-anchor=""><a id="callout_batch_processing_CO1-5" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-5" data-fragment="co_batch_processing_CO1-5" data-anchor=""><img data-resource="assets/5-936312d1061f.png" alt="5" width="12" height="12" id="block-fd28ca0b8d58de01" data-anchor=""></a></dt>
+<dd id="block-9b89b0be1004c6ff" data-anchor=""><p id="block-6faa77020dcc69bd" data-anchor="">The second <code translate="no" dir="ltr">sort</code> sorts by the number (<code translate="no" dir="ltr">-n</code>) at the start of each line, which is the number of
+times the URL was requested. It then returns the results in reverse
+(<span class="keep-together"><code dir="ltr">-r</code></span>) order—with the largest number
+first.</p></dd>
+<dt id="block-42e8ff9f7cbb9f87" data-anchor=""><a id="callout_batch_processing_CO1-6" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO1-6" data-fragment="co_batch_processing_CO1-6" data-anchor=""><img data-resource="assets/6-46384865c260.png" alt="6" width="12" height="12" id="block-bd3d45364233180c" data-anchor=""></a></dt>
+<dd id="block-1c42f0f3f2207a35" data-anchor=""><p id="block-9103fdaac19c098d" data-anchor=""><span id="id3522" data-type="indexterm" data-anchor=""></span> Finally, <code translate="no" dir="ltr">head</code> outputs just the first five lines (<code translate="no" dir="ltr">-n 5</code>) of input
+and discards the rest.</p></dd>
+</dl>
+
+<p id="block-8dae2e265d1df402" data-anchor="">The output of that series of commands looks something like this:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-4ec0845403e132fa" data-anchor="">4189 /favicon.ico
+3631 /2016/02/08/how-to-do-distributed-locking.html
+2124 /2020/11/18/distributed-systems-and-elliptic-curves.html
+1369 /
+ 915 /css/typography.css</pre>
+
+<p id="block-6458df8bd8592833" data-anchor="">Although the preceding command line likely looks a bit obscure if you’re unfamiliar with Unix tools,
+it is incredibly powerful. It will process gigabytes of log files in a matter of seconds, and you
+can easily modify the analysis to suit your needs. For example, if you want to omit CSS files from
+the report, you can change the <code translate="no" dir="ltr">awk</code> argument to <code translate="no" dir="ltr">$7 !~ /\.css$/ {print $7}</code>, and if you want to count top
+client IP addresses instead of top pages, you can change the <code translate="no" dir="ltr">awk</code> argument to <code translate="no" dir="ltr">{print $1}</code>, and so on.</p>
+
+<p id="block-e50b8e4b17dd6c84" data-anchor=""><span id="id3523" data-type="indexterm" data-anchor=""></span>
+<span id="id3524" data-type="indexterm" data-anchor=""></span>
+<span id="id3525" data-type="indexterm" data-anchor=""></span>
+<span id="id3526" data-type="indexterm" data-anchor=""></span>
+We don’t have space in this book to explore Unix tools in detail, but they are very much worth
+learning about. Many data analyses can be done in a few minutes using a combination
+of <code translate="no" dir="ltr">awk</code>, <code translate="no" dir="ltr">sed</code>, <code translate="no" dir="ltr">grep</code>, <code translate="no" dir="ltr">sort</code>, <code translate="no" dir="ltr">uniq</code>, and <code translate="no" dir="ltr">xargs</code>, and they perform surprisingly well
+[<a id="Drake2014-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Drake2014" data-fragment="Drake2014" role="doc-noteref" data-anchor="">8</a>].</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section class="pagebreak-before less_space" data-type="sect2" id="block-04c7bd2f5d32eae2" data-anchor=""><div id="sec_batch_custom_program" class="sect2" data-anchor="">
+<h2 id="block-819045438165e368" data-anchor="">Chain of Commands Versus Custom Program</h2>
+
+<p id="block-f9c20eee8d5608cd" data-anchor="">Instead <span id="id3527" data-type="indexterm" data-anchor=""></span>of the chain of Unix commands, you could write a simple program to do the same
+thing. For example, in Python, it might look something like this:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-6d3c5ca9acbf71f0" data-anchor=""><code class="kn" dir="ltr">from</code><code dir="ltr"> </code><code class="nn" dir="ltr">collections</code><code dir="ltr"> </code><code class="kn" dir="ltr">import</code><code dir="ltr"> </code><code class="n" dir="ltr">defaultdict</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="n" dir="ltr">counts</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="n" dir="ltr">defaultdict</code><code class="p" dir="ltr">(</code><code class="nb" dir="ltr">int</code><code class="p" dir="ltr">)</code><code dir="ltr"> </code><a id="co_batch_processing_CO2-1" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-1" data-fragment="callout_batch_processing_CO2-1" data-anchor=""><img data-resource="assets/1-aa52a01ff4e5.png" alt="1" width="12" height="12" id="block-8dbec5c1c935fbf1" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="k" dir="ltr">with</code><code dir="ltr"> </code><code class="nb" dir="ltr">open</code><code class="p" dir="ltr">(</code><code class="s1" dir="ltr">'</code><code class="s1" dir="ltr">/var/log/nginx/access.log</code><code class="s1" dir="ltr">'</code><code class="p" dir="ltr">,</code><code dir="ltr"> </code><code class="s1" dir="ltr">'</code><code class="s1" dir="ltr">r</code><code class="s1" dir="ltr">'</code><code class="p" dir="ltr">)</code><code dir="ltr"> </code><code class="k" dir="ltr">as</code><code dir="ltr"> </code><code class="n" dir="ltr">file</code><code class="p" dir="ltr">:</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="k" dir="ltr">for</code><code dir="ltr"> </code><code class="n" dir="ltr">line</code><code dir="ltr"> </code><code class="ow" dir="ltr">in</code><code dir="ltr"> </code><code class="n" dir="ltr">file</code><code class="p" dir="ltr">:</code><code dir="ltr">
+</code><code dir="ltr">        </code><code class="n" dir="ltr">url</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="n" dir="ltr">line</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">split</code><code class="p" dir="ltr">(</code><code class="p" dir="ltr">)</code><code class="p" dir="ltr">[</code><code class="mi" dir="ltr">6</code><code class="p" dir="ltr">]</code><code dir="ltr"> </code><a id="co_batch_processing_CO2-2" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-2" data-fragment="callout_batch_processing_CO2-2" data-anchor=""><img data-resource="assets/2-daf8884a4c73.png" alt="2" width="12" height="12" id="block-35f70b1f5315f682" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">        </code><code class="n" dir="ltr">counts</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">url</code><code class="p" dir="ltr">]</code><code dir="ltr"> </code><code class="o" dir="ltr">+</code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="mi" dir="ltr">1</code><code dir="ltr"> </code><a id="co_batch_processing_CO2-3" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-3" data-fragment="callout_batch_processing_CO2-3" data-anchor=""><img data-resource="assets/3-96076b888fa1.png" alt="3" width="12" height="12" id="block-53e43fab371e3637" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="n" dir="ltr">top5</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="nb" dir="ltr">sorted</code><code class="p" dir="ltr">(</code><code class="p" dir="ltr">(</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">count</code><code class="p" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">url</code><code class="p" dir="ltr">)</code><code dir="ltr"> </code><code class="k" dir="ltr">for</code><code dir="ltr"> </code><code class="n" dir="ltr">url</code><code class="p" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">count</code><code dir="ltr"> </code><code class="ow" dir="ltr">in</code><code dir="ltr"> </code><code class="n" dir="ltr">counts</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">items</code><code class="p" dir="ltr">(</code><code class="p" dir="ltr">)</code><code class="p" dir="ltr">)</code><code class="p" dir="ltr">,</code><code dir="ltr">
+</code><code dir="ltr">              </code><code class="n" dir="ltr">reverse</code><code class="o" dir="ltr">=</code><code class="kc" dir="ltr">True</code><code class="p" dir="ltr">)</code><code class="p" dir="ltr">[</code><code class="p" dir="ltr">:</code><code class="mi" dir="ltr">5</code><code class="p" dir="ltr">]</code><code dir="ltr"> </code><a id="co_batch_processing_CO2-4" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-4" data-fragment="callout_batch_processing_CO2-4" data-anchor=""><img data-resource="assets/4-4659be13b527.png" alt="4" width="12" height="12" id="block-23d4433a5f8ab84f" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="k" dir="ltr">for</code><code dir="ltr"> </code><code class="n" dir="ltr">count</code><code class="p" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">url</code><code dir="ltr"> </code><code class="ow" dir="ltr">in</code><code dir="ltr"> </code><code class="n" dir="ltr">top5</code><code class="p" dir="ltr">:</code><code dir="ltr">  </code><a id="co_batch_processing_CO2-5" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/callout_batch_processing_CO2-5" data-fragment="callout_batch_processing_CO2-5" data-anchor=""><img data-resource="assets/5-936312d1061f.png" alt="5" width="12" height="12" id="block-84ba77bcd1d3d127" data-anchor=""></a><code dir="ltr">
+</code><code dir="ltr">    </code><code class="nb" dir="ltr">print</code><code class="p" dir="ltr">(</code><code class="sa" dir="ltr">f</code><code class="s2" dir="ltr">"</code><code class="si" dir="ltr">{</code><code class="n" dir="ltr">count</code><code class="si" dir="ltr">}</code><code class="s2" dir="ltr"> </code><code class="si" dir="ltr">{</code><code class="n" dir="ltr">url</code><code class="si" dir="ltr">}</code><code class="s2" dir="ltr">"</code><code class="p" dir="ltr">)</code></pre>
+<dl class="calloutlist" id="block-ebe28454919e41c5" data-anchor="">
+<dt id="block-3b996788324a65fb" data-anchor=""><a id="callout_batch_processing_CO2-1" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-1" data-fragment="co_batch_processing_CO2-1" data-anchor=""><img data-resource="assets/1-aa52a01ff4e5.png" alt="1" width="12" height="12" id="block-21308f09c08fcac9" data-anchor=""></a></dt>
+<dd id="block-02679d39221238df" data-anchor=""><p id="block-9a67d39ac61f4684" data-anchor="">Initialize <code translate="no" dir="ltr">counts</code> to be a hash table that keeps a counter for the number of times we’ve seen each URL.
+The initial value of each counter is 0.</p></dd>
+<dt id="block-2d077bdc9664251d" data-anchor=""><a id="callout_batch_processing_CO2-2" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-2" data-fragment="co_batch_processing_CO2-2" data-anchor=""><img data-resource="assets/2-daf8884a4c73.png" alt="2" width="12" height="12" id="block-d4c99ba29a7e0685" data-anchor=""></a></dt>
+<dd id="block-82bc69870cdb3e54" data-anchor=""><p id="block-56cfd352c21c9ee7" data-anchor="">Get the requested URL, which is the seventh whitespace-separated field, from each line of the log (the
+array index is 6 because Python’s arrays are zero-indexed).</p></dd>
+<dt id="block-88b5fa26e72f8cfe" data-anchor=""><a id="callout_batch_processing_CO2-3" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-3" data-fragment="co_batch_processing_CO2-3" data-anchor=""><img data-resource="assets/3-96076b888fa1.png" alt="3" width="12" height="12" id="block-914ecd746b29a210" data-anchor=""></a></dt>
+<dd id="block-704984ad9d6f88a5" data-anchor=""><p id="block-6cc319eaeb923b63" data-anchor="">Increment the counter for the URL in the current line of the log.</p></dd>
+<dt id="block-3cd788755ecd7730" data-anchor=""><a id="callout_batch_processing_CO2-4" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-4" data-fragment="co_batch_processing_CO2-4" data-anchor=""><img data-resource="assets/4-4659be13b527.png" alt="4" width="12" height="12" id="block-298bbd3522bb1d87" data-anchor=""></a></dt>
+<dd id="block-f27878f5cb5d472e" data-anchor=""><p id="block-57cd5f306469e295" data-anchor="">Sort the hash table contents by counter value (descending), and take the top five entries.</p></dd>
+<dt id="block-cb08ac0b4dc0c79e" data-anchor=""><a id="callout_batch_processing_CO2-5" class="co" data-chapter="ch11" href="#/read/ddia-2e/ch11/co_batch_processing_CO2-5" data-fragment="co_batch_processing_CO2-5" data-anchor=""><img data-resource="assets/5-936312d1061f.png" alt="5" width="12" height="12" id="block-16242948e87b46c9" data-anchor=""></a></dt>
+<dd id="block-86e23f9ca3c2534e" data-anchor=""><p id="block-caef53318ec856c2" data-anchor="">Print out those top five entries.</p></dd>
+</dl>
+
+<p id="block-1dc1eadabc0fa22a" data-anchor="">This program is not as concise as the chain of Unix commands, but it’s fairly readable, and which of
+the two you prefer is in part a matter of taste. However, besides the superficial syntactic
+differences between the two, there is a big difference in the execution flow, which becomes apparent
+if you run this analysis on a large file.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-991c0ea140461870" data-anchor=""><div id="id292" class="sect2" data-anchor="">
+<h2 id="block-430e2627ee51b112" data-anchor="">Sorting Versus In-Memory Aggregation</h2>
+
+<p id="block-92b155f7591417d0" data-anchor=""><span id="id3528" data-type="indexterm" data-anchor=""></span>
+The <span id="id3529" data-type="indexterm" data-anchor=""></span>Python script keeps an in-memory hash table of URLs, where each URL is mapped to the number of
+times it has been seen. The Unix pipeline example does not have such a hash table, but instead
+relies on sorting a list of URLs in which multiple occurrences of the same URL are simply repeated.</p>
+
+<p id="block-0dca4765e97e69d2" data-anchor=""><span id="id3530" data-type="indexterm" data-anchor=""></span>
+Which approach is better? It depends on the number of URLs you have. For most small to mid-sized
+websites, you can probably fit all distinct URLs, and a counter for each URL, in (say) 1 GB of
+memory. In this example, the <em>working set</em> of the job (the amount of memory to which the job needs
+random access) depends only on the number of distinct URLs. If there are a million log entries for a
+single URL, the space required in the hash table is still just one URL plus the size of the counter.
+If this working set is small enough, an in-memory hash table works fine—even on a laptop.</p>
+
+<p id="block-d19dae6afbd3d5c1" data-anchor="">On the other hand, if the job’s working set is larger than the available memory, the sorting approach has the
+advantage that it can make efficient use of disks. It’s the same principle we discussed in
+<a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_log_structured" data-fragment="sec_storage_log_structured">“Log-Structured Storage”</a>: chunks of data can be sorted in memory and written out to disk as segment
+files, and then multiple sorted segments can be merged into a larger sorted file. Mergesort has
+sequential access patterns that perform well on disks (see <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sidebar_sequential" data-fragment="sidebar_sequential">“Sequential Versus Random Writes on SSDs”</a>).</p>
+
+<p id="block-36dec4f705f85b68" data-anchor=""><span id="id3531" data-type="indexterm" data-anchor=""></span>
+<span id="id3532" data-type="indexterm" data-anchor=""></span>
+The <code translate="no" dir="ltr">sort</code> utility in GNU Coreutils (Linux) automatically handles larger-than-memory datasets by
+spilling to disk and automatically parallelizes sorting across multiple CPU cores
+[<a id="GNUCoreutils-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/GNUCoreutils" data-fragment="GNUCoreutils" role="doc-noteref" data-anchor="">9</a>].
+This means that the simple chain of Unix commands we saw earlier easily scales to large datasets,
+without running out of memory. The bottleneck is likely to be the rate at which the input file can
+be read from disk.</p>
+
+<p id="block-3fa4cab93d71a488" data-anchor=""><span id="id3533" data-type="indexterm" data-anchor=""></span>
+A limitation of Unix tools is that they run on a single machine. Datasets that are too large to
+fit in memory or on the local disk present a problem—and that’s where distributed batch processing
+frameworks come in.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-187a27ef030c2d03" data-anchor=""><div id="sec_batch_distributed" class="sect1" data-anchor="">
+<h1 id="block-7569698ad0595ac3" data-anchor="">Batch Processing in Distributed Systems</h1>
+
+<p id="block-df93342fbb408bcd" data-anchor=""><span id="id3534" data-type="indexterm" data-anchor=""></span>
+The machine that runs our Unix tools example has a number of components that work together to process
+the log data:</p>
+
+<ul id="block-c1e5cc758933ca12" data-anchor="">
+<li id="block-d7baa5e4f9813798" data-anchor="">
+<p id="block-da0f884b0c575222" data-anchor="">Storage devices that are accessed through the operating system’s filesystem 
+<span class="keep-together">interface</span></p>
+</li>
+<li id="block-aef741ebe371b338" data-anchor="">
+<p id="block-aa50178218fdae4e" data-anchor="">A scheduler that determines when processes get to run and how to allocate CPU resources to them</p>
+</li>
+<li id="block-d4898f7f54f19128" data-anchor="">
+<p id="block-75c544065b782551" data-anchor="">A series of Unix programs whose standard input and standard output (<code translate="no" dir="ltr">stdin</code> and <code translate="no" dir="ltr">stdout</code>) are connected together by pipes</p>
+</li>
+</ul>
+
+<p id="block-5f164df288b410e1" data-anchor=""><span id="id3535" data-type="indexterm" data-anchor=""></span>
+These same components exist in distributed data processing frameworks. In fact, you can think of
+these frameworks as distributed operating systems; they have filesystems, job
+schedulers, and programs that send data to one another through the filesystem or other communication
+channels.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b29f8bee2ec5f1da" data-anchor=""><div id="sec_batch_dfs" class="sect2" data-anchor="">
+<h2 id="block-b1c4933572f2550c" data-anchor="">Distributed Filesystems</h2>
+
+<p id="block-b86342a5f3b8c08f" data-anchor=""><span id="ix_distfs" data-type="indexterm" data-anchor=""></span>
+The <span id="id3536" data-type="indexterm" data-anchor=""></span>filesystem provided by your operating system is composed of several layers:</p>
+
+<ul id="block-91e7c910532cfa25" data-anchor="">
+<li id="block-16579045b76db567" data-anchor="">
+<p id="block-0a619db02154acca" data-anchor="">At the lowest level, block device drivers speak directly to the disk and allow the layers above
+to read and write raw blocks.</p>
+</li>
+<li id="block-9a5d1b51d1b7b34f" data-anchor="">
+<p id="block-572c09f9b47d9a3c" data-anchor=""><span id="id3537" data-type="indexterm" data-anchor=""></span>
+Above the block layer sits a page cache that keeps recently accessed blocks in memory for faster
+access.</p>
+</li>
+<li id="block-700493a85513b9b1" data-anchor="">
+<p id="block-f3be49c5de2b295f" data-anchor=""><span id="id3538" data-type="indexterm" data-anchor=""></span>
+<span id="id3539" data-type="indexterm" data-anchor=""></span>
+The block API is wrapped in a filesystem layer that breaks large files into blocks and tracks
+file metadata such as inodes, directories, and files. Two common implementations
+on Linux are ext4 and XFS, for example.</p>
+</li>
+<li id="block-b789de691e70f2a5" data-anchor="">
+<p id="block-30206ae1a09cf6e7" data-anchor=""><span id="id3540" data-type="indexterm" data-anchor=""></span>
+Finally, the operating system exposes different filesystems to applications through a common API
+called the <em>virtual filesystem</em> (VFS). The VFS is what allows applications to read and write in a
+standard way regardless of the underlying filesystem.</p>
+</li>
+</ul>
+
+<p id="block-4ee42ca5d6b9d090" data-anchor=""><span id="id3541" data-type="indexterm" data-anchor=""></span>
+<span id="id3542" data-type="indexterm" data-anchor=""></span>
+Distributed filesystems work in much the same way. Files are broken into blocks, which are
+distributed across many machines. DFS blocks are typically much larger than local blocks. HDFS
+defaults to 128 MB, while JuiceFS and many object stores use 4 MB
+blocks—much larger than ext4’s 4,096 bytes. Larger blocks mean less metadata to keep track
+of, which makes a big difference on petabyte-sized datasets. Larger blocks also lower the overhead
+of seeking to a block relative to reading it.</p>
+
+<p id="block-cd7f86368527fa72" data-anchor="">Most physical storage devices can’t write partial blocks, so operating systems require writes
+to use an entire block even if the data doesn’t take up the whole block. Since distributed
+filesystems have larger blocks and are usually implemented on top of operating system filesystems,
+they don’t have this requirement. For example, a 900 MB file stored with 128 MB blocks would have
+seven blocks that use 128 MB and one block that uses 4 MB.</p>
+
+<p id="block-b414bcdcac51a1e0" data-anchor=""><span id="id3543" data-type="indexterm" data-anchor=""></span>
+<span id="id3544" data-type="indexterm" data-anchor=""></span>
+DFS blocks are read by making network requests to a machine in the cluster that stores the block.
+Each machine runs a daemon, exposing an API that allows remote processes to read and write blocks as
+files on its local filesystem. HDFS refers to these daemons as DataNodes, while GlusterFS calls them
+glusterfsd processes. We’ll call them <em>data nodes</em> in this book.</p>
+
+<p id="block-a658a1c57b644211" data-anchor="">Distributed filesystems also implement the distributed equivalent of a page cache. Since DFS blocks
+are stored as files on data nodes, reads and writes go through each data
+node’s operating system, which includes an in-memory page cache. This keeps frequently read data
+blocks in memory on the data nodes. Some distributed filesystems also implement more caching tiers,
+such as the client-side and local disk caching found in JuiceFS.</p>
+
+<p id="block-2c841c5241c5d8ce" data-anchor=""><span id="id3545" data-type="indexterm" data-anchor=""></span>
+<span id="id3546" data-type="indexterm" data-anchor=""></span>
+<span id="id3547" data-type="indexterm" data-anchor=""></span>
+Filesystems such as ext4 and XFS keep track of storage metadata including free space, file block
+locations, directory structures, permission settings, and more. Distributed filesystems also
+need a way to track file locations spread across machines, permission settings, and so on. Hadoop
+has a service called the NameNode that maintains metadata for the cluster. DeepSeek’s 3FS has a
+metadata service that persists its data to a key-value store such as FoundationDB.</p>
+
+<p id="block-601a97b528c68911" data-anchor=""><span id="id3548" data-type="indexterm" data-anchor=""></span><span id="id3549" data-type="indexterm" data-anchor=""></span>
+<span id="id3550" data-type="indexterm" data-anchor=""></span>
+<span id="id3551" data-type="indexterm" data-anchor=""></span>
+<span id="id3552" data-type="indexterm" data-anchor=""></span>
+<span id="id3553" data-type="indexterm" data-anchor=""></span>
+<span id="id3554" data-type="indexterm" data-anchor=""></span>
+Above the filesystem sits the VFS. A close analogue in batch processing is a distributed
+filesystem’s protocol. Distributed filesystems must expose a protocol or interface so that batch
+processing systems can read and write files. This protocol acts as a pluggable interface; any DFS
+may be used so long as it implements the protocol. For example, Amazon S3’s API has been widely
+adopted by storage systems such as MinIO, Cloudflare’s R2, Tigris, Backblaze’s B2, and many
+others. Batch processing systems with S3 support can use any of these storage systems.</p>
+
+<p id="block-468c1ddf02357004" data-anchor=""><span id="id3555" data-type="indexterm" data-anchor=""></span>
+<span id="id3556" data-type="indexterm" data-anchor=""></span>
+<span id="id3557" data-type="indexterm" data-anchor=""></span>
+Some <span id="id3558" data-type="indexterm" data-anchor=""></span>DFSs implement POSIX-compliant filesystems that appear to the operating system’s VFS like <span id="id3559" data-type="indexterm" data-anchor=""></span><span id="id3560" data-type="indexterm" data-anchor=""></span>any
+other filesystem. Filesystem in Userspace (FUSE) or the Network File System (NFS) protocol are often
+used to integrate into the VFS. NFS is perhaps the most well-known distributed filesystem protocol.
+The protocol was originally developed to allow multiple clients to read and write data on a single
+server. More recently, filesystems such as Amazon Elastic File System (EFS) and Archil provide
+NFS-compatible distributed filesystem implementations that are far more scalable. NFS clients still
+connect to one endpoint, but underneath, these systems communicate with distributed metadata
+services and data nodes to read and write data.</p>
+<aside data-type="sidebar" id="block-a26a53ad4ee1a9de" data-anchor=""><div id="sidebar_shared_nothing" class="sidebar" data-anchor="">
+<h1 id="block-65ac0a10940a8c78" data-anchor="">Distributed Filesystems and Network Storage</h1>
+<p id="block-292c90550abd9be4" data-anchor=""><span id="id3561" data-type="indexterm" data-anchor=""></span>
+<span id="id3562" data-type="indexterm" data-anchor=""></span>
+<span id="id3563" data-type="indexterm" data-anchor=""></span>
+<span id="id3564" data-type="indexterm" data-anchor=""></span>
+<span id="id3565" data-type="indexterm" data-anchor=""></span>
+Distributed <span id="id3566" data-type="indexterm" data-anchor=""></span>filesystems are based on the <em>shared-nothing</em> principle (see
+<a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_shared_nothing" data-fragment="sec_introduction_shared_nothing">“Shared-Memory, Shared-Disk, and Shared-Nothing Architectures”</a>), in contrast to the shared-disk approach of network attached
+storage (NAS) and storage area network (SAN) architectures. Shared-disk storage is implemented
+by a centralized storage appliance, often using custom hardware and special network infrastructure
+such as Fibre Channel. On the other hand, the shared-nothing approach requires no special hardware,
+only computers connected by a conventional datacenter network.</p>
+</div></aside>
+
+<p id="block-5f8c856d774709f5" data-anchor=""><span id="id3567" data-type="indexterm" data-anchor=""></span>
+<span id="id3568" data-type="indexterm" data-anchor=""></span>
+<span id="id3569" data-type="indexterm" data-anchor=""></span>
+<span id="id3570" data-type="indexterm" data-anchor=""></span>
+<span id="id3571" data-type="indexterm" data-anchor=""></span>
+<span id="id3572" data-type="indexterm" data-anchor=""></span>
+Many <span id="id3573" data-type="indexterm" data-anchor=""></span><span id="id3574" data-type="indexterm" data-anchor=""></span>distributed filesystems are built on commodity hardware, which is less expensive but has higher
+failure rates than enterprise-grade hardware. In order to tolerate machine and disk
+failures, file blocks are replicated on multiple machines. This also allows schedulers to more
+evenly distribute workloads since they can execute a task on any node that contains a replica of the
+task’s input data.</p>
+
+<p id="block-63a59941bfce9796" data-anchor="">Replication may mean simply keeping several copies of the same data on multiple machines,
+as described in <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/ch_replication" data-fragment="ch_replication">Chapter 6</a>, or using an <em>erasure coding</em> scheme such as 
+<span class="keep-together">Reed–Solomon</span> codes, which allows
+lost data to be recovered with lower storage overhead than full replication
+[<a id="Ovsiannikov2013-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ovsiannikov2013" data-fragment="Ovsiannikov2013" role="doc-noteref" data-anchor="">10</a>,
+<a id="Wang2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Wang2015" data-fragment="Wang2015" role="doc-noteref" data-anchor="">11</a>,
+<a id="Warfield2023_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Warfield2023_ch11" data-fragment="Warfield2023_ch11" role="doc-noteref" data-anchor="">12</a>].
+The techniques are similar to RAID, which provides redundancy across several disks attached to the
+same machine; the difference is that in a distributed filesystem, file access and replication are
+done over a conventional datacenter network without special hardware.
+<span id="id3575" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7fbd8919f4155c0b" data-anchor=""><div id="id295" class="sect2" data-anchor="">
+<h2 id="block-b82067a67684b56a" data-anchor="">Object Stores</h2>
+
+<p id="block-dcfb17c5acbf7fbc" data-anchor=""><span id="ix_object_stores" data-type="indexterm" data-anchor=""></span>
+<span id="id3576" data-type="indexterm" data-anchor=""></span>
+<span id="id3577" data-type="indexterm" data-anchor=""></span>
+<span id="id3578" data-type="indexterm" data-anchor=""></span>
+<span id="id3579" data-type="indexterm" data-anchor=""></span><span id="id3580" data-type="indexterm" data-anchor=""></span>
+<span id="id3581" data-type="indexterm" data-anchor=""></span>
+<span id="id3582" data-type="indexterm" data-anchor=""></span>
+<span id="id3583" data-type="indexterm" data-anchor=""></span>
+<span id="id3584" data-type="indexterm" data-anchor=""></span><span id="id3585" data-type="indexterm" data-anchor=""></span>
+<span id="id3586" data-type="indexterm" data-anchor=""></span>
+<span id="id3587" data-type="indexterm" data-anchor=""></span>
+Object storage services such as Amazon S3, Google Cloud Storage, Azure Blob Storage, and OpenStack
+Swift
+have become a popular alternative to distributed filesystems for batch processing jobs. In fact, the
+line between the two is somewhat blurry. As we saw in the previous section and
+<a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/sec_replication_object_storage" data-fragment="sec_replication_object_storage">“Databases Backed by Object Storage”</a>, FUSE drivers allow users to treat
+object stores such as S3 as a filesystem. Some DFS implementations, such as JuiceFS and Ceph, offer
+both object storage and filesystem APIs. However, their APIs, performance, and consistency
+guarantees are very different. Care must be taken when adopting such systems to make sure they
+behave as expected, even if they seem to implement the requisite APIs.</p>
+
+<p id="block-fca1d67c86a2b730" data-anchor="">Each object in an object store has a URL such as <em>s3://my-photo-bucket/2025/04/01​/⁠birthday.png</em>. The
+host portion of the URL (<em>my-photo-bucket</em>) describes the bucket where objects are stored, and the
+part that follows is the object’s <em>key</em> (<em>/2025/04/01​/⁠birthday.png</em> in our example). A bucket has a
+globally unique name, and each object’s key must be unique within its bucket.</p>
+
+<p id="block-0a1bffdc1e1cf3f9" data-anchor=""><span id="id3588" data-type="indexterm" data-anchor=""></span>
+Objects are read using a <code translate="no" dir="ltr">get</code> call and written using a <code translate="no" dir="ltr">put</code> call. Unlike files on a
+filesystem, objects are immutable once written. To update an object, it must be fully
+rewritten using a <code translate="no" dir="ltr">put</code> call, similarly to a key-value store. Azure Blob Storage and S3 Express One
+Zone support appends, but most other stores do not. There are no file handle APIs with functions
+like <code translate="no" dir="ltr">fopen</code> and <code translate="no" dir="ltr">fseek</code>.</p>
+
+<p id="block-7f7fa414bb402a11" data-anchor="">Objects may look as if they are organized into directories, which is somewhat confusing because
+object stores do not have the concept of directories. The path structure is simply a convention, and
+the slashes are a part of the object’s key. This convention allows you to perform something similar
+to a directory listing by requesting a list of objects with a particular prefix. However, listing
+objects by prefix is different from a filesystem directory listing in two ways:</p>
+
+<ul id="block-7341ecbac3f99772" data-anchor="">
+<li id="block-bc30fb4fcdf7dd72" data-anchor="">
+<p id="block-b84ab2154b281f2f" data-anchor="">A prefix <code translate="no" dir="ltr">list</code> operation behaves like a recursive <code translate="no" dir="ltr">ls -R</code> call on a Unix system. It returns all
+objects that start with the prefix, and objects in subpaths are included.</p>
+</li>
+<li id="block-6c318bcda4d3d66b" data-anchor="">
+<p id="block-564dfedc199961cd" data-anchor="">Empty directories are not possible. If you were to remove all objects underneath
+<em>s3://my-photo-bucket/2025/04/01</em>, then <em>01</em> would no longer appear when you called <code translate="no" dir="ltr">list</code> on
+<em>s3://my-photo-bucket/2025/04</em>. It’s common practice to create a zero-byte object as a way to
+represent an empty directory (e.g., creating an empty <em>s3://my-photo-bucket/2025/04/01</em> file to
+keep it present when all child objects are deleted).</p>
+</li>
+</ul>
+
+<p id="block-c2776fd0902226af" data-anchor="">DFS implementations often support common filesystem operations such as hard links, symbolic
+links, file locking, and atomic renames. Such features are missing from object stores. Linking
+and locks are typically not supported, while renames are nonatomic; they’re accomplished by copying
+the object to the new key and then deleting the old object. If you want to rename a directory, you
+have to individually rename every object within it, since the directory name is a part of the key.</p>
+
+<p id="block-e14923992fd719f9" data-anchor=""><span id="id3589" data-type="indexterm" data-anchor=""></span>
+<span id="id3590" data-type="indexterm" data-anchor=""></span>
+<span id="id3591" data-type="indexterm" data-anchor=""></span>
+The key-value stores we discussed in <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/ch_storage" data-fragment="ch_storage">Chapter 4</a> are optimized for small values (typically
+kilobytes) and frequent, low-latency reads/writes. In contrast, distributed filesystems and object
+stores are generally optimized for large objects (megabytes to gigabytes) and less frequent, larger
+reads. Recently, however, object stores have begun to add support for frequent and smaller
+reads/writes. For example, S3 Express One Zone now offers single-millisecond latency and a pricing
+model that is more similar to key-value stores.</p>
+
+<p id="block-7b096784b16620c3" data-anchor=""><span id="id3592" data-type="indexterm" data-anchor=""></span>
+<span id="id3593" data-type="indexterm" data-anchor=""></span>
+Another difference between distributed filesystems and object stores is that DFSs such as HDFS
+allow computing tasks to be run on the machine that stores a copy of a particular file. This allows
+the task to read that file without having to send it over the network, which saves bandwidth if the
+executable code of the task is smaller than the file it needs to read. On the other hand, object
+stores usually keep storage and computation separate. Doing so might use more bandwidth, but modern
+datacenter networks are very fast, so this is often acceptable. This architecture also allows
+machine resources such as CPU and memory to be scaled independently of storage since the two are
+decoupled.
+<span id="id3594" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-910a3ca1239086c5" data-anchor=""><div id="id296" class="sect2" data-anchor="">
+<h2 id="block-247b5d63a58959ae" data-anchor="">Distributed Job Orchestration</h2>
+
+<p id="block-b12c624873c405e9" data-anchor=""><span id="ix_distrjoborch" data-type="indexterm" data-anchor=""></span>
+<span id="id3595" data-type="indexterm" data-anchor=""></span>
+<span id="id3596" data-type="indexterm" data-anchor=""></span>
+<span id="id3597" data-type="indexterm" data-anchor=""></span>
+<span id="id3598" data-type="indexterm" data-anchor=""></span>
+Our operating system analogy also applies to job orchestration. When you execute a Unix batch job,
+something needs to actually run the <code translate="no" dir="ltr">awk</code>, <code translate="no" dir="ltr">sort</code>, <code translate="no" dir="ltr">uniq</code>, and <code translate="no" dir="ltr">head</code> processes. Data needs to be
+transferred from one process’s output to another process’s input, memory must be allocated
+for each process, instructions from each process must be scheduled fairly and executed on the CPU,
+memory and I/O boundaries must be enforced, and so on. On a single machine, an operating system’s
+kernel is responsible for such work. In a distributed environment, this is the role of a job
+orchestrator.</p>
+
+<p id="block-de85051b79a09023" data-anchor="">Batch processing frameworks send a request to an orchestrator’s scheduler to run a job. Requests to
+start a job contain metadata such as this:</p>
+
+<ul id="block-2bd1592e4da653a4" data-anchor="">
+<li id="block-8a108dd642e9615d" data-anchor="">
+<p id="block-2da4dfdb51ab2d2a" data-anchor="">The number of tasks to execute</p>
+</li>
+<li id="block-3f15321903d41588" data-anchor="">
+<p id="block-b73c643d2b9b0659" data-anchor="">The amount of memory, CPU, and disk needed for each task</p>
+</li>
+<li id="block-e2d589d0ed9d4228" data-anchor="">
+<p id="block-c7cdb19b3fb150f6" data-anchor="">A job identifier</p>
+</li>
+<li id="block-66377526000c1908" data-anchor="">
+<p id="block-7caf28adbd5a4b42" data-anchor="">Access credentials</p>
+</li>
+<li id="block-bb7733d0d536d0e3" data-anchor="">
+<p id="block-3febb418de88406a" data-anchor="">Job parameters such as input and output data</p>
+</li>
+<li id="block-f82c873a43a8c450" data-anchor="">
+<p id="block-5d9d6c1c4b9197f8" data-anchor="">Required hardware details such as GPUs or disk types</p>
+</li>
+<li id="block-cd8e73b657b314f9" data-anchor="">
+<p id="block-1cd66580961fa54b" data-anchor="">The location of the job’s executable code</p>
+</li>
+</ul>
+
+<p id="block-60dc1bd1c80edbb7" data-anchor=""><span id="id3599" data-type="indexterm" data-anchor=""></span>
+<span id="id3600" data-type="indexterm" data-anchor=""></span>
+<span id="id3601" data-type="indexterm" data-anchor=""></span>
+Orchestrators such as Kubernetes and Hadoop YARN (Yet Another Resource Negotiator)
+[<a id="Vavilapalli2013-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Vavilapalli2013" data-fragment="Vavilapalli2013" role="doc-noteref" data-anchor="">13</a>]
+combine this information with cluster metadata to execute the job using the following components:</p>
+<dl id="block-b3cdfc0f5336badf" data-anchor="">
+<dt id="block-59fe991333426c2d" data-anchor="">Task executors</dt>
+<dd id="block-240e63191a8e51df" data-anchor="">
+<p id="block-c73c2006ede4bcab" data-anchor=""><span id="id3602" data-type="indexterm" data-anchor=""></span>
+<span id="id3603" data-type="indexterm" data-anchor=""></span>
+<span id="id3604" data-type="indexterm" data-anchor=""></span>
+An executor daemon such as YARN’s <em>NodeManager</em> or Kubernetes’s <em>kubelet</em> runs on each node in the
+cluster. Executors are responsible for running job tasks, sending heartbeats to signal their
+liveness, and tracking task status and resource allocation on the node. When a task-start request
+is sent to an executor, it retrieves the job’s executable code and runs a command to start the
+task. The executor then monitors the process until it finishes or fails, at which point it updates
+the task status metadata accordingly.</p>
+
+<p id="block-0a76a9daf9ccc1d6" data-anchor=""><span id="id3605" data-type="indexterm" data-anchor=""></span><span id="id3606" data-type="indexterm" data-anchor=""></span>
+Many executors also work with the operating system to provide both security and performance
+isolation. YARN and Kubernetes use Linux <em>cgroups</em>, for example. This prevents tasks from
+accessing data without permission or from negatively affecting the performance of other tasks on
+the node by using excessive resources.</p>
+</dd>
+<dt id="block-03d2dc8f6e74ccdf" data-anchor="">Resource manager</dt>
+<dd id="block-9e77f085bd44a0f3" data-anchor="">
+<p id="block-5c7abdcfd955c221" data-anchor=""><span id="id3607" data-type="indexterm" data-anchor=""></span>
+An orchestrator’s resource manager stores metadata about each node, including available hardware
+(CPUs, GPUs, memory, disks, and so on), task statuses, network location, node status, and other relevant
+information. Thus, the manager provides a global view of the cluster’s current state. The
+centralized nature of the resource manager can lead to both scalability and availability
+bottlenecks. YARN uses ZooKeeper, and Kubernetes uses etcd, to store cluster state (see
+<a data-type="xref" data-chapter="ch10" href="#/read/ddia-2e/ch10/sec_consistency_coordination" data-fragment="sec_consistency_coordination">“Coordination Services”</a>).</p>
+</dd>
+<dt id="block-5462abb35b3e1eb5" data-anchor="">Scheduler</dt>
+<dd id="block-8d1d5103cef39837" data-anchor="">
+<p id="block-7ce0789677649a71" data-anchor=""><span id="id3608" data-type="indexterm" data-anchor=""></span>
+<span id="ix_sched" data-type="indexterm" data-anchor=""></span>
+Orchestrators usually have a centralized scheduler subsystem, which receives requests to start,
+stop, or check on the status of a job. For example, a scheduler might receive a request to start a
+job with 10 tasks using a specific Docker image on nodes that have a specific type of GPU. The
+scheduler uses the information from the request and the state of the resource manager to determine
+which tasks to run on which nodes. The task executors are then informed of their assigned work and
+begin execution.</p>
+</dd>
+</dl>
+
+<p id="block-bf74a69849b3d0c7" data-anchor="">Though each orchestrator uses different terminology, you will find these components in nearly all
+orchestration systems.
+<span id="id3609" data-type="indexterm" data-anchor=""></span></p>
+<div data-type="note" id="block-65c74eeeeca8d8b5" data-anchor=""><h6 id="block-7812c61aae38724a" data-anchor="">Note</h6>
+<p id="block-98c524832eb2f0bb" data-anchor=""><span id="id3610" data-type="indexterm" data-anchor=""></span>
+<span id="id3611" data-type="indexterm" data-anchor=""></span>
+Scheduling decisions sometimes require
+application-specific schedulers that can take into account particular requirements, such as
+autoscaling read replicas when a certain query threshold is reached. The centralized scheduler and
+application-specific schedulers work together to determine how best to execute tasks. YARN refers to
+its subschedulers as <em>ApplicationMasters</em>, while Kubernetes calls them <em>operators</em>.</p>
+</div>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-a06e5d9e1c295834" data-anchor=""><div id="id297" class="sect3" data-anchor="">
+<h3 id="block-3b6e38e76b19a7e9" data-anchor="">Resource allocation</h3>
+
+<p id="block-7444be8b207a1022" data-anchor=""><span id="ix_resalloc" data-type="indexterm" data-anchor=""></span>
+Schedulers have a particularly challenging role in job orchestration. They must figure out how to
+optimally allocate the cluster’s limited resources among jobs with competing needs. Fundamentally,
+these decisions must balance fairness and efficiency.</p>
+
+<p id="block-daa8d89bb3f4ea91" data-anchor="">Imagine a small cluster with five nodes that has a total of 160 CPU cores available. The cluster’s
+scheduler receives two job requests, each wanting 100 cores to complete its work. What’s the best
+way to schedule the workload?</p>
+
+<ul id="block-44a2b187b069817b" data-anchor="">
+<li id="block-c49eb29404947a71" data-anchor="">
+<p id="block-143a211d016c0693" data-anchor="">The scheduler could decide to run 80 tasks for each job, starting the remaining 20 tasks for each
+job as earlier tasks complete.</p>
+</li>
+<li id="block-898592f07917de94" data-anchor="">
+<p id="block-d20c06a6a59af20e" data-anchor=""><span id="id3612" data-type="indexterm" data-anchor=""></span>
+The scheduler could run all of one job’s tasks, then begin running the second job’s tasks only when
+100 cores are available (a strategy known as <em>gang scheduling</em>).</p>
+</li>
+<li id="block-83d1853e5e1c1d9a" data-anchor="">
+<p id="block-b5d98dd161d04c7f" data-anchor="">If the second job request arrives much later than the first, the scheduler has incomplete information.
+It has to decide whether to allocate all 100
+cores to the first job, or hold some back in anticipation of a future job that might or might not ever come.</p>
+</li>
+</ul>
+
+<p id="block-84a68570db420b20" data-anchor=""><span id="id3613" data-type="indexterm" data-anchor=""></span>
+This is a very simple example, but we already see many difficult trade-offs. In the gang scheduling
+scenario, for example, if the scheduler reserves CPU cores until all 100 are available at the same
+time, nodes will sit idle. The cluster’s resource utilization will drop, and a deadlock might occur
+if other jobs also attempt to reserve CPU cores.</p>
+
+<p id="block-2bc20a67ea80262b" data-anchor=""><span id="id3614" data-type="indexterm" data-anchor=""></span><span id="id3615" data-type="indexterm" data-anchor=""></span>
+On the other hand, if the scheduler simply waits
+for 100 cores to become available, other jobs might grab the cores in the meantime. The cluster
+might not have 100 cores available for a very long time, which leads to <em>starvation</em>. Alternatively, the scheduler
+could decide to <em>preempt</em> some of the first job’s tasks, killing them to make room for the second
+job. However, task preemption decreases cluster efficiency as well, since the killed tasks will need to be
+restarted later.</p>
+
+<p id="block-fe2ec5e9eed37059" data-anchor="">Now imagine a scheduler that must make allocation decisions for hundreds or even millions of such
+job requests. Finding an optimal solution seems intractable. In fact, the problem <span id="id3616" data-type="indexterm" data-anchor=""></span>is <em>NP-hard</em>,
+which means that it is prohibitively slow to calculate an optimal solution for all but the smallest
+examples
+[<a id="Karp1972-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Karp1972" data-fragment="Karp1972" role="doc-noteref" data-anchor="">14</a>,
+<a id="Ullman1975-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ullman1975" data-fragment="Ullman1975" role="doc-noteref" data-anchor="">15</a>].</p>
+
+<p id="block-14272f3fd8f85c6e" data-anchor=""><span id="id3617" data-type="indexterm" data-anchor=""></span><span id="id3618" data-type="indexterm" data-anchor=""></span>
+In practice, schedulers therefore use heuristics to make nonoptimal but reasonable decisions.
+Several algorithms are commonly used, including first-in first-out (FIFO), dominant resource
+fairness (DRF), priority queues, capacity or quota-based scheduling, and various bin-packing
+algorithms. The details of such algorithms are beyond the scope of this book, but they’re a
+fascinating area of research.
+<span id="id3619" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-64b7444d296400e5" data-anchor=""><div id="sec_batch_workflows" class="sect3" data-anchor="">
+<h3 id="block-11a5e585da8e176c" data-anchor="">Scheduling workflows</h3>
+
+<p id="block-67d051a8237a3ccc" data-anchor=""><span id="id3620" data-type="indexterm" data-anchor=""></span>
+<span id="id3621" data-type="indexterm" data-anchor=""></span>
+<span id="id3622" data-type="indexterm" data-anchor=""></span>
+<span id="id3623" data-type="indexterm" data-anchor=""></span>
+The <span id="id3624" data-type="indexterm" data-anchor=""></span>Unix tools example in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_log_analysis" data-fragment="sec_batch_log_analysis">“Simple Log Analysis”</a> involved a chain of several commands, connected
+by Unix pipes. The same pattern arises in distributed batch processes: often the output from one job
+needs to become the input to one or more other jobs, and each job may have several inputs that are
+produced by other jobs. This is called a <em>workflow</em> or <em>directed acyclic graph</em> (DAG) of jobs.</p>
+<div data-type="note" id="block-09998d6ed00e1755" data-anchor=""><h6 id="block-daf3259309e746fc" data-anchor="">Note</h6>
+<p id="block-200624143af32795" data-anchor="">In <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_dataflow_workflows" data-fragment="sec_encoding_dataflow_workflows">“Durable Execution and Workflows”</a> we saw workflow engines that offer durable execution of a
+sequence of steps, typically performing RPCs. In the context of batch processing, “workflow” has a
+different meaning: it’s a sequence of batch processes, each taking input data and producing output
+data, but normally not making RPCs to external services. Durable execution engines typically process
+less data per request than their batch processing counterparts, though the line is somewhat fuzzy.</p>
+</div>
+
+<p id="block-90fa88351a9cee79" data-anchor="">A workflow of multiple jobs might be needed for several reasons:</p>
+
+<ul id="block-86b75716f20be824" data-anchor="">
+<li id="block-484c9d48408a5daa" data-anchor="">
+<p id="block-0426a0e39492e69c" data-anchor="">If the output of one job needs to become the input to several other jobs, which are maintained by
+different teams, it’s best for the first job to write its output to a location where all the
+other jobs can read it. Those consuming jobs can then be scheduled to run every time that data has
+been updated or on another schedule.</p>
+</li>
+<li id="block-9cac606116bc2685" data-anchor="">
+<p id="block-281e956ab8fadad1" data-anchor=""><span id="id3625" data-type="indexterm" data-anchor=""></span>
+  <span id="id3626" data-type="indexterm" data-anchor=""></span>
+You might want to transfer data from one processing tool to another. For example, a Spark job
+might output its data to HDFS, then a Python script might trigger a Trino SQL query (see
+<a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">“Cloud Data Warehouses”</a>) that does further processing on the HDFS files and outputs to S3.</p>
+</li>
+<li id="block-fc7db589fc4c4aa0" data-anchor="">
+<p id="block-d942be0476018cc4" data-anchor="">Some data pipelines internally require multiple processing stages. For example, if one stage needs
+to shard the data by one key, and the next stage needs to shard by a different key, the first
+stage can output data sharded in the way that is required by the second stage.</p>
+</li>
+</ul>
+
+<p id="block-4b9bb948f23ca263" data-anchor=""><span id="id3627" data-type="indexterm" data-anchor=""></span>
+In the Unix tools example, the pipe that connects the output of one command to the input of another
+uses only a small in-memory buffer and doesn’t write the data into a file. If that buffer fills
+up, the producing process needs to wait until the consuming process has read some data from the
+buffer before it can output more—a form of backpressure. <span id="id3628" data-type="indexterm" data-anchor=""></span><span id="id3629" data-type="indexterm" data-anchor=""></span>Spark, Flink, and other batch execution
+engines support a similar model where the output of one task is directly passed to another task
+(over the network if the tasks are running on different machines).</p>
+
+<p id="block-0bee6946dc1f593c" data-anchor="">However, it is more typical for one job in a workflow to write its output to a distributed filesystem
+or object store and for the next job to read it from there. This decouples the jobs from each
+other, allowing them to run at different times. If a job has several inputs, a workflow scheduler
+typically waits until all the jobs that produce its inputs have completed successfully before
+running the job that consumes those inputs.</p>
+
+<p id="block-658558b7fc9cc868" data-anchor=""><span id="id3630" data-type="indexterm" data-anchor=""></span>
+<span id="id3631" data-type="indexterm" data-anchor=""></span>
+<span id="id3632" data-type="indexterm" data-anchor=""></span>
+Schedulers found in orchestration frameworks such as <span id="id3633" data-type="indexterm" data-anchor=""></span>YARN’s ResourceManager
+or Spark’s built-in scheduler do not manage entire workflows; they do scheduling on a per-job basis.
+To handle these dependencies between job executions, various workflow schedulers have been
+developed, including Airflow, Dagster, and Prefect. Workflow schedulers have management features
+that are useful when maintaining a large collection of batch jobs. Workflows consisting of 50 to 100
+jobs are common in many data pipelines, and in a large organization many teams may be
+running jobs or workflows that read one another’s output across many systems.
+Tool support is important for managing such complex dataflows.
+<span id="id3634" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-a4b602f582ccbe65" data-anchor=""><div id="id299" class="sect3" data-anchor="">
+<h3 id="block-e384fdbeaa0a9562" data-anchor="">Handling faults</h3>
+
+<p id="block-04a733780f9f6094" data-anchor=""><span id="id3635" data-type="indexterm" data-anchor=""></span>
+<span id="id3636" data-type="indexterm" data-anchor=""></span>
+Batch jobs often run for long periods of time. Long-running jobs with many parallel tasks are likely
+to experience at least one task failure along the way. As discussed in
+<a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_hardware_faults" data-fragment="sec_introduction_hardware_faults">“Hardware and Software Faults”</a> and <a data-type="xref" data-chapter="ch09" href="#/read/ddia-2e/ch09/sec_distributed_networks" data-fragment="sec_distributed_networks">“Unreliable Networks”</a>, this could happen for reasons,
+including hardware faults (especially on commodity hardware) or network
+interruptions.</p>
+
+<p class="fix_tracking" id="block-b39a3e26a237944b" data-anchor=""><span id="id3637" data-type="indexterm" data-anchor=""></span>
+<span id="id3638" data-type="indexterm" data-anchor=""></span>
+<span id="id3639" data-type="indexterm" data-anchor=""></span>
+<span id="id3640" data-type="indexterm" data-anchor=""></span>
+<span id="id3641" data-type="indexterm" data-anchor=""></span>
+Another <span id="id3642" data-type="indexterm" data-anchor=""></span>reason a task might not finish running is that the scheduler may intentionally preempt
+(kill) it. Preemption is particularly useful if you have multiple priority levels, such as low-priority
+tasks that are cheaper to run and high-priority tasks that cost more. Low-priority tasks can run
+whenever there is spare computing capacity, but they run the risk of being preempted at any moment
+if a higher-priority task arrives. Such cheaper, low-priority virtual machines are called <em>spot
+instances</em> on Amazon EC2, <em>spot virtual machines</em> on Azure, and <em>preemptible instances</em> on Google
+Cloud [<a id="Maayan2021-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Maayan2021" data-fragment="Maayan2021" role="doc-noteref" data-anchor="">16</a>].</p>
+
+<p id="block-219d0005ac58e6c3" data-anchor=""><span id="id3643" data-type="indexterm" data-anchor=""></span>
+Since batch processing is often used for jobs that are not time-sensitive, it is well suited for
+using low-priority tasks and spot instances to reduce the cost of running jobs. Essentially, those
+jobs can use spare computing resources that would otherwise be idle, thereby increasing the
+utilization of the cluster.  However, this also means that those tasks are more likely to be killed
+by the scheduler, because preemptions occur more frequently than hardware faults
+[<a id="Verma2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Verma2015" data-fragment="Verma2015" role="doc-noteref" data-anchor="">17</a>].</p>
+
+<p id="block-ac52de281dfb5aa1" data-anchor=""><span id="id3644" data-type="indexterm" data-anchor=""></span>
+Since batch jobs regenerate their output from scratch every time they are run, task failures are
+easier to handle than in online systems. The system can delete the partial output from the failed
+execution and schedule the task to run again on another machine. It would be wasteful to rerun the
+entire job because of a single task failure, though. MapReduce and its successors therefore keep the
+execution of parallel tasks independent from each other, so that they can retry work at the
+granularity of an individual task [<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Dean2004_ch11" data-fragment="Dean2004_ch11" role="doc-noteref">3</a>].</p>
+
+<p id="block-61ce6d1ff0f76161" data-anchor="">Fault tolerance is trickier when the output of one task becomes the input to another as part of
+a workflow. MapReduce solves this by always writing such intermediate data back to the distributed
+filesystem and waiting for the writing task to complete successfully before allowing other tasks to
+read the data. This works, even in an environment where preemption is common, but it means a lot of
+writes to the DFS, which can be inefficient.</p>
+
+<p id="block-3310fa383ad7a360" data-anchor=""><span id="id3645" data-type="indexterm" data-anchor=""></span>
+<span id="id3646" data-type="indexterm" data-anchor=""></span>
+Spark keeps intermediate data in memory (“spilling” it to the local disk if it won’t fit), and writes only
+the final result
+to the DFS. It also keeps track of how the intermediate data was computed, allowing Spark to
+recompute it in case it is lost
+[<a id="Zaharia2012RDD-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Zaharia2012RDD" data-fragment="Zaharia2012RDD" role="doc-noteref" data-anchor="">18</a>].
+Flink uses a different approach based on periodically checkpointing a snapshot of tasks
+[<a id="Carbone2015Flink-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Carbone2015Flink" data-fragment="Carbone2015Flink" role="doc-noteref" data-anchor="">19</a>].
+We will return to this topic in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_dataflow" data-fragment="sec_batch_dataflow">“Dataflow Engines”</a>.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-ad40f637e4a15d4d" data-anchor=""><div id="id437" class="sect1" data-anchor="">
+<h1 id="block-1c38491b428941b7" data-anchor="">Batch Processing Models</h1>
+
+<p id="block-c74039c7825a3f7b" data-anchor=""><span id="id3647" data-type="indexterm" data-anchor=""></span>
+We have seen how batch jobs are scheduled in a distributed environment. Let’s now turn our
+attention to how batch processing frameworks process data. The two most common models are
+MapReduce and dataflow engines. Although dataflow engines have largely replaced MapReduce in
+practice, it is useful to understand how MapReduce works since it influenced many modern batch
+processing frameworks.</p>
+
+<p id="block-c890716488b4bd1d" data-anchor="">MapReduce and dataflow engines have evolved to support multiple programming models, including
+low-level programmatic APIs, relational query languages, and DataFrame APIs. A variety of options
+enable application engineers, analytics engineers, business analysts, and even nontechnical
+employees to process company data for various use cases, which we’ll discuss in
+<a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_output" data-fragment="sec_batch_output">“Batch Use Cases”</a>.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1d82283b82e1d08d" data-anchor=""><div id="sec_batch_mapreduce" class="sect2" data-anchor="">
+<h2 id="block-d5829eeb0ccd8b7a" data-anchor="">MapReduce</h2>
+
+<p id="block-0ae2e00ef74970b3" data-anchor=""><span id="ix_madred" data-type="indexterm" data-anchor=""></span>
+The pattern of data processing in MapReduce is very similar to the web server log analysis example
+in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_log_analysis" data-fragment="sec_batch_log_analysis">“Simple Log Analysis”</a>:</p>
+<ol id="block-467da3c7e8d48074" data-anchor="">
+<li id="block-a6fa598dcac22dd1" data-anchor="">
+<p id="block-50ecfd8e4584e179" data-anchor=""><span id="id3648" data-type="indexterm" data-anchor=""></span>
+<span id="id3649" data-type="indexterm" data-anchor=""></span>
+<span id="id3650" data-type="indexterm" data-anchor=""></span>
+<span id="id3651" data-type="indexterm" data-anchor=""></span>
+Read a set of input files and break it into <em>records</em>. In the web server log
+example, each record is one line in the log (i.e., <code translate="no" dir="ltr">\n</code> is the record separator). In Hadoop’s
+MapReduce, the input file is stored in a distributed filesystem like HDFS or an object store like
+S3. Various file formats are used, such as Apache Parquet (a columnar format, see
+<a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_column" data-fragment="sec_storage_column">“Column-Oriented Storage”</a>) or Apache Avro (a row-based format, see <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_avro" data-fragment="sec_encoding_avro">“Avro”</a>).</p>
+</li>
+<li id="block-c597e6a53c5267fc" data-anchor="">
+<p id="block-507620408c0cb0da" data-anchor="">Call the mapper function to extract a key and value from each input record. In the Unix tools
+example, the mapper function is <code translate="no" dir="ltr">awk '{print $7}'</code>, which extracts the URL (<code translate="no" dir="ltr">$7</code>) as the key and
+leaves the value empty.</p>
+</li>
+<li id="block-5b5380a9c6fbc893" data-anchor="">
+<p id="block-d259437a1ed526ac" data-anchor="">Sort all the key-value pairs by key. In the log example, this is done by the first <code translate="no" dir="ltr">sort</code>
+command.</p>
+</li>
+<li id="block-e21e8f4b900f10fe" data-anchor="">
+<p id="block-e467afc25b76ec44" data-anchor="">Call the reducer function to iterate over the sorted key-value pairs. If there are multiple
+occurrences of the same key, the sorting has made them adjacent in the list, so it is easy to
+combine those values without having to keep a lot of state in memory. In the Unix tools example,
+the reducer is implemented by the command <code translate="no" dir="ltr">uniq -c</code>, which counts the number of adjacent records
+with the same key.</p>
+</li>
+
+</ol>
+
+<p id="block-08c367118e2680e5" data-anchor="">Those four steps can be performed by one MapReduce job. Steps 2 (map) and 4 (reduce) are where you
+write your custom data processing code. Step 1 (breaking files into records) is handled by the input
+format parser. Step 3, the <code translate="no" dir="ltr">sort</code> step, is implicit in MapReduce—you don’t have to write it, because
+the output from the mapper is always sorted before it is given to the reducer. This sorting step is
+a foundational batch processing algorithm, which we’ll revisit in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_shuffle" data-fragment="sec_shuffle">“Shuffling Data”</a>.</p>
+
+<p id="block-dabfcfa60b21b747" data-anchor=""><span id="id3652" data-type="indexterm" data-anchor=""></span>
+To create a MapReduce job, you need to implement two callback functions, the mapper and reducer, which
+behave as follows:</p>
+<dl id="block-e67cb675ae0a487e" data-anchor="">
+<dt id="block-07ed26e06e7946ab" data-anchor="">Mapper</dt>
+<dd id="block-2627bfa82d27e61c" data-anchor="">
+<p id="block-4066e1017910ec45" data-anchor="">The mapper is called once for every input record, and its job is to extract the key and
+value from the record. For each input, it may generate any number of key-value pairs
+(including none). It does not keep any state from one input record to the next, so each record is
+handled independently. There can be many mappers, running in parallel on different parts of the input.</p>
+</dd>
+<dt id="block-2c8b2d4394dbba90" data-anchor="">Reducer</dt>
+<dd id="block-e7fa31520769b50c" data-anchor="">
+<p id="block-4b4422bc57045ce0" data-anchor="">The MapReduce framework takes the key-value pairs produced by the mappers, collects all the values
+belonging to the same key, and calls the reducer with an iterator over that collection of
+values. The reducer can produce output records (such as the number of occurrences of the same
+URL). Reducers for different keys can also be run in parallel.</p>
+</dd>
+</dl>
+
+<p id="block-0a88026681bcd8a8" data-anchor="">In the web server log example, we had a second <code translate="no" dir="ltr">sort</code> command in step 5, which ranked URLs by number
+of requests. In MapReduce, if you need a second sorting stage, you can implement it by writing a
+second MapReduce job and using the output of the first job as input to the second job. Viewed like
+this, the role of the mapper is to prepare the data by putting it into a form that is suitable for
+sorting, and the role of the reducer is to process the data that has been sorted.</p>
+<aside data-type="sidebar" id="block-80e51575dc83559b" data-anchor=""><div id="sec_map_reduce_functional" class="sidebar" data-anchor="">
+<h1 id="block-f652656aa56d0776" data-anchor="">MapReduce and Functional Programming</h1>
+<p id="block-4adb776db355b9f2" data-anchor=""><span id="id3653" data-type="indexterm" data-anchor=""></span>
+<span id="id3654" data-type="indexterm" data-anchor=""></span>
+<span id="id3655" data-type="indexterm" data-anchor=""></span>
+Though MapReduce is used for batch processing, the programming model comes from functional
+programming. Lisp introduced <code translate="no" dir="ltr">map</code> and <code translate="no" dir="ltr">reduce</code> (or <code translate="no" dir="ltr">fold</code>) as higher-order functions on lists, and
+they have made their way into mainstream languages such as Python, Rust, and Java.</p>
+
+<p id="block-7060c006d59d3df6" data-anchor="">Many common data
+processing operations, including those offered by SQL, can be implemented on top of MapReduce.
+The functional programming principle of avoiding mutable state helps enable parallel execution.
+As every call to the mapper and reducer depends only on the data that the MapReduce framework
+explicitly passes to those functions, the framework is free to run independent calls in parallel
+on different nodes. And if a task fails, the framework is free to call the mapper and reducer again
+with the same input on another node.</p>
+</div></aside>
+
+<p id="block-ba7ac6f85f06ee1b" data-anchor=""><span id="id3656" data-type="indexterm" data-anchor=""></span>
+Implementing a complex processing job using the raw
+MapReduce APIs is actually quite laborious—for instance, any join algorithms used by the
+job would need to be implemented from scratch
+[<a id="Grover2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Grover2015" data-fragment="Grover2015" role="doc-noteref" data-anchor="">20</a>].
+MapReduce is also quite slow compared to more modern batch processors. One reason is that its
+file-based I/O prevents job pipelining (i.e., processing output data in a downstream job before the
+upstream job is complete).
+<span id="id3657" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ce324c88be8ef743" data-anchor=""><div id="sec_batch_dataflow" class="sect2" data-anchor="">
+<h2 id="block-94797fd6bc68a8eb" data-anchor="">Dataflow Engines</h2>
+
+<p id="block-c51a75cd6fe4e606" data-anchor=""><span id="id3658" data-type="indexterm" data-anchor=""></span>
+<span id="id3659" data-type="indexterm" data-anchor=""></span>
+<span id="ix_dflowengines" data-type="indexterm" data-anchor=""></span>
+<span id="ix_batchdataflow" data-type="indexterm" data-anchor=""></span>
+To fix some of MapReduce’s problems, several new execution engines for distributed batch
+computations were developed, the most well-known of which are Spark
+[<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Zaharia2012RDD" data-fragment="Zaharia2012RDD" role="doc-noteref">18</a>,
+<a id="Karau2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Karau2015" data-fragment="Karau2015" role="doc-noteref" data-anchor="">21</a>]
+and Flink [<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Carbone2015Flink" data-fragment="Carbone2015Flink" role="doc-noteref">19</a>].
+They are designed differently, but they have one thing in common: they
+handle an entire workflow as one job, rather than breaking it into independent subjobs.</p>
+
+<p class="fix_tracking" id="block-0608a4b408c20c27" data-anchor="">Since they explicitly model the flow of data through several processing stages, these systems are
+known as <em>dataflow engines</em>. Like MapReduce, they support a low-level API that repeatedly calls a
+user-defined function to process one record at a time, but they also offer higher-level operators
+such as <em>join</em> and <em>group by</em>. They parallelize work by sharding inputs, and they copy the output of
+one task over the network to become the input to another task. Unlike in MapReduce, operators need
+not take the strict roles of alternating map and reduce, but instead can be assembled in more
+flexible ways.</p>
+
+<p id="block-30b78ec63e75e1c3" data-anchor="">These dataflow APIs generally use relational-style building blocks to express a computation: joining
+datasets on the value of a field; grouping tuples by key; filtering by a condition; and
+aggregating tuples by counting, summing, or other functions. Internally, these operations are
+implemented using the shuffle algorithms that we discuss in the next section.</p>
+
+<p id="block-2f446db91f4a7dcf" data-anchor=""><span id="id3660" data-type="indexterm" data-anchor=""></span>
+<span id="id3661" data-type="indexterm" data-anchor=""></span>
+This style of processing engine is based on research systems like Dryad
+[<a id="Isard2007-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Isard2007" data-fragment="Isard2007" role="doc-noteref" data-anchor="">22</a>]
+and Nephele [<a id="Warneke2009-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Warneke2009" data-fragment="Warneke2009" role="doc-noteref" data-anchor="">23</a>], and it
+offers several advantages compared to the MapReduce model:</p>
+
+<ul id="block-18cf09fd8e083d98" data-anchor="">
+<li id="block-3a91a92375f2d2d5" data-anchor="">
+<p id="block-04adb9fe5c4f33eb" data-anchor="">Expensive work such as sorting needs to be performed only in places where it is required,
+rather than always happening by default between every map and reduce stage.</p>
+</li>
+<li id="block-f08f4b5cf812653a" data-anchor="">
+<p id="block-6a53624faa842f19" data-anchor="">When there are several operators in a row that don’t change the sharding of the dataset (such as
+map or filter), they can be combined into a single task, reducing data copying overheads.</p>
+</li>
+<li id="block-a945492c6b58383b" data-anchor="">
+<p id="block-111999a9d652ff99" data-anchor=""><span id="id3662" data-type="indexterm" data-anchor=""></span>
+Because all joins and data dependencies in a workflow are explicitly declared, the scheduler has
+an overview of what data is required where, so it can make locality optimizations. For example, it
+can try to place the task that consumes some data on the same machine as the task that produces
+it, so that the data can be exchanged through a shared memory buffer rather than having to
+be copied over the network.</p>
+</li>
+<li id="block-8561c1786434c171" data-anchor="">
+<p id="block-950554adedd4b064" data-anchor="">It is usually sufficient for intermediate state between operators to be kept in memory or written
+to local disk, which requires less I/O than writing it to a distributed filesystem or object store
+(where it must be replicated to several machines and written to disk on each replica). MapReduce
+already uses this optimization for mapper output, but dataflow engines generalize the idea to all
+intermediate state.</p>
+</li>
+<li id="block-705c90783b5c8080" data-anchor="">
+<p id="block-e92b830523a7abc2" data-anchor="">Operators can start executing as soon as their input is ready; there is no need to wait for the
+entire preceding stage to finish before the next one starts.</p>
+</li>
+<li id="block-8ccbbadfb69739d6" data-anchor="">
+<p id="block-c32996a3cebdb96e" data-anchor=""><span id="id3663" data-type="indexterm" data-anchor=""></span>
+Existing processes can be reused to run new operators, reducing startup overheads compared to
+MapReduce (which launches a new JVM for each task).</p>
+</li>
+</ul>
+
+<p id="block-3653cc59d8a341a0" data-anchor="">You can use dataflow engines to implement the same computations as MapReduce workflows, and they
+usually execute significantly faster because of the optimizations described here.
+<span id="id3664" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a7973d083566406f" data-anchor=""><div id="sec_shuffle" class="sect2" data-anchor="">
+<h2 id="block-d6bf1f78c4f34928" data-anchor="">Shuffling Data</h2>
+
+<p id="block-a42aa4099b660987" data-anchor=""><span id="ix_batchshuffle" data-type="indexterm" data-anchor=""></span>
+<span id="ix_shuffle" data-type="indexterm" data-anchor=""></span>
+<span id="id3665" data-type="indexterm" data-anchor=""></span>
+As we’ve seen, both the Unix tools example at the beginning of the chapter and MapReduce are based on
+sorting. Batch processors need to be able to sort datasets petabytes in size, which are too large to
+fit on a single machine. They therefore require a distributed sorting algorithm where both the input
+and the output are sharded. Such an algorithm is called a <em>shuffle</em>.</p>
+<div data-type="note" id="block-c8e4b5c57a888e86" data-anchor=""><h1 id="block-df732c02ad1ff6c3" data-anchor="">Shuffle is not random</h1>
+<p id="block-846d4e6c983ef518" data-anchor="">The term <em>shuffle</em> is potentially confusing. When you shuffle a deck of cards, you end up with a random order.
+In contrast, the shuffle we’re talking about produces a sorted order, with no randomness.</p>
+</div>
+
+<p id="block-26a825c647a05988" data-anchor=""><span id="id3666" data-type="indexterm" data-anchor=""></span>
+<span id="id3667" data-type="indexterm" data-anchor=""></span>
+<span id="id3668" data-type="indexterm" data-anchor=""></span>
+<span id="id3669" data-type="indexterm" data-anchor=""></span>
+<span id="id3670" data-type="indexterm" data-anchor=""></span>
+<span id="id3671" data-type="indexterm" data-anchor=""></span>
+Shuffling is a foundational algorithm for batch processors, where it is used for joins and
+aggregations. MapReduce, Spark, Flink, Daft, Dataflow, and BigQuery
+[<a id="Ahmadi2016-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ahmadi2016" data-fragment="Ahmadi2016" role="doc-noteref" data-anchor="">24</a>]
+all implement scalable and performant shuffle algorithms in order to handle large datasets. We’ll
+use the shuffle in Hadoop MapReduce [<a id="White2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/White2015" data-fragment="White2015" role="doc-noteref" data-anchor="">25</a>]
+for illustration purposes, but the concepts in this section translate to other systems as well.</p>
+
+<p id="block-a3ea5dcd1f4d185d" data-anchor=""><a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_mapreduce" data-fragment="fig_batch_mapreduce">Figure 11-1</a> shows the dataflow in a MapReduce job. We assume that the input to the job
+is sharded, and the shards are labeled <em>m 1</em>, <em>m 2</em>, and <em>m 3</em>. For example, each
+shard may be a separate file on HDFS or a separate object in an object store, and all the shards
+belonging to the same dataset are grouped into the same HDFS directory or have the same key prefix
+in an object store bucket.</p>
+
+<figure id="fig_batch_mapreduce" class="figure" data-anchor="">
+<img data-resource="assets/ddia-1101-dce6ea634496.png" alt="Diagram showing the data flow of a MapReduce job with three map tasks distributing data to three reduce tasks." width="600" height="381" id="block-8df5c6efb05ed312" data-anchor="">
+<figcaption id="block-00c013c1769aa265" data-anchor=""><span class="label">Figure 11-1. </span>A MapReduce job with three mappers and three reducers</figcaption>
+</figure>
+
+<p id="block-92ea5496ea3becb8" data-anchor="">The framework starts a separate map task for each input shard. A task reads its assigned file,
+passing one record at a time to the mapper callback. The reduce side of the computation is also
+sharded. While the number of map tasks is determined by the number of input shards, the number of
+reduce tasks is configured by the job’s author (it can be different from the number of map tasks).</p>
+
+<p id="block-90807eb1ccb0b870" data-anchor="">The output of the mapper consists of key-value pairs, and the framework needs to ensure that if two
+mappers output the same key, those key-value pairs end up being processed by the same
+reducer task. To achieve this, each mapper creates a separate output file on its local disk for
+every reducer (e.g., the file <em>m 1, r 2</em> in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_mapreduce" data-fragment="fig_batch_mapreduce">Figure 11-1</a> is the
+file created by mapper 1 containing the data destined for reducer 2). When the mapper outputs a
+key-value pair, a hash of the key typically determines which reducer file it is written to
+(similarly to the process described in <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/sec_sharding_hash" data-fragment="sec_sharding_hash">“Sharding by Hash of Key”</a>).</p>
+
+<p id="block-495ec129cebb9112" data-anchor="">While a mapper is writing these files, it also sorts the key-value pairs within each file. This can
+be done using the techniques we saw in <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_log_structured" data-fragment="sec_storage_log_structured">“Log-Structured Storage”</a>: batches of key-value pairs
+are first collected in a sorted data structure in memory, then written out as sorted segment files,
+and smaller segment files are progressively merged into larger ones.</p>
+
+<p id="block-e46dcf3fb45e0a07" data-anchor=""><span id="id3672" data-type="indexterm" data-anchor=""></span><span id="id3673" data-type="indexterm" data-anchor=""></span>
+After each mapper finishes, reducers connect to it and copy the appropriate file of sorted key-value
+pairs to their local disk. Once the reduce task has its share of the output from all the mappers,
+it merges these files together, preserving the sort order, mergesort-style. Key-value pairs with the
+same key are now consecutive, even if they came from different mappers. The reducer function is then
+called once per key, each time with an iterator that returns all the values for that key.</p>
+
+<p id="block-d1a9a453e8a410a5" data-anchor="">Any records output by the reducer function are sequentially written to a file, with one file per
+reduce task. These files (<em>r 1</em>, <em>r 2</em>, and <em>r 3</em> in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_mapreduce" data-fragment="fig_batch_mapreduce">Figure 11-1</a>) become the
+shards of the job’s output dataset, and they are written back to the distributed filesystem or
+object store.</p>
+
+<p id="block-e09e93b6618d3b7c" data-anchor="">Though MapReduce executes the shuffle step between its map and reduce steps, modern dataflow engines
+and cloud data warehouses are more sophisticated. Systems such as BigQuery have optimized their
+shuffle algorithms to keep data in memory and to write data to external sorting services
+[<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ahmadi2016" data-fragment="Ahmadi2016" role="doc-noteref">24</a>].
+Such services speed up shuffling and replicate shuffled data to provide resilience.
+<span id="id3674" data-type="indexterm" data-anchor=""></span>
+<span id="id3675" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9ab22675b56cb3ad" data-anchor=""><div id="sec_batch_join" class="sect2" data-anchor="">
+<h2 id="block-ec5fde4435fcdc20" data-anchor="">Joins and Grouping</h2>
+
+<p id="block-09ba6e99a2d5315d" data-anchor=""><span id="ix_jngrpby" data-type="indexterm" data-anchor=""></span>
+<span id="id3676" data-type="indexterm" data-anchor=""></span>
+<span id="id3677" data-type="indexterm" data-anchor=""></span>
+<span id="id3678" data-type="indexterm" data-anchor=""></span>
+<span id="id3679" data-type="indexterm" data-anchor=""></span>
+<span id="id3680" data-type="indexterm" data-anchor=""></span>
+Let’s look at how sorted data simplifies distributed joins and aggregations. We’ll continue with
+MapReduce for illustration purposes, though these concepts apply to most batch processing systems.</p>
+
+<p id="block-d3b385293ff41fd1" data-anchor="">A typical example of a join in a batch job is illustrated in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_join_example" data-fragment="fig_batch_join_example">Figure 11-2</a>. On the left
+is a log of events describing the things that logged-in users did on a website (known as <em>activity
+events</em> or <em>clickstream data</em>), and on the right is a database of users. You can think of this
+example as being part of a star schema (see <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_analytics" data-fragment="sec_datamodels_analytics">“Stars and Snowflakes: Schemas for Analytics”</a>); the log of events is the
+fact table, and the user database is one of the dimensions.</p>
+
+<figure id="fig_batch_join_example" class="figure" data-anchor="">
+<img data-resource="assets/ddia-1102-193e8d9583c5.png" alt="Diagram showing a join between user activity events and user database using user IDs as keys." width="600" height="254" id="block-760c4071b840306c" data-anchor="">
+<figcaption id="block-2f7ef401a1c3af6c" data-anchor=""><span class="label">Figure 11-2. </span>A join between a log of user activity events and a database of user profiles</figcaption>
+</figure>
+
+<p id="block-11c03f6550a7420a" data-anchor="">If you want to perform an analysis of the activity events that takes into account information from
+the user database (e.g., find out whether certain pages are more popular with younger or
+older users, using the date-of-birth field in the user profile), you need to compute a join between
+these two tables. How would you compute that join, assuming both tables are so large that they have
+to be sharded?</p>
+
+<p id="block-9e31689071baf728" data-anchor="">You can use the fact that in MapReduce, the shuffle brings together all the key-value pairs with the
+same key to the same reducer, no matter which shard they were on originally. Here, the user ID can
+serve as the key. You can therefore write a mapper that goes over the user activity events and
+emits page view URLs keyed by user ID, as illustrated in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/fig_batch_join_reduce" data-fragment="fig_batch_join_reduce">Figure 11-3</a>. Another mapper
+goes over the user database row by row, extracting the user ID as the key and the user’s date of
+birth as the value.</p>
+
+<p id="block-95ccfc1c874c9c51" data-anchor=""><span id="id3681" data-type="indexterm" data-anchor=""></span>
+The shuffle then ensures that a reducer function can access a particular user’s date of birth and
+all of that user’s page view events at the same time. The MapReduce job can even arrange the records
+to be sorted such that the reducers always see the record from the user database first, followed by
+the activity events in timestamp order. This technique is known as a <em>secondary sort</em>
+[<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/White2015" data-fragment="White2015" role="doc-noteref">25</a>].</p>
+
+<p id="block-b58ceedd8f8a8f4c" data-anchor="">The reducers can now perform the actual join logic easily. The first value is expected to be the
+date of birth, which the reducer stores in a local variable. It then iterates over the activity
+events with the same user ID, outputting each viewed URL along with the viewer’s date of birth.
+Since a reducer processes all the records for a particular user ID in one go, it needs to
+keep only one user record in memory at any one time, and it never needs to make any requests over the
+network. This algorithm is known as a <em>sort-merge join</em>, since mapper output is sorted by key and
+the reducers then merge together the sorted lists of records from both sides of the join.</p>
+
+<p class="pagebreak-before less_space" id="block-9c202fe61e0933dc" data-anchor="">The next MapReduce job in the workflow can then calculate the distribution of viewer ages for each
+URL. To do so, the job first shuffles the data using the URL as the key. Once sorted, the reducers
+iterate over all the page views (with viewer birth date) for a single URL, keeping a counter
+for the number of views by each age group and incrementing the appropriate counter for each page view.
+This way, you can implement a group by operation and aggregation.
+<span id="id3682" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="fig_batch_join_reduce" class="figure" data-anchor="">
+<img data-resource="assets/ddia-1103-c37573f2f2cc.png" alt="A diagram illustrating the MapReduce process with mappers extracting user activity and database information, and reducers performing a sort-merge join on user IDs to combine page views and date of birth data." width="600" height="261" id="block-78092518a1028cce" data-anchor="">
+<figcaption id="block-30297ec831bdc3a0" data-anchor=""><span class="label">Figure 11-3. </span>A sort-merge join on user ID; if the input datasets are sharded into multiple files, each could be processed with multiple mappers in parallel</figcaption>
+</figure>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-237c45e31b935f66" data-anchor=""><div id="sec_batch_query_lanauges" class="sect2" data-anchor="">
+<h2 id="block-f3f905359b866bc1" data-anchor="">Query Languages</h2>
+
+<p id="block-897a5b2811ac9237" data-anchor=""><span id="ix_batchbeyAPI" data-type="indexterm" data-anchor=""></span>
+<span id="id3683" data-type="indexterm" data-anchor=""></span>
+Over the years, execution engines for distributed batch processing have matured.
+The infrastructure is now robust enough to store and process many petabytes of data on clusters of
+over 10,000 machines. With the problem of physically operating batch processes at such scale
+considered more or less solved, attention has turned to improving the programming model.</p>
+
+<p id="block-48c6169b8ca1f97e" data-anchor="">MapReduce, dataflow engines, and cloud data warehouses have all embraced SQL as the lingua franca
+for batch processing. It’s a natural fit, because legacy data warehouses used SQL, data analytics and ETL
+tools already support it, and all developers and analysts know it.</p>
+
+<p id="block-435a1a679e855e27" data-anchor="">Besides requiring less code than handwritten MapReduce jobs, these query
+language interfaces also allow interactive use, in which you write analytical queries and run them
+from a terminal or GUI. This style of interactive querying is an efficient and natural way for
+business analysts, product managers, sales and finance teams, and others to explore data in a batch
+processing environment. SQL support has also made distributed batch processing systems suitable for exploratory queries.</p>
+
+<p id="block-04aceee1cba2b404" data-anchor=""><span id="id3684" data-type="indexterm" data-anchor=""></span>
+<span id="id3685" data-type="indexterm" data-anchor=""></span>
+<span id="id3686" data-type="indexterm" data-anchor=""></span>
+<span id="id3687" data-type="indexterm" data-anchor=""></span>
+<span id="id3688" data-type="indexterm" data-anchor=""></span>
+<span id="id3689" data-type="indexterm" data-anchor=""></span>
+High-level query languages don’t just make the humans using the system more productive; they also
+improve job execution efficiency at a machine level. As we saw in <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">“Cloud Data Warehouses”</a>,
+query engines are responsible for converting SQL queries into batch jobs to be executed in a
+cluster. This translation step from query to syntax tree to physical operators allows the engine to
+optimize queries. Query engines such as Hive, Trino, Spark, and Flink have cost-based query
+optimizers that can analyze the properties of join inputs and automatically decide which algorithm
+would be most suitable for the task at hand. Optimizers might even change the order of joins so that
+the amount of intermediate state is minimized
+[<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Carbone2015Flink" data-fragment="Carbone2015Flink" role="doc-noteref">19</a>,
+<a id="Huske2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Huske2015" data-fragment="Huske2015" role="doc-noteref" data-anchor="">26</a>,
+<a id="Mokhtar2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Mokhtar2015" data-fragment="Mokhtar2015" role="doc-noteref" data-anchor="">27</a>,
+<a id="Armbrust2015-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Armbrust2015" data-fragment="Armbrust2015" role="doc-noteref" data-anchor="">28</a>].</p>
+
+<p id="block-f81d3b4eeb99bcdd" data-anchor=""><span id="id3690" data-type="indexterm" data-anchor=""></span>
+<span id="id3691" data-type="indexterm" data-anchor=""></span>
+<span id="id3692" data-type="indexterm" data-anchor=""></span>
+<span id="id3693" data-type="indexterm" data-anchor=""></span>
+While SQL is the most popular general-purpose batch processing query language, other languages
+remain in use for niche needs. For example, Apache Pig was a language based on relational operators that
+allowed data pipelines to be specified step by step, rather than as one big SQL query. DataFrames
+(discussed in the next section) have similar characteristics, and Morel is a more modern language
+that was influenced by
+Pig. Other users have adopted JSON query languages such as jq, JMESPath, or JSONPath.</p>
+
+<p id="block-46264e26958fa8f9" data-anchor="">In <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_graph" data-fragment="sec_datamodels_graph">“Graph-Like Data Models”</a> we discussed using graphs for modeling data and using graph query
+languages to traverse the edges and vertices in a graph. Many graph processing frameworks also
+support batch computation through query languages such as <span id="id3694" data-type="indexterm" data-anchor=""></span>Apache TinkerPop’s Gremlin. We will look
+at graph processing scenarios in more detail in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_output" data-fragment="sec_batch_output">“Batch Use Cases”</a>.
+<span id="id3695" data-type="indexterm" data-anchor=""></span></p>
+<aside data-type="sidebar" id="block-5c60f84c15620cc3" data-anchor=""><div id="sec_batch_sql_cdwh" class="sidebar" data-anchor="">
+<h1 id="block-77b8248a9f006883" data-anchor="">Batch Processing and Cloud Data Warehouses Converge</h1>
+<p id="block-25366bdb02850b51" data-anchor=""><span id="id3696" data-type="indexterm" data-anchor=""></span>
+Historically, data warehouses ran on specialized hardware appliances and supported SQL-based analytical
+queries over relational data. Batch processing frameworks like MapReduce set out to
+provide greater scalability and flexibility by supporting processing logic written in a
+general-purpose programming language, allowing reading and writing of arbitrary data formats.</p>
+
+<p id="block-0985a426ce2dddff" data-anchor=""><span id="id3697" data-type="indexterm" data-anchor=""></span>
+Over time, the two have become much more similar. Modern batch processing frameworks now support SQL
+as a language for writing batch jobs, and they achieve good performance on relational queries by
+using columnar storage formats such as Parquet and optimized query execution engines (see
+<a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_vectorized" data-fragment="sec_storage_vectorized">“Query Execution: Compilation and Vectorization”</a>). Meanwhile, data warehouses have grown more scalable by moving to the
+cloud (see <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">“Cloud Data Warehouses”</a>) and implementing many of the same scheduling, fault
+tolerance, and shuffling techniques that distributed batch frameworks do. Many use distributed
+filesystems as well.</p>
+
+<p id="block-2cc3b1c38b8b89d5" data-anchor=""><span id="id3698" data-type="indexterm" data-anchor=""></span>
+<span id="id3699" data-type="indexterm" data-anchor=""></span>
+<span id="id3700" data-type="indexterm" data-anchor=""></span>
+<span id="id3701" data-type="indexterm" data-anchor=""></span>
+<span id="id3702" data-type="indexterm" data-anchor=""></span>
+Just as batch processing systems adopted SQL as a processing model, cloud warehouses have adopted
+alternative processing models as well. For
+example, BigQuery offers a DataFrames library, and Snowflake’s Snowpark library
+integrates with Pandas. Batch processing workflow orchestrators such as Airflow, Prefect, and
+Dagster also integrate with cloud warehouses.</p>
+
+<p id="block-c62b83fe932c6efc" data-anchor=""><span id="id3703" data-type="indexterm" data-anchor=""></span>
+Not all batch jobs are easily expressed in SQL, though, including iterative graph algorithms such as PageRank,
+complex ML tasks, and many other workflows. AI data processing,
+which includes nonrelational and multimodal data such as images, video, and audio, can also be
+difficult to express in SQL.</p>
+
+<p id="block-3fa5787db9b9ef71" data-anchor=""><span id="id3704" data-type="indexterm" data-anchor=""></span>
+<span id="id3705" data-type="indexterm" data-anchor=""></span>
+Cloud data warehouses struggle with certain workloads as well. Row-by-row computation is less
+efficient when using column-oriented storage formats; alternative warehouse APIs or a batch
+processing system are preferable in such cases. Cloud data warehouses also tend to be more expensive
+than other batch processing systems. It can be more cost-efficient to run large jobs in batch
+processing systems such as Spark or Flink instead.</p>
+
+<p id="block-5d4a69d04675e0ff" data-anchor="">Ultimately, the decision between processing data in batch systems or data warehouses often comes down to
+factors such as cost, convenience, ease of implementation, and availability. Most large
+enterprises have many data processing systems, which gives them flexibility in this decision. Smaller
+companies often get by with just one.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e11c8e99b27c491b" data-anchor=""><div id="id305" class="sect2" data-anchor="">
+<h2 id="block-6730d7f8e90f0744" data-anchor="">DataFrames</h2>
+
+<p id="block-e83cff6088412f1d" data-anchor=""><span id="id3706" data-type="indexterm" data-anchor=""></span>
+<span id="id3707" data-type="indexterm" data-anchor=""></span><span id="id3708" data-type="indexterm" data-anchor=""></span>
+Data scientists and statisticians are generally used to working
+with the DataFrame data model found in R and Pandas (see <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_dataframes" data-fragment="sec_datamodels_dataframes">“DataFrames, Matrices, and Arrays”</a>). A DataFrame
+is similar to a table in a relational database: it is a collection of rows, and all the values in
+the same column have the same type. Instead of writing one big SQL query, users call functions
+corresponding to relational operators to perform filters, joins, sorting, aggregations, and other
+operations.</p>
+
+<p id="block-d66d7f95c61c47c6" data-anchor=""><span id="id3709" data-type="indexterm" data-anchor=""></span>
+<span id="id3710" data-type="indexterm" data-anchor=""></span>
+<span id="id3711" data-type="indexterm" data-anchor=""></span>
+Originally, DataFrame manipulation typically occurred locally, in memory. Consequently, DataFrames
+were limited to datasets that fit on a single machine.
+Data scientists wanted to interact with the large datasets found in batch processing environments by
+using the DataFrame APIs they were used to, since SQL and MapReduce are not well suited to their needs.
+Distributed data processing frameworks such as Spark,
+Flink, and Daft have adopted DataFrame APIs to meet this need. Their implementation behaves somewhat differently, though;
+local DataFrames
+are usually indexed and ordered, while distributed DataFrames are generally not
+[<a id="Kupferschmidt2020-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Kupferschmidt2020" data-fragment="Kupferschmidt2020" role="doc-noteref" data-anchor="">29</a>].
+This can lead to performance surprises when migrating to batch frameworks.</p>
+
+<p id="block-673aecec72d434bc" data-anchor=""><span id="id3712" data-type="indexterm" data-anchor=""></span>
+<span id="id3713" data-type="indexterm" data-anchor=""></span>
+<span id="id3714" data-type="indexterm" data-anchor=""></span>
+DataFrame APIs appear similar to dataflow APIs, but implementations vary. While Pandas executes
+operations immediately when DataFrame methods are called, Spark first translates all the
+DataFrame API calls into a query plan and runs query optimization before executing the workflow on
+top of its distributed dataflow engine.</p>
+
+<p id="block-eb77570ac801396b" data-anchor="">Frameworks such as Daft even support
+both client- and server-side computation. Smaller, in-memory operations are executed on the client,
+and larger datasets are processed on a server. Columnar storage formats such as
+Apache Arrow offer a unified data model that both client- and server-side execution engines can
+share.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-45206c66aa0d6db1" data-anchor=""><div id="sec_batch_output" class="sect1" data-anchor="">
+<h1 id="block-4b7357173f62255b" data-anchor="">Batch Use Cases</h1>
+
+<p id="block-60631c7ed822d20e" data-anchor=""><span id="ix_batchoutputs" data-type="indexterm" data-anchor=""></span>
+Now that we’ve seen how batch processing works, let’s see how it is applied to a range of
+applications. Batch jobs are excellent for processing large datasets in bulk, but they aren’t good
+for low-latency use cases. Consequently, you’ll find batch jobs wherever there’s a lot of data and
+data freshness isn’t important. This might sound limiting, but it turns out that a significant
+amount of data processing tasks fit this model. For example:</p>
+
+<ul id="block-ca7a2aff452250ee" data-anchor="">
+<li id="block-27fe06e7d11a4df6" data-anchor="">
+<p id="block-05934eb83ab6090d" data-anchor="">Accounting and inventory reconciliation, where companies verify that transactions line up with
+their bank accounts and inventory, are often performed as batch jobs
+[<a id="Chalifah2025-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Chalifah2025" data-fragment="Chalifah2025" role="doc-noteref" data-anchor="">30</a>].</p>
+</li>
+<li id="block-cac1f29743da0cb4" data-anchor="">
+<p id="block-5f452a15a2e46716" data-anchor="">In manufacturing, demand forecasting commonly runs as a periodic batch job
+[<a id="Turgut2023-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Turgut2023" data-fragment="Turgut2023" role="doc-noteref" data-anchor="">31</a>].</p>
+</li>
+<li id="block-7b3f4dafe27ad2b9" data-anchor="">
+<p id="block-336dab71343206df" data-anchor="">Ecommerce, media, and social media companies train their recommendation models with batch jobs
+[<a id="Zhu2023-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Zhu2023" data-fragment="Zhu2023" role="doc-noteref" data-anchor="">32</a>,
+<a id="Ching2016-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ching2016" data-fragment="Ching2016" role="doc-noteref" data-anchor="">33</a>].</p>
+</li>
+<li id="block-9ace3feb8467c8cf" data-anchor="">
+<p id="block-ebd09e57b756acb1" data-anchor="">Many financial systems are batch-based; for example, the US banking network
+runs almost entirely on batch jobs
+[<a id="Kim2014ACH_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Kim2014ACH_ch11" data-fragment="Kim2014ACH_ch11" role="doc-noteref" data-anchor="">34</a>].</p>
+</li>
+</ul>
+
+<p id="block-b211559eed221922" data-anchor="">In the following sections, we’ll discuss some of the batch processing use cases you’ll find in
+nearly every industry.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cb38506f8193383e" data-anchor=""><div id="sec_batch_etl_usage" class="sect2" data-anchor="">
+<h2 id="block-33b568663e7dca23" data-anchor="">Extract–Transform–Load</h2>
+
+<p id="block-8ea951f74acc7b35" data-anchor=""><span id="id3715" data-type="indexterm" data-anchor=""></span>
+<span id="ix_etl" data-type="indexterm" data-anchor=""></span>
+<span id="id3716" data-type="indexterm" data-anchor=""></span><span id="id3717" data-type="indexterm" data-anchor=""></span>
+<a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_dwh" data-fragment="sec_introduction_dwh">“Data Warehousing”</a> introduced ETL and ELT, where a data processing pipeline
+extracts data from a production database, transforms it, and loads the results into a downstream system
+(we’ll use “ETL” in this section to represent both ETL and ELT workloads). Batch jobs are often used for
+such workloads, especially when the downstream system is a data warehouse.</p>
+
+<p id="block-62e0d3d0e934940a" data-anchor=""><span id="id3718" data-type="indexterm" data-anchor=""></span>
+The parallel nature of batch jobs makes them a great fit for data transformation, much of which
+involves “embarrassingly parallel” workloads. Filtering data, projecting fields, and
+many other common data warehouse transformations can all be done in parallel.</p>
+
+<p id="block-2641b1fb67fc8cb7" data-anchor=""><span id="id3719" data-type="indexterm" data-anchor=""></span>
+<span id="id3720" data-type="indexterm" data-anchor=""></span>
+<span id="id3721" data-type="indexterm" data-anchor=""></span>
+Batch processing environments also come with robust workflow schedulers, which make it easy to
+schedule, orchestrate, and debug ETL data pipeline jobs. When a failure occurs, schedulers often
+retry jobs to mitigate transient issues that might occur. A job that fails repeatedly will be marked
+as failed, which helps developers easily see which job in their data pipeline stopped working.
+Schedulers like Airflow even come with built-in source, sink, and query operators for MySQL,
+PostgreSQL, Snowflake, Spark, Flink, and dozens of other popular systems. A tight integration
+between schedulers and data processing systems simplifies data integration.</p>
+
+<p id="block-c96cdb5819beee13" data-anchor="">We’ve also seen that batch jobs are easy to troubleshoot and fix when things go awry. This feature
+is invaluable when debugging data pipelines. Failed files can be easily inspected to see what went
+wrong, and ETL batch jobs can be fixed and rerun. For example, if an input file does not
+contain a field that a transformation batch job intends to use, data engineers can easily spot that the
+field is missing and update the transformation logic or the job that produced the input.</p>
+
+<p id="block-fb0d8c7a7ad657f5" data-anchor=""><span id="id3722" data-type="indexterm" data-anchor=""></span><span id="id3723" data-type="indexterm" data-anchor=""></span><span id="id3724" data-type="indexterm" data-anchor=""></span>
+Data pipelines used to be managed by a single data engineering team, as it was considered unfair to
+ask other teams working on product features to write and manage complex batch data pipelines.
+Recently, improvements in batch processing models and metadata management have made it much easier
+for engineers across an organization to contribute to and manage their own data pipelines.
+<em>Data mesh</em>
+[<a id="Dehghani2019-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Dehghani2019" data-fragment="Dehghani2019" role="doc-noteref" data-anchor="">35</a>,
+<a id="Riccomini2021-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Riccomini2021" data-fragment="Riccomini2021" role="doc-noteref" data-anchor="">36</a>],
+<em>data contract</em> [<a id="Sanderson2024-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Sanderson2024" data-fragment="Sanderson2024" role="doc-noteref" data-anchor="">37</a>],
+and <em>data fabric</em> [<a id="Abadi2021-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Abadi2021" data-fragment="Abadi2021" role="doc-noteref" data-anchor="">38</a>] practices provide
+standards and tools to help teams safely publish their data for consumption by anybody in the
+organization.</p>
+
+<p id="block-4417949da58bd564" data-anchor=""><span id="id3725" data-type="indexterm" data-anchor=""></span>
+<span id="id3726" data-type="indexterm" data-anchor=""></span>
+<span id="id3727" data-type="indexterm" data-anchor=""></span>
+Data pipelines and analytical queries have begun to share not only processing models, but execution
+engines as well. Many batch ETL jobs now run on the same systems as the analytical queries that read
+their output. It is not uncommon to see both data pipeline transformations and analytical queries run
+as SparkSQL, Trino, or DuckDB queries. Such an architecture further blurs the line between
+application engineering, data engineering, analytics engineering, and business analysis.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a841b79f0d70485e" data-anchor=""><div id="sec_batch_olap" class="sect2" data-anchor="">
+<h2 id="block-8b5287a0f578f580" data-anchor="">Analytics</h2>
+
+<p id="block-dfdb6ec807ee7ee1" data-anchor=""><span id="ix_analyticsbatch" data-type="indexterm" data-anchor=""></span>
+<span id="id3728" data-type="indexterm" data-anchor=""></span>
+<span id="id3729" data-type="indexterm" data-anchor=""></span>
+<span id="id3730" data-type="indexterm" data-anchor=""></span>
+In <a data-type="xref" data-chapter="ch01" href="#/read/ddia-2e/ch01/sec_introduction_analytics" data-fragment="sec_introduction_analytics">“Operational Versus Analytical Systems”</a>, we saw that analytical queries (OLAP) often scan over a large
+number of records, performing groupings and aggregations. It is possible to run such workloads in a
+batch processing system, alongside other batch processing workloads. Analysts write SQL queries that
+execute atop a query engine, which reads from and writes to a distributed filesystem or object store.
+Table metadata such as table-to-file mappings, names, and types are managed with table formats such
+as <span id="id3731" data-type="indexterm" data-anchor=""></span>Apache Iceberg and catalogs such as Unity (see <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_cloud_data_warehouses" data-fragment="sec_cloud_data_warehouses">“Cloud Data Warehouses”</a>). This architecture
+is known as a <em>data lakehouse</em> [<a id="Armbrust2021-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Armbrust2021" data-fragment="Armbrust2021" role="doc-noteref" data-anchor="">39</a>].</p>
+
+<p class="fix_tracking" id="block-53b23be13f3264cc" data-anchor="">As with ETL, improvements in SQL query interfaces mean many organizations now use batch frameworks
+such as Spark for analytics. Such query patterns come in two styles:</p>
+<dl id="block-ed550582dd7d16e5" data-anchor="">
+<dt id="block-6b28521f7e11252e" data-anchor="">Pre-aggregation queries</dt>
+<dd id="block-6ab5d04cdcb9a3ab" data-anchor="">
+<p id="block-b94c6f795457abbf" data-anchor="">Data is rolled up into OLAP cubes or data marts to speed up<span id="id3732" data-type="indexterm" data-anchor=""></span>
+  <span id="id3733" data-type="indexterm" data-anchor=""></span>
+  <span id="id3734" data-type="indexterm" data-anchor=""></span>
+  queries (see <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_materialized_views" data-fragment="sec_storage_materialized_views">“Materialized Views and Data Cubes”</a>).
+  Pre-aggregated data is queried in the warehouse or pushed to purpose-built real-time OLAP systems
+  such as Apache Druid or Apache Pinot. Pre-aggregation normally takes place at a scheduled
+  interval. The workflow schedulers discussed in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/sec_batch_workflows" data-fragment="sec_batch_workflows">“Scheduling workflows”</a> are used to manage these
+  workloads.</p>
+</dd>
+<dt id="block-5e1da3fca69dd429" data-anchor="">Ad hoc <span id="id3735" data-type="indexterm" data-anchor=""></span>queries</dt>
+<dd id="block-26fc363151d0bc15" data-anchor="">
+<p id="block-1f190db1e09c16df" data-anchor="">Users run these to answer specific business questions, investigate user behavior,
+  debug operational issues, and much more. Response times are important for this use case. Analysts
+  run queries iteratively as they get responses and learn more about the data they’re investigating.
+  Batch processing frameworks with fast query execution help reduce waiting times for analysts.</p>
+</dd>
+</dl>
+
+<p id="block-f6541cfb114f2a48" data-anchor=""><span id="id3736" data-type="indexterm" data-anchor=""></span>
+<span id="id3737" data-type="indexterm" data-anchor=""></span>
+<span id="id3738" data-type="indexterm" data-anchor=""></span>
+<span id="id3739" data-type="indexterm" data-anchor=""></span>
+<span id="id3740" data-type="indexterm" data-anchor=""></span>
+SQL support enables batch processing frameworks to integrate with spreadsheets and data
+visualization tools such as Tableau, Power BI, Looker, and Apache Superset. For example, Tableau
+offers SparkSQL and Presto connectors, while Apache Superset supports Trino, Hive, Spark SQL,
+Presto, and many other systems that ultimately execute batch jobs to query data.
+<span id="id3741" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-432a3974f65dd1e2" data-anchor=""><div id="id308" class="sect2" data-anchor="">
+<h2 id="block-786f3310f11ce881" data-anchor="">Machine Learning</h2>
+
+<p id="block-67dc238ed05ee86b" data-anchor=""><span id="ix_mlbatch" data-type="indexterm" data-anchor=""></span>
+Machine learning (ML) makes frequent use of batch processing. Data scientists, ML engineers, and AI
+engineers use batch processing frameworks to investigate data patterns, transform data, and train
+ML models. Common uses include the following:</p>
+<dl id="block-c90e2d357336abef" data-anchor="">
+<dt id="block-9debc25686016c87" data-anchor="">Feature engineering</dt>
+<dd id="block-7e1700b8afb37a1a" data-anchor="">
+<p id="block-f79f58c72298a9bd" data-anchor="">Raw data is filtered and transformed into data that models can be trained on.
+Predictive models often need numeric data, so engineers must transform other forms of data (such
+as text or discrete values) into the required format.<span id="id3742" data-type="indexterm" data-anchor=""></span></p>
+</dd>
+<dt id="block-c1765b6c4765cb7a" data-anchor="">Model training</dt>
+<dd id="block-308b8b3711cc49d5" data-anchor="">
+<p id="block-028bb1e8f58817bd" data-anchor="">The training data is the input to the batch process, and the weights of the
+trained model are the output.</p>
+</dd>
+<dt id="block-3d38d85b5df6c9f2" data-anchor="">Batch inference</dt>
+<dd id="block-e4b3305a8efab32c" data-anchor="">
+<p id="block-92d6332c44229725" data-anchor="">A trained model can be used to make predictions in bulk if datasets are
+large and real-time results are not required. This includes evaluating the model’s predictions on a
+test dataset.<span id="id3743" data-type="indexterm" data-anchor=""></span></p>
+</dd>
+</dl>
+
+<p id="block-eca1cc08cd534f30" data-anchor=""><span id="id3744" data-type="indexterm" data-anchor=""></span>
+<span id="id3745" data-type="indexterm" data-anchor=""></span>
+Batch processing frameworks provide tools explicitly for these use cases. For example, Apache
+Spark’s MLlib and Apache Flink’s FlinkML come with a wide variety of feature engineering tools,
+statistical functions, and classifiers.</p>
+
+<p id="block-522229498d335794" data-anchor=""><span id="id3746" data-type="indexterm" data-anchor=""></span>
+<span id="ix_graph" data-type="indexterm" data-anchor=""></span>
+<span id="id3747" data-type="indexterm" data-anchor=""></span>
+<span id="id3748" data-type="indexterm" data-anchor=""></span>
+<span id="id3749" data-type="indexterm" data-anchor=""></span>
+ML applications such as recommendation engines and ranking systems also make heavy
+use of graph processing (see <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_graph" data-fragment="sec_datamodels_graph">“Graph-Like Data Models”</a>). Many graph algorithms are expressed by
+traversing one edge at a time, joining one vertex with an adjacent vertex in order to propagate some
+information, and repeating until a certain condition is met—for example, until there are no more edges to
+follow, or until a metric converges.</p>
+
+<p id="block-449e855857076c82" data-anchor="">The <em>bulk synchronous parallel</em> (BSP) model <span id="id3750" data-type="indexterm" data-anchor=""></span><span id="id3751" data-type="indexterm" data-anchor=""></span><span id="id3752" data-type="indexterm" data-anchor=""></span><span id="id3753" data-type="indexterm" data-anchor=""></span><span id="id3754" data-type="indexterm" data-anchor=""></span>of computation
+[<a id="Valiant1990-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Valiant1990" data-fragment="Valiant1990" role="doc-noteref" data-anchor="">40</a>]
+has become popular for batch processing graphs; it’s implemented by Apache Giraph
+[<a data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Grover2015" data-fragment="Grover2015" role="doc-noteref">20</a>], Spark’s GraphX API, and Flink’s Gelly API
+[<a id="Ewen2012-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Ewen2012" data-fragment="Ewen2012" role="doc-noteref" data-anchor="">41</a>], among others.
+It is also known <span id="id3755" data-type="indexterm" data-anchor=""></span>as the <em>Pregel</em> model, as Google’s Pregel paper popularized this approach for
+processing graphs [<a id="Malewicz2010-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Malewicz2010" data-fragment="Malewicz2010" role="doc-noteref" data-anchor="">42</a>].</p>
+
+<p id="block-2b428dc7e8020d55" data-anchor=""><span id="id3756" data-type="indexterm" data-anchor=""></span>
+<span id="id3757" data-type="indexterm" data-anchor=""></span>
+Batch <span id="id3758" data-type="indexterm" data-anchor=""></span>processing is also an integral part of large language model data preparation and
+training. Raw text input data such as the contents of websites typically resides in a DFS or object store. This data
+must be preprocessed to make it suitable for training. Preprocessing steps that are well suited
+for batch processing frameworks include the following:</p>
+
+<ul id="block-581ca98b6176bc10" data-anchor="">
+<li id="block-b33218eec524599f" data-anchor="">
+<p id="block-0092d0c5168deadf" data-anchor="">Extracting plain text from HTML and fixing malformed text.</p>
+</li>
+<li id="block-a4fcf37a6e11be7e" data-anchor="">
+<p id="block-e11d23540652b8b7" data-anchor="">Detecting and removing low-quality, irrelevant, and duplicate documents.</p>
+</li>
+<li id="block-84e5dcdb168a8851" data-anchor="">
+<p id="block-872a383b91d48252" data-anchor="">Tokenizing text (splitting it into words) and converting it into embeddings,
+or numeric representations of each word.</p>
+</li>
+</ul>
+
+<p id="block-205aadd8925af37d" data-anchor=""><span id="id3759" data-type="indexterm" data-anchor=""></span>
+<span id="id3760" data-type="indexterm" data-anchor=""></span>
+<span id="id3761" data-type="indexterm" data-anchor=""></span>
+<span id="id3762" data-type="indexterm" data-anchor=""></span>
+<span id="id3763" data-type="indexterm" data-anchor=""></span>
+<span id="id3764" data-type="indexterm" data-anchor=""></span>
+Batch processing frameworks such as Kubeflow, Flyte, and Ray are purpose-built for such workloads.
+OpenAI uses Ray as part of its ChatGPT training process, for example
+[<a id="MacManus2023-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/MacManus2023" data-fragment="MacManus2023" role="doc-noteref" data-anchor="">43</a>]. These
+frameworks have built-in integrations for LLM and AI libraries such as PyTorch, TensorFlow, XGBoost,
+and many others. They also offer built-in support for feature engineering, model training, batch
+inference, and fine-tuning (adjusting a foundational model for specific use cases).</p>
+
+<p id="block-da05bc1b8c28263c" data-anchor=""><span id="id3765" data-type="indexterm" data-anchor=""></span>
+<span id="id3766" data-type="indexterm" data-anchor=""></span>
+<span id="id3767" data-type="indexterm" data-anchor=""></span>
+Finally, data scientists often experiment with data in interactive notebooks such as Jupyter or Hex.
+Notebooks are made up of <em>cells</em>, which are small chunks of Markdown, Python, or SQL. Cells are
+executed sequentially to produce spreadsheets, graphs, or data. Many notebooks use batch processing
+via DataFrame APIs or query such systems using SQL.
+<span id="id3768" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-99ca3c1183471c21" data-anchor=""><div id="sec_batch_serving_derived" class="sect2" data-anchor="">
+<h2 id="block-758769575aee49d7" data-anchor="">Serving Derived Data</h2>
+
+<p id="block-e190f67b9575a211" data-anchor=""><span id="ix_batchserving" data-type="indexterm" data-anchor=""></span>
+<span id="id3769" data-type="indexterm" data-anchor=""></span>
+Batch jobs are often used to build precomputed or derived datasets such as product recommendations,
+user-facing reports, and features for ML models. These datasets are typically served
+from a production database, key-value store, or search engine. Regardless of the system used, the
+precomputed data needs to make its way from the batch processor’s distributed filesystem or object
+store back into the database that’s serving live traffic.</p>
+
+<p class="fix_tracking" id="block-cae548374eec0ae3" data-anchor="">You might be tempted to use the client library for your favorite database directly
+within a batch job and write directly to the database server, one record at a time.
+This will
+work (assuming your firewall rules allow direct access from your batch processing environment to
+your production databases), but it is a bad idea for several reasons:</p>
+
+<ul id="block-58a70c5e23636a3d" data-anchor="">
+<li id="block-19b97901e5e9a0a3" data-anchor="">
+<p id="block-b8ef43500cf9f190" data-anchor="">Making a network request for every single record is orders of magnitude slower than the normal
+throughput of a batch task. Even if the client library supports batching, performance is likely to
+be poor.</p>
+</li>
+<li id="block-9c4ba4462b499ffe" data-anchor="">
+<p id="block-87d8c225fe88f13b" data-anchor="">Batch processing frameworks often run many tasks in parallel. If all the tasks concurrently write
+to the same output database at the rate expected of a batch process, that database can easily be
+overwhelmed, and its performance for queries is likely to suffer. This can in turn cause operational
+problems in other parts of the system
+[<a id="Kreps2014local_ch11-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/Kreps2014local_ch11" data-fragment="Kreps2014local_ch11" role="doc-noteref" data-anchor="">44</a>].</p>
+</li>
+<li id="block-6ba49624e13e4166" data-anchor="">
+<p id="block-7b11e80b289e13fd" data-anchor="">Normally, batch jobs provide a clean all-or-nothing guarantee for job output. If a job succeeds,
+the result is the output of running every task exactly once, even if some tasks failed and had to
+be retried along the way; if the entire job fails, no output is produced. However, writing to an
+external system from inside a job produces externally visible side effects that cannot be hidden
+in this way. Thus, you have to worry about the results from partially completed jobs being visible
+to other systems. If a task fails and is restarted, it may duplicate output from the failed
+execution.</p>
+</li>
+</ul>
+
+<p id="block-9042bbd18c772950" data-anchor=""><span id="id3770" data-type="indexterm" data-anchor=""></span>
+<span id="id3771" data-type="indexterm" data-anchor=""></span>
+<span id="id3772" data-type="indexterm" data-anchor=""></span>
+<span id="id3773" data-type="indexterm" data-anchor=""></span>
+A better solution is to have batch jobs push precomputed datasets to streams such as Kafka
+topics, which we discuss further in <a data-type="xref" data-chapter="ch12" href="#/read/ddia-2e/ch12/ch_stream" data-fragment="ch_stream">Chapter 12</a>. Search engines like Elasticsearch, real-time OLAP
+systems like Apache Pinot and Apache Druid, derived datastores like Venice
+[<a id="GV2022-marker" data-type="noteref" data-chapter="ch11" href="#/read/ddia-2e/ch11/GV2022" data-fragment="GV2022" role="doc-noteref" data-anchor="">45</a>],
+and cloud data warehouses like ClickHouse all have the built-in ability to ingest data from Kafka
+into their systems. Pushing data through a streaming system fixes a few of the aforementioned problems:</p>
+
+<ul id="block-77908bfebfa98a9a" data-anchor="">
+<li id="block-66eab4b83b940f7d" data-anchor="">
+<p id="block-a7977c68bbf83182" data-anchor="">Streaming systems are optimized for sequential writes, which makes them better suited for the bulk
+write workload of a batch job.</p>
+</li>
+<li id="block-20f964a3fce2cf6e" data-anchor="">
+<p id="block-202b88479d86827b" data-anchor="">Streaming systems can act as a buffer between the batch job and the production databases.
+Downstream systems can throttle their read rate to ensure they can continue to comfortably serve
+production traffic.</p>
+</li>
+<li id="block-4d20cdb7d3655b46" data-anchor="">
+<p id="block-c22113aa114cbc3d" data-anchor="">The output of a single batch job can be consumed by multiple downstream systems.</p>
+</li>
+<li id="block-44de08f97eaff075" data-anchor="">
+<p id="block-73fce7bdf6a4205a" data-anchor=""><span id="id3774" data-type="indexterm" data-anchor=""></span>
+Streaming <span id="id3775" data-type="indexterm" data-anchor=""></span>systems can serve as a security boundary between batch processing environments and
+production networks. They can be deployed in a so-called <em>demilitarized zone</em> (DMZ) network that
+sits between the batch processing network and the production network.</p>
+</li>
+</ul>
+
+<p id="block-426b542bdce386d5" data-anchor="">One issue streaming doesn’t inherently solve is that of the all-or-nothing guarantee.
+To make this work, upon completion batch jobs must send a notification to downstream systems that
+their job is done and the data can now be served. Consumers of the stream need to be able to
+keep the data they receive invisible to queries, like an uncommitted transaction with read-committed
+isolation (see <a data-type="xref" data-chapter="ch08" href="#/read/ddia-2e/ch08/sec_transactions_read_committed" data-fragment="sec_transactions_read_committed">“Read Committed”</a>), until they are notified that the job is complete.</p>
+
+<p class="pagebreak-before less_space" id="block-d29adf706516549b" data-anchor=""><span id="id3776" data-type="indexterm" data-anchor=""></span>
+<span id="id3777" data-type="indexterm" data-anchor=""></span>
+<span id="id3778" data-type="indexterm" data-anchor=""></span>
+<span id="id3779" data-type="indexterm" data-anchor=""></span>
+Another pattern that is more common when bootstrapping databases is to build a brand-new database
+<em>inside</em> the batch job and bulk-load those files directly into the database from a distributed
+filesystem, object store, or local filesystem. Many data systems offer bulk import tools, such as
+TiDB’s Lightning and Apache Pinot’s Hadoop import jobs. RocksDB also offers
+an API to bulk-import Sorted String Table (SST) files from batch jobs.</p>
+
+<p id="block-50c3a0385b1d6e59" data-anchor="">Building databases in batch and bulk-importing the data is very fast and makes it easier for
+systems to atomically switch between dataset versions. On the other hand, it can be challenging to
+incrementally update datasets from batch jobs that build brand-new databases. It’s common to take
+a hybrid approach when both bootstrapping and incremental loads are needed. Venice,
+for example, supports hybrid stores that allow for batch row-based updates and full dataset swaps.
+<span id="id3780" data-type="indexterm" data-anchor=""></span>
+<span id="id3781" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-a9f7f795988e2a4b" data-anchor=""><div id="id310" class="sect1" data-anchor="">
+<h1 id="block-4fcbc5766d58c258" data-anchor="">Summary</h1>
+
+<p id="block-28a75333248a3e91" data-anchor="">In this chapter we explored the design and implementation of batch processing systems. We began
+with the classic Unix toolchain (<code translate="no" dir="ltr">awk</code>, <code translate="no" dir="ltr">sort</code>, <code translate="no" dir="ltr">uniq</code>, etc.) to illustrate fundamental batch processing
+primitives such as sorting and counting.</p>
+
+<p id="block-d763d236646c72f2" data-anchor="">We then scaled up to distributed batch processing systems. Batch frameworks process
+immutable, <span id="id3782" data-type="indexterm" data-anchor=""></span>bounded input datasets to produce output data, allowing reruns and debugging without side
+effects. This processing involves three main components: an orchestration
+layer that determines where and when jobs run, a storage layer to persist data, and a computation
+layer that processes the actual data.</p>
+
+<p id="block-c117ce28f97a462a" data-anchor="">We looked at how distributed filesystems and object stores manage large files through block-based
+replication, caching, and metadata services, and how modern batch frameworks interact with these
+systems via pluggable APIs. We also discussed how job orchestrators schedule tasks, allocate resources,
+and handle faults in large clusters, and we compared them with
+workflow orchestrators that manage the lifecycle of a collection of jobs that run in a dependency
+graph.</p>
+
+<p id="block-8955a44ffe9eea2e" data-anchor="">We surveyed batch processing models, starting with MapReduce and its canonical map and reduce
+functions. Next, we turned to dataflow engines like Spark and Flink, which offer simpler-to-use
+dataflow APIs and better performance. To understand how batch jobs scale, we covered the shuffle
+algorithm, a foundational operation that enables grouping, joining, and aggregation.</p>
+
+<p id="block-e153f55af65a0820" data-anchor="">We saw that as batch systems matured, focus shifted to usability. Support was added for high-level query languages
+like SQL and DataFrame APIs, making batch jobs more accessible and easier to optimize.
+The batch framework takes jobs written in these languages and automatically determines how to execute them efficiently on a cluster of machines.</p>
+
+<p id="block-41f8a0876b865c48" data-anchor="">We finished the chapter with a survey of common batch processing use cases, including the following:</p>
+
+<ul id="block-8a8ecbe053cf0808" data-anchor="">
+<li id="block-94297577f7337fe7" data-anchor="">
+<p id="block-30d510a95c96fe70" data-anchor="">ETL pipelines, which extract, transform, and load data between systems using scheduled
+workflows</p>
+</li>
+<li id="block-d0b90045bcd25b26" data-anchor="">
+<p id="block-bf67e9ff24703d08" data-anchor="">Analytics, where batch jobs support both pre-aggregated and ad hoc queries</p>
+</li>
+<li id="block-2ebff45a2fc5a07c" data-anchor="">
+<p id="block-8748b8fc666cd28b" data-anchor="">Machine learning, where batch jobs are used to prepare and process large training datasets</p>
+</li>
+<li id="block-4f1d8598ecaa894c" data-anchor="">
+<p id="block-922b0990726af2d6" data-anchor="">Populating production-facing systems from batch outputs, often via streams or bulk-loading tools,
+in order to serve the derived data to users</p>
+</li>
+</ul>
+
+<p id="block-96fe5ac08eda05ca" data-anchor="">In the next chapter we will turn to stream processing, in which the input is <em>unbounded</em>—that
+is, a job’s inputs are never-ending streams of data. This means jobs are
+never complete because more work may be coming in at any time. We shall see that stream
+and batch processing are similar in some respects, but the assumption of unbounded streams also
+has a significant impact on how we build systems.
+<span id="id3783" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+<div data-type="footnotes" id="block-7828a03b55e26a27" data-anchor=""><h5 id="block-5457f18209b6474d" data-anchor="">Footnotes</h5></div><div data-type="footnotes" id="block-fabe703f85c81a1c" data-anchor=""><h5 id="block-04906be5430d7353" data-anchor="">References</h5><p id="Marz2011" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Marz2011-marker" data-fragment="Marz2011-marker">1</a>] Nathan Marz.
+<a href="http://nathanmarz.com/blog/how-to-beat-the-cap-theorem.html">“How to Beat the CAP
+Theorem.”</a> <em>nathanmarz.com</em>, October 2011.
+Archived at <a href="https://perma.cc/4BS9-R9A4"><em>perma.cc/4BS9-R9A4</em></a></p><p id="Bartlett2015_ch11" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Bartlett2015_ch11-marker" data-fragment="Bartlett2015_ch11-marker">2</a>] Molly Bartlett Dishman and Martin Fowler.
+<a href="https://www.youtube.com/watch?v=VjKYO6DP3fo&amp;list=PL055Epbe6d5aFJdvWNtTeg_UEHZEHdInE">“Agile
+Architecture.”</a> At <em>O’Reilly Software Architecture Conference</em>, March 2015.</p><p id="Dean2004_ch11" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Dean2004_ch11-marker" data-fragment="Dean2004_ch11-marker">3</a>] Jeffrey Dean and Sanjay Ghemawat.
+<a href="https://www.usenix.org/legacy/publications/library/proceedings/osdi04/tech/full_papers/dean/dean.pdf">“MapReduce:
+Simplified Data Processing on Large Clusters.”</a> At <em>6th USENIX Symposium on Operating System
+Design and Implementation</em> (OSDI), December 2004.</p><p id="Babu2013_ch11" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Babu2013_ch11-marker" data-fragment="Babu2013_ch11-marker">4</a>] Shivnath Babu and Herodotos Herodotou.
+<a href="https://www.microsoft.com/en-us/research/wp-content/uploads/2013/11/db-mr-survey-final.pdf">“Massively Parallel
+Databases and MapReduce Systems.”</a> <em>Foundations and Trends in Databases</em>,
+volume 5, issue 1, pages 1–104, November 2013.
+<a href="https://doi.org/10.1561/1900000036"><em>doi:10.1561/1900000036</em></a></p><p id="DeWitt2008" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/DeWitt2008-marker" data-fragment="DeWitt2008-marker">5</a>] David J. DeWitt and Michael Stonebraker.
+<a href="https://homes.cs.washington.edu/~billhowe/mapreduce_a_major_step_backwards.html">“MapReduce: A
+Major Step Backwards.”</a> Originally published at <em>databasecolumn.vertica.com</em>, January 2008.
+Archived at <a href="https://perma.cc/U8PA-K48V"><em>perma.cc/U8PA-K48V</em></a></p><p id="Robinson2014" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Robinson2014-marker" data-fragment="Robinson2014-marker">6</a>] Henry Robinson.
+<a href="https://www.the-paper-trail.org/post/2014-06-25-the-elephant-was-a-trojan-horse-on-the-death-of-map-reduce-at-google/">“The
+Elephant Was a Trojan Horse: On the Death of Map-Reduce at Google.”</a>
+<em>the-paper-trail.org</em>, June 2014.
+Archived at <a href="https://perma.cc/9FEM-X787"><em>perma.cc/9FEM-X787</em></a></p><p id="Hoelzle2019" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Hoelzle2019-marker" data-fragment="Hoelzle2019-marker">7</a>] Urs Hölzle.
+<a href="https://twitter.com/uhoelzle/status/1177360023976067077">“R.I.P. MapReduce. After having
+served us well since 2003, today we removed the remaining internal codebase for good.”</a>
+<em>x.com</em>, September 2019.
+Archived at <a href="https://perma.cc/B34T-LLY7"><em>perma.cc/B34T-LLY7</em></a></p><p id="Drake2014" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Drake2014-marker" data-fragment="Drake2014-marker">8</a>] Adam Drake.
+<a href="https://adamdrake.com/command-line-tools-can-be-235x-faster-than-your-hadoop-cluster.html">“Command-Line
+Tools Can Be 235x Faster than Your Hadoop Cluster.”</a> <em>aadrake.com</em>, January 2014.
+Archived at <a href="https://perma.cc/87SP-ZMCY"><em>perma.cc/87SP-ZMCY</em></a></p><p id="GNUCoreutils" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/GNUCoreutils-marker" data-fragment="GNUCoreutils-marker">9</a>] <a href="https://www.gnu.org/software/coreutils/manual/html_node/sort-invocation.html">"<code dir="ltr">sort</code>:
+Sort Text Files.”</a> GNU Coreutils 9.7 Documentation, Free Software Foundation, Inc., 2025.
+Archived at <a href="https://perma.cc/68KN-E8TL"><em>perma.cc/68KN-E8TL</em></a></p><p id="Ovsiannikov2013" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ovsiannikov2013-marker" data-fragment="Ovsiannikov2013-marker">10</a>] Michael Ovsiannikov, Silvius Rus, Damian
+Reeves, Paul Sutter, Sriram Rao, and Jim Kelly.
+<a href="https://db.disi.unitn.eu/pages/VLDBProgram/pdf/industry/p808-ovsiannikov.pdf">“The Quantcast
+File System.”</a> <em>Proceedings of the VLDB Endowment</em>, volume 6, issue 11, pages 1092–1101,
+August 2013.
+<a href="https://doi.org/10.14778/2536222.2536234"><em>doi:10.14778/2536222.2536234</em></a></p><p id="Wang2015" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Wang2015-marker" data-fragment="Wang2015-marker">11</a>] Andrew Wang, Zhe Zhang, Kai Zheng, Uma Maheswara G., and
+Vinayakumar B.
+<a href="https://www.cloudera.com/blog/technical/introduction-to-hdfs-erasure-coding-in-apache-hadoop.html">“Introduction
+to HDFS Erasure Coding in Apache Hadoop.”</a> <em>blog.cloudera.com</em>, September 2015.
+Archived at <a href="https://web.archive.org/web/20250731115546/https://www.cloudera.com/blog/technical/introduction-to-hdfs-erasure-coding-in-apache-hadoop.html"><em>archive.org</em></a></p><p id="Warfield2023_ch11" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Warfield2023_ch11-marker" data-fragment="Warfield2023_ch11-marker">12</a>] Andy Warfield.
+<a href="https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html">“Building
+and Operating a Pretty Big Storage System Called S3.”</a> <em>allthingsdistributed.com</em>, July 2023.
+Archived at <a href="https://perma.cc/7LPK-TP7V"><em>perma.cc/7LPK-TP7V</em></a></p><p id="Vavilapalli2013" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Vavilapalli2013-marker" data-fragment="Vavilapalli2013-marker">13</a>] Vinod Kumar Vavilapalli, Arun C. Murthy,
+Chris Douglas, Sharad Agarwal, Mahadev Konar, Robert Evans, Thomas Graves, Jason Lowe, Hitesh Shah,
+Siddharth Seth, Bikas Saha, Carlo Curino, Owen O’Malley, Sanjay Radia, Benjamin Reed, and Eric
+Baldeschwieler.
+<a href="https://opencourse.inf.ed.ac.uk/sites/default/files/2023-10/yarn-socc13.pdf">“Apache Hadoop
+YARN: Yet Another Resource Negotiator.”</a> At <em>4th Annual Symposium on Cloud Computing</em>
+(SoCC), October 2013.
+<a href="https://doi.org/10.1145/2523616.2523633"><em>doi:10.1145/2523616.2523633</em></a></p><p id="Karp1972" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Karp1972-marker" data-fragment="Karp1972-marker">14</a>] Richard M. Karp.
+<a href="https://www.cs.purdue.edu/homes/hosking/197/canon/karp.pdf">“Reducibility Among Combinatorial Problems.”</a>
+<em>Complexity of Computer Computations. The IBM Research Symposia Series</em>. Springer, 1972.
+<a href="https://doi.org/10.1007/978-1-4684-2001-2_9"><em>doi:10.1007/978-1-4684-2001-2_9</em></a></p><p id="Ullman1975" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ullman1975-marker" data-fragment="Ullman1975-marker">15</a>] J. D. Ullman.
+<a href="https://www.cs.montana.edu/bhz/classes/fall-2018/csci460/paper4.pdf">“NP-Complete Scheduling Problems.”</a>
+<em>Journal of Computer and System Sciences</em>, volume 10, issue 3, pages 384–393, June 1975.
+<a href="https://doi.org/10.1016/S0022-0000(75)80008-0"><em>doi:10.1016/S0022-0000(75)80008-0</em></a></p><p id="Maayan2021" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Maayan2021-marker" data-fragment="Maayan2021-marker">16</a>] Gilad David Maayan.
+<a href="https://www.datacenterdynamics.com/en/opinions/complete-guide-spot-instances-aws-azure-and-gcp/">“The
+Complete Guide to Spot Instances on AWS, Azure and GCP.”</a> <em>datacenterdynamics.com</em>, March 2021.
+Archived at <a href="https://web.archive.org/web/20250722114617/https://www.datacenterdynamics.com/en/opinions/complete-guide-spot-instances-aws-azure-and-gcp/"><em>archive.org</em></a></p><p id="Verma2015" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Verma2015-marker" data-fragment="Verma2015-marker">17</a>] Abhishek Verma, Luis Pedrosa, Madhukar Korupolu,
+David Oppenheimer, Eric Tune, and John Wilkes.
+<a href="https://dl.acm.org/doi/pdf/10.1145/2741948.2741964">“Large-Scale Cluster Management at
+Google with Borg.”</a> At <em>10th European Conference on Computer Systems</em> (EuroSys), April 2015.
+<a href="https://doi.org/10.1145/2741948.2741964"><em>doi:10.1145/2741948.2741964</em></a></p><p id="Zaharia2012RDD" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Zaharia2012RDD-marker" data-fragment="Zaharia2012RDD-marker">18</a>] Matei Zaharia, Mosharaf Chowdhury, Tathagata Das,
+Ankur Dave, Justin Ma, Murphy McCauley, Michael J. Franklin, Scott Shenker, and Ion Stoica.
+<a href="https://www.usenix.org/system/files/conference/nsdi12/nsdi12-final138.pdf">“Resilient
+Distributed Datasets: A Fault-Tolerant Abstraction for In-Memory Cluster Computing.”</a> At <em>9th
+USENIX Symposium on Networked Systems Design and Implementation</em> (NSDI), April 2012.</p><p id="Carbone2015Flink" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Carbone2015Flink-marker" data-fragment="Carbone2015Flink-marker">19</a>] Paris Carbone, Stephan Ewen, Seif Haridi,
+Asterios Katsifodimos, Volker Markl, and Kostas Tzoumas.
+<a href="http://sites.computer.org/debull/A15dec/p28.pdf">“Apache Flink: Stream and Batch Processing
+in a Single Engine.”</a> <em>Bulletin of the IEEE Computer Society Technical Committee on Data
+Engineering</em>, volume 38, issue 4, pages 28–38, December 2015.
+Archived at <a href="https://perma.cc/G3N3-BKX5"><em>perma.cc/G3N3-BKX5</em></a></p><p id="Grover2015" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Grover2015-marker" data-fragment="Grover2015-marker">20</a>] Mark Grover, Ted Malaska, Jonathan Seidman, and Gwen Shapira.
+<em><a href="https://learning.oreilly.com/library/view/hadoop-application-architectures/9781491910313/">Hadoop
+Application Architectures</a></em>. O’Reilly Media, 2015. ISBN: 9781491900048</p><p id="Karau2015" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Karau2015-marker" data-fragment="Karau2015-marker">21</a>] Jules S. Damji, Brooke Wenig, Tathagata Das, and Denny Lee.
+<em><a href="https://learning.oreilly.com/library/view/learning-spark-2nd/9781492050032/">Learning
+Spark</a></em>, 2nd edition. O’Reilly Media, 2020. ISBN: 9781492050049</p><p id="Isard2007" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Isard2007-marker" data-fragment="Isard2007-marker">22</a>] Michael Isard, Mihai Budiu, Yuan Yu, Andrew
+Birrell, and Dennis Fetterly.
+<a href="https://www.microsoft.com/en-us/research/publication/dryad-distributed-data-parallel-programs-from-sequential-building-blocks/">“Dryad:
+Distributed Data-Parallel Programs from Sequential Building Blocks.”</a> At <em>2nd European
+Conference on Computer Systems</em> (EuroSys), March 2007.
+<a href="https://doi.org/10.1145/1272996.1273005"><em>doi:10.1145/1272996.1273005</em></a></p><p id="Warneke2009" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Warneke2009-marker" data-fragment="Warneke2009-marker">23</a>] Daniel Warneke and Odej Kao.
+<a href="https://stratosphere2.dima.tu-berlin.de/assets/papers/Nephele_09.pdf">“Nephele: Efficient
+Parallel Data Processing in the Cloud.”</a> At <em>2nd Workshop on Many-Task Computing on Grids and
+Supercomputers</em> (MTAGS), November 2009.
+<a href="https://doi.org/10.1145/1646468.1646476"><em>doi:10.1145/1646468.1646476</em></a></p><p id="Ahmadi2016" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ahmadi2016-marker" data-fragment="Ahmadi2016-marker">24</a>] Hossein Ahmadi.
+<a href="https://cloud.google.com/blog/products/bigquery/in-memory-query-execution-in-google-bigquery">“In-Memory
+Query Execution in Google BigQuery.”</a> <em>cloud.google.com</em>, August 2016.
+Archived at <a href="https://perma.cc/DGG2-FL9W"><em>perma.cc/DGG2-FL9W</em></a></p><p id="White2015" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/White2015-marker" data-fragment="White2015-marker">25</a>] Tom White.
+<em><a href="https://learning.oreilly.com/library/view/hadoop-the-definitive/9781491901687/">Hadoop:
+The Definitive Guide</a></em>, 4th edition. O’Reilly Media, 2015. ISBN: 9781491901632</p><p id="Huske2015" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Huske2015-marker" data-fragment="Huske2015-marker">26</a>] Fabian Hüske.
+<a href="https://flink.apache.org/2015/03/13/peeking-into-apache-flinks-engine-room/">“Peeking
+into Apache Flink’s Engine Room.”</a> <em>flink.apache.org</em>, March 2015.
+Archived at <a href="https://perma.cc/44BW-ALJX"><em>perma.cc/44BW-ALJX</em></a></p><p id="Mokhtar2015" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Mokhtar2015-marker" data-fragment="Mokhtar2015-marker">27</a>] Mostafa Mokhtar.
+<a href="https://web.archive.org/web/20170607112708/http://hortonworks.com/blog/hive-0-14-cost-based-optimizer-cbo-technical-overview/">“Hive
+0.14 Cost Based Optimizer (CBO) Technical Overview.”</a> <em>hortonworks.com</em>, March 2015.
+Archived at <a href="https://web.archive.org/web/20170607112708/http://hortonworks.com/blog/hive-0-14-cost-based-optimizer-cbo-technical-overview/"><em>archive.org</em></a></p><p id="Armbrust2015" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Armbrust2015-marker" data-fragment="Armbrust2015-marker">28</a>] Michael Armbrust, Reynold S. Xin, Cheng Lian, Yin Huai,
+Davies Liu, Joseph K. Bradley, Xiangrui Meng, Tomer Kaftan, Michael J. Franklin, Ali Ghodsi, and
+Matei Zaharia.
+<a href="https://people.csail.mit.edu/matei/papers/2015/sigmod_spark_sql.pdf">“Spark SQL: Relational
+Data Processing in Spark.”</a> At <em>ACM International Conference on Management of Data</em> (SIGMOD), June 2015.
+<a href="https://doi.org/10.1145/2723372.2742797"><em>doi:10.1145/2723372.2742797</em></a></p><p id="Kupferschmidt2020" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Kupferschmidt2020-marker" data-fragment="Kupferschmidt2020-marker">29</a>] Kaya Kupferschmidt.
+<a href="https://towardsdatascience.com/spark-vs-pandas-part-2-spark-c57f8ea3a781/">“Spark vs. Pandas,
+Part 2—Spark.”</a> <em>towardsdatascience.com</em>, October 2020.
+Archived at <a href="https://perma.cc/5BRK-G4N5"><em>perma.cc/5BRK-G4N5</em></a></p><p id="Chalifah2025" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Chalifah2025-marker" data-fragment="Chalifah2025-marker">30</a>] Ammar Chalifah.
+<a href="https://bolt.eu/en/blog/tracking-payments-at-scale">“Tracking Payments at Scale.”</a>
+<em>bolt.eu.com</em>, June 2025.
+Archived at <a href="https://perma.cc/Q4KX-8K3J"><em>perma.cc/Q4KX-8K3J</em></a></p><p id="Turgut2023" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Turgut2023-marker" data-fragment="Turgut2023-marker">31</a>] Nafi Ahmet Turgut, Hamza Akyıldız, Hasan Burak
+Yel, Mehmet İkbal Özmen, Mutlu Polatcan, Pinar Baki, and Esra Kayabali.
+<a href="https://aws.amazon.com/blogs/machine-learning/demand-forecasting-at-getir-built-with-amazon-forecast">
+“Demand Forecasting at Getir Built with Amazon Forecast.”</a> <em>aws.amazon.com</em>, May 2023.
+Archived at <a href="https://perma.cc/H3H6-GNL7"><em>perma.cc/H3H6-GNL7</em></a></p><p id="Zhu2023" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Zhu2023-marker" data-fragment="Zhu2023-marker">32</a>] Jason (Siyu) Zhu.
+<a href="https://www.linkedin.com/blog/engineering/feed/enhancing-homepage-feed-relevance-by-harnessing-the-power-of-lar">“Enhancing
+Homepage Feed Relevance by Harnessing the Power of Large Corpus Sparse ID Embeddings.”</a>
+<em>linkedin.com</em>, August 2023.
+Archived at <a href="https://web.archive.org/web/20250225094424/https://www.linkedin.com/blog/engineering/feed/enhancing-homepage-feed-relevance-by-harnessing-the-power-of-lar"><em>archive.org</em></a></p><p id="Ching2016" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ching2016-marker" data-fragment="Ching2016-marker">33</a>] Avery Ching, Sital Kedia, and Shuojie Wang.
+<a href="https://engineering.fb.com/2016/08/31/core-infra/apache-spark-scale-a-60-tb-production-use-case/">
+“Apache Spark @Scale: A 60 TB+ Production Use Case.”</a> <em>engineering.fb.com</em>, August 2016.
+Archived at <a href="https://perma.cc/F7R5-YFAV"><em>perma.cc/F7R5-YFAV</em></a></p><p id="Kim2014ACH_ch11" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Kim2014ACH_ch11-marker" data-fragment="Kim2014ACH_ch11-marker">34</a>] Edward Kim.
+<a href="https://engineering.gusto.com/how-ach-works-a-developer-perspective-part-1-339d3e7bea1">“How
+ACH Works: A Developer Perspective—Part 1.”</a> <em>engineering.gusto.com</em>, April 2014.
+Archived at <a href="https://perma.cc/F67P-VBLK"><em>perma.cc/F67P-VBLK</em></a></p><p id="Dehghani2019" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Dehghani2019-marker" data-fragment="Dehghani2019-marker">35</a>] Zhamak Dehghani.
+<a href="https://martinfowler.com/articles/data-monolith-to-mesh.html">“How to Move Beyond a
+Monolithic Data Lake to a Distributed Data Mesh.”</a> <em>martinfowler.com</em>, May 2019.
+Archived at <a href="https://perma.cc/LN2L-L4VC"><em>perma.cc/LN2L-L4VC</em></a></p><p id="Riccomini2021" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Riccomini2021-marker" data-fragment="Riccomini2021-marker">36</a>] Chris Riccomini.
+<a href="https://cnr.sh/essays/what-the-heck-data-mesh">“What the Heck Is a Data Mesh?!”</a>
+<em>cnr.sh</em>, June 2021.
+Archived at <a href="https://perma.cc/NEJ2-BAX3"><em>perma.cc/NEJ2-BAX3</em></a></p><p id="Sanderson2024" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Sanderson2024-marker" data-fragment="Sanderson2024-marker">37</a>] Chad Sanderson, Mark Freeman, and
+B. E. Schmidt.
+<a href="https://www.oreilly.com/library/view/data-contracts/9781098157623/"><em>Data
+Contracts</em></a>.
+O’Reilly Media, 2025. ISBN: 9781098157623</p><p id="Abadi2021" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Abadi2021-marker" data-fragment="Abadi2021-marker">38</a>] Daniel Abadi.
+<a href="https://www.starburst.io/blog/data-fabric-vs-data-mesh-whats-the-difference/">“Data Fabric
+vs. Data Mesh: What’s the Difference?”</a> <em>starburst.io</em>, November 2021.
+Archived at <a href="https://perma.cc/RSK3-HXDK"><em>perma.cc/RSK3-HXDK</em></a></p><p id="Armbrust2021" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Armbrust2021-marker" data-fragment="Armbrust2021-marker">39</a>] Michael Armbrust,
+Ali Ghodsi, Reynold Xin, and Matei Zaharia.
+<a href="https://www.cidrdb.org/cidr2021/papers/cidr2021_paper17.pdf">“Lakehouse: A New Generation of
+Open Platforms That Unify Data Warehousing and Advanced Analytics.”</a> At <em>11th Annual Conference
+on Innovative Data Systems Research</em> (CIDR), January 2021.
+Archived at <a href="https://perma.cc/7C6D-T9NR"><em>perma.cc/7C6D-T9NR</em></a></p><p id="Valiant1990" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Valiant1990-marker" data-fragment="Valiant1990-marker">40</a>] Leslie G. Valiant.
+<a href="https://dl.acm.org/doi/pdf/10.1145/79173.79181">“A Bridging Model for Parallel Computation.”</a>
+<em>Communications of the ACM</em>, volume 33, issue 8, pages 103–111, August 1990.
+<a href="https://doi.org/10.1145/79173.79181"><em>doi:10.1145/79173.79181</em></a></p><p id="Ewen2012" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Ewen2012-marker" data-fragment="Ewen2012-marker">41</a>] Stephan Ewen, Kostas Tzoumas, Moritz Kaufmann, and
+Volker Markl. <a href="https://vldb.org/pvldb/vol5/p1268_stephanewen_vldb2012.pdf">“Spinning Fast
+Iterative Data Flows.”</a> <em>Proceedings of the VLDB Endowment</em>, volume 5, issue 11, pages 1268–1279, July 2012.
+<a href="https://doi.org/10.14778/2350229.2350245"><em>doi:10.14778/2350229.2350245</em></a></p><p id="Malewicz2010" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Malewicz2010-marker" data-fragment="Malewicz2010-marker">42</a>] Grzegorz Malewicz, Matthew H.
+Austern, Aart J. C. Bik, James C. Dehnert, Ilan Horn, Naty Leiser, and Grzegorz Czajkowski.
+<a href="https://kowshik.github.io/JPregel/pregel_paper.pdf">“Pregel: A System for Large-Scale Graph
+Processing.”</a> At <em>ACM International Conference on Management of Data</em> (SIGMOD), June 2010.
+<a href="https://doi.org/10.1145/1807167.1807184"><em>doi:10.1145/1807167.1807184</em></a></p><p id="MacManus2023" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/MacManus2023-marker" data-fragment="MacManus2023-marker">43</a>] Richard MacManus.
+<a href="https://thenewstack.io/openai-chats-about-scaling-llms-at-anyscales-ray-summit/">“OpenAI
+Chats About Scaling LLMs at Anyscale’s Ray Summit.”</a> <em>thenewstack.io</em>, September 2023.
+Archived at <a href="https://perma.cc/YJD6-KUXU"><em>perma.cc/YJD6-KUXU</em></a></p><p id="Kreps2014local_ch11" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/Kreps2014local_ch11-marker" data-fragment="Kreps2014local_ch11-marker">44</a>] Jay Kreps.
+<a href="https://www.oreilly.com/ideas/why-local-state-is-a-fundamental-primitive-in-stream-processing">“Why
+Local State Is a Fundamental Primitive in Stream Processing.”</a> <em>oreilly.com</em>, July 2014.
+Archived at <a href="https://perma.cc/P8HU-R5LA"><em>perma.cc/P8HU-R5LA</em></a></p><p id="GV2022" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch11" href="#/read/ddia-2e/ch11/GV2022-marker" data-fragment="GV2022-marker">45</a>] Félix GV.
+<a href="https://www.linkedin.com/blog/engineering/open-source/open-sourcing-venice-linkedin-s-derived-data-platform">“Open
+Sourcing Venice—LinkedIn’s Derived Data Platform.”</a> <em>linkedin.com</em>, September 2022.
+Archived at <a href="https://web.archive.org/web/20250226160927/https://www.linkedin.com/blog/engineering/open-source/open-sourcing-venice-linkedin-s-derived-data-platform"><em>archive.org</em></a></p></div></div></section></article>

@@ -1,0 +1,1300 @@
+<article><section data-type="chapter" id="block-eeb70c7f49035c72" data-anchor=""><div id="ch_sharding" class="chapter" data-anchor="">
+<h1 id="block-6c23a18be198431c" data-anchor=""><span class="label">Chapter 7. </span>Sharding</h1>
+
+<blockquote data-type="epigraph" id="block-b052bb39350c4ca6" data-anchor="">
+  <p id="block-347c92207b5309b5" data-anchor=""><em>Clearly, we must break away from the sequential and not limit the computers. We must state
+definitions and provide for priorities and descriptions of data. We must state relationships, not
+procedures.</em></p>
+  <p data-type="attribution" id="block-47836dcb8a249e1a" data-anchor="">Grace Murray Hopper, <em>Management and the Computer of the Future</em> (1962)</p>
+</blockquote>
+
+<p id="block-a9b1e777e0177249" data-anchor=""><span id="ix_shard" data-type="indexterm" data-anchor=""></span>
+<span id="id2299" data-type="indexterm" data-anchor=""></span>
+A distributed database typically distributes data across nodes in two ways:</p>
+
+<ul id="block-91a2694f33384829" data-anchor="">
+<li id="block-03c32a69a1ac3786" data-anchor="">
+<p id="block-5ba252675683c7e5" data-anchor="">It stores a copy of the same data on multiple nodes. This is <em>replication</em>, which we discussed in
+<a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/ch_replication" data-fragment="ch_replication">Chapter 6</a>.</p>
+</li>
+<li id="block-5d2cb9220fb1893f" data-anchor="">
+<p id="block-91cbac51e6f6ad66" data-anchor="">If there’s so much data or such a high write throughput that a single node cannot handle it, it splits the data into
+smaller <em>shards</em> or <em>partitions</em>, and stores different shards on different nodes. We’ll discuss
+sharding in this chapter.</p>
+</li>
+</ul>
+
+<p id="block-99a5ece7ed161594" data-anchor="">Normally, shards are defined in such a way that each piece of data (each record, row, or document)
+belongs to exactly one shard. There are various ways of achieving this, which we will discuss in depth in
+this chapter. In effect, each shard is a small database of its own, although some database systems
+support operations that touch multiple shards at the same time.</p>
+
+<p id="block-d501c778df1b0e97" data-anchor=""><span id="id2300" data-type="indexterm" data-anchor=""></span>
+<span id="id2301" data-type="indexterm" data-anchor=""></span>
+Sharding is usually combined with replication, so that copies of each shard are stored on multiple
+nodes. This means that even though each record belongs to exactly one shard, it may still be stored
+on several different nodes for fault tolerance.</p>
+
+<p id="block-a602b50302a09f8a" data-anchor="">A node may store more than one shard. If a single-leader replication model is used, the combination
+of sharding and replication can look like <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_replicas" data-fragment="fig_sharding_replicas">Figure 7-1</a>, for example.  Each shard’s
+leader is assigned to one node, and its followers are assigned to other nodes. Each node may be the
+leader for some shards and a follower for other shards, but each shard still has only one leader.</p>
+
+<figure id="fig_sharding_replicas" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0701-f788b7231c2f.png" alt="Diagram illustrating the combination of replication and sharding, showing nodes acting as leaders for some shards and followers for others, with arrows indicating replication streams." width="600" height="311" id="block-22173f32da1028c5" data-anchor="">
+<figcaption id="block-b696aefb9714b9c9" data-anchor=""><span class="label">Figure 7-1. </span>Combining replication and sharding: each node acts as leader for some shards and a follower for other shards</figcaption>
+</figure>
+<aside data-type="sidebar" id="block-8fa0e1dec49c7085" data-anchor=""><div id="sidebar_sharding_sharding" class="sidebar" data-anchor="">
+<h1 id="block-24ce288426ab0463" data-anchor="">Sharding and Partitioning</h1>
+<p id="block-2e6f45e696bfce68" data-anchor=""><span id="id2302" data-type="indexterm" data-anchor=""></span><span id="id2303" data-type="indexterm" data-anchor=""></span><span id="id2304" data-type="indexterm" data-anchor=""></span>
+<span id="id2305" data-type="indexterm" data-anchor=""></span>
+<span id="id2306" data-type="indexterm" data-anchor=""></span>
+<span id="id2307" data-type="indexterm" data-anchor=""></span>
+<span id="id2308" data-type="indexterm" data-anchor=""></span>
+<span id="id2309" data-type="indexterm" data-anchor=""></span>
+<span id="id2310" data-type="indexterm" data-anchor=""></span>
+<span id="id2311" data-type="indexterm" data-anchor=""></span>
+<span id="id2312" data-type="indexterm" data-anchor=""></span>
+<span id="id2313" data-type="indexterm" data-anchor=""></span>
+What we call a <em>shard</em> in this chapter has many names depending on which software you’re
+using. It’s <span id="id2314" data-type="indexterm" data-anchor=""></span>called a <em>partition</em> in Kafka, a <em>range</em> in CockroachDB, a <em>region</em> in HBase and TiDB,
+a <em>vBucket</em> in Couchbase, a <em>vnode</em> in Riak, a <em>token-range</em> in Cassandra, and
+a <em>tablet</em> in Bigtable, YugabyteDB, and ScyllaDB, to name just a few.</p>
+
+<p id="block-a266617cf3fa3d2d" data-anchor="">Some databases treat partitions and shards as two distinct concepts. For example, in PostgreSQL,
+partitioning is a way of splitting a large table into several files that are stored on the same
+machine (which has several advantages, such as making it very fast to delete an entire partition),
+whereas sharding splits a dataset across multiple machines
+[<a id="Giordano2023-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Giordano2023" data-fragment="Giordano2023" role="doc-noteref" data-anchor="">1</a>,
+<a id="Leach2022-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Leach2022" data-fragment="Leach2022" role="doc-noteref" data-anchor="">2</a>].
+In many other systems, partitioning is just another word for sharding.
+<span id="id2315" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-0893655cfc35a0a5" data-anchor=""><span id="id2316" data-type="indexterm" data-anchor=""></span>
+<span id="id2317" data-type="indexterm" data-anchor=""></span>
+While <em>partitioning</em> is quite descriptive, the term <em>sharding</em> is perhaps surprising. According to
+one theory, the term arose from the online role-playing game <em>Ultima Online</em>, in which a magic crystal
+was shattered into pieces, and each of the shards refracted a copy of the game world
+[<a id="Koster2009-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Koster2009" data-fragment="Koster2009" role="doc-noteref" data-anchor="">3</a>].
+The term <em>shard</em> thus came to mean one of a set of parallel game servers, and later it was carried over
+to databases. Another theory is that it was originally an acronym for <em>System for Highly
+Available Replicated Data</em>—reportedly a 1980s database, details of which are lost to history.</p>
+
+<p id="block-f7ba95909d71212d" data-anchor="">By the way, partitioning has nothing to do <span id="id2318" data-type="indexterm" data-anchor=""></span>with <em>network partitions</em> (netsplits), a type of fault in
+the network between nodes. We will discuss such faults in <a data-type="xref" data-chapter="ch09" href="#/read/ddia-2e/ch09/ch_distributed" data-fragment="ch_distributed">Chapter 9</a>.</p>
+</div></aside>
+
+<p class="fix_tracking" id="block-6b2e6e2adeded934" data-anchor="">Everything about replication of databases in <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/ch_replication" data-fragment="ch_replication">Chapter 6</a> applies equally to
+replication of shards. Since the choice of sharding scheme is mostly independent of the choice of
+replication scheme, we will ignore replication in this chapter for the sake of simplicity.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-02e07d1273ca7cc9" data-anchor=""><div id="sec_sharding_reasons" class="sect1" data-anchor="">
+<h1 id="block-5d7fd2911598942f" data-anchor="">Pros and Cons of Sharding</h1>
+
+<p id="block-afcee3b3e0c9b58a" data-anchor=""><span id="id2319" data-type="indexterm" data-anchor=""></span>
+<span id="id2320" data-type="indexterm" data-anchor=""></span>
+The primary reason for sharding a database is <em>scalability</em>. Sharding is a solution if the volume of data
+or the write throughput has become too great for a single node to handle, as it allows you to spread
+that data and those writes across multiple nodes. (If read throughput is the problem, you don’t
+necessarily need sharding—you can use <em>read scaling</em>, as discussed in <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/ch_replication" data-fragment="ch_replication">Chapter 6</a>.)</p>
+
+<p id="block-3741cfef38e8ecdd" data-anchor=""><span id="id2321" data-type="indexterm" data-anchor=""></span>
+In fact, sharding is one of the main tools we have for achieving <em>horizontal scaling</em> (a <em>scale-out</em>
+architecture), as discussed in <a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_shared_nothing" data-fragment="sec_introduction_shared_nothing">“Shared-Memory, Shared-Disk, and Shared-Nothing Architectures”</a>—that is, allowing a system to
+grow its capacity not by moving to a bigger machine, but by adding more (smaller) machines. If you
+can divide the workload such that each shard handles a roughly equal share, you can then assign
+those shards to different machines to process their data and queries in parallel.</p>
+
+<p id="block-9bcf2d9847207d13" data-anchor="">While replication is useful at both small and large scale, because it enables fault tolerance and
+offline operation, sharding is a heavyweight solution that is mostly relevant at large scale. If
+your data volume and write throughput are such that a single machine can handle them (and a
+single machine can do a lot nowadays!), it’s often better to avoid sharding and stick with a
+single-shard database.</p>
+
+<p id="block-8dffcec4b1b68212" data-anchor=""><span id="id2322" data-type="indexterm" data-anchor=""></span><span id="id2323" data-type="indexterm" data-anchor=""></span>
+The reason for this recommendation is that sharding adds complexity. You typically have to
+decide which records to put in which shard by choosing a <em>partition key</em>; all records with the
+same partition key are placed in the same shard
+[<a id="Fidalgo2021-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Fidalgo2021" data-fragment="Fidalgo2021" role="doc-noteref" data-anchor="">4</a>].
+This choice matters because accessing a record is fast if you know which shard it’s in, but if you
+don’t, you have to do an inefficient search across all shards. The sharding scheme
+is also difficult to change.</p>
+
+<p id="block-b1637fabb63de2ac" data-anchor="">Sharding often works well for key-value data, where you can easily shard by key, but it’s
+harder with relational data, where you may want to search by a secondary index or join records that
+might be distributed across different shards. We will discuss this further in
+<a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/sec_sharding_secondary_indexes" data-fragment="sec_sharding_secondary_indexes">“Sharding and Secondary Indexes”</a>.</p>
+
+<p id="block-378d905f2fc4dfc1" data-anchor=""><span id="id2324" data-type="indexterm" data-anchor=""></span>
+Another problem with sharding is that a write may need to update related records in several
+shards. While transactions on a single node are quite common,
+ensuring consistency across multiple shards requires a <em>distributed transaction</em>. As we shall see in
+<a data-type="xref" data-chapter="ch08" href="#/read/ddia-2e/ch08/ch_transactions" data-fragment="ch_transactions">Chapter 8</a>, distributed transactions are available in some databases, but they are usually
+much slower than single-node transactions and may become a bottleneck for the system as a whole.</p>
+
+<p class="pagebreak-before less_space" id="block-4817f999e9e85480" data-anchor=""><span id="id2325" data-type="indexterm" data-anchor=""></span>
+<span id="id2326" data-type="indexterm" data-anchor=""></span>
+<span id="id2327" data-type="indexterm" data-anchor=""></span>
+Some systems use sharding even on a single machine, typically running one single-threaded process
+per CPU core to make use of the parallelism in the CPU or to take advantage of a <em>nonuniform memory
+access</em> (NUMA) architecture <span id="id2328" data-type="indexterm" data-anchor=""></span><span id="id2329" data-type="indexterm" data-anchor=""></span>in which some banks of memory are closer to one CPU than to others
+[<a id="Drepper2007-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Drepper2007" data-fragment="Drepper2007" role="doc-noteref" data-anchor="">5</a>].
+For example, Redis, VoltDB, and FoundationDB use one process per core and rely on sharding to
+spread load across CPU cores in the same machine
+[<a id="Zhou2021_ch7-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Zhou2021_ch7" data-fragment="Zhou2021_ch7" role="doc-noteref" data-anchor="">6</a>].</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-cc8d8e414a42a935" data-anchor=""><div id="sec_sharding_multitenancy" class="sect1" data-anchor="">
+<h1 id="block-bd239ab0965c88c2" data-anchor="">Sharding for Multitenancy</h1>
+
+<p id="block-82bcdd8e0bd83874" data-anchor=""><span id="id2330" data-type="indexterm" data-anchor=""></span>
+<span id="id2331" data-type="indexterm" data-anchor=""></span>
+Software as a service (SaaS) products and cloud services are often <em>multitenant</em>, where each tenant
+is a customer. Multiple users may have logins on the same tenant, but each tenant has a
+self-contained dataset that is separate from those of other tenants. For example, in an email marketing
+service, each business that signs up is typically a separate tenant, since one business’s newsletter
+sign-ups, delivery data, etc., are separate from those of other businesses.</p>
+
+<p id="block-cd662e276020bb17" data-anchor="">Sometimes sharding is used to implement multitenant systems. Either each tenant is given a separate
+shard, or multiple small tenants may be grouped together into a larger shard. These shards might be
+physically separate databases (which we previously touched on in <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sidebar_embedded" data-fragment="sidebar_embedded">“Embedded Storage Engines”</a>) or
+separately manageable portions of a larger logical database
+[<a id="Slot2023-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Slot2023" data-fragment="Slot2023" role="doc-noteref" data-anchor="">7</a>].
+Using sharding for multitenancy has several advantages:</p>
+<dl id="block-ce75a9f2ab29a192" data-anchor="">
+<dt id="block-795f309b050ee82d" data-anchor="">Resource isolation</dt>
+<dd id="block-0b8a32111dfdcf38" data-anchor="">
+<p id="block-c3143749b5740101" data-anchor=""><span id="id2332" data-type="indexterm" data-anchor=""></span>
+If one tenant performs a computationally expensive operation, it is less likely that other
+tenants’ performance will be affected if they are running on different shards.</p>
+</dd>
+<dt id="block-c83b25d2c8f9a909" data-anchor="">Permission isolation</dt>
+<dd id="block-fff13e946e8bae3f" data-anchor="">
+<p id="block-978261c785c44dfe" data-anchor=""><span id="id2333" data-type="indexterm" data-anchor=""></span>
+If there is a bug in your access control logic, it’s less likely that you will accidentally give
+one tenant access to another tenant’s data if those tenants’ datasets are stored physically
+separately from each other.</p>
+</dd>
+<dt id="block-663e9c034fd00cfa" data-anchor="">Cell-based architecture</dt>
+<dd id="block-921da6b7418caa83" data-anchor="">
+<p id="block-43e3ec9fe25e3d35" data-anchor=""><span id="id2334" data-type="indexterm" data-anchor=""></span><span id="id2335" data-type="indexterm" data-anchor=""></span>
+You can apply sharding not only at the data storage level, but also for the services running your
+application code. In a <em>cell-based architecture</em>, the services and storage for a particular set of
+tenants are grouped into a self-contained <em>cell</em>, and different cells are set up such that they
+can run largely independently from each other. This approach provides <em>fault isolation</em>:
+a fault in one cell remains limited to that cell, and tenants in other cells are not affected
+[<a id="Oliveira2023-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Oliveira2023" data-fragment="Oliveira2023" role="doc-noteref" data-anchor="">8</a>].</p>
+</dd>
+<dt id="block-6cd2cda7a6dedcb1" data-anchor="">Per-tenant backup and restore</dt>
+<dd id="block-b614708c501e9b17" data-anchor="">
+<p id="block-7c163ac9522c38b4" data-anchor=""><span id="id2336" data-type="indexterm" data-anchor=""></span>
+Backing up each tenant’s shard separately makes it possible to restore a tenant’s state from a
+backup without affecting other tenants, which can be useful if the tenant accidentally
+deletes or overwrites important data
+[<a id="Shapira2023dont-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Shapira2023dont" data-fragment="Shapira2023dont" role="doc-noteref" data-anchor="">9</a>].</p>
+</dd>
+<dt id="block-f626e52d3f5c1dac" data-anchor="">Regulatory compliance</dt>
+<dd id="block-426e8581f44862ca" data-anchor="">
+<p id="block-bf8735eea4d03198" data-anchor=""><span id="id2337" data-type="indexterm" data-anchor=""></span>
+<span id="id2338" data-type="indexterm" data-anchor=""></span>Data privacy regulations such as the GDPR and CCPA give individuals the right to access and
+request deletion of personal information that businesses store about them. If each person’s data is stored in a separate shard, this translates into
+simple data export and deletion operations on their shard
+[<a id="Schwarzkopf2019-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Schwarzkopf2019" data-fragment="Schwarzkopf2019" role="doc-noteref" data-anchor="">10</a>].</p>
+</dd>
+<dt id="block-3bb5fee11f146ad3" data-anchor="">Data residence</dt>
+<dd id="block-6c3f1c3191b62e80" data-anchor="">
+<p id="block-f80c4032e30554fa" data-anchor=""><span id="id2339" data-type="indexterm" data-anchor=""></span><span id="id2340" data-type="indexterm" data-anchor=""></span><span id="id2341" data-type="indexterm" data-anchor=""></span>
+If a particular tenant’s data needs to be stored in a particular jurisdiction to comply
+with data residency laws, a region-aware database can allow you to assign that tenant’s shard to a
+particular region.</p>
+</dd>
+<dt id="block-6981e4b2773b0799" data-anchor="">Gradual schema rollout</dt>
+<dd id="block-3585abd312a0adc0" data-anchor="">
+<p id="block-3af1589b9bf19e64" data-anchor=""><span id="id2342" data-type="indexterm" data-anchor=""></span>
+Schema migrations (previously discussed in <a data-type="xref" data-chapter="ch03" href="#/read/ddia-2e/ch03/sec_datamodels_schema_flexibility" data-fragment="sec_datamodels_schema_flexibility">“Schema flexibility in the document model”</a>) can be rolled
+out gradually, one tenant at a time. This reduces risk, as you can detect problems before they
+affect all tenants, but it can be difficult to do transactionally
+[<a id="Shapira2024-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Shapira2024" data-fragment="Shapira2024" role="doc-noteref" data-anchor="">11</a>].</p>
+</dd>
+</dl>
+
+<p id="block-67bead2ea7d6c279" data-anchor="">The main challenges around using sharding for multitenancy are as follows:</p>
+
+<ul id="block-4e6491a1d18f0108" data-anchor="">
+<li id="block-4c25e9c75317a6d8" data-anchor="">
+<p id="block-a4e7d93705953877" data-anchor="">It assumes that each individual tenant is small enough to fit on a single node. If that is not the
+case, and you have a single tenant that’s too big for one machine, you will need to additionally
+perform sharding within that tenant, which brings us back to the topic of sharding for
+scalability [<a id="Ganguli2020-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Ganguli2020" data-fragment="Ganguli2020" role="doc-noteref" data-anchor="">12</a>].</p>
+</li>
+<li id="block-35232739ad41972f" data-anchor="">
+<p id="block-e1c00518eabaee8a" data-anchor="">If you have many small tenants, creating a separate shard for each one may incur too much
+overhead. You could group several small tenants together into a bigger shard, but then you have
+the problem of how you move tenants from one shard to another as they grow.</p>
+</li>
+<li id="block-799461a011dfa9fe" data-anchor="">
+<p id="block-5d02ee6163828fd1" data-anchor="">If you ever need to support features that connect data across multiple tenants, these become
+harder to implement if you need to join data across multiple shards.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-6faa292aee457d57" data-anchor=""><div id="sec_sharding_key_value" class="sect1" data-anchor="">
+<h1 id="block-346064efdb441b71" data-anchor="">Sharding of Key-Value Data</h1>
+
+<p id="block-5e629a66e41364cf" data-anchor=""><span id="ix_keyvalpart" data-type="indexterm" data-anchor=""></span>
+<span id="ix_shardkeyval" data-type="indexterm" data-anchor=""></span>
+Say you have a large amount of data, and you want to shard it. How do you decide which records to
+store on which nodes?</p>
+
+<p id="block-b0fb4e23161ef9f2" data-anchor="">The goal with sharding is to spread the data and the query load evenly across nodes. If every node
+takes a fair share, then—in theory—10 nodes should be able to handle 10 times as much data and 10
+times the read and write throughput of a single node (ignoring replication). If you add or
+remove a node, you also want to be able to <em>rebalance</em> the load so that it is evenly distributed across
+the new number of nodes.</p>
+
+<p id="block-4d81a0be9b393809" data-anchor=""><span id="id2343" data-type="indexterm" data-anchor=""></span>
+<span id="id2344" data-type="indexterm" data-anchor=""></span>
+<span id="id2345" data-type="indexterm" data-anchor=""></span><span id="id2346" data-type="indexterm" data-anchor=""></span>
+If <span id="id2347" data-type="indexterm" data-anchor=""></span>the sharding is unfair, so that some shards have more data or queries than others, we call it
+<em>skewed</em>. The presence of skew makes sharding much less effective. In an extreme case, all the load
+could end up on one shard, so 9 out of 10 nodes are idle, and your bottleneck is the single busy
+node. A shard with disproportionately high load is called a <em>hot shard</em> or <em>hot spot</em>. If
+one key has a particularly high load (e.g., a celebrity in a social network), we call it a <em>hot
+key</em>.</p>
+
+<p id="block-ba1bc631a85e0a3e" data-anchor=""><span id="id2348" data-type="indexterm" data-anchor=""></span><span id="id2349" data-type="indexterm" data-anchor=""></span>
+To split the dataset into shards, we need an algorithm that takes as input the partition key of a record and tells us
+which shard contains that record. In a key-value store the partition key is usually the key or the first
+part of the key. In a relational model the partition key might be a column of a table (not
+necessarily its primary key). That algorithm needs to be amenable to rebalancing in order to relieve
+hot spots.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b88ef68de712db66" data-anchor=""><div id="sec_sharding_key_range" class="sect2" data-anchor="">
+<h2 id="block-5c125d07409435da" data-anchor="">Sharding by Key Range</h2>
+
+<p id="block-0a6b4801e745f7c0" data-anchor=""><span id="id2350" data-type="indexterm" data-anchor=""></span>
+<span id="id2351" data-type="indexterm" data-anchor=""></span>
+One way of sharding is to assign a contiguous range of partition keys (from a minimum to a
+maximum) to each shard, like the volumes of a paper encyclopedia, as illustrated in
+<a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_encyclopedia" data-fragment="fig_sharding_encyclopedia">Figure 7-2</a>. In this example, an entry’s partition key is its title. If you want
+to look up the entry for a particular title, you can easily determine which shard contains that
+entry, and thus pick the correct book off the shelf, by finding the volume whose key range contains the title you’re looking for.</p>
+
+<figure id="fig_sharding_encyclopedia" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0702-18fa01f718d9.png" alt="Illustration of an encyclopedia set organized by key range, with each volume labeled by the range of titles it contains, demonstrating data sharding by key range." width="600" height="270" id="block-dafcb61d14a345ac" data-anchor="">
+<figcaption id="block-f87282e55b446359" data-anchor=""><span class="label">Figure 7-2. </span>A print encyclopedia is sharded by key range.</figcaption>
+</figure>
+
+<p id="block-f31e56ffd4ce9142" data-anchor="">The ranges of keys are not necessarily evenly spaced, because your data may not be evenly
+distributed. For example, in <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_encyclopedia" data-fragment="fig_sharding_encyclopedia">Figure 7-2</a>, volume 1 contains words starting with <em>A</em>
+and <em>B</em>, but volume 12 contains words starting with <em>T</em>, <em>U</em>, <em>V</em>, <em>W</em>, <em>X</em>, <em>Y</em>, and <em>Z</em>. Simply having one volume
+per two letters of the alphabet would lead to some volumes being much bigger than others.
+To distribute data evenly, the shard boundaries need to adapt to the data.</p>
+
+<p class="pagebreak-before less_space" id="block-0f4ca3960a3e4675" data-anchor=""><span id="id2352" data-type="indexterm" data-anchor=""></span>
+<span id="id2353" data-type="indexterm" data-anchor=""></span>
+<span id="id2354" data-type="indexterm" data-anchor=""></span>
+<span id="id2355" data-type="indexterm" data-anchor=""></span>
+<span id="id2356" data-type="indexterm" data-anchor=""></span>
+<span id="id2357" data-type="indexterm" data-anchor=""></span>
+<span id="id2358" data-type="indexterm" data-anchor=""></span>
+<span id="id2359" data-type="indexterm" data-anchor=""></span>
+<span id="id2360" data-type="indexterm" data-anchor=""></span>
+The shard boundaries might be chosen manually by an administrator, or the database can choose them
+automatically. Manual key-range sharding is used by Vitess (a sharding layer for MySQL), for
+example; the automatic variant is used by Bigtable and its open source equivalent HBase, the
+range-based sharding option in MongoDB, as well as CockroachDB, RethinkDB, and FoundationDB
+[<a data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Zhou2021_ch7" data-fragment="Zhou2021_ch7" role="doc-noteref">6</a>]. YugabyteDB offers both manual and automatic
+tablet splitting.</p>
+
+<p id="block-6f901f165f947f90" data-anchor="">Within each shard, keys are stored in sorted order (e.g., in a B-tree or SSTables, as discussed in
+<a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/ch_storage" data-fragment="ch_storage">Chapter 4</a>). This has the advantage that range scans are easy, and you can treat the key as a
+concatenated index in order to fetch several related records in one query (see
+<a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_multidimensional" data-fragment="sec_storage_multidimensional">“Multidimensional and Full-Text Indexes”</a>). For example, consider an application that stores data from a
+network of sensors, where the key is the timestamp of the measurement. Range scans are very useful
+in this case, because they let you easily fetch, say, all the readings from a particular month.</p>
+
+<p id="block-7a75d7534edda068" data-anchor=""><span id="id2361" data-type="indexterm" data-anchor=""></span>
+<span id="id2362" data-type="indexterm" data-anchor=""></span>
+<span id="id2363" data-type="indexterm" data-anchor=""></span>
+A downside of key-range sharding is that you can easily get a hot shard if there are a
+lot of writes to nearby keys. For example, if the key is a timestamp, then the shards correspond to
+ranges of time—for example, one shard per month. If you write data from the sensors to the
+database as the measurements happen, all the writes will end up going to the same shard (the one for
+this month), so that shard will be overloaded with writes while others sit idle
+[<a id="Lan2011-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Lan2011" data-fragment="Lan2011" role="doc-noteref" data-anchor="">13</a>].</p>
+
+<p id="block-54a302506681fc01" data-anchor="">To avoid this problem in the sensor database, you need to use something other than the timestamp as
+the first element of the key. For example, you could prefix each timestamp with the sensor ID so
+that the key ordering is first by sensor ID and then by timestamp. Assuming you have many sensors
+active at the same time, the write load will end up more evenly spread across the shards. The
+downside is that when you want to fetch the values of multiple sensors within a time range, you now
+need to perform a separate range query for each sensor.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-61a78d122432c59f" data-anchor=""><div id="id162" class="sect3" data-anchor="">
+<h3 id="block-b6094aabf05c3ca4" data-anchor="">Rebalancing key-range sharded data</h3>
+
+<p id="block-8ddd4736c276c8fa" data-anchor=""><span id="ix_shardrebal" data-type="indexterm" data-anchor=""></span>
+<span id="id2364" data-type="indexterm" data-anchor=""></span>
+<span id="id2365" data-type="indexterm" data-anchor=""></span>
+<span id="id2366" data-type="indexterm" data-anchor=""></span>
+When you first set up your database, there are no key ranges to split into shards. Some databases,
+such as HBase and MongoDB, allow you to configure an initial set of shards on an empty database,
+which is called <em>pre-splitting</em>. This requires that you already have some idea of what the key
+distribution is going to look like, so that you can choose appropriate key range boundaries
+[<a id="Soztutar2013split-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Soztutar2013split" data-fragment="Soztutar2013split" role="doc-noteref" data-anchor="">14</a>].</p>
+
+<p id="block-5e7bf26d7dcc99f2" data-anchor=""><span id="id2367" data-type="indexterm" data-anchor=""></span>
+Later, as data volume and write throughput increase, a system with key-range sharding grows by
+splitting an existing shard into two or more smaller shards, each of which holds a contiguous
+subrange of the original shard’s key range. The resulting smaller shards can then be distributed
+across multiple nodes. If large amounts of data are deleted, you may also need to merge several
+adjacent shards that have become small into one bigger one.
+<span id="id2368" data-type="indexterm" data-anchor=""></span>
+This process is similar to what happens at the top level of a B-tree (see <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_b_trees" data-fragment="sec_storage_b_trees">“B-Trees”</a>).</p>
+
+<p id="block-3846153e99eab50d" data-anchor="">With databases that manage shard boundaries automatically, a shard split is typically triggered by
+the shard reaching a configured size (e.g., on HBase, the default is 10 GB) or,
+in some systems, the write throughput being persistently above a certain threshold. Thus, a hot shard
+may be split even if it is not storing a lot of data, so that its write load can be distributed
+more uniformly.</p>
+
+<p id="block-f6a9e1b6540ea5a5" data-anchor="">Unfortunately, the number of shards adapts to the data volume. If there
+is only a small amount of data, a small number of shards is sufficient, so overheads are small; if
+there is a huge amount of data, the size of each individual shard is limited to a configurable
+maximum [<a id="Evans2013-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Evans2013" data-fragment="Evans2013" role="doc-noteref" data-anchor="">15</a>].</p>
+
+<p id="block-ad95db13d332f193" data-anchor="">Unfortunately, splitting a shard is an expensive operation, since it requires
+all its data to be rewritten into new files, similarly to a compaction in a log-structured
+storage engine. A shard that needs splitting is often also one that is under high load, and the cost
+of splitting can exacerbate that load, risking it becoming overloaded.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-c45d4b5b76b5463f" data-anchor=""><div id="sec_sharding_hash" class="sect2" data-anchor="">
+<h2 id="block-ac7f5ee77f8333b4" data-anchor="">Sharding by Hash of Key</h2>
+
+<p id="block-e6750adb3c62e981" data-anchor=""><span id="id2369" data-type="indexterm" data-anchor=""></span>
+<span id="ix_hashshard" data-type="indexterm" data-anchor=""></span>
+Key-range sharding is useful if you want records with nearby (but different) partition keys to be
+grouped into the same shard—for example, this might be the case with timestamps. If you don’t care
+whether partition keys are near each other (e.g., if they are tenant IDs in a multitenant
+application), a common approach is to first hash the partition key before mapping it to a shard.</p>
+
+<p id="block-d22896c82c11c512" data-anchor="">A good hash function takes skewed data and makes it uniformly distributed. Say you have a 32-bit
+hash function that takes a string. Whenever you give it a new string, it returns a seemingly random
+number from 0 to 2<sup>32</sup> − 1. Even if the input strings are very similar, their
+hashes are evenly distributed across that range of numbers (but the same input always produces the
+same output).</p>
+
+<p id="block-2be4c377504c44d6" data-anchor=""><span id="id2370" data-type="indexterm" data-anchor=""></span>
+<span id="id2371" data-type="indexterm" data-anchor=""></span>
+<span id="id2372" data-type="indexterm" data-anchor=""></span>
+<span id="id2373" data-type="indexterm" data-anchor=""></span>
+For sharding purposes, the hash function need not be cryptographically strong: for example, MongoDB
+uses MD5, whereas Cassandra and ScyllaDB use Murmur3. Many programming languages have simple hash
+functions built in (as they are used for hash tables), but they may not be suitable for sharding:
+for example, in Java’s <code translate="no" dir="ltr">Object.hashCode()</code> and Ruby’s <code translate="no" dir="ltr">Object#hash</code>, the same key may have a
+different hash value in different processes, making them unsuitable for sharding
+[<a id="Kleppmann2012hash-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Kleppmann2012hash" data-fragment="Kleppmann2012hash" role="doc-noteref" data-anchor="">16</a>].</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-ce0ea283380f1385" data-anchor=""><div id="id164" class="sect3" data-anchor="">
+<h3 id="block-6ea3386ce5927572" data-anchor="">Hash modulo number of nodes</h3>
+
+<p id="block-4dc2982542cd2562" data-anchor=""><span id="id2374" data-type="indexterm" data-anchor=""></span>
+<span id="id2375" data-type="indexterm" data-anchor=""></span>
+<span id="id2376" data-type="indexterm" data-anchor=""></span>
+<span id="id2377" data-type="indexterm" data-anchor=""></span>
+Once you have hashed the key, how do you choose which shard to store it in? Your first thought
+may be to take the hash value <em>modulo</em> the number of nodes in the system (using the <code translate="no" dir="ltr">%</code> operator in many
+programming languages). For example, <em>hash</em>(<em>key</em>) % 10 would return a number from
+0 to 9 (if we write the hash as a decimal number, <em>hash</em> % 10 would be the last digit).
+If we have 10 nodes, numbered 0 to 9, that seems like an easy way of assigning each key to a node.</p>
+
+<p id="block-9161771b079dd1ee" data-anchor="">The problem with the <em>mod N</em> approach is that if the number of nodes <em>N</em> changes, most of the keys
+have to be moved from one node to another. <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_hash_mod_n" data-fragment="fig_sharding_hash_mod_n">Figure 7-3</a> shows what happens when you
+have three nodes and add a fourth. Before the rebalancing, node 0 stored the keys whose hashes are
+0, 3, 6, 9, and so on. After adding the fourth node, the key with hash 3 has moved to node 3, the
+key with hash 6 has moved to node 2, the key with hash 9 has moved to node 1, and so on.</p>
+
+<figure id="fig_sharding_hash_mod_n" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0703-c69285f303f8.png" alt="Diagram showing key distribution changes before and after rebalancing when adding a fourth node, illustrating how keys move between nodes using a mod N hashing approach." width="600" height="285" id="block-002d89a39d04f14c" data-anchor="">
+<figcaption id="block-9160294c8941821d" data-anchor=""><span class="label">Figure 7-3. </span>Assigning keys to nodes by hashing the key and taking it modulo the number of nodes. Changing the number of nodes results in many keys moving from one node to another.</figcaption>
+</figure>
+
+<p id="block-ee987d8d68de7dcc" data-anchor="">The <em>mod N</em> function is easy to compute, but it leads to very inefficient rebalancing because there
+is a lot of unnecessary movement of records from one node to another. We need an approach that
+moves as little data as possible.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-d74d3b1544d0f04f" data-anchor=""><div id="id165" class="sect3" data-anchor="">
+<h3 id="block-c9bf3567dde99a0a" data-anchor="">Fixed number of shards</h3>
+
+<p id="block-716c7de9937d6735" data-anchor=""><span id="id2378" data-type="indexterm" data-anchor=""></span>
+<span id="id2379" data-type="indexterm" data-anchor=""></span>
+<span id="id2380" data-type="indexterm" data-anchor=""></span>
+One simple but widely used solution is to create many more shards than there are nodes and
+assign several shards to each node. For example, a database running on a cluster of 10 nodes may be
+split into 1,000 shards from the outset, so that 100 shards are assigned to each node. A key is then
+stored in shard number <em>hash</em>(<em>key</em>) % 1,000, and the system separately keeps track of
+which shard is stored on which node.</p>
+
+<p id="block-eb5f5a48cea02955" data-anchor="">Now, if a node is added to the cluster, the system can reassign some of the shards from existing
+nodes to the new node until they are fairly distributed once again. This process is illustrated in
+<a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_rebalance_fixed" data-fragment="fig_sharding_rebalance_fixed">Figure 7-4</a>. If a node is removed from the cluster, the same happens in
+reverse.</p>
+
+<p id="block-5437370170f58efd" data-anchor="">In this model, only entire shards are moved between nodes, which is cheaper than splitting shards.
+The number of shards does not change, nor does the assignment of keys to shards. The only thing that
+changes is the assignment of shards to nodes. This reassignment is not immediate—it takes
+some time to transfer a large amount of data over the network—so the old assignment of shards is
+used for any reads and writes that happen while the transfer is in progress.</p>
+
+<figure id="fig_sharding_rebalance_fixed" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0704-2efad2216d6b.png" alt="Diagram illustrating the rebalancing of shards in a database cluster before and after adding a new node, showing the reassignment of shards to distribute them evenly across the nodes." width="600" height="320" id="block-6245f48d85a322fc" data-anchor="">
+<figcaption id="block-addb7d6e5ff8ca04" data-anchor=""><span class="label">Figure 7-4. </span>Adding a new node to a database cluster with multiple shards per node</figcaption>
+</figure>
+
+<p id="block-36c30faf069f9fdc" data-anchor="">It’s common to choose the number of shards to be one that is divisible by many factors, so that
+the dataset can be evenly split across various numbers of nodes—not requiring the number
+of nodes to be a power of 2, for example [<a data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Fidalgo2021" data-fragment="Fidalgo2021" role="doc-noteref">4</a>].
+You can even account for mismatched hardware in your cluster: by assigning more shards to nodes that
+are more powerful, you can make those nodes take on a greater share of the load.</p>
+
+<p id="block-e02becf0135539ad" data-anchor=""><span id="id2381" data-type="indexterm" data-anchor=""></span>
+<span id="id2382" data-type="indexterm" data-anchor=""></span>
+<span id="id2383" data-type="indexterm" data-anchor=""></span>
+<span id="id2384" data-type="indexterm" data-anchor=""></span>
+<span id="id2385" data-type="indexterm" data-anchor=""></span>
+This approach to sharding is used in Citus (a sharding layer for PostgreSQL), Riak, Elasticsearch,
+and Couchbase, among others. It works well as long as you have a good estimate of how many shards
+you will need when you first create the database. You can then add or remove nodes easily, subject
+to the limitation that you can’t have more nodes than you have shards.</p>
+
+<p id="block-69b4568273e19fdb" data-anchor="">If you find the originally configured number of shards to be wrong—for example, if you have reached
+a scale where you need more nodes than you have shards—then an expensive resharding operation is
+required. It needs to split each shard and write it out to new files, using a lot of additional disk
+space in the process. Some systems don’t allow resharding while concurrently writing to the
+database, which makes it difficult to change the number of shards without downtime.</p>
+
+<p id="block-337911bd210b94e3" data-anchor="">Choosing the right number of shards is difficult if the total size of the dataset is highly variable
+(e.g., if it starts small but may grow much larger over time). Since each shard contains a
+fixed fraction of the total data, the size of each shard grows proportionally to the total amount of
+data in the cluster. If shards are very large, rebalancing and recovery from node failures become
+expensive. But if shards are too small, they incur too much overhead. The best performance is
+achieved when the size of shards is “just right,” neither too big nor too small, which can be hard
+to achieve if the number of shards is fixed but the dataset size varies.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-4eb9fa412c8d9f2b" data-anchor=""><div id="id166" class="sect3" data-anchor="">
+<h3 id="block-87c48987afa2a3b5" data-anchor="">Sharding by hash range</h3>
+
+<p id="block-f9383fd584c16dee" data-anchor="">If the required number of shards can’t be predicted in advance, it’s better to use a scheme in which
+the number of shards can adapt easily to the workload. The aforementioned key-range sharding scheme
+has this property, but it has a risk of hot spots when there are a lot of writes to nearby keys. One
+solution is to combine key-range sharding with a hash function so that each shard contains a range
+of <em>hash values</em> rather than a range of <em>keys</em>.</p>
+
+<p id="block-e755d150d2393dda" data-anchor=""><a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_hash_range" data-fragment="fig_sharding_hash_range">Figure 7-5</a> shows an example using a 16-bit hash function that returns a number
+from 0 to 65,535 = 2<sup>16</sup> − 1 (in reality, the hash is usually 32 bits or more).
+Even if the input keys are very similar (e.g., consecutive timestamps), their hashes are uniformly
+distributed across that range. We can then assign a range of hash values to each shard—for example,
+values from 0 to 16,383 to shard 0, values from 16,384 to 32,767 to shard 1, and so on.</p>
+
+<figure id="fig_sharding_hash_range" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0705-eadc7b288d86.png" alt="Diagram illustrating hash-range sharding by assigning a range of hash values to different shards based on timestamp inputs." width="600" height="180" id="block-c6a9772987845cd5" data-anchor="">
+<figcaption id="block-6c86d68162bc3742" data-anchor=""><span class="label">Figure 7-5. </span>Assigning a contiguous range of hash values to each shard</figcaption>
+</figure>
+
+<p id="block-24799164ba03f523" data-anchor=""><span id="id2386" data-type="indexterm" data-anchor=""></span>
+<span id="id2387" data-type="indexterm" data-anchor=""></span>
+As with key-range sharding, in hash-range sharding a shard can be split when it becomes too big or
+too heavily loaded. This is still an expensive operation, but it can happen as needed, so the number
+of shards adapts to the volume of data rather than being fixed in advance.</p>
+
+<p id="block-740587e7f34d641f" data-anchor=""><span id="id2388" data-type="indexterm" data-anchor=""></span>
+The downside compared to key-range sharding is that range queries over the partition key are not
+efficient, as keys in the range are now scattered across all the shards. However, if keys consist of
+two or more columns and the partition key is only the first of these columns, you can still perform
+efficient range queries over the second and later columns. As long as all records in the range query
+have the same partition key, they will be in the same shard.</p>
+<aside data-type="sidebar" id="block-966a27fcb3a1cdcd" data-anchor=""><div id="sidebar_partitioning_dwh" class="sidebar" data-anchor="">
+<h1 id="block-29af820da5ee5ae1" data-anchor="">Partitioning and Range Queries in Data Warehouses</h1>
+<p id="block-f0d83db674f60a24" data-anchor=""><span id="id2389" data-type="indexterm" data-anchor=""></span>
+<span id="id2390" data-type="indexterm" data-anchor=""></span>
+<span id="id2391" data-type="indexterm" data-anchor=""></span>
+<span id="id2392" data-type="indexterm" data-anchor=""></span>
+<span id="id2393" data-type="indexterm" data-anchor=""></span>
+Data warehouses such as BigQuery, Snowflake, and Delta Lake support a similar indexing approach,
+though the terminology differs. In BigQuery, for example, the partition key determines which
+partition a record resides in, while “cluster columns” determine how records are sorted within the
+partition. Snowflake assigns records to “micro-partitions” automatically but allows users to define
+cluster keys for a table. Delta Lake supports both manual and automatic partition assignment and
+supports cluster keys. Clustering data not only improves range scan performance, but can
+improve compression and filtering performance as well.</p>
+</div></aside>
+
+<p id="block-34d6ce659a21d140" data-anchor=""><span id="id2394" data-type="indexterm" data-anchor=""></span>
+<span id="id2395" data-type="indexterm" data-anchor=""></span>
+<span id="id2396" data-type="indexterm" data-anchor=""></span>
+<span id="id2397" data-type="indexterm" data-anchor=""></span>
+<span id="id2398" data-type="indexterm" data-anchor=""></span>
+<span id="id2399" data-type="indexterm" data-anchor=""></span>
+<span id="id2400" data-type="indexterm" data-anchor=""></span>
+YugabyteDB and DynamoDB
+[<a id="Elhemali2022_ch7-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Elhemali2022_ch7" data-fragment="Elhemali2022_ch7" role="doc-noteref" data-anchor="">17</a>] use hash-range sharding, and it is an option in MongoDB.
+Cassandra and ScyllaDB use a variant of this approach that is illustrated in
+<a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_cassandra" data-fragment="fig_sharding_cassandra">Figure 7-6</a>.</p>
+
+<figure id="fig_sharding_cassandra" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0706-3da0ff0c4743.png" alt="Diagram illustrating the redistribution of hash ranges in Cassandra when a new node is added, showing how the dataset is balanced across nodes." width="600" height="451" id="block-81b305ea3d5c8469" data-anchor="">
+<figcaption id="block-8ec987016f722009" data-anchor=""><span class="label">Figure 7-6. </span>Cassandra and ScyllaDB split the range of possible hash values (here 0–1024) into contiguous ranges with random boundaries and assign several ranges to each node.</figcaption>
+</figure>
+
+<p id="block-2f9fe9c7101c8206" data-anchor="">The space of hash values is split into a number of ranges proportional
+to the number of nodes (the figure shows 3 ranges per node, but actual numbers are 16
+per node in Cassandra by default, and 256 per node in ScyllaDB), with random boundaries between
+those ranges. This means some ranges are bigger than others, but by having multiple ranges per node,
+those imbalances tend to even out
+[<a data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Evans2013" data-fragment="Evans2013" role="doc-noteref">15</a>].</p>
+
+<p id="block-6e1778a3e3ee2bfe" data-anchor="">When nodes are added or removed, range boundaries are adjusted and shards are split or
+merged accordingly.
+In <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_cassandra" data-fragment="fig_sharding_cassandra">Figure 7-6</a>, when node 3 is added, node 1
+transfers parts of two of its ranges to node 3, and node 2 transfers part of one of its ranges to
+node 3. This has the effect of giving the new node an approximately fair share of the dataset,
+without transferring more data than necessary from one node to another.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-dff877fbe5e1feaa" data-anchor=""><div id="sec_sharding_consistent_hashing" class="sect3" data-anchor="">
+<h3 id="block-501432737cdbfd17" data-anchor="">Consistent hashing</h3>
+
+<p id="block-3ab56af90229eb3f" data-anchor=""><span id="id2401" data-type="indexterm" data-anchor=""></span>
+<span id="id2402" data-type="indexterm" data-anchor=""></span>
+A <em>consistent hashing</em> algorithm is a hash function that maps keys to a specified number of shards
+in a way that satisfies two properties:</p>
+
+<ul id="block-e2feb39d9bb1edda" data-anchor="">
+<li id="block-3fcac0133f19f634" data-anchor="">
+<p id="block-d5a2b47729941366" data-anchor="">The number of keys mapped to each shard is roughly equal.</p>
+</li>
+<li id="block-7e750819933e57e3" data-anchor="">
+<p id="block-5dcc987feffff9d0" data-anchor="">When the number of shards changes, as few keys as possible are moved from one shard to another.</p>
+</li>
+</ul>
+
+<p id="block-9c139c68e0f9e79f" data-anchor="">Note that <em>consistent</em> here has nothing to do with replica consistency (see <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/ch_replication" data-fragment="ch_replication">Chapter 6</a>) or
+ACID consistency (see <a data-type="xref" data-chapter="ch08" href="#/read/ddia-2e/ch08/ch_transactions" data-fragment="ch_transactions">Chapter 8</a>), but rather describes the tendency of a key to stay in
+the same shard if possible.</p>
+
+<p id="block-3fb4a3d6e4b60dbd" data-anchor="">The sharding algorithm used by Cassandra and ScyllaDB is similar to the original definition of
+consistent hashing
+[<a id="Karger1997-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Karger1997" data-fragment="Karger1997" role="doc-noteref" data-anchor="">18</a>],
+but several other consistent hashing algorithms have also been proposed
+[<a id="Gryski2018-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Gryski2018" data-fragment="Gryski2018" role="doc-noteref" data-anchor="">19</a>],
+such <span id="id2403" data-type="indexterm" data-anchor=""></span><span id="id2404" data-type="indexterm" data-anchor=""></span><span id="id2405" data-type="indexterm" data-anchor=""></span>as <em>highest random weight</em>, also known as <em>rendezvous hashing</em>
+[<a id="Thaler1998-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Thaler1998" data-fragment="Thaler1998" role="doc-noteref" data-anchor="">20</a>],
+and <em>jump consistent hashing</em>
+[<a id="Lamping2014-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Lamping2014" data-fragment="Lamping2014" role="doc-noteref" data-anchor="">21</a>].
+With these approaches, rather than a small number of existing shards
+being split into subranges to create new shards for a node that is added, the new node is
+instead assigned
+individual keys that were previously scattered across all the other nodes. Which is
+preferable depends on the application.
+<span id="id2406" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6d5eb79bcb0c8f10" data-anchor=""><div id="sec_sharding_skew" class="sect2" data-anchor="">
+<h2 id="block-907d10f535dd989f" data-anchor="">Skewed Workloads and Relieving Hot Spots</h2>
+
+<p id="block-a5b0034099e5c556" data-anchor=""><span id="id2407" data-type="indexterm" data-anchor=""></span>
+<span id="id2408" data-type="indexterm" data-anchor=""></span>
+<span id="id2409" data-type="indexterm" data-anchor=""></span>
+<span id="id2410" data-type="indexterm" data-anchor=""></span>
+Consistent hashing ensures that keys are uniformly distributed across nodes, but that doesn’t mean
+that the actual load is uniformly distributed. If the workload is highly skewed—that is,
+there is much more data under some partition keys than others, or the rate of requests to
+some keys is much higher than to others—you can still end up with some servers being overloaded
+while others sit almost idle.</p>
+
+<p id="block-191917fb50af1665" data-anchor=""><span id="id2411" data-type="indexterm" data-anchor=""></span>
+<span id="id2412" data-type="indexterm" data-anchor=""></span>
+For example, on a social media site, a post by a celebrity user with millions of followers may cause a storm
+of activity [<a id="Axon2010_ch7-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Axon2010_ch7" data-fragment="Axon2010_ch7" role="doc-noteref" data-anchor="">22</a>].
+This event can result in a large volume of reads and writes to the same key (where the partition key
+is perhaps the user ID of the celebrity, or the ID of the action that people are commenting on).</p>
+
+<p id="block-2489c16509abe488" data-anchor="">In such situations, a more flexible sharding policy is required
+[<a id="Guo2020-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Guo2020" data-fragment="Guo2020" role="doc-noteref" data-anchor="">23</a>,
+<a id="Lee2021-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Lee2021" data-fragment="Lee2021" role="doc-noteref" data-anchor="">24</a>].
+A system that defines shards based on ranges of keys (or ranges of hashes) makes it possible to put
+an individual hot key in a shard by itself, perhaps even assigning it a dedicated machine
+[<a id="Fritchie2018-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Fritchie2018" data-fragment="Fritchie2018" role="doc-noteref" data-anchor="">25</a>].</p>
+
+<p id="block-f8ca87b73cc481d1" data-anchor="">It’s also possible to compensate for skew at the application level. For example, if one key is known
+to be very hot, a simple technique is to add a random number to the beginning or end of the key.
+Adding just two random digits would split the writes to the key evenly across 100
+keys, allowing those keys to be distributed to different shards.</p>
+
+<p id="block-c9d151dfb154bb65" data-anchor="">However, having split the writes across multiple keys, any reads now have to do additional work, as
+they have to read the data from all 100 keys and combine it. The volume of reads to each shard of
+the hot key is not reduced; only the write load is split. This technique also requires additional
+bookkeeping: it makes sense to append the random number for only the small number of hot keys; for
+the vast majority of keys with low write throughput, this would be unnecessary overhead. Thus, you
+also need some way of keeping track of which keys are being split, and a process for converting a
+regular key into a specially managed hot key.</p>
+
+<p id="block-28deaa8a3400c52d" data-anchor="">The problem is further compounded by changes in load over time: for example, a particular social
+media post that has gone viral may experience high load for a couple of days, but thereafter it’s
+likely to calm down again. In addition, some keys may be hot for writes, while others are hot for reads,
+necessitating different strategies for handling them.</p>
+
+<p id="block-e1ab368acdf2f8fe" data-anchor=""><span id="id2413" data-type="indexterm" data-anchor=""></span>
+<span id="id2414" data-type="indexterm" data-anchor=""></span>
+Some systems (especially cloud services designed for large scale) have automated approaches for
+dealing with hot shards. Amazon, for instance, calls it <em>heat management</em>
+[<a id="Warfield2023_ch7-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Warfield2023_ch7" data-fragment="Warfield2023_ch7" role="doc-noteref" data-anchor="">26</a>]
+or <em>adaptive capacity</em> [<a data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Elhemali2022_ch7" data-fragment="Elhemali2022_ch7" role="doc-noteref">17</a>].
+The details of how these systems work are beyond the scope of this book.
+<span id="id2415" data-type="indexterm" data-anchor=""></span>
+<span id="id2416" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bd5d136a21fac0f8" data-anchor=""><div id="sec_sharding_operations" class="sect2" data-anchor="">
+<h2 id="block-11707622b41bbac3" data-anchor="">Operations: Automatic Versus Manual Rebalancing</h2>
+
+<p id="block-f6ca10685eda27a3" data-anchor=""><span id="id2417" data-type="indexterm" data-anchor=""></span>
+<span id="id2418" data-type="indexterm" data-anchor=""></span>
+We have glossed over one important question with regard to rebalancing: does the
+splitting of shards and rebalancing happen automatically or manually?</p>
+
+<p id="block-6f6e718fdd1a209e" data-anchor=""><span id="id2419" data-type="indexterm" data-anchor=""></span>
+<span id="id2420" data-type="indexterm" data-anchor=""></span>
+Some systems automatically decide when to split shards and when to move them from one node to
+another, without any human interaction, while others leave sharding to be explicitly configured by
+an administrator. There is also a middle ground—for example, Couchbase and Riak generate a
+suggested shard assignment automatically but require an administrator to commit it before it takes
+effect.</p>
+
+<p class="pagebreak-before less_space" id="block-845901633b95ad50" data-anchor=""><span id="id2421" data-type="indexterm" data-anchor=""></span>
+<span id="id2422" data-type="indexterm" data-anchor=""></span><span id="id2423" data-type="indexterm" data-anchor=""></span>
+Fully automated rebalancing can be convenient, because there is less operational work to do for
+normal maintenance, and such systems can even autoscale to adapt to changes in workload. Cloud
+databases such as DynamoDB are promoted as being able to automatically add and remove shards to
+adapt to big increases or decreases in load within a matter of minutes
+[<a data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Elhemali2022_ch7" data-fragment="Elhemali2022_ch7" role="doc-noteref">17</a>,
+<a id="Houlihan2017-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Houlihan2017" data-fragment="Houlihan2017" role="doc-noteref" data-anchor="">27</a>].</p>
+
+<p id="block-746975583e97817c" data-anchor="">However, automatic shard management can also be unpredictable. Rebalancing is an expensive
+operation, because it requires rerouting requests and moving a large amount of data from one node to
+another. If this process is not done carefully, it can overload the network or the nodes, and it
+might harm the performance of other requests. The system must continue processing writes while the
+rebalancing is in progress; if a system is near its maximum write throughput, the shard-splitting
+process might not even be able to keep up with the rate of incoming writes
+[<a data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Houlihan2017" data-fragment="Houlihan2017" role="doc-noteref">27</a>].</p>
+
+<p id="block-40d58653513c1f4b" data-anchor=""><span id="id2424" data-type="indexterm" data-anchor=""></span>
+<span id="id2425" data-type="indexterm" data-anchor=""></span>
+Such automation can be dangerous in combination with automatic failure detection. For example, say
+one node is overloaded and is temporarily slow to respond to requests. The other nodes conclude that
+the overloaded node is dead, and automatically rebalance the cluster to move load away from it. This
+puts additional load on other nodes and the network, making the situation worse. There is a risk of
+causing a cascading failure where other nodes become overloaded and are also falsely suspected of
+being down.</p>
+
+<p id="block-3928a090a8c8df7b" data-anchor="">For that reason, it can be good to have a human in the loop for rebalancing. It’s slower
+than a fully automatic process, but it can help prevent operational surprises. Manual rebalancing is
+also useful for preemptively rebalancing if a surge in traffic is expected because of a known event, such as
+Cyber Monday holiday sales or ticket sales for a popular athletic event such as the World Cup.
+<span id="id2426" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-bc1cf9c1d72c4495" data-anchor=""><div id="sec_sharding_routing" class="sect1" data-anchor="">
+<h1 id="block-6c6870c5154e3208" data-anchor="">Request Routing</h1>
+
+<p id="block-04f673deb1ec0ec2" data-anchor=""><span id="id2427" data-type="indexterm" data-anchor=""></span>
+<span id="ix_reqroute" data-type="indexterm" data-anchor=""></span>
+<span id="ix_shardreq" data-type="indexterm" data-anchor=""></span>
+We have discussed how to shard a dataset across multiple nodes, and how to rebalance those shards as
+nodes are added or removed. Now let’s move on to another question: if you want to read or write a
+particular key, how do you know which node—that is, which IP address and port number—you need to
+connect to?</p>
+
+<p id="block-8904cc538f58c1d0" data-anchor=""><span id="id2428" data-type="indexterm" data-anchor=""></span>
+We call this problem <em>request routing</em>, and it’s very similar to <em>service discovery</em>, which we
+previously discussed in <a data-type="xref" data-chapter="ch05" href="#/read/ddia-2e/ch05/sec_encoding_service_discovery" data-fragment="sec_encoding_service_discovery">“Load balancers, service discovery, and service meshes”</a>. The biggest difference between the two
+is that with services running application code, each instance is usually stateless, and a load
+balancer can send a request to any of the instances. With sharded databases, a request for a key can
+be handled only by a node that is a replica for the shard containing that key.</p>
+
+<p class="pagebreak-before less_space" id="block-77e02f2f58dd14f1" data-anchor="">This means that request routing has to be aware of the assignment from keys to shards and from
+shards to nodes. On a high level, there are a few approaches to this problem (illustrated
+in <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_routing" data-fragment="fig_sharding_routing">Figure 7-7</a>):</p>
+<ol id="block-e83ca389e789dd2d" data-anchor="">
+<li id="block-0c012fc1266a7e7d" data-anchor="">
+<p id="block-6a2dded4dc40d44c" data-anchor="">Allow clients to contact any node (e.g., via a round-robin load balancer). If that node
+coincidentally owns the shard to which the request applies, the node can handle the request directly;
+otherwise, it forwards the request to the appropriate node, receives the reply, and passes the
+reply along to the client.</p>
+</li>
+<li id="block-571dd4b9dc85cfcc" data-anchor="">
+<p id="block-ea02b655d89cbe32" data-anchor="">Send all requests from clients to a routing tier first, which determines the node that should
+handle each request and forwards it accordingly. This routing tier does not itself handle any
+requests; it acts only as a shard-aware load balancer.</p>
+</li>
+<li id="block-937c2dba8f2b919d" data-anchor="">
+<p id="block-debcb2a52ff82335" data-anchor=""><span id="id2429" data-type="indexterm" data-anchor=""></span>
+Require that clients be aware of the sharding and the assignment of shards to nodes. In this
+case, a client can connect directly to the appropriate node, without any intermediary.</p>
+</li>
+
+</ol>
+
+<figure id="fig_sharding_routing" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0707-a3f557da7607.png" alt="Diagram illustrating three methods of routing requests to nodes: 1) Direct client connection to a random node, forwarding as necessary; 2) Client connection through a routing tier to the correct node; 3) Clients aware of shard placement, connecting directly to the appropriate node." width="600" height="268" id="block-d835a5b4660b3f4f" data-anchor="">
+<figcaption id="block-8ac45d4d29b757e9" data-anchor=""><span class="label">Figure 7-7. </span>Three ways of routing a request to the right node</figcaption>
+</figure>
+
+<p id="block-c6832f02fc046956" data-anchor="">Each case has some key problems:</p>
+
+<ul id="block-c284836b1ba0c5b3" data-anchor="">
+<li id="block-cb34a9c9111efee9" data-anchor="">
+<p id="block-6ee22325f9195a88" data-anchor=""><span id="id2430" data-type="indexterm" data-anchor=""></span>
+Who decides which shard should live on which node? It’s simplest to have a single coordinator
+making that decision, but in that case how do you make it fault-tolerant in the event that the node running
+the coordinator goes down? And if the coordinator role can fail over to another node, how do you
+prevent a split-brain situation (see <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/sec_replication_failover" data-fragment="sec_replication_failover">“Handling Node Outages”</a>) where two different
+coordinators make contradictory shard assignments?</p>
+</li>
+<li id="block-fb76b21b458fe49b" data-anchor="">
+<p id="block-cde300d748158804" data-anchor="">How does the component performing the routing (which may be one of the nodes or the routing tier
+or the client) learn about changes in the assignment of shards to nodes?</p>
+</li>
+<li id="block-19d5e6107fa80697" data-anchor="">
+<p id="block-a7e0235c0ef89451" data-anchor="">While a shard is being moved from one node to another, there is a cutover period during which the
+new node has taken over, but requests to the old node may still be in flight. How do you handle
+those?</p>
+</li>
+</ul>
+
+<p id="block-8c0a45daa848e30a" data-anchor=""><span id="id2431" data-type="indexterm" data-anchor=""></span>
+<span id="id2432" data-type="indexterm" data-anchor=""></span>
+<span id="id2433" data-type="indexterm" data-anchor=""></span>
+<span id="id2434" data-type="indexterm" data-anchor=""></span>
+Many distributed data systems rely on a separate coordination service such as ZooKeeper or etcd to
+keep track of shard assignments, as illustrated in <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_zookeeper" data-fragment="fig_sharding_zookeeper">Figure 7-8</a>. They use consensus
+algorithms (see <a data-type="xref" data-chapter="ch10" href="#/read/ddia-2e/ch10/ch_consistency" data-fragment="ch_consistency">Chapter 10</a>) to provide fault tolerance and protection against split brain.
+Each node registers itself in ZooKeeper, and ZooKeeper maintains the authoritative mapping of shards
+to nodes. Other actors, such as the routing tier or the sharding-aware client, can subscribe to this
+information in ZooKeeper. Whenever a shard changes ownership, or a node is added or removed,
+ZooKeeper notifies the routing tier so that it can keep its routing information up-to-date.</p>
+
+<figure id="fig_sharding_zookeeper" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0708-ea342b68e906.png" alt="Diagram illustrating how ZooKeeper manages shard assignment to nodes, showing key ranges and their corresponding nodes and IP addresses." width="600" height="263" id="block-1ad9acd76c591572" data-anchor="">
+<figcaption id="block-f9d2925a7fe1777a" data-anchor=""><span class="label">Figure 7-8. </span>Using ZooKeeper to keep track of the assignment of shards to nodes</figcaption>
+</figure>
+
+<p id="block-bc13f9b81a0e3ce4" data-anchor=""><span id="id2435" data-type="indexterm" data-anchor=""></span>
+<span id="id2436" data-type="indexterm" data-anchor=""></span>
+<span id="id2437" data-type="indexterm" data-anchor=""></span>
+<span id="id2438" data-type="indexterm" data-anchor=""></span>
+<span id="id2439" data-type="indexterm" data-anchor=""></span>
+<span id="id2440" data-type="indexterm" data-anchor=""></span>
+<span id="id2441" data-type="indexterm" data-anchor=""></span>
+<span id="id2442" data-type="indexterm" data-anchor=""></span>
+For example, HBase and SolrCloud use ZooKeeper to manage shard assignment, and Kubernetes uses etcd
+to keep track of which service instance is running where. MongoDB has a similar architecture, but it
+relies on its own <em>config server</em> implementation and <em>mongos</em> daemons as the routing tier. Kafka,
+YugabyteDB, TiDB, and ScyllaDB [<a id="Osipov2024-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Osipov2024" data-fragment="Osipov2024" role="doc-noteref" data-anchor="">28</a>]
+use built-in implementations of the Raft consensus protocol to perform this coordination function.</p>
+
+<p id="block-cec24d3b02c29750" data-anchor=""><span id="id2443" data-type="indexterm" data-anchor=""></span>
+<span id="id2444" data-type="indexterm" data-anchor=""></span>
+Riak takes a different approach: it uses a <em>gossip protocol</em> among the nodes to disseminate any
+changes in cluster state. This provides much weaker consistency than a consensus protocol; it is
+possible to have split brain, in which different parts of the cluster have different node
+assignments for the same shard. Leaderless databases can tolerate this because they generally make
+weak consistency guarantees anyway (see <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/sec_replication_quorum_limitations" data-fragment="sec_replication_quorum_limitations">“Understanding the limitations of quorum consistency”</a>).</p>
+
+<p id="block-02215d902c6ceb9d" data-anchor=""><span id="id2445" data-type="indexterm" data-anchor=""></span>
+<span id="id2446" data-type="indexterm" data-anchor=""></span>
+When <span id="id2447" data-type="indexterm" data-anchor=""></span>using a routing tier or when sending requests to a random node, clients still need to find the
+IP addresses to connect to. These are not as fast-changing as the assignment of shards to nodes,
+so it is often sufficient to use DNS for this purpose.</p>
+
+<p id="block-0aa9f8999ffce9ee" data-anchor="">This discussion of request routing has focused on finding the shard for an individual key, which is
+most relevant for sharded OLTP databases. Analytical databases often use sharding as well, but they
+typically have a very different kind of query execution: rather than executing in a single shard, a
+query commonly needs to aggregate and join data from many shards in parallel. We will
+discuss techniques for such parallel query execution in <a data-type="xref" data-chapter="ch11" href="#/read/ddia-2e/ch11/ch_batch" data-fragment="ch_batch">Chapter 11</a>.
+<span id="id2448" data-type="indexterm" data-anchor=""></span>
+<span id="id2449" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-858b216e92de9d22" data-anchor=""><div id="sec_sharding_secondary_indexes" class="sect1" data-anchor="">
+<h1 id="block-6dfbf25f3ba12684" data-anchor="">Sharding and Secondary Indexes</h1>
+
+<p id="block-27b3a304758b7719" data-anchor=""><span id="ix_indexpartsec" data-type="indexterm" data-anchor=""></span>
+<span id="ix_secindparti" data-type="indexterm" data-anchor=""></span>
+<span id="ix_shardsecind" data-type="indexterm" data-anchor=""></span>
+The sharding schemes we have discussed so far rely on the client knowing the partition key for any
+record it wants to access. This is most easily achieved in a key-value data model, where the partition
+key is the first part of the primary key (or the entire primary key), so we can use the
+partition key to determine the shard and thus route reads and writes to the node that is
+responsible for that key.</p>
+
+<p id="block-a582319307dd0f3e" data-anchor="">The situation becomes more complicated if secondary indexes are involved (see
+<a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_index_multicolumn" data-fragment="sec_storage_index_multicolumn">“Multicolumn and Secondary Indexes”</a>). A secondary index usually doesn’t identify a record uniquely but
+rather is a way of searching for occurrences of a particular value: find all actions by user <code translate="no" dir="ltr">123</code>,
+find all articles containing the word <code translate="no" dir="ltr">hogwash</code>, find all cars whose color is <code translate="no" dir="ltr">red</code>, and so on.</p>
+
+<p id="block-14662eb398ca9249" data-anchor=""><span id="id2450" data-type="indexterm" data-anchor=""></span>
+<span id="id2451" data-type="indexterm" data-anchor=""></span>
+<span id="id2452" data-type="indexterm" data-anchor=""></span>
+Key-value stores often don’t have secondary indexes, but they are a standard feature of relational
+databases and common in document databases. This type of indexing is also the <em>raison d’être</em> of full-text
+search engines such as Solr and Elasticsearch. The problem with secondary indexes is that they don’t
+map neatly to shards. There are two main approaches to sharding a database with secondary indexes:
+local and global.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-45688b8eb2d7bb08" data-anchor=""><div id="id171" class="sect2" data-anchor="">
+<h2 id="block-ef720a40d86892b8" data-anchor="">Local Secondary Indexes</h2>
+
+<p id="block-b424df0e7d8f79c2" data-anchor=""><span id="id2453" data-type="indexterm" data-anchor=""></span>
+<span id="id2454" data-type="indexterm" data-anchor=""></span>
+<span id="id2455" data-type="indexterm" data-anchor=""></span>
+<span id="id2456" data-type="indexterm" data-anchor=""></span>
+In the first indexing approach, each shard independently maintains its own secondary
+indexes, covering only the records in that shard. It doesn’t care what data is stored in other
+shards. Whenever you write to the database—to add, remove, or update a record—you need to
+deal with only the shard containing the record that you are writing. For that reason, this type of
+secondary index is known as a <em>local index</em>. In an information retrieval context, it’s also known as
+a <em>document-partitioned index</em>
+[<a id="Manning2008_ch7-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Manning2008_ch7" data-fragment="Manning2008_ch7" role="doc-noteref" data-anchor="">29</a>].</p>
+
+<p id="block-767b18e5d1437fec" data-anchor="">For example, imagine you are operating a website for selling used cars.
+Each listing has a unique ID, and you use that ID as the partition
+key for sharding, as illustrated in <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_local_secondary" data-fragment="fig_sharding_local_secondary">Figure 7-9</a> (IDs 0 to 499 in shard 0, IDs 500 to 999 in shard 1, etc.).
+<span id="id2457" data-type="indexterm" data-anchor=""></span>
+If you want to let users search for cars, allowing them to filter by color and by make, you need
+secondary indexes on <code translate="no" dir="ltr">color</code> and <code translate="no" dir="ltr">make</code> (in a document database these would be fields; in a relational
+database they would be columns). If you have declared the index, the database can perform the
+indexing automatically. For example, whenever a red car is added to the database, the database shard
+automatically adds its ID to the list of IDs for the index entry <code translate="no" dir="ltr">color:red</code>. As discussed in
+<a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/ch_storage" data-fragment="ch_storage">Chapter 4</a>, that list of IDs is also called a <em>postings list</em>.</p>
+
+<figure id="fig_sharding_local_secondary" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0709-195356e3d7e1.png" alt="Diagram showing local secondary indexes for two database shards, highlighting how searches for red cars access specific IDs within each shard&#x27;s index." width="600" height="281" id="block-f4bfa7c55de85528" data-anchor="">
+<figcaption id="block-cc6c105999242a85" data-anchor=""><span class="label">Figure 7-9. </span>With local secondary indexes, each shard indexes only the records it contains.</figcaption>
+</figure>
+<div data-type="warning" id="block-087f0607cc2013ee" data-anchor=""><h6 id="block-551178d7f284d0ca" data-anchor="">Warning</h6>
+<p id="block-53b15ac7fe613dc8" data-anchor="">If your database supports only a key-value model, you might be tempted to implement a secondary
+index yourself by creating a mapping from values to IDs in application code. If you go down this
+route, you need to take great care to ensure that your indexes remain consistent with the underlying
+data. Race conditions and intermittent write failures (where some changes were saved but others
+weren’t) can very easily cause the data to go out of sync—see <a data-type="xref" data-chapter="ch08" href="#/read/ddia-2e/ch08/sec_transactions_need" data-fragment="sec_transactions_need">“The need for multi-object transactions”</a>.</p>
+</div>
+
+<p id="block-a52a2b36e89a78ad" data-anchor="">When reading from a local secondary index, if you already know the partition key of the record
+you’re looking for, you can just perform the search on the appropriate shard. Moreover, if you
+want only <em>some</em> results and don’t need all of them, you can send the request to any shard.
+However, if you want all the results and don’t know their partition key in advance, you will need to send
+the query to all shards and combine the results you get back, because the matching records might be
+scattered across all the shards. In <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_local_secondary" data-fragment="fig_sharding_local_secondary">Figure 7-9</a>, for example, red cars appear in both shard
+0 and shard 1.</p>
+
+<p id="block-1e891b563e5ce3d2" data-anchor=""><span id="id2458" data-type="indexterm" data-anchor=""></span>
+<span id="id2459" data-type="indexterm" data-anchor=""></span>
+This approach to querying a sharded database can make read queries on secondary indexes quite
+expensive. Even if you query the shards in parallel, it is prone to tail latency amplification (see
+<a data-type="xref" data-chapter="ch02" href="#/read/ddia-2e/ch02/sec_introduction_slo_sla" data-fragment="sec_introduction_slo_sla">“Use of Response Time Metrics”</a>). It also limits the scalability of your application: adding more
+shards lets you store more data, but it doesn’t increase your query throughput if every shard has to
+process every query anyway.</p>
+
+<p id="block-176b3b74c69e485f" data-anchor=""><span id="id2460" data-type="indexterm" data-anchor=""></span>
+<span id="id2461" data-type="indexterm" data-anchor=""></span>
+<span id="id2462" data-type="indexterm" data-anchor=""></span>
+<span id="id2463" data-type="indexterm" data-anchor=""></span>
+<span id="id2464" data-type="indexterm" data-anchor=""></span>
+<span id="id2465" data-type="indexterm" data-anchor=""></span>
+Nevertheless, local secondary indexes are widely used
+[<a id="Busch2012-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Busch2012" data-fragment="Busch2012" role="doc-noteref" data-anchor="">30</a>]—for
+example, MongoDB, Riak, Cassandra [<a id="HarEl2017-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/HarEl2017" data-fragment="HarEl2017" role="doc-noteref" data-anchor="">31</a>],
+Elasticsearch [<a id="Tong2013-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Tong2013" data-fragment="Tong2013" role="doc-noteref" data-anchor="">32</a>], SolrCloud,
+and VoltDB [<a id="Pavlo2013-marker" data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Pavlo2013" data-fragment="Pavlo2013" role="doc-noteref" data-anchor="">33</a>]
+all use local secondary indexes.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6fd4a85c6e010685" data-anchor=""><div id="id172" class="sect2" data-anchor="">
+<h2 id="block-40b5d9ffbbab301a" data-anchor="">Global Secondary Indexes</h2>
+
+<p id="block-5f2d5c1239a65845" data-anchor=""><span id="id2466" data-type="indexterm" data-anchor=""></span>
+<span id="id2467" data-type="indexterm" data-anchor=""></span>
+<span id="id2468" data-type="indexterm" data-anchor=""></span>
+<span id="id2469" data-type="indexterm" data-anchor=""></span>
+Rather than each shard having its own local secondary index, we can construct a <em>global index</em> that
+covers data in all shards. However, we can’t just store that index on one node, since it would
+likely become a bottleneck and defeat the purpose of sharding. A global index must also be sharded,
+but it can be sharded differently from the primary-key index.</p>
+
+<p id="block-5078f4a8924b901c" data-anchor=""><a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_global_secondary" data-fragment="fig_sharding_global_secondary">Figure 7-10</a> illustrates what this could look like. The IDs of red cars from
+all shards appear under <code translate="no" dir="ltr">color:red</code> in the index, but the index is sharded so that colors starting
+with the letters <em>a</em> to <em>r</em> appear in shard 0 and colors starting with <em>s</em> to <em>z</em> appear in shard 1.
+The index on the make of car is partitioned similarly (with the shard boundary being between <em>f</em> and
+<em>h</em>).</p>
+
+<figure id="fig_sharding_global_secondary" class="figure" data-anchor="">
+<img data-resource="assets/ddia-0710-bee66f260ffd.png" alt="Diagram showing a global secondary index for car IDs, sharded by attributes such as color and make, across two primary key index shards." width="600" height="252" id="block-8cc19c5d9bb13345" data-anchor="">
+<figcaption id="block-acc1ca7577c0d8ce" data-anchor=""><span class="label">Figure 7-10. </span>A global secondary index reflects data from all shards and is itself sharded by the indexed value</figcaption>
+</figure>
+
+<p id="block-5f0e8270ad0289f6" data-anchor="">This kind of index is also called <em>term-partitioned</em>
+[<a data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Manning2008_ch7" data-fragment="Manning2008_ch7" role="doc-noteref">29</a>].
+Recall from <a data-type="xref" data-chapter="ch04" href="#/read/ddia-2e/ch04/sec_storage_full_text" data-fragment="sec_storage_full_text">“Full-Text Search”</a> that in full-text search, a <em>term</em> is a keyword in a text that
+you can search for. Here we generalize it to mean any value that you can search for in the secondary
+index.</p>
+
+<p id="block-2a368f012bc2a1f5" data-anchor="">The global index uses the term as the partition key, so that when you’re looking for a particular term
+or value, you can figure out which shard you need to query. Again, a shard can contain a
+contiguous range of terms (as in <a data-type="xref" data-chapter="ch07" href="#/read/ddia-2e/ch07/fig_sharding_global_secondary" data-fragment="fig_sharding_global_secondary">Figure 7-10</a>), or you can assign terms to
+shards based on a hash of the term.</p>
+
+<p id="block-66e367d33e4619dc" data-anchor="">Global indexes have the advantage that a query with a single condition (such as <code translate="no" dir="ltr">color = red</code>)
+needs to read from only a single shard to fetch the postings list. However, if you want to fetch records
+and not just IDs, you still have to read from all the shards that are responsible for those IDs.</p>
+
+<p id="block-18dea8b2f49effd1" data-anchor="">If you have multiple search conditions or terms (e.g., searching for cars of a certain color and a
+certain make, or searching for multiple words occurring in the same text), those terms will likely
+be assigned to different shards. To compute the logical AND of the two conditions, the
+system needs to find all the IDs that occur in both of the postings lists. That’s no problem if the
+postings lists are short, but if they are long, it can be slow to send them over the network to
+compute their intersection [<a data-type="noteref" data-chapter="ch07" href="#/read/ddia-2e/ch07/Manning2008_ch7" data-fragment="Manning2008_ch7" role="doc-noteref">29</a>].</p>
+
+<p id="block-e4e0e7243b336b26" data-anchor="">Another challenge with global secondary indexes is that writes are more complicated than with local
+indexes, because writing a single record might affect multiple shards of the index (every term in
+the document might be on a different shard). This makes it harder to keep the secondary index in
+sync with the underlying data. One option is to use a distributed transaction to atomically update
+the shards storing the primary record and its secondary indexes (see <a data-type="xref" data-chapter="ch08" href="#/read/ddia-2e/ch08/ch_transactions" data-fragment="ch_transactions">Chapter 8</a>).</p>
+
+<p id="block-dd7bfb3a4c3d253e" data-anchor=""><span id="id2470" data-type="indexterm" data-anchor=""></span>
+<span id="id2471" data-type="indexterm" data-anchor=""></span>
+<span id="id2472" data-type="indexterm" data-anchor=""></span>
+<span id="id2473" data-type="indexterm" data-anchor=""></span>
+Global secondary indexes are used by CockroachDB, TiDB, and YugabyteDB; DynamoDB supports both local
+and global secondary indexes. In the case of DynamoDB, writes are asynchronously reflected in global
+indexes, so reads from a global index may be stale (this is similar to the situation discussed in <a data-type="xref" data-chapter="ch06" href="#/read/ddia-2e/ch06/sec_replication_lag" data-fragment="sec_replication_lag">“Problems with Replication Lag”</a>).
+Nevertheless, global indexes are useful if read throughput is higher than write throughput, and if
+the postings lists are not too long.
+<span id="id2474" data-type="indexterm" data-anchor=""></span>
+<span id="id2475" data-type="indexterm" data-anchor=""></span>
+<span id="id2476" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-45900695aabb353b" data-anchor=""><div id="id173" class="sect1" data-anchor="">
+<h1 id="block-390030412727bade" data-anchor="">Summary</h1>
+
+<p id="block-a9e587ba2e283141" data-anchor="">In this chapter we explored different ways of sharding a large dataset into smaller subsets.
+Sharding is necessary when you have so much data that storing and processing it on a single machine
+is no longer feasible.</p>
+
+<p id="block-68d0c64e70328960" data-anchor="">The goal of sharding is to spread the data and query load evenly across multiple machines, avoiding
+hot spots (nodes with disproportionately high load). This requires choosing a sharding scheme that
+is appropriate to your data, and rebalancing the shards when nodes are added to or removed from the
+cluster.</p>
+
+<p id="block-aaed8df337a777a8" data-anchor="">We discussed two main approaches to sharding:</p>
+<dl id="block-9510b20ba58f5ec3" data-anchor="">
+<dt id="block-31862ab5218790ed" data-anchor="">Key range sharding</dt>
+<dd id="block-53a99263ea9f3135" data-anchor="">
+<p id="block-63e3713a80d34106" data-anchor="">Keys are sorted, and a shard owns all the keys from a minimum up to
+a maximum. Sorting has the advantage that efficient range queries are possible, but there is a
+risk of hot spots if the application often accesses keys that are close together in the sorted
+order.<span id="id2477" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-b45ff91b8b11d9f4" data-anchor="">In this approach, shards are typically rebalanced by splitting the range into two subranges when a
+shard gets too big.</p>
+</dd>
+<dt id="block-bbcc4ab0fb749ec2" data-anchor="">Hash sharding</dt>
+<dd id="block-e5b9db3cef64d512" data-anchor="">
+<p id="block-3637c599e424dc0d" data-anchor="">A hash function is applied to each key, and a shard owns a range of hash
+values (or another consistent hashing algorithm may be used to map hashes to shards). This method
+destroys the ordering of keys, making range queries inefficient, but it may distribute load more
+evenly.<span id="id2478" data-type="indexterm" data-anchor=""></span><span id="id2479" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-5e255d8937257b45" data-anchor="">When sharding by hash, it is common to create a fixed number of shards in advance, to assign several
+shards to each node, and to move entire shards from one node to another when nodes are added or
+removed. Splitting shards, as with key ranges, is also possible.</p>
+</dd>
+</dl>
+
+<p id="block-7f0d9d035adc812c" data-anchor="">It’s common to use the first part of the key as the partition key (i.e., to identify the shard)
+and to sort records within that shard by the rest of the key. That way, you can still have efficient
+range queries among the records with the same partition key.</p>
+
+<p id="block-7a6304929a0a83a4" data-anchor="">We also discussed techniques for routing queries to the appropriate shard, and we looked at how a
+coordination service is often used to keep track of the assignment of shards to nodes.</p>
+
+<p id="block-74a8befbede17f41" data-anchor=""><span id="id2480" data-type="indexterm" data-anchor=""></span>
+<span id="id2481" data-type="indexterm" data-anchor=""></span>
+Finally, we considered the interaction between sharding and secondary indexes. A secondary index
+needs to be sharded too. There are two methods for this:</p>
+<dl id="block-b2fe540d133fd94e" data-anchor="">
+<dt id="block-13c55ecac3d2a253" data-anchor="">Local secondary indexes</dt>
+<dd id="block-042fe783496622bf" data-anchor="">
+<p id="block-9900e346d666f966" data-anchor="">The secondary indexes are stored<span id="id2482" data-type="indexterm" data-anchor=""></span>
+in the same shard as the primary key and value. Only a single shard needs to be
+updated on write, but a lookup of the secondary index requires reading from all shards.</p>
+</dd>
+<dt id="block-c0c8c474bdbf9d7c" data-anchor="">Global secondary indexes</dt>
+<dd id="block-8843c3ac5d48586d" data-anchor="">
+<p id="block-027a7cde840a196b" data-anchor="">The secondary indexes are sharded<span id="id2483" data-type="indexterm" data-anchor=""></span> separately based on
+the indexed values. An entry in the secondary index may refer to records from all shards of the
+primary key. When a record is written, several secondary index shards may need to be updated;
+however, a read of the postings list can be served from a single shard (fetching the actual
+records still requires reading from multiple shards).</p>
+</dd>
+</dl>
+
+<p id="block-c5226c83d881ddc0" data-anchor="">By design, every shard operates mostly independently—that’s what allows a sharded database to scale
+to multiple machines. However, operations that need to write to several shards can be problematic—for
+example, what happens if the write to one shard succeeds, but another fails? We will address
+that question in the following chapters.
+<span id="id2484" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+<div data-type="footnotes" id="block-93e67968ae493204" data-anchor=""><h5 id="block-ed0b36f5a494def5" data-anchor="">Footnotes</h5></div><div data-type="footnotes" id="block-f8d453ebd10216d7" data-anchor=""><h5 id="block-1e028faf087aaefa" data-anchor="">References</h5><p id="Giordano2023" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Giordano2023-marker" data-fragment="Giordano2023-marker">1</a>] Claire Giordano.
+<a href="https://www.citusdata.com/blog/2023/08/04/understanding-partitioning-and-sharding-in-postgres-and-citus/">“Understanding
+Partitioning and Sharding in Postgres and Citus.”</a> <em>citusdata.com</em>, August 2023.
+Archived at <a href="https://perma.cc/8BTK-8959"><em>perma.cc/8BTK-8959</em></a></p><p id="Leach2022" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Leach2022-marker" data-fragment="Leach2022-marker">2</a>] Brandur Leach.
+<a href="https://brandur.org/fragments/postgres-partitioning-2022">“Partitioning in Postgres, 2022
+Edition.”</a> <em>brandur.org</em>, October 2022.
+Archived at <a href="https://perma.cc/Z5LE-6AKX"><em>perma.cc/Z5LE-6AKX</em></a></p><p id="Koster2009" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Koster2009-marker" data-fragment="Koster2009-marker">3</a>] Raph Koster.
+<a href="https://www.raphkoster.com/2009/01/08/database-sharding-came-from-uo/">“Database ‘Sharding’ Came from UO?”</a> <em>raphkoster.com</em>, January 2009.
+Archived at <a href="https://perma.cc/4N9U-5KYF"><em>perma.cc/4N9U-5KYF</em></a></p><p id="Fidalgo2021" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Fidalgo2021-marker" data-fragment="Fidalgo2021-marker">4</a>] Garrett Fidalgo.
+<a href="https://www.notion.com/blog/sharding-postgres-at-notion">“Herding Elephants: Lessons Learned
+from Sharding Postgres at Notion.”</a> <em>notion.com</em>, October 2021.
+Archived at <a href="https://perma.cc/5J5V-W2VX"><em>perma.cc/5J5V-W2VX</em></a></p><p id="Drepper2007" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Drepper2007-marker" data-fragment="Drepper2007-marker">5</a>] Ulrich Drepper.
+<a href="https://www.akkadia.org/drepper/cpumemory.pdf">“What Every Programmer Should Know About Memory.”</a>
+<em>akkadia.org</em>, November 2007. Archived at
+<a href="https://perma.cc/NU6Q-DRXZ"><em>perma.cc/NU6Q-DRXZ</em></a></p><p id="Zhou2021_ch7" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Zhou2021_ch7-marker" data-fragment="Zhou2021_ch7-marker">6</a>] Jingyu Zhou, Meng Xu, Alexander Shraer, Bala
+Namasivayam, Alex Miller, Evan Tschannen, Steve Atherton, Andrew J. Beamon, Rusty Sears, John Leach,
+Dave Rosenthal, Xin Dong, Will Wilson, Ben Collins, David Scherer, Alec Grieser, Young Liu, Alvin
+Moore, Bhaskar Muppana, Xiaoge Su, and Vishesh Yadav.
+<a href="https://www.foundationdb.org/files/fdb-paper.pdf">“FoundationDB: A Distributed Unbundled
+Transactional Key Value Store.”</a> At <em>ACM International Conference on Management of Data</em>
+(SIGMOD), June 2021.
+<a href="https://doi.org/10.1145/3448016.3457559"><em>doi:10.1145/3448016.3457559</em></a></p><p id="Slot2023" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Slot2023-marker" data-fragment="Slot2023-marker">7</a>] Marco Slot.
+<a href="https://www.citusdata.com/blog/2023/07/18/citus-12-schema-based-sharding-for-postgres/">“Citus 12:
+Schema-Based Sharding for PostgreSQL.”</a> <em>citusdata.com</em>, July 2023.
+Archived at <a href="https://perma.cc/R874-EC9W"><em>perma.cc/R874-EC9W</em></a></p><p id="Oliveira2023" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Oliveira2023-marker" data-fragment="Oliveira2023-marker">8</a>] Robisson Oliveira.
+<a href="https://docs.aws.amazon.com/pdfs/wellarchitected/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.pdf">“Reducing
+the Scope of Impact with Cell-Based Architecture.”</a> AWS Well-Architected White Paper, Amazon Web
+Services, September 2023.
+Archived at <a href="https://perma.cc/4KWW-47NR"><em>perma.cc/4KWW-47NR</em></a></p><p id="Shapira2023dont" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Shapira2023dont-marker" data-fragment="Shapira2023dont-marker">9</a>] Gwen Shapira.
+<a href="https://www.thenile.dev/blog/things-dbs-dont-do">“Things DBs Don’t Do—But Should.”</a>
+<em>thenile.dev</em>, February 2023.
+Archived at <a href="https://perma.cc/C3J4-JSFW"><em>perma.cc/C3J4-JSFW</em></a></p><p id="Schwarzkopf2019" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Schwarzkopf2019-marker" data-fragment="Schwarzkopf2019-marker">10</a>] Malte Schwarzkopf, Eddie Kohler, M. Frans
+Kaashoek, and Robert Morris.
+<a href="https://cs.brown.edu/people/malte/pub/papers/2019-poly-gdpr.pdf">“Position: GDPR
+Compliance by Construction.”</a> At <em>Towards Polystores That Manage Multiple Databases, Privacy,
+Security and/or Policy Issues for Heterogenous Data</em> (Poly), August 2019.
+<a href="https://doi.org/10.1007/978-3-030-33752-0_3"><em>doi:10.1007/978-3-030-33752-0_3</em></a></p><p id="Shapira2024" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Shapira2024-marker" data-fragment="Shapira2024-marker">11</a>] Gwen Shapira.
+<a href="https://www.thenile.dev/blog/distributed-ddl">“Introducing pg_karnak: Transactional Schema
+Migration Across Tenant Databases.”</a> <em>thenile.dev</em>, November 2024.
+Archived at <a href="https://perma.cc/R5RD-8HR9"><em>perma.cc/R5RD-8HR9</em></a></p><p id="Ganguli2020" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Ganguli2020-marker" data-fragment="Ganguli2020-marker">12</a>] Arka Ganguli, Guido Iaquinti,
+Maggie Zhou, and Rafael Chacón.
+<a href="https://slack.engineering/scaling-datastores-at-slack-with-vitess/">“Scaling Datastores at
+Slack with Vitess.”</a> <em>slack.engineering</em>, December 2020.
+Archived at <a href="https://perma.cc/UW8F-ALJK"><em>perma.cc/UW8F-ALJK</em></a></p><p id="Lan2011" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Lan2011-marker" data-fragment="Lan2011-marker">13</a>] Ikai Lan.
+<a href="https://ikaisays.com/2011/01/25/app-engine-datastore-tip-monotonically-increasing-values-are-bad/">“App
+Engine Datastore Tip: Monotonically Increasing Values Are Bad.”</a> <em>ikaisays.com</em>,
+January 2011. Archived at <a href="https://perma.cc/BPX8-RPJB"><em>perma.cc/BPX8-RPJB</em></a></p><p id="Soztutar2013split" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Soztutar2013split-marker" data-fragment="Soztutar2013split-marker">14</a>] Enis Soztutar.
+<a href="https://www.cloudera.com/blog/technical/apache-hbase-region-splitting-and-merging.html">“Apache
+HBase Region Splitting and Merging.”</a> <em>cloudera.com</em>, February 2013.
+Archived at <a href="https://perma.cc/S9HS-2X2C"><em>perma.cc/S9HS-2X2C</em></a></p><p id="Evans2013" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Evans2013-marker" data-fragment="Evans2013-marker">15</a>] Eric Evans.
+<a href="https://www.youtube.com/watch?v=Qz6ElTdYjjU">“Rethinking Topology in Cassandra.”</a> At
+<em>Cassandra Summit</em>, June 2013.
+Archived at <a href="https://perma.cc/2DKM-F438"><em>perma.cc/2DKM-F438</em></a></p><p id="Kleppmann2012hash" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Kleppmann2012hash-marker" data-fragment="Kleppmann2012hash-marker">16</a>] Martin Kleppmann.
+<a href="https://martin.kleppmann.com/2012/06/18/java-hashcode-unsafe-for-distributed-systems.html">“Java’s
+hashCode Is Not Safe for Distributed Systems.”</a> <em>martin.kleppmann.com</em>, June 2012.
+Archived at <a href="https://perma.cc/LK5U-VZSN"><em>perma.cc/LK5U-VZSN</em></a></p><p id="Elhemali2022_ch7" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Elhemali2022_ch7-marker" data-fragment="Elhemali2022_ch7-marker">17</a>] Mostafa Elhemali, Niall Gallagher, Nicholas
+Gordon, Joseph Idziorek, Richard Krog, Colin Lazier, Erben Mo, Akhilesh Mritunjai, Somu
+Perianayagam, Tim Rath, Swami Sivasubramanian, James Christopher Sorenson III, Sroaj Sosothikul,
+Doug Terry, and Akshat Vig.
+<a href="https://www.usenix.org/conference/atc22/presentation/elhemali">“Amazon DynamoDB: A Scalable,
+Predictably Performant, and Fully Managed NoSQL Database Service.”</a> At <em>USENIX Annual Technical
+Conference</em> (ATC), July 2022.</p><p id="Karger1997" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Karger1997-marker" data-fragment="Karger1997-marker">18</a>] David Karger, Eric Lehman, Tom Leighton, Rina
+Panigrahy, Matthew Levine, and Daniel Lewin.
+<a href="https://people.csail.mit.edu/karger/Papers/web.pdf">“Consistent Hashing and Random Trees:
+Distributed Caching Protocols for Relieving Hot Spots on the World Wide Web.”</a>
+At <em>29th Annual ACM Symposium on Theory of Computing</em> (STOC), May 1997.
+<a href="https://doi.org/10.1145/258533.258660"><em>doi:10.1145/258533.258660</em></a></p><p id="Gryski2018" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Gryski2018-marker" data-fragment="Gryski2018-marker">19</a>] Damian Gryski.
+<a href="https://dgryski.medium.com/consistent-hashing-algorithmic-tradeoffs-ef6b8e2fcae8">“Consistent
+Hashing: Algorithmic Tradeoffs.”</a> <em>dgryski.medium.com</em>, April 2018.
+Archived at <a href="https://perma.cc/B2WF-TYQ8"><em>perma.cc/B2WF-TYQ8</em></a></p><p id="Thaler1998" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Thaler1998-marker" data-fragment="Thaler1998-marker">20</a>] David G. Thaler and Chinya V. Ravishankar.
+<a href="https://www.cs.kent.edu/~javed/DL/web/p1-thaler.pdf">“Using Name-Based Mappings to Increase
+Hit Rates.”</a> <em>IEEE/ACM Transactions on Networking</em>, volume 6, issue 1, pages 1–14, February 1998.
+<a href="https://doi.org/10.1109/90.663936"><em>doi:10.1109/90.663936</em></a></p><p id="Lamping2014" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Lamping2014-marker" data-fragment="Lamping2014-marker">21</a>] John Lamping and Eric Veach.
+<a href="https://arxiv.org/abs/1406.2294">“A Fast, Minimal Memory, Consistent Hash
+Algorithm.”</a> <em>arXiv:1406.2294</em>, June 2014.</p><p id="Axon2010_ch7" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Axon2010_ch7-marker" data-fragment="Axon2010_ch7-marker">22</a>] Samuel Axon.
+<a href="https://mashable.com/archive/justin-bieber-twitter">“3% of Twitter’s Servers
+Dedicated to Justin Bieber.”</a> <em>mashable.com</em>, September 2010.
+Archived at <a href="https://perma.cc/F35N-CGVX"><em>perma.cc/F35N-CGVX</em></a></p><p id="Guo2020" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Guo2020-marker" data-fragment="Guo2020-marker">23</a>] Gerald Guo and Thawan Kooburat.
+<a href="https://engineering.fb.com/2020/08/24/production-engineering/scaling-services-with-shard-manager/">“Scaling
+Services with Shard Manager.”</a> <em>engineering.fb.com</em>, August 2020.
+Archived at <a href="https://perma.cc/EFS3-XQYT"><em>perma.cc/EFS3-XQYT</em></a></p><p id="Lee2021" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Lee2021-marker" data-fragment="Lee2021-marker">24</a>] Sangmin Lee, Zhenhua Guo, Omer Sunercan, Jun Ying, Thawan
+Kooburat, Suryadeep Biswal, Jun Chen, Kun Huang, Yatpang Cheung, Yiding Zhou, Kaushik Veeraraghavan,
+Biren Damani, Pol Mauri Ruiz, Vikas Mehta, and Chunqiang Tang.
+<a href="https://dl.acm.org/doi/pdf/10.1145/3477132.3483546">“Shard Manager: A Generic Shard
+Management Framework for Geo-Distributed Applications.”</a> At <em>28th ACM SIGOPS Symposium on
+Operating Systems Principles</em> (SOSP), October 2021.
+<a href="https://doi.org/10.1145/3477132.3483546"><em>doi:10.1145/3477132.3483546</em></a></p><p id="Fritchie2018" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Fritchie2018-marker" data-fragment="Fritchie2018-marker">25</a>] Scott Lystig Fritchie.
+<a href="https://www.infoq.com/articles/dynamo-riak-random-slicing/">“A Critique of Resizable Hash
+Tables: Riak Core &amp; Random Slicing.”</a> <em>infoq.com</em>, August 2018.
+Archived at <a href="https://perma.cc/RPX7-7BLN"><em>perma.cc/RPX7-7BLN</em></a></p><p id="Warfield2023_ch7" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Warfield2023_ch7-marker" data-fragment="Warfield2023_ch7-marker">26</a>] Andy Warfield.
+<a href="https://www.allthingsdistributed.com/2023/07/building-and-operating-a-pretty-big-storage-system.html">“Building
+and Operating a Pretty Big Storage System Called S3.”</a> <em>allthingsdistributed.com</em>, July 2023.
+Archived at <a href="https://perma.cc/6S7P-GLM4"><em>perma.cc/6S7P-GLM4</em></a></p><p id="Houlihan2017" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Houlihan2017-marker" data-fragment="Houlihan2017-marker">27</a>] Rich Houlihan.
+<a href="https://www.youtube.com/watch?v=kMY0_m29YzU">“DynamoDB Adaptive Capacity: Smooth Performance
+for Chaotic Workloads (DAT327).”</a> At <em>AWS re:Invent</em>, November 2017.</p><p id="Osipov2024" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Osipov2024-marker" data-fragment="Osipov2024-marker">28</a>] Kostja Osipov.
+<a href="https://www.scylladb.com/2024/06/18/scylladbs-safe-topology-and-schema-changes-on-raft/">“ScyllaDB’s
+Safe Topology and Schema Changes on Raft.”</a> <span class="keep-together"><em>scylladb.com</em></span>, June 2024.
+Archived at <a href="https://perma.cc/4S82-M277"><em>perma.cc/4S82-M277</em></a></p><p id="Manning2008_ch7" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Manning2008_ch7-marker" data-fragment="Manning2008_ch7-marker">29</a>] Christopher D. Manning, Prabhakar Raghavan,
+and Hinrich Schütze.
+<a href="https://nlp.stanford.edu/IR-book/"><em>Introduction to Information Retrieval</em></a>.
+Cambridge University Press, 2008. ISBN: 9780521865715. Available online at
+<a href="https://nlp.stanford.edu/IR-book/"><em>nlp.stanford.edu/IR-book</em></a>.</p><p id="Busch2012" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Busch2012-marker" data-fragment="Busch2012-marker">30</a>] Michael Busch, Krishna Gade, Brian Larson, Patrick
+Lok, Samuel Luckenbill, and Jimmy Lin.
+<a href="https://cs.uwaterloo.ca/~jimmylin/publications/Busch_etal_ICDE2012.pdf">“Earlybird:
+Real-Time Search at Twitter.”</a> At <em>28th IEEE International Conference on Data Engineering</em>
+(ICDE), April 2012.
+<a href="https://doi.org/10.1109/ICDE.2012.149"><em>doi:10.1109/ICDE.2012.149</em></a></p><p id="HarEl2017" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/HarEl2017-marker" data-fragment="HarEl2017-marker">31</a>] Nadav Har’El.
+<a href="https://github.com/scylladb/scylladb/wiki/Indexing-in-Cassandra-3">“Indexing in Cassandra 3.”</a>
+<em>github.com</em>, April 2017.
+Archived at <a href="https://perma.cc/3ENV-8T9P"><em>perma.cc/3ENV-8T9P</em></a></p><p id="Tong2013" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Tong2013-marker" data-fragment="Tong2013-marker">32</a>] Zachary Tong.
+<a href="https://www.elastic.co/blog/customizing-your-document-routing/">“Customizing Your
+Document Routing.”</a> <em>elastic.co</em>, June 2013.
+Archived at <a href="https://perma.cc/97VM-MREN"><em>perma.cc/97VM-MREN</em></a></p><p id="Pavlo2013" data-type="footnote" role="doc-footnote" data-anchor="">[<a data-chapter="ch07" href="#/read/ddia-2e/ch07/Pavlo2013-marker" data-fragment="Pavlo2013-marker">33</a>] Andrew Pavlo.
+<a href="https://hstore.cs.brown.edu/documentation/faq/">“H-Store Documentation: Frequently Asked Questions.”</a>
+<em>hstore.cs.brown.edu</em>, October 2013.
+Archived at <a href="https://perma.cc/X3ZA-DW6Z"><em>perma.cc/X3ZA-DW6Z</em></a></p></div></div></section></article>
