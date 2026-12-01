@@ -4,7 +4,7 @@ A reader for technical EPUB books with aligned English and Persian editions, a p
 
 ## Read online
 
-Open a book from the shelf on your phone or desktop. The browser fetches each chapter when you open it. The application and previously opened chapters are available offline in the same browser. Original illustrations are displayed inline and can be enlarged. [Open Technical Reading Room](https://alinazariii.github.io/reading-room/)
+Open a book from the shelf on your phone or desktop. The browser fetches each chapter when you open it. The application and previously opened chapters are available offline in the same browser. Original illustrations are displayed inline and can be enlarged. [Open Technical Reading Room](https://alinazariii.github.io/technical-reading-room/)
 
 ## Run locally
 
@@ -18,8 +18,8 @@ npm run dev
 Use a production preview to exercise the service worker at the same base path as the deployment.
 
 ```sh
-PAGES_BASE=/reading-room/ npm run build:pages
-PAGES_BASE=/reading-room/ npm run preview -- --host 127.0.0.1
+PAGES_BASE=/technical-reading-room/ npm run build:pages
+PAGES_BASE=/technical-reading-room/ npm run preview -- --host 127.0.0.1
 ```
 
 Open the URL printed by Vite. The production preview includes the public library. A shell-only build with `npm run build` offers a local book picker for testing packages. IndexedDB stores reading positions and any imported local books. The service worker caches the application shell. The reader caches public files as it opens them.
@@ -72,7 +72,7 @@ Export the package into `books/` and validate the production build.
 
 ```sh
 python3 tools/export_public_book.py --package "$book_dir/reading-room-demo.book.zip" --out books
-PAGES_BASE=/reading-room/ npm run build:pages
+PAGES_BASE=/technical-reading-room/ npm run build:pages
 ```
 
 The exporter writes a slim shelf catalog and a versioned directory of chapter files, a manifest, and images. The browser fetches the catalog on the shelf and reads the full manifest once you open the book. Each chapter has a separate address inside the versioned directory.
