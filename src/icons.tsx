@@ -12,6 +12,8 @@ const paths = {
   chevron: <path d="m9 6 6 6-6 6"/>,
   offline: <><path d="M2.5 8.5a16 16 0 0 1 19 0m-16 3.4a11 11 0 0 1 13 0m-10 3.3a6 6 0 0 1 7 0"/><circle cx="12" cy="18.5" r=".8" fill="currentColor" stroke="none"/></>,
   file: <><path d="M7 3.5h6.5l4 4v13H7zm6 0V8h4.5M9.7 12h5.1m-5.1 3.4h5.1"/></>,
+  moon: <path d="M20.5 15.1A8.8 8.8 0 0 1 8.9 3.5a8.8 8.8 0 1 0 11.6 11.6Z"/>,
+  sun: <><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></>,
 } satisfies Record<string, ReactNode>;
 
 export function Icon({ name, size = 20 }: { name: keyof typeof paths; size?: number }) {

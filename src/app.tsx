@@ -8,6 +8,7 @@ import { Reader } from './reader';
 import { loadPublicLibrary, loadPublicManifest } from './public-library';
 import type { PublicBook } from './public-library';
 import { getArchive, getShelf, saveImportedBook, savePosition } from './storage';
+import { ThemeToggle } from './theme-toggle';
 import { localized, parseRoute, readerLink } from './types';
 import type { Book, BookOverview, Manifest, Position } from './types';
 
@@ -32,7 +33,10 @@ function SiteHeader({ children }: { children?: ReactNode }) {
         <span className="brand-mark"><Icon name="book" size={22} /></span>
         <span dir="ltr">{brand}</span>
       </a>
-      {children}
+      <div className="site-header-actions">
+        {children}
+        <ThemeToggle language="fa" />
+      </div>
     </div>
   </header>;
 }

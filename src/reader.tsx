@@ -5,6 +5,7 @@ import { copy, direction, localNumber } from './i18n';
 import { Icon } from './icons';
 import { ImageDialog } from './media';
 import type { ZoomedImage } from './media';
+import { ThemeToggle } from './theme-toggle';
 import { localized, readerLink } from './types';
 import type { Language, Manifest, Position, Route, Section, TocItem } from './types';
 import { isPublishedBook, readBookResource } from './book-content';
@@ -407,6 +408,7 @@ export function Reader({ manifest, archive, route, routeHash, historyAnchor, pos
               {item === 'fa' && manifest.translationStatus === 'partial' && <small className="language-preview">آزمایشی</small>}
             </button>)}
           </div>
+          <ThemeToggle language={language} />
         </div>
       </div>
     </header>

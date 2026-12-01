@@ -66,6 +66,45 @@ async function servePublishedFixture() {
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
+test('the white default and the saved theme work in the library and both reading languages', async ({ page }) => {
+  const fixture = await servePublishedFixture();
+  const root = page.locator('html');
+  const paper = 'rgb(255, 255, 255)';
+  const charcoal = 'rgb(24, 27, 26)';
+  const persianTheme = page.getByRole('button', { name: 'حالت تاریک' });
+  const englishTheme = page.getByRole('button', { name: 'Dark mode' });
+
+  try {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(fixture.url);
+    await expect(root).toHaveCSS('background-color', paper);
+    await expect(persianTheme).toHaveAttribute('aria-pressed', 'false');
+    await persianTheme.press('Space');
+    await expect(root).toHaveCSS('background-color', charcoal);
+    await expect(persianTheme).toHaveAttribute('aria-pressed', 'true');
+
+    await page.getByTestId('book-card').getByRole('link').click();
+    const content = page.getByTestId('reading-content');
+    await expect(content).toHaveAttribute('lang', 'en');
+    await expect(englishTheme).toHaveAttribute('aria-pressed', 'true');
+    await page.reload();
+    await expect(root).toHaveCSS('background-color', charcoal);
+    await expect(englishTheme).toHaveAttribute('aria-pressed', 'true');
+
+    await page.getByTestId('language-fa').click();
+    await expect(content).toHaveAttribute('lang', 'fa');
+    await expect(persianTheme).toHaveAttribute('aria-pressed', 'true');
+    await persianTheme.click();
+    await expect(root).toHaveCSS('background-color', paper);
+    await page.getByRole('link', { name: 'کتابخانه', exact: true }).click();
+    await page.reload();
+    await expect(persianTheme).toHaveAttribute('aria-pressed', 'false');
+    await expect(root).toHaveCSS('background-color', paper);
+  } finally {
+    await fixture.close();
+  }
+});
+
 test('a regular public URL opens books directly, loads only the requested chapter, and caches visited content', async ({ page, context }) => {
   const fixture = await servePublishedFixture();
   const { url, book, root, cover, catalog, requests } = fixture;
