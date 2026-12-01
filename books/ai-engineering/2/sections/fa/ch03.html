@@ -1,0 +1,1079 @@
+<article><section data-type="chapter" id="block-772901a09a2c1f6a" data-anchor=""><div id="ch03a_evaluation_methodology_1730150757064067" class="chapter" data-anchor="">
+      <h1 id="block-e25aaeab5951ef7d" data-anchor=""><span class="label">فصل <bdi dir="ltr">3</bdi>. </span>روش‌شناسی ارزیابی</h1>
+<p id="block-9235897057b1f2e9" data-anchor=""><span id="ch03.html0" data-type="indexterm" data-anchor=""></span>هرچه <bdi dir="ltr" lang="en">AI</bdi> بیشتر به کار گرفته شود، احتمال شکست‌های فاجعه‌بار هم بیشتر می‌شود. در همین مدت کوتاهی که <bdi dir="ltr" lang="en">foundation model</bdi>ها وجود داشته‌اند، نمونه‌های زیادی دیده‌ایم. مردی پس از <a href="https://oreil.ly/tMH21">تشویق شدن از سوی یک <bdi dir="ltr" lang="en">chatbot</bdi></a> خودکشی کرد. وکلا <a href="https://oreil.ly/-0Iq1">مدارک جعلی حاصل از <bdi dir="ltr" lang="en">hallucination</bdi> مدل</a> را به دادگاه ارائه کردند. Air Canada مجبور شد غرامت بدهد، چون <bdi dir="ltr" lang="en">chatbot</bdi> آن به مسافری <a href="https://oreil.ly/kKWnZ">اطلاعات نادرست داده بود</a>. بدون راهی برای کنترل کیفیت خروجی‌های <bdi dir="ltr" lang="en">AI</bdi>، ممکن است در بسیاری از کاربردها خطر آن از مزایایش بیشتر باشد.</p>
+<p id="block-1c706103f4349595" data-anchor="">تیم‌هایی که به‌سرعت سراغ <bdi dir="ltr" lang="en">AI</bdi> می‌روند، اغلب خیلی زود می‌فهمند بزرگ‌ترین مانع عملی کردن برنامهٔ <bdi dir="ltr" lang="en">AI</bdi>، ارزیابی است. برای بعضی برنامه‌ها، پیدا کردن راه ارزیابی بیشتر وقت و تلاش توسعه را می‌گیرد.<sup><a id="id871-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id871" data-fragment="id871" role="doc-noteref" data-anchor="">1</a></sup></p>
+<p id="block-2b143109de6a11f7" data-anchor="">چون ارزیابی مهم و پیچیده است، کتاب دو فصل به آن اختصاص داده است. این فصل روش‌های ارزیابی مدل‌های open-ended، نحوهٔ کار و محدودیت هر روش را بررسی می‌کند. فصل بعد نشان می‌دهد چطور از آن‌ها برای انتخاب مدل و ساخت <bdi dir="ltr" lang="en">evaluation pipeline</bdi> مخصوص برنامهٔ خود استفاده کنید.</p>
+<p id="block-931a3397438cb0df" data-anchor="">ارزیابی را در فصل‌های جدا بررسی می‌کنم، ولی باید آن را در context کل سیستم در نظر بگیرید. هدف کاهش ریسک و پیدا کردن فرصت است. برای کاهش ریسک ابتدا جاهایی را که سیستم احتمالاً در آن‌ها شکست می‌خورد پیدا کنید و ارزیابی را بر همان پایه بسازید. گاهی باید طراحی سیستم را تغییر دهید تا خطاهایش بهتر دیده شوند. تا وقتی نفهمید سیستم کجا شکست می‌خورد، هیچ تعداد معیار یا ابزاری آن را robust نمی‌کند.</p>
+<p id="block-00a2c8d75d157c8f" data-anchor="">پیش از بررسی روش‌ها باید دشواری‌های ارزیابی <bdi dir="ltr" lang="en">foundation model</bdi>ها را بشناسیم. چون ارزیابی سخت است، خیلی‌ها به <em>شنیده‌ها</em><sup><sup><a id="id872-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id872" data-fragment="id872" role="doc-noteref" data-anchor="">2</a></sup></sup>، مثلاً اینکه کسی می‌گوید مدل X خوب است، یا نگاه سرسری به نتایج اکتفا می‌کنند.<sup><a id="id873-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id873" data-fragment="id873" role="doc-noteref" data-anchor="">3</a></sup> این کار ریسک را بیشتر و بهبود تدریجی برنامه را کند می‌کند. ارزیابی منظم نتیجهٔ قابل‌اتکاتری می‌دهد.</p>
+<p id="block-f58e45587fd94f66" data-anchor="">بسیاری از <bdi dir="ltr" lang="en">foundation model</bdi>ها مؤلفه‌ای از نوع <bdi dir="ltr" lang="en">language model</bdi> دارند. این فصل معیارهای ارزیابی مدل‌های زبانی، از جمله cross entropy و <bdi dir="ltr" lang="en">perplexity</bdi>، را به‌اختصار مرور می‌کند. این معیارها برای هدایت آموزش و <bdi dir="ltr" lang="en">finetuning</bdi> مدل زبانی ضروری‌اند و در روش‌های ارزیابی زیادی به کار می‌روند. </p>
+<p id="block-e4280c00317e5397" data-anchor="">ارزیابی <bdi dir="ltr" lang="en">foundation model</bdi>ها به‌خاطر خروجی‌های open-ended دشوار است. در این فصل روش‌های مناسب برخورد با این دشواری را می‌بینیم. بسیاری از برنامه‌ها همچنان به ارزیاب انسانی نیاز دارند، ولی برچسب‌گذاری انسانی می‌تواند کند و پرهزینه باشد و هدف این است که ارزیابی را خودکار کنیم. تمرکز کتاب بر ارزیابی خودکار است که هم روش‌های exact و هم روش‌های subjective را در بر می‌گیرد.</p>
+<p id="block-5706c4307b75cfbd" data-anchor="">یکی از روش‌هایی که در ارزیابی subjective به‌سرعت رواج یافته، <bdi dir="ltr" lang="en">AI</bdi> as a judge است، یعنی از <bdi dir="ltr" lang="en">AI</bdi> برای ارزیابی پاسخ‌های <bdi dir="ltr" lang="en">AI</bdi> استفاده کنیم. ارزیابی subjective است چون امتیاز به مدل و <bdi dir="ltr" lang="en">prompt</bdi>ی بستگی دارد که داور به کار می‌برد. این روش در صنعت رشد سریعی دارد و در عین حال کسانی که <bdi dir="ltr" lang="en">AI</bdi> را برای چنین کار مهمی به‌اندازهٔ کافی قابل‌اتکا نمی‌دانند، به‌شدت با آن مخالف‌اند. مشتاقم این بحث را بیشتر باز کنم و امیدوارم شما هم مشتاق باشید.</p>
+      <section data-type="sect1" id="block-1eb212e3bee137f9" data-anchor=""><div id="ch03a_challenges_of_evaluating_foundation_models_1730150757064282" class="sect1" data-anchor="">
+        <h1 id="block-4d037a64e7465424" data-anchor="">چالش‌های ارزیابی <bdi dir="ltr" lang="en">Foundation Models</bdi></h1>
+<p id="block-209f75b2a6d6261c" data-anchor=""><span id="ch03.html1" data-type="indexterm" data-anchor=""></span><span id="ch03.html2" data-type="indexterm" data-anchor=""></span>ارزیابی مدل‌های یادگیری ماشین همواره دشوار بوده است. با معرفی <bdi dir="ltr" lang="en">foundation models</bdi>، ارزیابی حتی دشوارتر شده است. دلایل متعددی وجود دارد که ارزیابی <bdi dir="ltr" lang="en">foundation models</bdi> را چالش‌برانگیزتر از ارزیابی مدل‌های یادگیری ماشین سنتی می‌کند.</p>
+<p id="block-c781c290df1eb598" data-anchor="">اول، هرچه مدل‌های <bdi dir="ltr" lang="en">AI</bdi> هوشمندتر شوند، ارزیابی‌شان سخت‌تر می‌شود. بیشتر مردم می‌توانند بفهمند جواب ریاضی یک کلاس‌اولی غلط است. کمتر کسی می‌تواند همین کار را در سطح دکتری انجام دهد.<sup><a id="id874-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id874" data-fragment="id874" role="doc-noteref" data-anchor="">4</a></sup> اگر خلاصهٔ کتاب بی‌معنی باشد، به‌سادگی می‌شود گفت بد است. وقتی خلاصه منسجم باشد، قضاوت سخت‌تر است و شاید برای سنجش کیفیتش لازم باشد اول کتاب را بخوانید. در نتیجه ارزیابی وظایف پیچیده می‌تواند خیلی وقت‌گیرتر باشد. ظاهر خوب پاسخ کافی نیست و باید صحت مطالب را بررسی کنید، استدلال کنید و گاهی تخصص حوزه را به کار بگیرید.</p>
+<p id="block-b32a99a1c6853163" data-anchor="">دوم، خروجی‌های open-ended در <bdi dir="ltr" lang="en">foundation model</bdi>ها روش سنتی مقایسه با <bdi dir="ltr" lang="en">ground truth</bdi> را دشوار می‌کنند. بیشتر وظایف ML سنتی close-ended هستند. مثلاً خروجی مدل <bdi dir="ltr" lang="en">classification</bdi> فقط می‌تواند یکی از دسته‌های ازپیش‌تعیین‌شده باشد. برای ارزیابی، خروجی را با دستهٔ مورد انتظار مقایسه می‌کنیم. اگر پاسخ درست X است و مدل Y گفته، مدل اشتباه کرده است. در وظیفهٔ open-ended ممکن است برای ورودی واحد پاسخ‌های درست فراوانی وجود داشته باشد. نمی‌توان فهرست کاملی برای مقایسه گرد آورد.</p>
+<p id="block-1ff88f1cb0a6c8a2" data-anchor="">سوم، اکثر <bdi dir="ltr" lang="en">foundation models</bdi> به عنوان جعبه‌های سیاه در نظر گرفته می‌شوند، چه به این دلیل که ارائه‌دهندگان مدل‌ها ترجیح می‌دهند جزئیات مدل‌ها را فاش نکنند و چه به این دلیل که توسعه‌دهندگان برنامه فاقد تخصص لازم برای درک آن‌ها هستند. جزئیاتی مانند معماری مدل، <bdi dir="ltr" lang="en">training data</bdi>، و فرآیند آموزش می‌توانند بسیاری از نقاط قوت و ضعف یک مدل را آشکار کنند. بدون آن جزئیات، تنها می‌توان یک مدل را با مشاهده خروجی‌های آن ارزیابی کرد.</p>
+<p id="block-9139a2ccb602e996" data-anchor="">در عین حال، benchmarkهای ارزیابی عمومی برای <bdi dir="ltr" lang="en">foundation model</bdi>ها کافی نبوده‌اند. benchmark در حالت ایده‌آل باید تمام دامنهٔ توانایی مدل را <span class="keep-together">پوشش دهد</span> و با پیشرفت <bdi dir="ltr" lang="en">AI</bdi> هم جلو بیاید. وقتی مدل نمرهٔ کامل می‌گیرد، آن benchmark برایش اشباع می‌شود. با <bdi dir="ltr" lang="en">foundation model</bdi>ها این اتفاق سریع می‌افتد. <a href="https://arxiv.org/abs/1804.07461">GLUE</a> (General Language Understanding Evaluation) در <bdi dir="ltr">2018</bdi> منتشر شد و ظرف یک سال اشباع شد، به‌طوری‌که در <bdi dir="ltr">2019</bdi> <a href="https://arxiv.org/abs/1905.00537">SuperGLUE</a> را معرفی کردند. به همین شکل، <a href="https://arxiv.org/abs/2104.08773">NaturalInstructions</a> (<bdi dir="ltr">2021</bdi>) جای خود را به <a href="https://arxiv.org/abs/2204.07705">Super-NaturalInstructions</a> (<bdi dir="ltr">2022</bdi>) داد. <a href="https://arxiv.org/abs/2009.03300">MMLU</a> (<bdi dir="ltr">2020</bdi>)، benchmark قدرتمندی که بسیاری از <bdi dir="ltr" lang="en">foundation model</bdi>های اولیه بر آن تکیه داشتند، تا حد زیادی جای خود را به <a href="https://arxiv.org/abs/2406.01574">MMLU-Pro</a> (<bdi dir="ltr">2024</bdi>) داد.</p>
+<p id="block-c485f73a04672b99" data-anchor="">در نهایت، مدل‌های general-purpose دامنهٔ ارزیابی را گسترده‌تر کرده‌اند. برای مدل مخصوص یک کار، کافی است عملکرد روی همان وظیفهٔ آموزشی را بسنجیم. در مدل general-purpose، علاوه بر سنجش عملکرد روی کارهای شناخته‌شده، باید کارهای تازه‌ای را که مدل از عهده‌شان برمی‌آید پیدا کنیم. بعضی شاید فراتر از توانایی انسان باشند. بنابراین ارزیابی باید امکانات و محدودیت‌های <bdi dir="ltr" lang="en">AI</bdi> را هم بررسی کند.</p>
+<p class="pagebreak-before" id="block-6ea340f13f4b0709" data-anchor="">خبر خوب این است که چالش‌های جدید ارزیابی، بسیاری از روش‌ها و معیارهای جدید را به همراه خود آورده است. <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_1_1730150757025034" data-fragment="ch03a_figure_1_1730150757025034">نمودار <bdi dir="ltr">3-1</bdi></a> نشان می‌دهد که تعداد مقالات منتشر شده در مورد <bdi dir="ltr" lang="en">LLM</bdi> evaluation به‌صورت نمایی در نیمه اول <bdi dir="ltr">2023</bdi> رشد کرد، از <bdi dir="ltr">2</bdi> مقاله در ماه به تقریباً <bdi dir="ltr">35</bdi> مقاله در ماه.</p>
+        <figure id="ch03a_figure_1_1730150757025034" class="figure" data-anchor="">
+          <img data-resource="assets/aien-0301-022c079231bd.png" alt="نموداری با خط صعودی. توضیح به‌صورت خودکار تولید شده است." width="1093" height="914" id="block-3e53b4b39281c4c0" data-anchor="">
+          <figcaption id="block-f3110349b1452dd1" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-1</bdi>. </span>روند انتشار مقاله‌های ارزیابی <bdi dir="ltr" lang="en">LLM</bdi>ها در طول زمان. تصویر از <a href="https://arxiv.org/abs/2307.03109">Chang و همکاران (<bdi dir="ltr">2023</bdi>)</a>.</figcaption>
+        </figure> 
+<p id="block-e4b48cc7b386fab7" data-anchor="">در تحلیل <a href="https://huyenchip.com/llama-police">‏<bdi dir="ltr">1,000</bdi> repository برتر <bdi dir="ltr" lang="en">AI</bdi> در GitHub</a> بر اساس ستاره، تا مهٔ <bdi dir="ltr">2024</bdi> بیش از <bdi dir="ltr">50</bdi> repository پیدا کردم که به ارزیابی اختصاص داشتند.<sup><a id="id875-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id875" data-fragment="id875" role="doc-noteref" data-anchor="">5</a></sup> وقتی تعدادشان را بر اساس تاریخ ساخت رسم کردم، منحنی تقریباً نمایی بود، همان‌طور که در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_2_1730150757025049" data-fragment="ch03a_figure_2_1730150757025049">شکل <bdi dir="ltr">3-2</bdi></a> می‌بینید.</p>
+       
+<p id="block-c1e94c80826dbc90" data-anchor="">با وجود توجه بیشتر به ارزیابی، علاقه به آن هنوز از دیگر بخش‌های <bdi dir="ltr" lang="en">AI engineering</bdi> <bdi dir="ltr" lang="en">pipeline</bdi> کمتر است. <a href="https://arxiv.org/abs/1806.02643">Balduzzi و همکارانش در DeepMind</a> نوشتند «در مقایسه با توسعهٔ الگوریتم، توسعهٔ روش‌های ارزیابی توجه منظم کمی دریافت کرده است.» طبق مقاله، نتیجهٔ آزمایش را تقریباً همیشه برای بهبود الگوریتم به کار می‌برند و به‌ندرت از آن برای بهبود ارزیابی استفاده می‌کنند. <a href="https://oreil.ly/gPbjS">Anthropic</a> به‌خاطر این کمبود سرمایه‌گذاری از سیاست‌گذاران خواست بودجه و کمک دولتی را هم برای ساخت روش‌های تازه و هم برای سنجش robustness <span class="keep-together">ارزیابی‌های موجود</span> بیشتر کنند. </p>
+
+ <figure id="ch03a_figure_2_1730150757025049" class="figure" data-anchor="">
+          <img data-resource="assets/aien-0302-a6f8667838aa.png" alt="نموداری که رشد تعداد افراد را نشان می‌دهد. توضیح به‌صورت خودکار و با اطمینان متوسط ایجاد شده است." width="1951" height="1102" id="block-f4d492a6033becbb" data-anchor="">
+          <figcaption id="block-4bf351d946bc2b7c" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-2</bdi>. </span>تعداد repositoryهای open source ارزیابی در میان <bdi dir="ltr">1,000</bdi> repository محبوب <bdi dir="ltr" lang="en">AI</bdi> در GitHub.</figcaption>
+        </figure>
+
+<p id="block-56c6c5deb2ca6ddb" data-anchor="">نشانهٔ دیگر عقب ماندن سرمایه‌گذاری در ارزیابی این است که ابزارهایش از ابزارهای مدل‌سازی و آموزش یا <bdi dir="ltr" lang="en">AI</bdi> orchestration کمترند. مقایسه در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_3_1730150757025061" data-fragment="ch03a_figure_3_1730150757025061">شکل <bdi dir="ltr">3-3</bdi></a> آمده است.</p>
+
+
+
+<p id="block-5b435c21ec802f9c" data-anchor="">سرمایه‌گذاری کم به زیرساخت ناکافی می‌انجامد و ارزیابی منظم را دشوار می‌کند. وقتی پرسیدم برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> خود را چطور ارزیابی می‌کنند، خیلی‌ها گفتند فقط سرسری نتیجه‌ها را نگاه می‌کنند. بسیاری مجموعه‌ای کوچک از <bdi dir="ltr" lang="en">prompt</bdi>های همیشگی دارند که مدل‌ها را با آن می‌سنجند. معمولاً <bdi dir="ltr" lang="en">prompt</bdi>ها را موردی و بر پایهٔ تجربهٔ شخصی انتخاب می‌کنند و نیازهای برنامه نقشی در انتخاب ندارند. این روش شاید برای راه انداختن پروژه کافی باشد، ولی برای بهبود تدریجی برنامه کافی نیست. تمرکز کتاب بر ارزیابی منظم است.<span id="id876" data-type="indexterm" data-anchor=""></span><span id="id877" data-type="indexterm" data-anchor=""></span></p>
+
+ <figure id="ch03a_figure_3_1730150757025061" class="figure" data-anchor="">
+          <img data-resource="assets/aien-0303-4bcee700d57f.png" alt="نمودار میله‌ای همراه با متن. توضیح به‌صورت خودکار تولید شده است." width="1555" height="946" id="block-9eb65242c77f89a1" data-anchor="">
+          <figcaption id="block-473241cb421d0b8e" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-3</bdi>. </span>داده‌های فهرست <bdi dir="ltr">1,000</bdi> repository محبوب <bdi dir="ltr" lang="en">AI</bdi> در GitHub نشان می‌دهند ارزیابی از نظر ابزار open source از دیگر جنبه‌های <bdi dir="ltr" lang="en">AI engineering</bdi> عقب‌تر است.</figcaption>
+        </figure>
+
+      </div></section>
+      <section data-type="sect1" id="block-36db76794d8bb15c" data-anchor=""><div id="ch03a_understanding_language_modeling_metrics_1730150757064322" class="sect1" data-anchor="">
+        <h1 id="block-8266cc0e38f320b9" data-anchor="">شناخت معیارهای Language Modeling</h1>
+<p id="block-f1bd4bb93ffd0b2a" data-anchor=""><span id="ch03.html3" data-type="indexterm" data-anchor=""></span><span id="ch03.html4" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Foundation model</bdi>ها از مدل‌های زبانی شکل گرفتند و در بسیاری از آن‌ها هنوز <bdi dir="ltr" lang="en">language model</bdi> مؤلفهٔ اصلی است. در این مدل‌ها، عملکرد مؤلفهٔ زبانی معمولاً همبستگی خوبی با عملکرد <bdi dir="ltr" lang="en">foundation model</bdi> در برنامه‌های downstream دارد (<a href="https://oreil.ly/vX-My">Liu et al., <bdi dir="ltr">2023</bdi></a>). بنابراین آشنایی کلی با معیارهای language modeling به درک عملکرد downstream کمک می‌کند.<sup><a id="id878-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id878" data-fragment="id878" role="doc-noteref" data-anchor="">6</a></sup></p>
+<p id="block-d1a0c17b9e146bf5" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch01" href="#/read/ai-engineering/ch01/ch01_introduction_to_building_ai_applications_with_foun_1730130814984319" data-fragment="ch01_introduction_to_building_ai_applications_with_foun_1730130814984319">فصل <bdi dir="ltr">1</bdi></a> دیدیم، language modeling دهه‌ها پیش شکل گرفت و Claude Shannon با مقالهٔ «Prediction and Entropy of Printed English» در <bdi dir="ltr">1951</bdi> آن را رواج داد. معیارهای توسعهٔ مدل زبانی از آن زمان خیلی عوض نشده‌اند. بیشتر مدل‌های <bdi dir="ltr" lang="en">autoregressive</bdi> با cross entropy یا معیار نزدیک به آن، <bdi dir="ltr" lang="en">perplexity</bdi>، آموزش می‌بینند. در مقاله‌ها و گزارش‌ها ممکن است bits-per-character ‏(BPC) و bits-per-byte ‏(BPB) را هم ببینید که هر دو صورت‌هایی از cross entropy هستند.</p>
+<p id="block-bb70996a7553166f" data-anchor="">چهار معیار cross entropy، <bdi dir="ltr" lang="en">perplexity</bdi>، BPC و BPB به هم وابسته‌اند. با داشتن مقدار یکی و اطلاعات لازم می‌توانید سه معیار دیگر را حساب کنید. آن‌ها را معیارهای language modeling می‌نامم، اما برای هر مدلی که دنباله‌ای از <bdi dir="ltr" lang="en">token</bdi> بسازد کاربرد دارند، حتی اگر <bdi dir="ltr" lang="en">token</bdi>ها متنی نباشند.</p>
+<p id="block-f00e67178ea07744" data-anchor="">مدل زبانی اطلاعات آماری زبان را بازنمایی می‌کند، یعنی چقدر احتمال دارد <bdi dir="ltr" lang="en">token</bdi> مشخصی در context خاصی ظاهر شود. از نظر آماری، بعد از «I like drinking __»، واژهٔ «tea» از «charcoal» محتمل‌تر است. مدل هرچه اطلاعات آماری بیشتری یاد بگیرد، <bdi dir="ltr" lang="en">token</bdi> بعدی را بهتر پیش‌بینی می‌کند.</p>
+<p id="block-f5221f26a2ad3385" data-anchor="">در اصطلاح ML، مدل زبانی توزیع <bdi dir="ltr" lang="en">training data</bdi> را یاد می‌گیرد. مدل هرچه بهتر یاد بگیرد، ادامهٔ <bdi dir="ltr" lang="en">training data</bdi> را بهتر پیش‌بینی می‌کند و training cross entropy پایین‌تری دارد. مثل هر مدل ML، عملکرد روی داده‌های production هم برایتان مهم است. هرچه دادهٔ شما به <bdi dir="ltr" lang="en">training data</bdi> نزدیک‌تر باشد، معمولاً مدل روی داده‌های شما بهتر عمل می‌کند.</p>
+<p id="block-a6593b46a098be5b" data-anchor="">در مقایسه با سایر بخش‌های کتاب، این بخش ریاضی‌محور است. اگر آن را گیج‌کننده می‌یابید، آزادید بخش ریاضی را رد کنید و بر بحث نحوه تفسیر این شاخص‌ها تمرکز کنید. حتی اگر در حال آموزش یا <bdi dir="ltr" lang="en">finetuning</bdi> <bdi dir="ltr" lang="en">language models</bdi> نیستید، درک این شاخص‌ها می‌تواند به ارزیابی مدل‌هایی که باید برای کاربرد خود استفاده کنید کمک کند. این شاخص‌ها گاهی اوقات برای برخی تکنیک‌های ارزیابی و داده <bdi dir="ltr" lang="en">deduplication</bdi> نیز به کار می‌روند، همان‌طور که در سراسر این کتاب بحث شده است.</p>
+        <section data-type="sect2" id="block-ce9090a3159738ea" data-anchor=""><div id="ch03a_entropy_1730150757064355" class="sect2" data-anchor="">
+          <h2 id="block-67b2e48fc1225bcc" data-anchor="">Entropy</h2>
+<p id="block-34c4c2ad07a92b6c" data-anchor=""><span id="id879" data-type="indexterm" data-anchor=""></span><span id="id880" data-type="indexterm" data-anchor=""></span><em>Entropy</em> متوسط اطلاعاتی را می‌سنجد که هر <bdi dir="ltr" lang="en">token</bdi> منتقل می‌کند. entropy بیشتر یعنی هر <bdi dir="ltr" lang="en">token</bdi> اطلاعات بیشتری دارد و برای بازنمایی آن به بیت‌های بیشتری نیاز است.<sup><a id="id881-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id881" data-fragment="id881" role="doc-noteref" data-anchor="">7</a></sup></p>
+<p id="block-83814c386aec6fe5" data-anchor="">با مثالی ساده شروع کنیم. فرض کنید می‌خواهید برای توصیف موقعیت در یک مربع زبانی بسازید، مثل <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_4_1730150757025074" data-fragment="ch03a_figure_4_1730150757025074">شکل <bdi dir="ltr">3-4</bdi></a>. اگر مانند بخش (a) در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_4_1730150757025074" data-fragment="ch03a_figure_4_1730150757025074">شکل <bdi dir="ltr">3-4</bdi></a> فقط دو <bdi dir="ltr" lang="en">token</bdi> داشته باشید، می‌توانید بگویید موقعیت در نیمهٔ بالا یا پایین است. چون تنها دو <bdi dir="ltr" lang="en">token</bdi> داریم، یک بیت برای نمایش آن‌ها کافی است و entropy زبان <bdi dir="ltr">1</bdi> است.</p>
+          <figure id="ch03a_figure_4_1730150757025074" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0304-a0cc72121966.png" alt="تصویر دو مربع همراه با اعداد. توضیح به‌صورت خودکار تولید شده است." width="468" height="264" id="block-22c752d5d254c8cc" data-anchor="">
+            <figcaption id="block-f578820a60721a00" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-4</bdi>. </span>دو زبان موقعیت را در مربع توصیف می‌کنند. هر <bdi dir="ltr" lang="en">token</bdi> در زبان سمت راست (b) نسبت به زبان سمت چپ (a) اطلاعات بیشتری دارد و برای نمایش آن بیت بیشتری لازم است.</figcaption>
+          </figure>
+<p id="block-b7863722afbefa9c" data-anchor="">اگر مثل بخش (b) در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_4_1730150757025074" data-fragment="ch03a_figure_4_1730150757025074">شکل <bdi dir="ltr">3-4</bdi></a> چهار <bdi dir="ltr" lang="en">token</bdi> داشته باشید، هر <bdi dir="ltr" lang="en">token</bdi> موقعیت دقیق‌تری می‌دهد، بالا چپ، بالا راست، پایین چپ یا پایین راست. برای نمایش چهار <bdi dir="ltr" lang="en">token</bdi> به دو بیت نیاز دارید. entropy این زبان <bdi dir="ltr">2</bdi> است. هر <bdi dir="ltr" lang="en">token</bdi> اطلاعات بیشتری دارد و بیت بیشتری لازم است، پس entropy هم بیشتر است.</p>
+<p id="block-f3481e3d8674744c" data-anchor="">به زبان ساده، entropy نشان می‌دهد حدس زدن ادامهٔ یک زبان چقدر سخت است. هرچه entropy کمتر باشد، هر <bdi dir="ltr" lang="en">token</bdi> اطلاعات کمتری دارد و زبان پیش‌بینی‌پذیرتر است. در مثال قبل، پیش‌بینی در زبان دوتوکنی از زبان چهارتوکنی آسان‌تر است، چون دو گزینه دارید. اگر بتوانید حرف بعدی مرا دقیق حدس بزنید، آن حرف هم اطلاعات تازه‌ای به شما نمی‌دهد.</p>
+        </div></section>
+        <section data-type="sect2" id="block-4b195862885b4d7a" data-anchor=""><div id="ch03a_cross_entropy_1730150757064380" class="sect2" data-anchor="">
+          <h2 id="block-ac69ecdfb42750f2" data-anchor="">Cross Entropy</h2>
+<p id="block-8155eb53b446a6bc" data-anchor=""><span id="id882" data-type="indexterm" data-anchor=""></span><span id="id883" data-type="indexterm" data-anchor=""></span>وقتی مدل زبانی را با یک <bdi dir="ltr" lang="en">dataset</bdi> آموزش می‌دهید، هدف این است که توزیع <bdi dir="ltr" lang="en">training data</bdi> را یاد بگیرد و بتواند ادامهٔ آن را پیش‌بینی کند. cross entropy مدل روی یک <bdi dir="ltr" lang="en">dataset</bdi> نشان می‌دهد پیش‌بینی ادامهٔ داده‌های آن مجموعه برای مدل چقدر دشوار است.</p>
+<p id="block-f519d31d8633ba31" data-anchor="">Cross entropy مدل روی <bdi dir="ltr" lang="en">training data</bdi> به دو ویژگی بستگی دارد:</p>
+          <ol id="block-6447b12d215a0015" data-anchor="">
+<li id="block-41b7ab5de952535f" data-anchor=""><p id="block-788b3e02d6ab8db8" data-anchor="">پیش‌بینی‌پذیری <bdi dir="ltr" lang="en">training data</bdi> که با entropy آن سنجیده می‌شود</p></li>
+<li id="block-8822ee78e63117e9" data-anchor=""><p id="block-3a56831ebed41b66" data-anchor="">میزان تفاوت توزیع یادگرفته‌شده توسط مدل زبانی با توزیع واقعی <bdi dir="ltr" lang="en">training data</bdi></p></li>
+          </ol>
+
+<p id="block-526bf3dc63e2fd92" data-anchor="">Entropy و cross entropy هر دو از نماد ریاضی <em>H</em> استفاده می‌کنند. فرض کنید <em>P</em> توزیع واقعی <bdi dir="ltr" lang="en">training data</bdi> و <em>Q</em> توزیع یادگرفته‌شده توسط مدل باشد. در این صورت رابطهٔ زیر برقرار است.</p>
+<ul id="block-846155ef971c9f73" data-anchor="">
+<li id="block-471c4390ee86c8c1" data-anchor="">پس entropy در <bdi dir="ltr" lang="en">training data</bdi> برابر <em>H</em>(<em>P</em>) است.</li>
+<li id="block-7c6caa1c096c8d46" data-anchor="">تفاوت <em>Q</em> نسبت به <em>P</em> را می‌توان با Kullback–Leibler divergence ‏(KL) سنجید که نمادش <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-a8cb3a01a216eb47" data-anchor="">
+  <mrow>
+    <msub><mi>D</mi> <mrow><mi>K</mi><mi>L</mi></mrow> </msub>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+  </mrow>
+</math> است.</li>
+
+<li id="block-0be8050c0d3cc660" data-anchor=""><p id="block-4bb998de2807e301" data-anchor="">در نتیجه cross entropy مدل نسبت به <bdi dir="ltr" lang="en">training data</bdi> برابر <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-e5b020d42a0f2128" data-anchor="">
+  <mrow>
+    <mi>H</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>,</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>=</mo>
+    <mi>H</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>+</mo>
+    <msub><mi>D</mi> <mrow><mi>K</mi><mi>L</mi></mrow> </msub>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+  </mrow>
+</math> است.</p>
+</li>
+</ul>
+
+
+<p id="block-6efa73ba7613cd42" data-anchor="">cross entropy متقارن نیست. cross entropy توزیع <em>Q</em> نسبت به <em>P</em>، یعنی <em>H</em>(<em>P</em>, <em>Q</em>)، با cross entropy توزیع <em>P</em> نسبت به <em>Q</em>، یعنی <em>H</em>(<em>Q</em>, <em>P</em>)، فرق دارد.</p>
+<p id="block-9a3ef02763a14b8e" data-anchor="">مدل زبانی طوری آموزش می‌بیند که cross entropy آن نسبت به <bdi dir="ltr" lang="en">training data</bdi> کمینه شود. اگر دادهٔ آموزشی را بی‌نقص یاد بگیرد، cross entropy مدل دقیقاً با entropy داده برابر می‌شود. در این صورت KL divergence توزیع Q نسبت به P برابر <bdi dir="ltr">0</bdi> است. می‌توان cross entropy مدل را تقریب آن از entropy دادهٔ آموزشی دانست.</p>
+        </div></section>
+        <section data-type="sect2" id="block-3877f6ef764343cd" data-anchor=""><div id="ch03a_bits_per_character_and_bits_per_byte_1730150757064407" class="sect2" data-anchor="">
+          <h2 id="block-2c25d5108d8d451c" data-anchor="">Bits-per-Character و Bits-per-Byte</h2>
+<p id="block-9886361d84f6e547" data-anchor=""><span id="id884" data-type="indexterm" data-anchor=""></span><span id="id885" data-type="indexterm" data-anchor=""></span><span id="id886" data-type="indexterm" data-anchor=""></span><span id="id887" data-type="indexterm" data-anchor=""></span><span id="id888" data-type="indexterm" data-anchor=""></span><span id="id889" data-type="indexterm" data-anchor=""></span>یکی از واحدهای entropy و cross entropy بیت است. اگر cross entropy مدل زبانی <bdi dir="ltr">6</bdi> بیت باشد، مدل برای نمایش هر <bdi dir="ltr" lang="en">token</bdi> به‌طور متوسط به <bdi dir="ltr">6</bdi> بیت نیاز دارد.</p>
+<p id="block-ff8c82529645a558" data-anchor=""><span id="id890" data-type="indexterm" data-anchor=""></span>مدل‌های مختلف روش‌های <bdi dir="ltr" lang="en">tokenization</bdi> متفاوتی دارند. مثلاً یکی واژه‌ها و دیگری نویسه‌ها را <bdi dir="ltr" lang="en">token</bdi> در نظر می‌گیرد. بنابراین تعداد بیت به‌ازای هر <bdi dir="ltr" lang="en">token</bdi> میان مدل‌ها قابل‌مقایسه نیست. بعضی به‌جای آن از <em>bits-per-character</em> (BPC) استفاده می‌کنند. اگر شمار بیت به‌ازای هر <bdi dir="ltr" lang="en">token</bdi> برابر <bdi dir="ltr">6</bdi> و هر <bdi dir="ltr" lang="en">token</bdi> به‌طور متوسط شامل <bdi dir="ltr">2</bdi> نویسه باشد، BPC برابر <bdi dir="ltr">6/2</bdi> = <bdi dir="ltr">3</bdi> است.</p>
+<p id="block-8c4c86fe064496d6" data-anchor="">یکی از مشکلات BPC تفاوت روش‌های character encoding است. مثلاً در ASCII هر کاراکتر با <bdi dir="ltr">7</bdi> بیت encode می‌شود، اما در UTF-<bdi dir="ltr">8</bdi> ممکن است بین <bdi dir="ltr">8</bdi> تا <bdi dir="ltr">32</bdi> بیت لازم باشد. معیار استانداردتر <em>bits-per-byte</em> یا BPB است، یعنی مدل برای نمایش یک بایت از <bdi dir="ltr" lang="en">training data</bdi> اصلی چند بیت لازم دارد. اگر BPC برابر <bdi dir="ltr">3</bdi> و هر کاراکتر <bdi dir="ltr">7</bdi> بیت، یعنی ⅞ بایت، باشد، BPB برابر <bdi dir="ltr">3</bdi> تقسیم‌بر ⅞، یعنی <bdi dir="ltr">3.43</bdi> است.</p>
+<p id="block-d8b6d4781f616812" data-anchor="">cross entropy نشان می‌دهد مدل زبانی چقدر کارآمد متن را فشرده می‌کند. اگر BPB مدل <bdi dir="ltr">3.43</bdi> باشد، می‌تواند هر بایت اصلی (<bdi dir="ltr">8</bdi> بیت) را با <bdi dir="ltr">3.43</bdi> بیت بازنمایی کند. در نتیجه می‌تواند متن آموزشی را به کمتر از نصف اندازهٔ اولیه برساند.</p>
+        
+        </div></section>
+        <section data-type="sect2" id="block-a022b25510b641cf" data-anchor=""><div id="ch03a_perplexity_1730150757064432" class="sect2" data-anchor="">
+          <h2 id="block-60d740d57a739cc9" data-anchor=""><bdi dir="ltr" lang="en">Perplexity</bdi></h2>
+<p id="block-692c2d7cabee0bbc" data-anchor=""><span id="id891" data-type="indexterm" data-anchor=""></span><span id="ch03.html6" data-type="indexterm" data-anchor=""></span><em><bdi dir="ltr" lang="en">Perplexity</bdi></em> با به توان رساندن پایهٔ لگاریتم به‌اندازهٔ entropy یا cross entropy به دست می‌آید و معمولاً آن را PPL می‌نویسند. برای <bdi dir="ltr" lang="en">dataset</bdi> با توزیع واقعی <em>P</em>، <bdi dir="ltr" lang="en">perplexity</bdi> به شکل زیر تعریف می‌شود.</p>
+
+          <div data-type="equation" id="block-a7462ce643bc757a" data-anchor="">
+          <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-07ab251a10eb0264" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <mi>P</mi>
+    <mi>L</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>=</mo>
+    <msup><mn>2</mn> <mrow><mi>H</mi><mo>(</mo><mi>P</mi><mo>)</mo></mrow> </msup>
+  </mrow>
+</math>
+</div>
+<p class="pagebreak-before" id="block-3b109cbd9e96e106" data-anchor=""><bdi dir="ltr" lang="en">perplexity</bdi> یک <bdi dir="ltr" lang="en">language model</bdi> (با توزیع آموخته‌شده <em>Q</em>) بر روی این <bdi dir="ltr" lang="en">dataset</bdi> به صورت زیر تعریف می‌شود:</p>
+
+          <div data-type="equation" id="block-f1d61b7d45e08127" data-anchor="">
+          <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-8e1135f170a1fc1c" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <mi>P</mi>
+    <mi>L</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>,</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>=</mo>
+    <msup><mn>2</mn> <mrow><mi>H</mi><mo>(</mo><mi>P</mi><mo>,</mo><mi>Q</mi><mo>)</mo></mrow> </msup>
+  </mrow>
+</math>
+</div>
+
+<p id="block-74e221320a6820d2" data-anchor="">cross entropy نشان می‌دهد پیش‌بینی <bdi dir="ltr" lang="en">token</bdi> بعدی چقدر دشوار است. <bdi dir="ltr" lang="en">perplexity</bdi> میزان عدم قطعیت مدل در همان پیش‌بینی را می‌سنجد. هرچه عدم قطعیت بیشتر باشد، گزینه‌های محتمل بیشتری برای <bdi dir="ltr" lang="en">token</bdi> بعدی وجود دارند.</p>
+<p id="block-8c3197c47840c6ca" data-anchor="">فرض کنید مدل زبانی یاد گرفته <bdi dir="ltr">4</bdi> <bdi dir="ltr" lang="en">token</bdi> مربوط به موقعیت را در بخش (b) <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_4_1730150757025074" data-fragment="ch03a_figure_4_1730150757025074">شکل <bdi dir="ltr">3-4</bdi></a> بی‌نقص encode کند. cross entropy این مدل <bdi dir="ltr">2</bdi> بیت است. برای پیش‌بینی موقعیت در مربع باید از میان <bdi dir="ltr">2</bdi><sup></sup> = <bdi dir="ltr">4</bdi> گزینه انتخاب کند. پس <bdi dir="ltr" lang="en">perplexity</bdi> برابر <bdi dir="ltr">4</bdi> است.</p>
+<p id="block-ed4066bd420d0cd8" data-anchor="">تا اینجا واحد entropy و cross entropy را <em>bit</em> گرفتم. هر بیت <bdi dir="ltr">2</bdi> مقدار متمایز را نشان می‌دهد و به همین دلیل پایهٔ فرمول قبلی <bdi dir="ltr" lang="en">perplexity</bdi> برابر <bdi dir="ltr">2</bdi> بود. </p>
+<p id="block-ed6070b7abb4e539" data-anchor="">frameworkهای رایج ML مانند TensorFlow و <bdi dir="ltr" lang="en">PyTorch</bdi>، ‏<em>nat</em> (بر اساس لگاریتم طبیعی) را واحد entropy و cross entropy می‌گیرند. nat از <a href="https://en.wikipedia.org/wiki/E_(mathematical_constant)">پایهٔ <em>e</em></a>، یعنی پایهٔ لگاریتم طبیعی، استفاده می‌کند.<sup><a id="id892-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id892" data-fragment="id892" role="doc-noteref" data-anchor="">8</a></sup> اگر واحد <em>nat</em> باشد، <bdi dir="ltr" lang="en">perplexity</bdi> با به توان رساندن <em>e</em> به دست می‌آید.</p>
+<div data-type="equation" id="block-21d771471c2e67f3" data-anchor="">
+          <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-3ad0638047cad558" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <mi>P</mi>
+    <mi>L</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>,</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>=</mo>
+    <msup><mi>e</mi> <mrow><mi>H</mi><mo>(</mo><mi>P</mi><mo>,</mo><mi>Q</mi><mo>)</mo></mrow> </msup>
+  </mrow>
+</math>
+</div>
+<p id="block-74922d5403edfdd4" data-anchor="">به‌خاطر ابهام در انتخاب <em>bit</em> یا <em>nat</em>، بسیاری در گزارش عملکرد مدل زبانی به‌جای cross entropy از <bdi dir="ltr" lang="en">perplexity</bdi> استفاده می‌کنند.</p>
+        </div></section>
+
+        <section data-type="sect2" id="block-6fa1c807a0e7c4a6" data-anchor=""><div id="ch03a_perplexity_interpretation_and_use_cases_1730150757064462" class="sect2" data-anchor="">
+          <h2 id="block-17de45db4436f7ec" data-anchor="">تفسیر و کاربردهای <bdi dir="ltr" lang="en">Perplexity</bdi></h2>
+<p id="block-153c2458d4ca471a" data-anchor=""><span id="ch03.html5" data-type="indexterm" data-anchor=""></span>cross entropy، <bdi dir="ltr" lang="en">perplexity</bdi>، BPC و BPB صورت‌های مختلف سنجش دقت پیش‌بینی مدل زبانی‌اند. هرچه پیش‌بینی متن دقیق‌تر باشد، این معیارها پایین‌ترند. در این کتاب، <bdi dir="ltr" lang="en">perplexity</bdi> را معیار پیش‌فرض مدل‌سازی <span class="keep-together">زبان</span> می‌گیرم. هرچه مدل دربارهٔ ادامهٔ متن یک <bdi dir="ltr" lang="en">dataset</bdi> نامطمئن‌تر باشد، <bdi dir="ltr" lang="en">perplexity</bdi> بیشتر می‌شود.</p>
+<p id="block-5e6f701ecf095c52" data-anchor="">ارزش مطلوب برای <bdi dir="ltr" lang="en">perplexity</bdi> به داده‌ها و نحوه محاسبه دقیق <bdi dir="ltr" lang="en">perplexity</bdi> بستگی دارد، به‌گونه‌ای که تعداد <bdi dir="ltr" lang="en">tokens</bdi> قبلی که مدل به آن‌ها دسترسی دارد نیز تأثیرگذار است. در اینجا چند قانون کلی آورده شده است:</p>
+          <dl class="pagebreak-before" id="block-7fb4e53c128a8eec" data-anchor="">
+            <dt class="less_space" id="block-cd77059fe7e3ee52" data-anchor="">دادهٔ ساختاریافته‌تر، <bdi dir="ltr" lang="en">perplexity</bdi> مورد انتظارِ پایین‌تری دارد</dt>
+<dd id="block-0f7ad134dad5dc8b" data-anchor=""><p class="less_space" id="block-173e4a31501cbc79" data-anchor=""><span id="id893" data-type="indexterm" data-anchor=""></span>دادهٔ ساختاریافته‌تر پیش‌بینی‌پذیرتر است. مثلاً کد HTML را آسان‌تر از متن روزمره می‌شود پیش‌بینی کرد. اگر تگ آغازین مثل <code dir="ltr">&lt;head&gt;,</code> ببینید، انتظار دارید تگ پایانی <code dir="ltr">&lt;/head&gt;,</code> هم همان نزدیکی باشد. پس <bdi dir="ltr" lang="en">perplexity</bdi> مورد انتظار مدل روی HTML پایین‌تر از متن روزمره است.</p></dd>
+            <dt id="block-100a0ce9f5906992" data-anchor="">با بزرگ‌تر شدن vocabulary، ‏<bdi dir="ltr" lang="en">perplexity</bdi> بالاتر می‌رود</dt>
+<dd id="block-37e178978f30ae3a" data-anchor=""><p id="block-dd1bacec0c612ba5" data-anchor=""><span id="id894" data-type="indexterm" data-anchor=""></span>هرچه <bdi dir="ltr" lang="en">token</bdi>های ممکن بیشتر باشند، پیش‌بینی <bdi dir="ltr" lang="en">token</bdi> بعدی دشوارتر می‌شود. مثلاً <bdi dir="ltr" lang="en">perplexity</bdi> یک مدل روی کتاب کودک احتمالاً کمتر از همان مدل روی <em>War and Peace</em> است. در <bdi dir="ltr" lang="en">dataset</bdi> مشخصی، مثلاً به زبان انگلیسی، <bdi dir="ltr" lang="en">perplexity</bdi> پیش‌بینی کاراکتر بعدی از پیش‌بینی واژهٔ بعدی کمتر است، چون تعداد کاراکترهای ممکن از تعداد واژه‌ها کمتر است.</p></dd>
+            <dt id="block-55ff5825e47cf839" data-anchor="">هرچه <bdi dir="ltr" lang="en">context length</bdi> طولانی‌تر باشد، <bdi dir="ltr" lang="en">perplexity</bdi> پایین‌تر خواهد بود</dt>
+<dd id="block-dc175dda809696ce" data-anchor=""><p id="block-ca4fef71a13e780f" data-anchor="">هرچه مدل context بیشتری داشته باشد، برای پیش‌بینی <bdi dir="ltr" lang="en">token</bdi> بعدی نامطمئن‌تر نمی‌شود و معمولاً عدم قطعیتش کمتر است. در <bdi dir="ltr">1951</bdi>، Claude Shannon برای سنجش cross entropy از مدلش می‌خواست <bdi dir="ltr" lang="en">token</bdi> بعدی را با شرط حداکثر <bdi dir="ltr">10</bdi> <bdi dir="ltr" lang="en">token</bdi> قبلی پیش‌بینی کند. در زمان نگارش، <bdi dir="ltr" lang="en">perplexity</bdi> مدل را معمولاً با <bdi dir="ltr">500</bdi> تا <bdi dir="ltr">10,000</bdi> <bdi dir="ltr" lang="en">token</bdi> پیشین یا حتی بیشتر محاسبه می‌کنند. حد بالا همان حداکثر طول context مدل است.</p></dd>
+          </dl>
+<p id="block-f9e400458a260970" data-anchor=""><bdi dir="ltr" lang="en">perplexity</bdi> برابر <bdi dir="ltr">3</bdi> و حتی کمتر هم دیده می‌شود. اگر <bdi dir="ltr" lang="en">token</bdi>های یک زبان فرضی هم‌احتمال باشند، <bdi dir="ltr" lang="en">perplexity</bdi> برابر <bdi dir="ltr">3</bdi> یعنی شانس پیش‌بینی درست <bdi dir="ltr" lang="en">token</bdi> بعدی <bdi dir="ltr">1</bdi> از <bdi dir="ltr">3</bdi> است. با توجه به اینکه یک مدل ممکن است vocabulary در حد <bdi dir="ltr">10</bdi>,000 یا <bdi dir="ltr">100</bdi>,000 واژه داشته باشد، چنین احتمالی چشمگیر است.</p>
+
+<p id="block-a01d3bfd7683be3a" data-anchor=""><bdi dir="ltr" lang="en">Perplexity</bdi> افزون بر کمک به آموزش مدل‌های زبانی، در بسیاری از بخش‌های <bdi dir="ltr" lang="en">workflow</bdi> مهندسی <bdi dir="ltr" lang="en">AI</bdi> کاربرد دارد. اول اینکه شاخص غیرمستقیم خوبی برای توانایی‌های مدل است. اگر مدل در پیش‌بینی <bdi dir="ltr" lang="en">token</bdi> بعدی ضعیف باشد، احتمالاً در وظایف downstream هم خوب عمل نمی‌کند. گزارش <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">2</bdi> از <bdi dir="ltr" lang="en">OpenAI</bdi> نشان می‌دهد مدل‌های بزرگ‌تر که قدرتمندتر هم هستند، در مجموعه‌داده‌های گوناگون به‌طور پیوسته <bdi dir="ltr" lang="en">perplexity</bdi> پایین‌تری دارند، همان‌طور که در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_1_1730150757038068" data-fragment="ch03a_table_1_1730150757038068">جدول <bdi dir="ltr">3-1</bdi></a> آمده است. متأسفانه شرکت‌ها جزئیات مدل‌هایشان را کمتر منتشر می‌کنند و بسیاری از آن‌ها دیگر <bdi dir="ltr" lang="en">perplexity</bdi> مدل‌ها را گزارش نمی‌کنند. </p>
+          
+<table id="ch03a_table_1_1730150757038068" class="less_space pagebreak-before" data-anchor="">
+<caption id="block-74ead6464ada1fcf" data-anchor=""><span class="label">جدول <bdi dir="ltr">3-1</bdi>. </span>مدل‌های بزرگ‌تر <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">2</bdi> در <bdi dir="ltr" lang="en">dataset</bdi>های مختلف پیوسته <bdi dir="ltr" lang="en">perplexity</bdi> پایین‌تری دارند. داده‌ها از <a href="https://oreil.ly/Loidb"><bdi dir="ltr" lang="en">OpenAI</bdi>، <bdi dir="ltr">2018</bdi></a>.</caption>
+            <thead>
+              <tr>
+<th id="block-f965daa15ba8d2a8" data-anchor=""> </th>
+<th id="block-8b2e1f489e275ab1" data-anchor="">LAMBADA<br> (PPL)</th>
+<th id="block-58a7718fcf1c9f2f" data-anchor="">LAMBADA<br> (ACC)</th>
+<th id="block-758d52d6afc9eb44" data-anchor="">CBT-CN<br> (ACC)</th>
+<th id="block-a6cd97634785d047" data-anchor="">CBT-NE<br> (ACC)</th>
+<th id="block-35b43afdcf5151bb" data-anchor="">WikiText2<br> (PPL)</th>
+<th id="block-3a446a6ee243fdfa" data-anchor="">PTB<br> (PPL)</th>
+<th id="block-f1a21ee297c85a54" data-anchor="">enwiki8<br> (BPB)</th>
+<th id="block-63f156ae8a753368" data-anchor="">text8<br> (BPC)</th>
+<th id="block-e24324d9a4b3d680" data-anchor="">WikiText103<br> (PBL)</th>
+<th id="block-81fe4c98809bf860" data-anchor="">IBW<br> (PPL)</th>
+              </tr>
+            </thead>
+            <tr>
+<td id="block-75b09e3443d34714" data-anchor="">SOTA</td>
+<td id="block-6e37e747a1b92147" data-anchor=""><bdi dir="ltr">99.8</bdi></td>
+<td id="block-5a2818d23585bdf4" data-anchor=""><bdi dir="ltr">59.23</bdi></td>
+<td id="block-b31c1419831b4a98" data-anchor=""><bdi dir="ltr">85.7</bdi></td>
+<td id="block-c3c2924cbfb0db6d" data-anchor=""><bdi dir="ltr">82.3</bdi></td>
+<td id="block-48d0647c4cf0739e" data-anchor=""><bdi dir="ltr">39.14</bdi></td>
+<td id="block-664372afcf29db99" data-anchor=""><bdi dir="ltr">46.54</bdi></td>
+<td id="block-54166bfe4340988b" data-anchor=""><bdi dir="ltr">0.99</bdi></td>
+<td id="block-4cb90f0b888ed9ef" data-anchor=""><bdi dir="ltr">1.08</bdi></td>
+<td id="block-99e498f1632b0e09" data-anchor=""><bdi dir="ltr">18.3</bdi></td>
+<td id="block-d7c16fe0c8fc65ee" data-anchor=""><bdi dir="ltr">21.8</bdi></td>
+            </tr>
+            <tr>
+<td id="block-3a7b42f41256d0af" data-anchor="">117M</td>
+<td id="block-569b5471e03fa722" data-anchor=""><bdi dir="ltr">35.13</bdi></td>
+<td id="block-e928dea10cfa2af6" data-anchor=""><bdi dir="ltr">45.99</bdi></td>
+<td id="block-62ee1878386ffde9" data-anchor=""><bdi dir="ltr">87.65</bdi></td>
+<td id="block-7fdb1d659e0e8f5c" data-anchor=""><bdi dir="ltr">83.4</bdi></td>
+<td id="block-5d8df1eebbc05a84" data-anchor=""><bdi dir="ltr">29.41</bdi></td>
+<td id="block-9a6452c102d331e0" data-anchor=""><bdi dir="ltr">65.85</bdi></td>
+<td id="block-857a99c907497f0a" data-anchor=""><bdi dir="ltr">1.16</bdi></td>
+<td id="block-f1f5fe81ba4956d5" data-anchor=""><bdi dir="ltr">1.17</bdi></td>
+<td id="block-901a6fff31305edb" data-anchor=""><bdi dir="ltr">37.50</bdi></td>
+<td id="block-ffd110f08c2c97a6" data-anchor=""><bdi dir="ltr">75.20</bdi></td>
+            </tr>
+            <tr>
+<td id="block-dc036ecbdacf2684" data-anchor="">345M</td>
+<td id="block-fcb14ddb95253ab6" data-anchor=""><bdi dir="ltr">15.60</bdi></td>
+<td id="block-eba6402a2b13f433" data-anchor=""><bdi dir="ltr">55.48</bdi></td>
+<td id="block-df63875407b2211f" data-anchor=""><bdi dir="ltr">92.35</bdi></td>
+<td id="block-bbdb87a19d9c5586" data-anchor=""><bdi dir="ltr">87.1</bdi></td>
+<td id="block-7265d5de7c3f436a" data-anchor=""><bdi dir="ltr">22.76</bdi></td>
+<td id="block-17dae3470b5dc962" data-anchor=""><bdi dir="ltr">47.33</bdi></td>
+<td id="block-956d754c748b0b18" data-anchor=""><bdi dir="ltr">1.01</bdi></td>
+<td id="block-dceaba0acea0fed0" data-anchor=""><bdi dir="ltr">1.06</bdi></td>
+<td id="block-84aae4fb6392b32c" data-anchor=""><bdi dir="ltr">26.37</bdi></td>
+<td id="block-2065d0c056b4d061" data-anchor=""><bdi dir="ltr">55.72</bdi></td>
+            </tr>
+            <tr>
+<td id="block-843890d6e23b9fa4" data-anchor="">762M</td>
+<td id="block-33db752c7f07a794" data-anchor=""><bdi dir="ltr">10.87</bdi></td>
+<td id="block-cd7ee120976268d7" data-anchor=""><bdi dir="ltr">60.12</bdi></td>
+<td id="block-f9a5e70b62c7cf3e" data-anchor=""><bdi dir="ltr">93.45</bdi></td>
+<td id="block-fb1f2f7a005bf5a1" data-anchor=""><bdi dir="ltr">88.0</bdi></td>
+<td id="block-c17f7f33adacbd1f" data-anchor=""><bdi dir="ltr">19.93</bdi></td>
+<td id="block-25bdf1adf87b259c" data-anchor=""><bdi dir="ltr">40.31</bdi></td>
+<td id="block-b16266ccc474a83d" data-anchor=""><bdi dir="ltr">0.97</bdi></td>
+<td id="block-f41bb87710e6c52e" data-anchor=""><bdi dir="ltr">1.02</bdi></td>
+<td id="block-3eb154403279f5ed" data-anchor=""><bdi dir="ltr">22.05</bdi></td>
+<td id="block-4182c32d7a125589" data-anchor=""><bdi dir="ltr">44.575</bdi></td>
+            </tr>
+            <tr>
+<td id="block-0a9c5678cf915bb8" data-anchor="">1542M</td>
+<td id="block-5f019fbe58861331" data-anchor=""><bdi dir="ltr">8.63</bdi></td>
+<td id="block-8d881381099e6582" data-anchor=""><bdi dir="ltr">63.24</bdi></td>
+<td id="block-d3d7fa06f7731f86" data-anchor=""><bdi dir="ltr">93.30</bdi></td>
+<td id="block-232403cd8361697b" data-anchor=""><bdi dir="ltr">89.05</bdi></td>
+<td id="block-dc42392c56601d5c" data-anchor=""><bdi dir="ltr">18.34</bdi></td>
+<td id="block-0f4a008e551906b4" data-anchor=""><bdi dir="ltr">35.76</bdi></td>
+<td id="block-c69f637c7dad71b3" data-anchor=""><bdi dir="ltr">0.93</bdi></td>
+<td id="block-e14c8f4fb44f6c3b" data-anchor=""><bdi dir="ltr">0.98</bdi></td>
+<td id="block-03d0e613c0cd20c1" data-anchor=""><bdi dir="ltr">17.48</bdi></td>
+<td id="block-eafa93c3ddd8963b" data-anchor=""><bdi dir="ltr">42.16</bdi></td>
+            </tr>
+          </table>
+          <div data-type="warning" id="block-41d893be28a06952" data-anchor=""><h6 id="block-ba06b0f011a8a433" data-anchor="">هشدار</h6>
+<p id="block-dedab1ee173427ba" data-anchor=""><bdi dir="ltr" lang="en">perplexity</bdi> شاید برای ارزیابی مدل‌های post-trained با روش‌هایی مثل <bdi dir="ltr" lang="en">SFT</bdi> و <bdi dir="ltr" lang="en">RLHF</bdi> شاخص خوبی نباشد.<sup><a id="id895-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id895" data-fragment="id895" role="doc-noteref" data-anchor="">9</a></sup> <bdi dir="ltr" lang="en">post-training</bdi> انجام کارها را به مدل یاد می‌دهد. مدلی که در انجام کار بهتر می‌شود ممکن است <bdi dir="ltr" lang="en">token</bdi> بعدی را بدتر پیش‌بینی کند. <bdi dir="ltr" lang="en">perplexity</bdi> مدل زبانی معمولاً بعد از <bdi dir="ltr" lang="en">post-training</bdi> بالا می‌رود. بعضی می‌گویند <bdi dir="ltr" lang="en">post-training</bdi> باعث <em>فروپاشی</em> entropy می‌شود. <bdi dir="ltr" lang="en">quantization</bdi> هم که دقت عددی و در نتیجه حافظهٔ مصرفی مدل را کاهش می‌دهد، می‌تواند <bdi dir="ltr" lang="en">perplexity</bdi> را به شکلی غیرمنتظره تغییر دهد.<sup><a id="id896-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id896" data-fragment="id896" role="doc-noteref" data-anchor="">10</a></sup></p>
+          </div>
+<p id="block-e9e9a5f3aaf4db60" data-anchor=""><bdi dir="ltr" lang="en">perplexity</bdi> مدل روی یک متن نشان می‌دهد پیش‌بینی آن برای مدل چقدر سخت است. مقدار آن برای متن‌هایی که مدل موقع آموزش دیده و حفظ کرده از همه کمتر است. پس می‌شود با آن بررسی کرد آیا متنی در <bdi dir="ltr" lang="en">training data</bdi> بوده است. <span id="id897" data-type="indexterm" data-anchor=""></span>این روش برای یافتن <bdi dir="ltr" lang="en">data contamination</bdi> مفید است. اگر <bdi dir="ltr" lang="en">perplexity</bdi> مدل روی داده‌های یک benchmark کم باشد، احتمال دارد benchmark در <bdi dir="ltr" lang="en">training data</bdi> بوده باشد و <span class="keep-together">عملکرد مدل روی آن</span> کمتر قابل‌اتکا باشد. برای <span class="keep-together"><bdi dir="ltr" lang="en">deduplication</bdi></span> دادهٔ آموزشی هم می‌توان از آن استفاده کرد. مثلاً فقط وقتی دادهٔ جدید را اضافه کنید که <bdi dir="ltr" lang="en">perplexity</bdi> آن بالا باشد.</p>
+<p id="block-930847643a0a3bc7" data-anchor=""><bdi dir="ltr" lang="en">perplexity</bdi> برای متن پیش‌بینی‌ناپذیر بیشترین مقدار را دارد. نمونه‌اش ایدهٔ غیرعادی «my dog teaches quantum physics in his free time» یا متن بی‌معنی «home cat go eye» است. با <bdi dir="ltr" lang="en">perplexity</bdi> می‌توان متن‌های غیرعادی را تشخیص داد.<span id="id898" data-type="indexterm" data-anchor=""></span><span id="id899" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-f3f12ab5d7a02d73" data-anchor=""><bdi dir="ltr" lang="en">perplexity</bdi> و معیارهای نزدیک به آن به فهم عملکرد <bdi dir="ltr" lang="en">language model</bdi> زیربنایی کمک می‌کنند و شاخص غیرمستقیمی برای عملکرد روی وظایف downstream هستند. ادامهٔ فصل می‌گوید چطور همان عملکرد را مستقیم بسنجید.<span id="id900" data-type="indexterm" data-anchor=""></span><span id="id901" data-type="indexterm" data-anchor=""></span></p>
+
+          <aside data-type="sidebar" id="block-f0cabca8bf14331a" data-anchor=""><div id="id902" class="sidebar" data-anchor="">
+            <h1 id="block-5ef4e7be9421d8a3" data-anchor="">محاسبهٔ <bdi dir="ltr" lang="en">Perplexity</bdi> متن با <bdi dir="ltr" lang="en">Language Model</bdi></h1>
+
+<p id="block-167ce9e8ab016716" data-anchor=""><span id="id903" data-type="indexterm" data-anchor=""></span><span id="id904" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">perplexity</bdi> مدل روی یک متن نشان می‌دهد پیش‌بینی آن برای مدل چقدر دشوار است. برای مدل زبانی <em>X</em> و دنبالهٔ <bdi dir="ltr" lang="en">token</bdi>های <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-2cd3404d6ab0a6c4" data-anchor="">
+  <mrow>
+    <mo>[</mo>
+    <msub><mi>x</mi> <mn>1</mn> </msub>
+    <mo>,</mo>
+    <msub><mi>x</mi> <mn>2</mn> </msub>
+    <mo>,</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>,</mo>
+    <msub><mi>x</mi> <mi>n</mi> </msub>
+    <mo>]</mo>
+  </mrow>
+</math>، <bdi dir="ltr" lang="en">perplexity</bdi> مدل <em>X</em> روی دنباله به شکل زیر محاسبه می‌شود.</p>
+<div data-type="equation" id="block-1633e6cc2a66f24d" data-anchor="">
+            <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-8becdf91d6e969d0" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <msup><mrow><mo>(</mo><msub><mi>x</mi> <mn>1</mn> </msub><mo>,</mo><msub><mi>x</mi> <mn>2</mn> </msub><mo>,</mo><mo>.</mo><mo>.</mo><mo>.</mo><mo>,</mo><msub><mi>x</mi> <mi>n</mi> </msub><mo>)</mo></mrow> <mrow><mo>-</mo><mfrac><mn>1</mn> <mi>n</mi></mfrac></mrow> </msup>
+    <mo>=</mo>
+    <msup><mrow><mo>(</mo><mfrac><mn>1</mn> <mrow><mi>P</mi><mo>(</mo><msub><mi>x</mi> <mn>1</mn> </msub><mo>,</mo><msub><mi>x</mi> <mn>2</mn> </msub><mo>,</mo><mo>…</mo><mo>,</mo><msub><mi>x</mi> <mi>n</mi> </msub><mo>)</mo></mrow></mfrac><mo>)</mo></mrow> <mfrac><mn>1</mn> <mi>n</mi></mfrac> </msup>
+    <mo>=</mo>
+    <msup><mrow><mo>(</mo><msubsup><mo>∏</mo> <mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow> <mi>n</mi> </msubsup><mfrac><mn>1</mn> <mrow><mi>P</mi><mo>(</mo><msub><mi>x</mi> <mi>i</mi> </msub><mo>|</mo><msub><mi>x</mi> <mn>1</mn> </msub><mo>,</mo><mo>.</mo><mo>.</mo><mo>.</mo><mo>,</mo><msub><mi>x</mi> <mrow><mi>i</mi><mo>-</mo><mn>1</mn></mrow> </msub><mo>)</mo></mrow></mfrac><mo>)</mo></mrow> <mfrac><mn>1</mn> <mi>n</mi></mfrac> </msup>
+  </mrow>
+</math>
+</div>
+<p id="block-c715d99dca442297" data-anchor="">در این رابطه <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-43e09e8a23b95261" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <mo>(</mo>
+    <msub><mi>x</mi> <mi>i</mi> </msub>
+    <mo>|</mo>
+    <msub><mi>x</mi> <mn>1</mn> </msub>
+    <mo>,</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>,</mo>
+    <msub><mi>x</mi> <mrow><mi>i</mi><mo>-</mo><mn>1</mn></mrow> </msub>
+    <mo>)</mo>
+  </mrow>
+</math> احتمالی است که مدل <em>X</em> با توجه به <bdi dir="ltr" lang="en">token</bdi>های پیشین <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-8a62d1b1fe75c108" data-anchor="">
+  <mrow>
+    <msub><mi>x</mi> <mn>1</mn> </msub>
+    <mo>,</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>,</mo>
+    <msub><mi>x</mi> <mrow><mi>i</mi><mo>-</mo><mn>1</mn></mrow> </msub>
+  </mrow>
+</math> به <bdi dir="ltr" lang="en">token</bdi> ‏<math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-4ae78b6143241990" data-anchor="">
+  <msub><mi>x</mi> <mi>i</mi> </msub>
+</math> می‌دهد.</p>
+
+<p id="block-7cb01fd56dbbe8ef" data-anchor="">برای محاسبه <bdi dir="ltr" lang="en">perplexity</bdi>، به دسترسی به احتمالات (یا logprobs) نیاز دارید که مدل <bdi dir="ltr" lang="en">language model</bdi> به هر <bdi dir="ltr" lang="en">token</bdi> بعدی اختصاص می‌دهد. متأسفانه، تمام مدل‌های تجاری logprobs مدل‌های خود را آشکار نمی‌کنند، همان‌طور که در <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">فصل <bdi dir="ltr">2</bdi></a> بحث شده است.</p>
+          </div></aside>
+
+
+        </div></section>
+      </div></section>
+      <section data-type="sect1" id="block-b7653aa2753bd80e" data-anchor=""><div id="ch03a_exact_evaluation_1730150757064499" class="sect1" data-anchor="">
+        <h1 id="block-d19dc21ae84e1a80" data-anchor="">ارزیابی دقیق</h1>
+<p id="block-1c93d580fd746427" data-anchor=""><span id="ch03.html7" data-type="indexterm" data-anchor=""></span><span id="ch03.html8" data-type="indexterm" data-anchor=""></span>برای سنجش عملکرد مدل، باید بین exact evaluation و subjective evaluation فرق بگذاریم. در exact evaluation قضاوت ابهامی ندارد. اگر جواب سؤال چندگزینه‌ای A است و B را انتخاب کنید، جواب غلط است. نمره دادن به یک نوشته subjective است و نمره به ارزیاب بستگی دارد. حتی یک نفر ممکن است در دو نوبت به همان نوشته دو نمرهٔ متفاوت بدهد. با دستورالعمل نمره‌دهی روشن می‌توان ارزیابی نوشته را دقیق‌تر کرد. در بخش بعد می‌بینیم <bdi dir="ltr" lang="en">AI</bdi> as a judge هم subjective است و نتیجه با مدل داور و <bdi dir="ltr" lang="en">prompt</bdi> می‌تواند عوض شود.</p>
+<p id="block-93479437df09fcf2" data-anchor="">دو روش با امتیاز دقیق را بررسی می‌کنم، functional correctness و اندازه‌گیری شباهت به دادهٔ مرجع. تمرکز این بخش بر <span class="keep-together">ارزیابی</span> پاسخ open-ended مانند تولید متن آزاد است. <bdi dir="ltr" lang="en">foundation model</bdi>ها برای وظایف <span class="keep-together">close-ended</span> مثل <bdi dir="ltr" lang="en">classification</bdi> هم کاربرد دارند. در واقع خیلی از سیستم‌ها مؤلفهٔ <bdi dir="ltr" lang="en">classification</bdi> برای intent <bdi dir="ltr" lang="en">classification</bdi> یا امتیازدهی دارند. ارزیابی close-ended به‌اندازهٔ کافی شناخته شده است و به همین دلیل این بخش به ارزیابی open-ended می‌پردازد.</p>
+        <section class="pagebreak-before" data-type="sect2" id="block-68bfec37659948c8" data-anchor=""><div id="ch03a_functional_correctness_1730150757064533" class="sect2" data-anchor="">
+          <h2 class="less_space" id="block-b90dcfbd903e65d3" data-anchor="">درستی عملکرد</h2>
+<p id="block-694e15da3ffc850e" data-anchor=""><span id="ch03.html9" data-type="indexterm" data-anchor=""></span>ارزیابی functional correctness یعنی بررسی کنیم سیستم کار مورد نظر را انجام می‌دهد یا نه. اگر از مدل بخواهید وب‌سایتی بسازد، آیا وب‌سایت نیازها را برآورده می‌کند؟ اگر بخواهید در رستوران مشخصی میز رزرو کند، آیا موفق می‌شود؟</p>
+<p id="block-3aa085ffdc037d0c" data-anchor="">functional correctness معیار اصلی عملکرد برنامه است، چون می‌سنجد برنامه کاری را که برایش ساخته شده انجام می‌دهد یا نه. با این حال، سنجش آن همیشه سرراست نیست و خودکار کردنش هم آسان نیست.</p>
+<p id="block-8799b607dc1fdfc2" data-anchor="">تولید کد نمونه‌ای است که در آن می‌شود functional correctness را خودکار سنجید. به این معیار در کدنویسی <em>execution accuracy</em> هم می‌گویند. فرض کنید از مدل تابع Python به نام <code dir="ltr">gcd(num1, num2)</code> می‌خواهید که بزرگ‌ترین مقسوم‌علیه مشترک دو عدد num1 و num2 را پیدا کند. کد را در مفسر Python اجرا می‌کنید تا معلوم شود معتبر است و برای جفت ورودی <code dir="ltr">(num1, num2)</code> نتیجهٔ درست می‌دهد. مثلاً اگر برای ورودی <code dir="ltr">(num1=15, num2=20)</code>، تابع <code dir="ltr">gcd(15, 20)</code> جواب درست، یعنی <bdi dir="ltr">5</bdi>، را برنگرداند، می‌دانید تابع اشتباه است.</p>
+<p id="block-bb638a2cd3a5d85d" data-anchor="">پیش از استفاده از <bdi dir="ltr" lang="en">AI</bdi> برای نوشتن کد هم سنجش خودکارِ functional correctness در مهندسی نرم‌افزار رایج بود. آزمون‌های <a href="https://en.wikipedia.org/wiki/Unit_testing">unit test</a> کد را در موقعیت‌های مختلف اجرا می‌کنند تا مطمئن شویم خروجی مورد انتظار را می‌دهد. پلتفرم‌هایی مانند LeetCode و HackerRank با سنجش functional correctness راه‌حل‌های ارسالی را بررسی می‌کنند.</p>
+<p id="block-b0e2907607fc2fdc" data-anchor="">Benchmarkهای رایج سنجش توانایی تولید کد <bdi dir="ltr" lang="en">AI</bdi>، از جمله <a href="https://oreil.ly/CjYs9">HumanEval از <bdi dir="ltr" lang="en">OpenAI</bdi></a> و <a href="https://github.com/google-research/google-research/tree/master/mbpp">MBPP از گوگل</a> (Mostly Basic Python Problems <bdi dir="ltr" lang="en">Dataset</bdi>)، از functional correctness به‌عنوان معیار استفاده می‌کنند. <span id="id905" data-type="indexterm" data-anchor=""></span>Benchmarkهای text-to-<bdi dir="ltr" lang="en">SQL</bdi>، یعنی ساخت پرس‌وجوی <bdi dir="ltr" lang="en">SQL</bdi> از زبان طبیعی، مانند Spider (<a href="https://oreil.ly/ijU20">Yu et al., <bdi dir="ltr">2018</bdi></a>)، BIRD-<bdi dir="ltr" lang="en">SQL</bdi> (Big Bench for Large-scale Database Grounded Text-to-<bdi dir="ltr" lang="en">SQL</bdi> Evaluation) (<a href="https://oreil.ly/rrSS9">Li et al., <bdi dir="ltr">2023</bdi></a>) و WikiSQL (<a href="https://arxiv.org/abs/1709.00103">Zhong et al., <bdi dir="ltr">2017</bdi></a>) هم به معیار <span class="keep-together">functional correctness</span> تکیه دارند.</p>
+<p id="block-4ae65c1e24c85de5" data-anchor="">هر مسئلهٔ benchmark مجموعه‌ای از test caseها دارد. هر test case شامل ورودی یا موقعیتی است که کد باید روی آن اجرا شود و خروجی مورد انتظار همان موقعیت. در ادامه نمونه‌ای از HumanEval را می‌بینید. </p>
+
+         <pre data-type="programlisting" dir="ltr" id="block-ebe13faef85d7235" data-anchor=""><strong>Problem</strong>
+
+from typing import List
+
+def has_close_elements(numbers: List[float], threshold: float) -&gt; bool:
+      """ Check if in given list of numbers, are any two numbers closer to each 
+      other than given threshold.
+      &gt;&gt;&gt; has_close_elements([1.0, 2.0, 3.0], 0.5) False
+      &gt;&gt;&gt; has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3) True 
+      """
+
+<strong>Test cases (each assert statement represents a test case)</strong>
+
+def check(candidate):
+      assert candidate([1.0, 2.0, 3.9, 4.0, 5.0, 2.2], 0.3) == True
+      assert candidate([1.0, 2.0, 3.9, 4.0, 5.0, 2.2], 0.05) == False
+      assert candidate([1.0, 2.0, 5.9, 4.0, 5.0], 0.95) == True
+      assert candidate([1.0, 2.0, 5.9, 4.0, 5.0], 0.8) == False
+      assert candidate([1.0, 2.0, 3.0, 4.0, 5.0, 2.0], 0.1) == True
+      assert candidate([1.1, 2.2, 3.1, 4.1, 5.1], 1.0) == True
+      assert candidate([1.1, 2.2, 3.1, 4.1, 5.1], 0.5) == False
+</pre>
+
+<p id="block-6fdac6bfdb6d7f3b" data-anchor="">برای ارزیابی مدل در هر مسئله <em>k</em> نمونهٔ کد تولید می‌کنند. اگر دست‌کم یکی از <em>k</em> نمونه همهٔ test caseهای مسئله را با موفقیت بگذراند، مدل آن مسئله را حل کرده است. امتیاز <em>pass@k</em> سهم مسائل حل‌شده از کل مسائل است. اگر <bdi dir="ltr">10</bdi> مسئله داریم و مدل <bdi dir="ltr">5</bdi> مورد را با <em>k</em> = <bdi dir="ltr">3</bdi> حل کند، pass@<bdi dir="ltr">3</bdi> آن <bdi dir="ltr">50%</bdi> است. با نمونهٔ کد بیشتر، شانس حل هر مسئله و امتیاز نهایی بالا می‌رود. در امید ریاضی، pass@<bdi dir="ltr">1</bdi> از pass@<bdi dir="ltr">3</bdi> و آن هم از pass@<bdi dir="ltr">10</bdi> کمتر است.</p>
+<p id="block-8ae9d68ebb4d4bb9" data-anchor="">بات بازی نمونهٔ دیگری است که functional correctness آن را می‌شود خودکار سنجید. مثلاً برای باتی که <em>Tetris</em> بازی می‌کند، امتیاز بازی نشان می‌دهد چقدر خوب است. در وظایفی با هدف قابل‌اندازه‌گیری معمولاً می‌شود از همین روش استفاده کرد. اگر <bdi dir="ltr" lang="en">AI</bdi> زمان‌بندی بارهای کاری را برای کاهش مصرف انرژی انجام دهد، عملکردش را با میزان صرفه‌جویی انرژی می‌سنجیم.<sup><a id="id906-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id906" data-fragment="id906" role="doc-noteref" data-anchor="">11</a></sup><span id="id907" data-type="indexterm" data-anchor=""></span></p>
+        </div></section>
+        <section data-type="sect2" id="block-28f8e088d2215876" data-anchor=""><div id="ch03a_similarity_measurements_against_reference_data_1730150757064564" class="sect2" data-anchor="">
+          <h2 id="block-92b88af01f983921" data-anchor="">سنجش شباهت به دادهٔ مرجع</h2>
+<p id="block-d29289e6963cef0a" data-anchor=""><span id="ch03.html10" data-type="indexterm" data-anchor=""></span>اگر وظیفه‌ای که به آن اهمیت می‌دهید را نمی‌توان با استفاده از صحت عملکردی به‌طور خودکار ارزیابی کرد، یک رویکرد رایج این است که خروجی‌های <bdi dir="ltr" lang="en">AI</bdi> را با داده‌های مرجع مقایسه کنید. به عنوان مثال، اگر از یک مدل بخواهید یک جمله را از فرانسوی به انگلیسی ترجمه کند، می‌توانید ترجمه انگلیسی تولیدشده را با ترجمه انگلیسی صحیح مقایسه کنید.</p>
+<p id="block-9a6c614b49d9b119" data-anchor="">هر نمونهٔ دادهٔ مرجع قالب (input, reference responses) دارد. یک ورودی ممکن است چند پاسخ مرجع داشته باشد، مثل چند ترجمهٔ معتبر انگلیسی از یک جملهٔ فرانسوی. پاسخ مرجع را <span id="id908" data-type="indexterm" data-anchor=""></span><span id="id909" data-type="indexterm" data-anchor=""></span><span id="id910" data-type="indexterm" data-anchor=""></span><span id="id911" data-type="indexterm" data-anchor=""></span><span id="id912" data-type="indexterm" data-anchor=""></span><em><bdi dir="ltr" lang="en">ground truth</bdi></em> یا <em>canonical response</em> هم می‌نامند. معیار نیازمند مرجع <em>reference-based</em> و معیار بی‌نیاز از مرجع <em>reference-free</em> است. </p>
+<p id="block-6e086e2f56ea8174" data-anchor="">این روش به دادهٔ مرجع نیاز دارد و مقدار و سرعت تولید این داده گلوگاه آن است. معمولاً انسان‌ها دادهٔ مرجع را می‌سازند و استفاده از <bdi dir="ltr" lang="en">AI</bdi> هم در حال گسترش است. وقتی مرجع را انسان تولید کند، عملکرد انسان را معیار اصلی می‌گیریم و <bdi dir="ltr" lang="en">AI</bdi> را با آن می‌سنجیم. تهیهٔ این داده گران و وقت‌گیر است، برای همین خیلی‌ها از <bdi dir="ltr" lang="en">AI</bdi> کمک می‌گیرند. دادهٔ ساخته‌شده با <bdi dir="ltr" lang="en">AI</bdi> ممکن است بازبینی انسانی بخواهد، اما بازبینی‌اش کار بسیار کمتری از ساخت دادهٔ مرجع از صفر می‌برد.</p>
+<p id="block-50f4c69da91e7f96" data-anchor="">پاسخ‌های تولید شده که شبیه‌تر به پاسخ‌های مرجع هستند، بهتر در نظر گرفته می‌شوند. چهار روش برای اندازه‌گیری شباهت بین دو متن باز وجود دارد:</p>
+          <ol id="block-dcaea8487cfc4751" data-anchor="">
+<li id="block-8df52451fb9a5d5f" data-anchor=""><p id="block-746a3e238c4c6492" data-anchor="">از ارزیاب بخواهید قضاوت کند آیا دو متن یکسان‌اند.</p></li>
+<li id="block-621f49aa7f2955e6" data-anchor=""><p id="block-d39b62306ca25388" data-anchor="">در <bdi dir="ltr" lang="en">exact match</bdi> بررسی می‌کنیم که آیا پاسخ تولیدشده دقیقاً با یکی از پاسخ‌های مرجع یکسان است.</p></li>
+<li id="block-f195dc235a1fa6ef" data-anchor=""><p id="block-5242fb39918b5428" data-anchor="">Lexical similarity، یعنی شباهت ظاهری پاسخ تولیدشده به پاسخ‌های مرجع.</p></li>
+<li id="block-1956637182a9da6f" data-anchor=""><p id="block-2033d2899484d345" data-anchor="">Semantic similarity، یعنی نزدیکی پاسخ تولیدشده به پاسخ‌های مرجع از نظر معنا.</p></li>
+          </ol>
+<p id="block-9544be95e83d58ea" data-anchor="">ارزیاب انسانی یا <bdi dir="ltr" lang="en">AI</bdi> می‌تواند دو پاسخ را مقایسه کند. ارزیاب <bdi dir="ltr" lang="en">AI</bdi> دارد رواج بیشتری پیدا می‌کند و موضوع بخش بعدی است.</p>
+<p id="block-112dc7abe6459ff9" data-anchor="">این بخش سه معیار طراحی‌شده به دست انسان را بررسی می‌کند، <bdi dir="ltr" lang="en">exact match</bdi>، ‏lexical similarity و semantic similarity. <bdi dir="ltr" lang="en">exact match</bdi> دو نتیجه دارد، تطابق یا عدم تطابق. دو روش دیگر روی یک طیف امتیاز می‌دهند، مثلاً از <bdi dir="ltr">0</bdi> تا <bdi dir="ltr">1</bdi> یا از منفیِ <bdi dir="ltr">1</bdi> تا <bdi dir="ltr">1</bdi>. <bdi dir="ltr" lang="en">AI</bdi> as a judge ساده و انعطاف‌پذیر است، اما سنجه‌های شباهتِ طراحی‌شده به دست انسان به‌خاطر دقت محاسبه‌شان هنوز در صنعت کاربرد گسترده دارند.</p>
+          <div data-type="note" id="block-8a31bba8910e3daf" data-anchor=""><h6 id="block-40925905a80743b4" data-anchor="">توجه</h6>
+<p id="block-31aae4db0e21db09" data-anchor="">در این بخش می‌بینیم چطور می‌توانید با سنجش شباهت، کیفیت خروجی تولیدشده را ارزیابی کنید. سنجش شباهت کاربردهای بسیار دیگری هم دارد. موارد زیر فقط چند نمونه‌اند.</p>
+         
+          <dl id="block-867fc9bc499c6a9d" data-anchor="">
+            <dt id="block-d9b336e19cb24df3" data-anchor="">بازیابی و جستجو</dt>
+<dd id="block-9c97d7f5a7ff5a7d" data-anchor=""><p id="block-7a756c676e04fb0b" data-anchor="">یافتن آیتم‌های مشابه به یک پرس‌وجو</p></dd>
+            <dt id="block-54941627c6ce2cb6" data-anchor="">رتبه‌بندی</dt>
+<dd id="block-2031bd8b03e1064b" data-anchor=""><p id="block-39d979a84a075d94" data-anchor=""><span id="id913" data-type="indexterm" data-anchor=""></span> آیتم‌ها را بر اساس میزان شباهت آن‌ها به یک پرسش مرتب کنید</p></dd>
+            <dt id="block-9d9d187c22f102ce" data-anchor="">خوشه‌بندی</dt>
+<dd id="block-b2789bf674853633" data-anchor=""><p id="block-6390e120e6d291c9" data-anchor=""><span id="id914" data-type="indexterm" data-anchor=""></span> گروه‌بندی آیتم‌ها بر اساس میزان شباهت آن‌ها به یکدیگر</p></dd>
+            <dt id="block-45733a88f8161e11" data-anchor="">تشخیص ناهنجاری</dt>
+<dd id="block-54b734ad36f238a5" data-anchor=""><p id="block-1eef8a0395bbb175" data-anchor=""><span id="id915" data-type="indexterm" data-anchor=""></span> آیتم‌هایی را شناسایی کنید که کم‌ترین شباهت را نسبت به بقیه دارند</p></dd>
+            <dt id="block-d4f1c992d0ec1e73" data-anchor="">Data <bdi dir="ltr" lang="en">deduplication</bdi></dt>
+<dd id="block-4e76b7c824d0da0b" data-anchor=""><p id="block-f1b1eae63ddf09b0" data-anchor=""><span id="id916" data-type="indexterm" data-anchor=""></span> حذف آیتم‌هایی که بیش از حد شبیه به سایر آیتم‌ها هستند</p></dd>
+          </dl>
+         
+<p id="block-7b926b173a5fad8f" data-anchor="">تکنیک‌های مطرح‌شده در این بخش در سراسر کتاب مجدداً به کار گرفته خواهند شد.</p>
+          </div>
+          <section data-type="sect3" id="block-c1b28d6987eda149" data-anchor=""><div id="ch03a_exact_match_1730150757064592" class="sect3" data-anchor="">
+            <h3 id="block-931bd247c10eae30" data-anchor=""><bdi dir="ltr" lang="en">Exact match</bdi></h3>
+<p id="block-3b837cdf398644ff" data-anchor=""><span id="id917" data-type="indexterm" data-anchor=""></span>اگر پاسخ تولیدشده دقیقاً با یکی از پاسخ‌های مرجع یکی باشد، <bdi dir="ltr" lang="en">exact match</bdi> داریم. این روش برای پاسخ کوتاه و دقیق، مثل مسائل سادهٔ ریاضی، سؤال‌های دانش عمومی و دانستنی‌ها، به کار می‌آید. چند نمونه در ادامه آمده است.</p>
+            <ul id="block-611cb3ac6d4f8ec6" data-anchor="">
+<li id="block-81e8410e4bfce2a5" data-anchor=""><p id="block-976ae277936c0f15" data-anchor="">«حاصل <bdi dir="ltr">2</bdi> + <bdi dir="ltr">3</bdi> چیست؟»</p></li>
+<li id="block-800c90c2337041ae" data-anchor=""><p id="block-bbccea50b08b87c3" data-anchor="">«اولین زنی که جایزهٔ نوبل گرفت چه کسی بود؟»</p></li>
+<li id="block-d87e65fade20e154" data-anchor=""><p id="block-174ec0df96b7fd29" data-anchor="">«موجودی فعلی حسابم چقدر است؟»</p></li>
+<li id="block-38fdac898c86d447" data-anchor=""><p id="block-3f22ec049a145239" data-anchor="">«جای خالی را پر کنید. نسبت پاریس به فرانسه مثل نسبت ___ به انگلستان است.»</p></li>
+            </ul>
+<p id="block-be9cb491f65a5e22" data-anchor="">گونه‌هایی از <bdi dir="ltr" lang="en">exact match</bdi> تفاوت قالب را هم در نظر می‌گیرند. مثلاً می‌توان هر خروجی‌ای را که پاسخ مرجع را در خود دارد پذیرفت. سؤال «حاصل <bdi dir="ltr">2</bdi> + <bdi dir="ltr">3</bdi> چیست؟» را در نظر بگیرید. مرجع «<bdi dir="ltr">5</bdi>» است. این روش هر خروجی حاوی «<bdi dir="ltr">5</bdi>» را می‌پذیرد، از جمله «جواب <bdi dir="ltr">5</bdi> است» و «<bdi dir="ltr">2</bdi> + <bdi dir="ltr">3</bdi> برابر <bdi dir="ltr">5</bdi> است».</p>
+<p class="pagebreak-before" id="block-a1e7aafb97e9d492" data-anchor="">گاهی این تغییر پاسخ غلط را هم می‌پذیرد. سؤال «آن فرانک در چه سالی به دنیا آمد؟» را در نظر بگیرید. او در <bdi dir="ltr">12</bdi> ژوئن <bdi dir="ltr">1929</bdi> به دنیا آمد، پس جواب درست <bdi dir="ltr">1929</bdi> است. اگر مدل «<bdi dir="ltr">12</bdi> سپتامبر <bdi dir="ltr">1929</bdi>» بدهد، سال درست در خروجی هست، ولی تاریخ نادرست است.</p>
+<p id="block-190a17b861ab7b42" data-anchor=""><bdi dir="ltr" lang="en">exact match</bdi> به‌ندرت برای کارهای پیچیده جواب می‌دهد. «Comment ça va?» به فرانسوی ترجمه‌های انگلیسی مختلفی دارد، مانند «How are you?»، «How is everything?» و «How are you doing?». اگر مرجع همین سه مورد باشد و مدل «How is it going?» بگوید، پاسخ غلط علامت می‌خورد. هرچه متن اصلی بلندتر و پیچیده‌تر باشد، ترجمه‌های معتبر بیشتری دارد و نمی‌توان همه را فهرست کرد. برای وظایف پیچیده، lexical similarity و semantic similarity بهتر جواب می‌دهند.</p>
+          </div></section>
+          <section data-type="sect3" id="block-007f93874bb9d92d" data-anchor=""><div id="ch03a_lexical_similarity_1730150757064617" class="sect3" data-anchor="">
+            <h3 id="block-7b07035391e15e85" data-anchor="">شباهت واژگانی</h3>
+<p id="block-320b088a430e6342" data-anchor=""><span id="ch03.html11" data-type="indexterm" data-anchor=""></span>Lexical similarity میزان هم‌پوشانی دو متن را می‌سنجد. ابتدا می‌توانید هر متن را به <bdi dir="ltr" lang="en">token</bdi>های کوچک‌تر بشکنید.</p>
+<p id="block-d7de30d2eefa0f71" data-anchor="">ساده‌ترین سنجش lexical similarity شمردن <bdi dir="ltr" lang="en">token</bdi>های مشترک دو متن است. پاسخ مرجع <em>«My cats scare the mice»</em> و دو پاسخ تولیدشده را در نظر بگیرید.</p>
+            <ul id="block-ad1b66711dddac00" data-anchor="">
+<li id="block-8efe2f8c82596dea" data-anchor=""><p id="block-f4de265b3ca31073" data-anchor="">«My cats eat the mice»</p></li>
+<li id="block-3c8a43f2bda46245" data-anchor=""><p id="block-82a23413f805218f" data-anchor="">«Cats and mice fight all the time»</p></li>
+            </ul>
+<p id="block-7f38de9a85f06223" data-anchor="">فرض کنید هر <bdi dir="ltr" lang="en">token</bdi> یک واژه باشد. اگر واژه‌های مشترک را جداگانه بشمارید، پاسخ A از <bdi dir="ltr">5</bdi> واژهٔ مرجع <bdi dir="ltr">4</bdi> مورد را دارد (امتیاز <bdi dir="ltr">80%</bdi>) و پاسخ B از <bdi dir="ltr">5</bdi> واژه فقط <bdi dir="ltr">3</bdi> مورد را دارد (امتیاز <bdi dir="ltr">60%</bdi>). بنابراین پاسخ A به مرجع شبیه‌تر است.</p>
+<p id="block-6d38b02121b4fb4f" data-anchor=""><span id="id918" data-type="indexterm" data-anchor=""></span><span id="id919" data-type="indexterm" data-anchor=""></span><span id="id920" data-type="indexterm" data-anchor=""></span>یک روش سنجش lexical similarity، ‏<em>approximate string matching</em> است که معمولاً <em>fuzzy matching</em> هم می‌نامند. این روش تعداد ویرایش‌های لازم برای تبدیل یک متن به متن دیگر را می‌شمارد. نام این عدد <em>edit distance</em> است. سه عملیات رایج ویرایش در ادامه آمده‌اند.</p>
+            <ol id="block-804c75b368132bd3" data-anchor="">
+<li id="block-c56752eea07fe0c4" data-anchor=""><p id="block-196b7282f87fde3f" data-anchor="">حذف: «b<em>r</em>ad» -&gt; «bad»</p></li>
+<li id="block-89d55d774f9d6394" data-anchor=""><p id="block-c4161de1663006e6" data-anchor="">درج: «bad» -&gt; «ba<em>r</em>d»</p></li>
+<li id="block-ae405c0a61a363e2" data-anchor=""><p id="block-f599699ef0a91bde" data-anchor="">جایگزینی: «b<em>a</em>d» -&gt; «b<em>e</em>d»</p></li>
+            </ol>
+<p id="block-8bc17bc3df3617fe" data-anchor="">برخی از تطبیق‌دهنده‌های فازی نیز جابجایی، تعویض دو حرف (مثلاً، «ma<em>ts</em>» -&gt; «ma<em>st</em>») را به عنوان یک ویرایش در نظر می‌گیرند. با این حال، برخی از تطبیق‌دهنده‌های فازی هر جابجایی را به عنوان دو عملیات ویرایش در نظر می‌گیرند: یک حذف و یک درج.</p>
+<p id="block-4528335f9245980c" data-anchor="">برای تبدیل «bad» به «bard» یک ویرایش و برای تبدیل آن به «cash» سه ویرایش لازم است. پس «bad» به «bard» شبیه‌تر است.</p>
+<p id="block-0891c3a9fe41039d" data-anchor=""><span id="id921" data-type="indexterm" data-anchor=""></span>روش دیگری برای سنجش شباهت واژگانی، <em><bdi dir="ltr" lang="en">n-gram</bdi> similarity</em> است. این روش به‌جای مقایسهٔ <bdi dir="ltr" lang="en">token</bdi>های تکی، هم‌پوشانی دنباله‌های <bdi dir="ltr" lang="en">token</bdi>ها، یعنی <em><bdi dir="ltr" lang="en">n-gram</bdi>ها</em>، را می‌سنجد. یک <bdi dir="ltr">1</bdi>-gram یا unigram یک <bdi dir="ltr" lang="en">token</bdi> است. یک <bdi dir="ltr">2</bdi>-gram یا bigram از دو <bdi dir="ltr" lang="en">token</bdi> تشکیل می‌شود. جملهٔ «My cats scare the mice» چهار bigram دارد «my cats»، «cats scare»، «scare the» و «the mice». می‌سنجید چه درصدی از <bdi dir="ltr" lang="en">n-gram</bdi>های پاسخ‌های مرجع در پاسخ تولیدشده هم وجود دارند.<sup><a id="id922-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id922" data-fragment="id922" role="doc-noteref" data-anchor="">12</a></sup></p>
+<p id="block-a4d8d12bdd795a89" data-anchor="">BLEU، ‏<bdi dir="ltr" lang="en">ROUGE</bdi>، ‏METEOR++، ‏TER و <span class="keep-together">CIDEr</span> معیارهای رایج lexical similarity هستند و در روش محاسبهٔ هم‌پوشانی فرق دارند. پیش از <bdi dir="ltr" lang="en">foundation model</bdi>ها، BLEU، ‏<bdi dir="ltr" lang="en">ROUGE</bdi> و معیارهای نزدیک به آن‌ها، به‌ویژه در ترجمه، رایج بودند. پس از فراگیر شدن <bdi dir="ltr" lang="en">foundation model</bdi>ها، benchmarkهای کمتری از lexical similarity استفاده می‌کنند. <a href="https://oreil.ly/92yRh">WMT</a>، <a href="https://oreil.ly/BO3-0">COCO Captions</a> و <a href="https://arxiv.org/abs/2206.11249">GEMv2</a> نمونه‌هایی‌اند که از این معیارها استفاده می‌کنند.</p>
+<p id="block-dfe84eeae1df0f51" data-anchor="">عیب این روش نیاز به مجموعهٔ جامعی از پاسخ‌های مرجع است. پاسخ خوب اگر شبیه هیچ‌کدام از مرجع‌ها نباشد می‌تواند امتیاز پایینی بگیرد. <a href="https://oreil.ly/OWD2v">Adept</a> دید مدل Fuyu در بعضی نمونه‌های benchmark نمرهٔ ضعیف گرفت چون بعضی جواب‌های درست در مرجع نبودند. <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_5_1730150757025084" data-fragment="ch03a_figure_5_1730150757025084">شکل <bdi dir="ltr">3-5</bdi></a> نمونه‌ای از image captioning است که مدل توضیح درستی داد ولی امتیاز پایین گرفت.</p>
+           
+
+
+
+<p id="block-5be4838b55cdc581" data-anchor="">خود مرجع‌ها هم ممکن است اشتباه باشند. مثلاً برگزارکنندگان وظیفهٔ مشترک WMT <bdi dir="ltr">2023</bdi> Metrics که معیارهای ارزیابی ترجمهٔ ماشینی را می‌سنجد، گزارش کردند در داده‌ها ترجمه‌های مرجع ضعیف زیادی پیدا کردند. کیفیت پایین مرجع یکی از دلایلی بود که معیارهای reference-free از نظر همبستگی با قضاوت انسان، رقیب جدی معیارهای reference-based بودند (<a href="https://oreil.ly/tmWqk">Freitag et al., <bdi dir="ltr">2023</bdi></a>).</p>
+
+<p id="block-5a9719c72ffce66b" data-anchor="">عیب دیگر این است که امتیاز lexical similarity بالاتر همیشه به معنای پاسخ بهتر نیست. در HumanEval، benchmark تولید کد، <bdi dir="ltr" lang="en">OpenAI</bdi> دید امتیاز BLEU راه‌حل‌های درست و غلط شبیه هم بود. پس بهینه‌سازی برای BLEU لزوماً functional correctness را بهتر نمی‌کند (<a href="https://arxiv.org/abs/2107.03374">Chen et al., <bdi dir="ltr">2021</bdi></a>).<span id="id923" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="ch03a_figure_5_1730150757025084" class="figure" data-anchor="">
+              <img data-resource="assets/aien-0305-eb325523d637.png" alt="تصویر صفحهٔ رایانه. توضیح به‌صورت خودکار تولید شده است." width="1528" height="1174" id="block-3bdb270b0ae4a8b6" data-anchor="">
+              <figcaption id="block-88cb4e30c9de33ed" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-5</bdi>. </span>مثالی که در آن Fuyu گزینه صحیحی تولید کرد اما به دلیل محدودیت کپشن‌های مرجع نمره پایینی گرفت.</figcaption>
+            </figure>
+ 
+
+
+          </div></section>
+          <section data-type="sect3" id="block-005586ff07114a7e" data-anchor=""><div id="ch03a_semantic_similarity_1730150757064643" class="sect3" data-anchor="">
+            <h3 id="block-cbbe752c6c54c558" data-anchor="">شباهت معنایی</h3>
+<p id="block-e41842a18ccfcdbf" data-anchor=""><span id="ch03.html12" data-type="indexterm" data-anchor=""></span>Lexical similarity شباهت ظاهری را می‌سنجد و دربارهٔ معنی چیزی نمی‌گوید. «What’s up?» و «How are you?» واژه‌ها و حروف مشترک کمی دارند، ولی از نظر معنا نزدیک‌اند. متن‌های ظاهراً شبیه هم می‌توانند کاملاً متفاوت باشند. «Let’s eat, grandma» یعنی «مادربزرگ، بیا غذا بخوریم» و «Let’s eat grandma» یعنی «بیا مادربزرگ را بخوریم».</p>
+<p id="block-63025c031bc11ded" data-anchor=""><em>Semantic similarity</em> نزدیکی دو متن از نظر معنی را محاسبه می‌کند. ابتدا باید متن را به بازنمایی عددی تبدیل کنیم که <em><bdi dir="ltr" lang="en">embedding</bdi></em> نام دارد. مثلاً جملهٔ «the cat sits on a mat» ممکن است با بردار <code dir="ltr">[0.11, 0.02, 0.54]</code> نمایش داده شود. به همین دلیل، semantic similarity را <em><bdi dir="ltr" lang="en">embedding</bdi> similarity</em> هم می‌نامند.</p>
+
+<p class="pagebreak-before" id="block-45c480aff514fc93" data-anchor="">در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_introduction_to_embedding_1730150757064669" data-fragment="ch03a_introduction_to_embedding_1730150757064669">«مقدمه‌ای بر <bdi dir="ltr" lang="en">Embedding</bdi>»</a> طرز کار <bdi dir="ltr" lang="en">embedding</bdi>ها را می‌بینیم. فعلاً فرض کنید راهی برای تبدیل متن به <bdi dir="ltr" lang="en">embedding</bdi> دارید. برای سنجش شباهت دو بردار می‌توان از cosine similarity استفاده کرد. دو <bdi dir="ltr" lang="en">embedding</bdi> کاملاً یکسان امتیاز <bdi dir="ltr">1</bdi> و دو <bdi dir="ltr" lang="en">embedding</bdi> در جهت مخالف امتیاز منفیِ <bdi dir="ltr">1</bdi> می‌گیرند.</p>
+<p id="block-fc4cbbbb65868d88" data-anchor=""><em>مثال‌ها متنی‌اند، اما می‌توان semantic similarity را برای <bdi dir="ltr" lang="en">embedding</bdi> هر modality، از جمله تصویر و صدا، حساب کرد.</em> این روش برای متن semantic textual similarity هم نام دارد.</p>
+            <div data-type="warning" id="block-510ebe89207fa9ea" data-anchor=""><h6 id="block-4794d88603e45aef" data-anchor="">هشدار</h6>
+  <p id="block-619911621d1df469" data-anchor=""><span id="id924" data-type="indexterm" data-anchor=""></span>semantic similarity را در exact evaluation آورده‌ام، ولی انتخاب الگوریتم <bdi dir="ltr" lang="en">embedding</bdi> جنبهٔ subjective دارد، چون الگوریتم‌های مختلف بردارهای متفاوت می‌دهند. وقتی دو <bdi dir="ltr" lang="en">embedding</bdi> معین را داشته باشید، امتیاز شباهتشان دقیق محاسبه می‌شود.</p>
+            </div>
+          
+<p id="block-ab24e04c2e46dd7e" data-anchor="">فرض کنید A بردار <bdi dir="ltr" lang="en">embedding</bdi> پاسخ تولیدشده و B بردار <bdi dir="ltr" lang="en">embedding</bdi> پاسخ مرجع باشد. cosine similarity آن‌ها از <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-3d9fd79559186a32" data-anchor="">
+  <mrow>
+    <mi>f</mi>
+    <mi>r</mi>
+    <mi>a</mi>
+    <mi>c</mi>
+    <mrow>
+      <mi>A</mi>
+      <mo>·</mo>
+      <mi>B</mi>
+    </mrow>
+    <mrow>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>A</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>B</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+    </mrow>
+  </mrow>
+</math> به دست می‌آید. اجزای فرمول در ادامه آمده‌اند.</p>
+
+            <ul id="block-584035793e446369" data-anchor="">
+<li id="block-11ecc384580fa23a" data-anchor=""><math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-b47211d4fa343812" data-anchor="">
+  <mrow>
+    <mi>A</mi>
+    <mo>·</mo>
+    <mi>B</mi>
+  </mrow>
+</math> همان dot product بردارهای A و B است.</li>
+<li id="block-7f7044b8c60ced3e" data-anchor=""><math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-f3b45830eb43f9de" data-anchor="">
+  <mrow>
+    <mo>|</mo>
+    <mo>|</mo>
+    <mi>A</mi>
+    <mo>|</mo>
+    <mo>|</mo>
+  </mrow>
+</math> همان Euclidean norm بردار A است که <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-a0268d7e481d59ae" data-anchor="">
+  <msup><mi>L</mi> <mn>2</mn> </msup>
+</math> norm هم نام دارد. اگر A برابر [<bdi dir="ltr">0.11</bdi>, <bdi dir="ltr">0.02</bdi>, <bdi dir="ltr">0.54</bdi>] باشد، <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-0872a0c9e0990542" data-anchor="">
+  <mrow>
+    <mrow>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>A</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+    </mrow>
+    <mo>=</mo>
+    <msqrt>
+      <mrow>
+        <mn>0</mn>
+        <mo>.</mo>
+        <msup><mn>11</mn> <mn>2</mn> </msup>
+        <mo>+</mo>
+        <mn>0</mn>
+        <mo>.</mo>
+        <msup><mn>02</mn> <mn>2</mn> </msup>
+        <mo>+</mo>
+        <mn>0</mn>
+        <mo>.</mo>
+        <msup><mn>54</mn> <mn>2</mn> </msup>
+      </mrow>
+    </msqrt>
+  </mrow>
+</math>.</li>
+</ul>
+
+<p id="block-02dbe1899d4996f7" data-anchor="">از معیارهای سنجش شباهت معنایی متن می‌توان به <a href="https://arxiv.org/abs/1904.09675">BERTScore</a> اشاره کرد که <bdi dir="ltr" lang="en">embedding</bdi>ها را با BERT می‌سازد. معیار دیگر <a href="https://oreil.ly/v2ENK">MoverScore</a> است که برای ساخت <bdi dir="ltr" lang="en">embedding</bdi> از ترکیبی از <span class="keep-together">الگوریتم‌ها استفاده می‌کند.</span></p>
+<p id="block-c6e949a66c211172" data-anchor="">semantic textual similarity نسبت به lexical similarity به مجموعهٔ مرجع کوچک‌تری نیاز دارد. با این حال، کیفیت امتیاز به کیفیت الگوریتم <bdi dir="ltr" lang="en">embedding</bdi> بستگی دارد. دو متن هم‌معنا اگر <bdi dir="ltr" lang="en">embedding</bdi> ضعیفی داشته باشند، ممکن است امتیاز شباهت کمی بگیرند. الگوریتم <bdi dir="ltr" lang="en">embedding</bdi> هم ممکن است زمان و توان محاسباتی قابل‌توجهی بخواهد.</p>
+<p id="block-76733d8213533bdb" data-anchor="">پیش از <bdi dir="ltr" lang="en">AI</bdi> as a judge، نگاهی کوتاه به <bdi dir="ltr" lang="en">embedding</bdi> می‌اندازیم. <bdi dir="ltr" lang="en">embedding</bdi> پایهٔ semantic similarity و بسیاری از مباحث این کتاب است، از جمله <bdi dir="ltr" lang="en">vector search</bdi> در <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">فصل <bdi dir="ltr">6</bdi></a> و data <bdi dir="ltr" lang="en">deduplication</bdi> در <a data-type="xref" data-chapter="ch08" href="#/read/ai-engineering/ch08/ch08_dataset_engineering_1730130932019888" data-fragment="ch08_dataset_engineering_1730130932019888">فصل <bdi dir="ltr">8</bdi></a><span id="id925" data-type="indexterm" data-anchor=""></span>.<span id="id926" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+        </div></section>
+<section class="pagebreak-before" data-type="sect2" id="block-6501293e1e8f36dc" data-anchor=""><div id="ch03a_introduction_to_embedding_1730150757064669" class="sect2" data-anchor="">
+          <h2 class="less_space" id="block-b22f2d790c774ef1" data-anchor="">مقدمه‌ای بر <bdi dir="ltr" lang="en">Embedding</bdi></h2>
+<p id="block-fdf93a103819076d" data-anchor=""><span id="ch03.html13" data-type="indexterm" data-anchor=""></span>رایانه با عدد کار می‌کند، پس مدل باید ورودی را به شکلی عددی تبدیل کند که رایانه بتواند پردازشش کند. <em><bdi dir="ltr" lang="en">embedding</bdi> بازنمایی عددی‌ای است که قرار است معنای دادهٔ اصلی را منتقل کند.</em></p>
+<p id="block-f70dc4dcee5b00a2" data-anchor=""><bdi dir="ltr" lang="en">embedding</bdi> یک بردار است. مثلاً جملهٔ <em>«the cat sits on a mat»</em> ممکن است با بردار <code dir="ltr">[0.11, 0.02, 0.54]</code> نمایش داده شود. بردار این مثال کوچک است. در عمل اندازهٔ <bdi dir="ltr" lang="en">embedding</bdi>، یعنی تعداد مؤلفه‌های بردار، معمولاً بین <bdi dir="ltr">100</bdi> و <bdi dir="ltr">10,000</bdi> است.<sup><a id="id927-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id927" data-fragment="id927" role="doc-noteref" data-anchor="">13</a></sup></p>
+<p id="block-1ce3cb5f3c30669e" data-anchor=""><span id="id928" data-type="indexterm" data-anchor=""></span>از مدل‌های open source که مخصوص ساخت <bdi dir="ltr" lang="en">embedding</bdi> آموزش دیده‌اند می‌توان BERT، ‏CLIP (Contrastive Language–Image <bdi dir="ltr" lang="en">Pre-training</bdi>) و <a href="https://github.com/UKPLab/sentence-transformers">Sentence <bdi dir="ltr" lang="en">Transformers</bdi></a> را نام برد. مدل‌های <bdi dir="ltr" lang="en">embedding</bdi> اختصاصی هم به‌صورت <bdi dir="ltr" lang="en">API</bdi> عرضه می‌شوند.<sup><a id="id929-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id929" data-fragment="id929" role="doc-noteref" data-anchor="">14</a></sup> <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_2_1730150757038080" data-fragment="ch03a_table_2_1730150757038080">جدول <bdi dir="ltr">3-2</bdi></a> اندازهٔ <bdi dir="ltr" lang="en">embedding</bdi> چند مدل رایج را نشان می‌دهد.</p>
+          <table id="ch03a_table_2_1730150757038080" data-anchor="">
+            <caption id="block-d0a709aad5452c43" data-anchor=""><span class="label">جدول <bdi dir="ltr">3-2</bdi>. </span>اندازهٔ <bdi dir="ltr" lang="en">embedding</bdi> در مدل‌های رایج.</caption>
+            <thead>
+              <tr>
+<th id="block-4ae2984e8096d60c" data-anchor="">مدل</th>
+<th id="block-75abb338571afa1d" data-anchor="">اندازه <bdi dir="ltr" lang="en">Embedding</bdi></th>
+              </tr>
+            </thead>
+            <tr>
+<td id="block-e0a41c19110c324f" data-anchor="">
+                <a href="https://arxiv.org/abs/1810.04805">BERT گوگل</a>
+              </td>
+<td id="block-620feea7722b50b0" data-anchor="">BERT base: <bdi dir="ltr">768</bdi><br> BERT large: <bdi dir="ltr">1024</bdi></td>
+            </tr>
+            <tr>
+<td id="block-3b5d2293c7044453" data-anchor="">
+                <a href="https://oreil.ly/0Cfcw"><bdi dir="ltr" lang="en">OpenAI</bdi>'s CLIP</a>
+              </td>
+<td id="block-96ae61d27422e7e7" data-anchor="">تصویر: <bdi dir="ltr">512</bdi><br> متن: <bdi dir="ltr">512</bdi></td>
+            </tr>
+            <tr>
+<td id="block-852a6a2cb984a47a" data-anchor="">
+                <a href="https://oreil.ly/SBUiU"><bdi dir="ltr" lang="en">OpenAI</bdi> <bdi dir="ltr" lang="en">Embeddings</bdi> <bdi dir="ltr" lang="en">API</bdi></a>
+              </td>
+<td id="block-ddab25262db45745" data-anchor="">text-<bdi dir="ltr" lang="en">embedding</bdi>-<bdi dir="ltr">3</bdi>-small: <bdi dir="ltr">1536</bdi><br> text-<bdi dir="ltr" lang="en">embedding</bdi>-<bdi dir="ltr">3</bdi>-large: <bdi dir="ltr">3072</bdi></td>
+            </tr>
+            <tr>
+<td id="block-944ecc0054d98f29" data-anchor="">
+                <a href="https://oreil.ly/BNNNm">Embed v3 از Cohere</a>
+              </td>
+<td id="block-4c1b2177b0b51d4f" data-anchor="">embed-english-v3.<bdi dir="ltr">0</bdi>: <bdi dir="ltr">1024</bdi><br> embed-english-light-<bdi dir="ltr">3.0</bdi>: <bdi dir="ltr">384</bdi></td>
+            </tr>
+          </table>
+<p id="block-53e3f02f96e80480" data-anchor="">مدل‌ها معمولاً ورودی را اول به بازنمایی برداری تبدیل می‌کنند. به همین دلیل، بسیاری از مدل‌های ML، از جمله <bdi dir="ltr" lang="en">GPT</bdi> و <bdi dir="ltr" lang="en">Llama</bdi>، مرحله‌ای برای ساخت <bdi dir="ltr" lang="en">embedding</bdi> دارند. بخش <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_transformer_architecture_1730147895571820" data-fragment="ch02_transformer_architecture_1730147895571820">«معماری <bdi dir="ltr" lang="en">Transformer</bdi>»</a> لایهٔ <bdi dir="ltr" lang="en">embedding</bdi> را در این مدل‌ها نشان می‌دهد. اگر به لایه‌های میانی دسترسی داشته باشید، می‌توانید <bdi dir="ltr" lang="en">embedding</bdi> را از آن‌ها بگیرید. کیفیت این بردارها ممکن است به‌اندازهٔ <bdi dir="ltr" lang="en">embedding</bdi> تولیدشده با مدل‌های تخصصی نباشد.</p>
+<p id="block-59bf003e8134fb06" data-anchor=""><span id="id930" data-type="indexterm" data-anchor=""></span>الگوریتم <bdi dir="ltr" lang="en">embedding</bdi> باید بردارهایی بسازد که مفهوم دادهٔ اصلی را منتقل کنند. چطور صحت این کار را می‌سنجیم؟ ظاهر بردار <code dir="ltr">[0.11, 0.02, 0.54]</code> هیچ شباهتی به متن «the cat sits on a mat» ندارد.</p>
+<p id="block-4e7a025d3de346cd" data-anchor="">الگوریتم <bdi dir="ltr" lang="en">embedding</bdi> زمانی خوب است که متن‌های شبیه‌تر بردارهای نزدیک‌تری داشته باشند. نزدیکی را با cosine similarity یا سنجه‌های مشابه حساب می‌کنیم. <bdi dir="ltr" lang="en">embedding</bdi> جملهٔ «the cat sits on a mat» باید به «the dog plays on the grass» نزدیک‌تر از «<bdi dir="ltr" lang="en">AI</bdi> research is super fun» باشد.</p>
+<p id="block-f6408ac49ad06837" data-anchor="">کیفیت <bdi dir="ltr" lang="en">embedding</bdi> را می‌توانید بر اساس کارایی‌اش برای مسئلهٔ خودتان هم بسنجید. <bdi dir="ltr" lang="en">embedding</bdi> در <bdi dir="ltr" lang="en">classification</bdi>، ‏topic modeling، سیستم پیشنهاددهنده و <bdi dir="ltr" lang="en">RAG</bdi> به کار می‌رود. MTEB یا Massive Text <bdi dir="ltr" lang="en">Embedding</bdi> Benchmark یکی از benchmarkهایی است که کیفیت این بردارها را روی چند وظیفه اندازه می‌گیرد (<a href="https://arxiv.org/abs/2210.07316">Muennighoff et al., <bdi dir="ltr">2023</bdi></a>).</p>
+<p id="block-3c7ca64b87e69572" data-anchor="">من از متون به عنوان مثال استفاده می‌کنم، اما هر داده‌ای می‌تواند دارای <bdi dir="ltr" lang="en">embedding</bdi> representations باشد. به عنوان مثال، راه‌حل‌های تجاری الکترونیک مانند <a href="https://arxiv.org/abs/1607.07326">Criteo</a> و <a href="https://oreil.ly/a6jbV">Coveo</a> دارای <bdi dir="ltr" lang="en">embeddings</bdi> برای محصولات هستند. <a href="https://oreil.ly/uJNFH">Pinterest</a> دارای <bdi dir="ltr" lang="en">embeddings</bdi> برای تصاویر، گراف‌ها، پرس‌وجوها و حتی کاربران است.</p>
+<p id="block-3752c8f5d4f2ea7a" data-anchor=""><span id="id931" data-type="indexterm" data-anchor=""></span>حوزه‌ای تازه ساخت <bdi dir="ltr" lang="en">embedding</bdi> مشترک برای modalityهای متفاوت است. CLIP (<a href="https://arxiv.org/abs/2103.00020">Radford et al., <bdi dir="ltr">2021</bdi></a>) از نخستین مدل‌های مهمی بود که متن و تصویر را به فضای <bdi dir="ltr" lang="en">embedding</bdi> مشترک نگاشت می‌کرد. ULIP، کوتاه‌شدهٔ unified representation of language, images, and point clouds (<a href="https://arxiv.org/abs/2212.05171">Xue et al., <bdi dir="ltr">2022</bdi></a>)، به دنبال بازنمایی یکپارچهٔ متن، تصویر و ابرنقاط سه‌بعدی است. ImageBind (<a href="https://arxiv.org/abs/2305.05665">Girdhar et al., <bdi dir="ltr">2023</bdi></a>) یک <bdi dir="ltr" lang="en">embedding</bdi> مشترک برای شش modality، از جمله متن، تصویر و صدا، یاد می‌گیرد.</p>
+<p id="block-951be198f4b4c4c5" data-anchor=""><a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_6_1730150757025090" data-fragment="ch03a_figure_6_1730150757025090">شکل <bdi dir="ltr">3-6</bdi></a> معماری CLIP را نشان می‌دهد. CLIP با جفت‌های تصویر و متن آموزش می‌بیند. متن می‌تواند caption یا توضیحی مرتبط با تصویر باشد. برای هر جفت، text <bdi dir="ltr" lang="en">encoder</bdi> متن را به text <bdi dir="ltr" lang="en">embedding</bdi> و image <bdi dir="ltr" lang="en">encoder</bdi> تصویر را به image <bdi dir="ltr" lang="en">embedding</bdi> تبدیل می‌کند. سپس هر دو بردار را به فضای <bdi dir="ltr" lang="en">embedding</bdi> مشترک می‌برد. هدف آموزش این است که در آن فضا <bdi dir="ltr" lang="en">embedding</bdi> تصویر و متن متناظر به هم نزدیک شوند.</p>
+   
+   <figure id="ch03a_figure_6_1730150757025090" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0306-76433c271e3e.png" alt="نمودار یک رایانه. توضیح به‌صورت خودکار تولید شده است." width="1351" height="881" id="block-66bdaaf8512a8571" data-anchor="">
+            <figcaption id="block-719ba36fcee21b92" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-6</bdi>. </span>معماری CLIP (Radford et al., <bdi dir="ltr">2021</bdi>).</figcaption>
+          </figure>
+
+       
+<p id="block-92ff11459f05d999" data-anchor="">فضای <bdi dir="ltr" lang="en">embedding</bdi> مشترکی که داده‌های modalityهای مختلف را بازنمایی می‌کند، <em><bdi dir="ltr" lang="en">multimodal</bdi> <bdi dir="ltr" lang="en">embedding</bdi> space</em> نام دارد. در فضای مشترک متن و تصویر، بردار عکس مردی در حال ماهی‌گیری باید به بردار متن «ماهی‌گیر» نزدیک‌تر از «نمایش مد» باشد. در این فضا می‌توان <bdi dir="ltr" lang="en">embedding</bdi>های modalityهای مختلف را مقایسه یا ترکیب کرد. یکی از کاربردها جست‌وجوی تصویر بر اساس متن است. متن می‌دهید و نزدیک‌ترین تصویرها را پیدا می‌کنید<span id="id932" data-type="indexterm" data-anchor=""></span>.<span id="id933" data-type="indexterm" data-anchor=""></span><span id="id934" data-type="indexterm" data-anchor=""></span></p>
+
+
+        </div></section>
+      </div></section>
+      <section data-type="sect1" id="block-e324ba26c1ef6131" data-anchor=""><div id="ch03a_ai_as_a_judge_1730150757064706" class="sect1" data-anchor="">
+        <h1 id="block-ca9354970fad80f7" data-anchor="">داوری با <bdi dir="ltr" lang="en">AI</bdi></h1>
+<p id="block-606f54195c911153" data-anchor=""><span id="ch03.html14" data-type="indexterm" data-anchor=""></span><span id="ch03.html15" data-type="indexterm" data-anchor=""></span>دشواری ارزیابی پاسخ‌های باز باعث شده بسیاری از تیم‌ها به ارزیابی انسانی روی بیاورند. <bdi dir="ltr" lang="en">AI</bdi> در خودکارکردن بسیاری از کارهای دشوار موفق بوده است. آیا ارزیابی را هم می‌تواند خودکار کند؟ <span id="id935" data-type="indexterm" data-anchor=""></span>به استفاده از <bdi dir="ltr" lang="en">AI</bdi> برای ارزیابی <bdi dir="ltr" lang="en">AI</bdi>، <bdi dir="ltr" lang="en">AI</bdi> as a judge یا <bdi dir="ltr" lang="en">LLM</bdi> as a judge می‌گویند. <span id="id936" data-type="indexterm" data-anchor=""></span>مدلی که مدل‌های <bdi dir="ltr" lang="en">AI</bdi> دیگر را ارزیابی می‌کند <em><bdi dir="ltr" lang="en">AI judge</bdi></em> نام دارد.<sup><a id="id937-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id937" data-fragment="id937" role="doc-noteref" data-anchor="">15</a></sup></p>
+<p id="block-8c20b7ab93008934" data-anchor="">ایدهٔ خودکار کردن ارزیابی با <bdi dir="ltr" lang="en">AI</bdi> قدیمی است،<sup><a id="id938-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id938" data-fragment="id938" role="doc-noteref" data-anchor="">16</a></sup> ولی زمانی عملی شد که مدل‌ها توان لازم را پیدا کردند، حدود <bdi dir="ltr">2020</bdi> و هم‌زمان با عرضهٔ <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">3</bdi>. در زمان نگارش، <bdi dir="ltr" lang="en">AI</bdi> as a judge از رایج‌ترین روش‌های ارزیابی مدل‌های <bdi dir="ltr" lang="en">AI</bdi> در production است و شاید رایج‌ترینشان باشد. بیشتر دموهای استارتاپ‌های ارزیابی <bdi dir="ltr" lang="en">AI</bdi> که در <bdi dir="ltr">2023</bdi> و <bdi dir="ltr">2024</bdi> دیدم، به‌نوعی از آن استفاده می‌کردند. گزارش <a href="https://oreil.ly/7Fkh-"><em>State of <bdi dir="ltr" lang="en">AI</bdi></em> از LangChain</a> در <bdi dir="ltr">2023</bdi> گزارش داد که <bdi dir="ltr">58%</bdi> ارزیابی‌های پلتفرمش را <bdi dir="ltr" lang="en">AI judge</bdi>ها انجام داده‌اند. این روش موضوع پژوهش فعال هم هست.</p>
+        <section data-type="sect2" id="block-d6097e4a2131e568" data-anchor=""><div id="ch03a_why_ai_as_a_judge_1730150757064739" class="sect2" data-anchor="">
+          <h2 id="block-570438cc3ef96a2d" data-anchor="">چرا از <bdi dir="ltr" lang="en">AI</bdi> برای داوری استفاده کنیم؟</h2>
+<p id="block-2f09a48e656c6822" data-anchor=""><span id="id939" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">AI judge</bdi>ها در مقایسه با ارزیاب انسانی سریع‌تر و نسبتاً ارزان‌ترند و کار با آن‌ها آسان است. بدون دادهٔ مرجع هم کار می‌کنند، پس می‌توان در production که مرجع نداریم از آن‌ها استفاده کرد.</p>
+<p id="block-dbc34352f3c6cbc2" data-anchor="">می‌توانید از مدل <bdi dir="ltr" lang="en">AI</bdi> بخواهید خروجی را با هر معیاری بسنجد، از درستی، تکرار، toxicity و مناسب بودن محتوا تا <bdi dir="ltr" lang="en">hallucination</bdi>. مثل این است که از کسی دربارهٔ چیزی نظر بخواهید. همیشه نمی‌شود به نظر آدم‌ها اعتماد کرد و همین دربارهٔ داوری <bdi dir="ltr" lang="en">AI</bdi> هم صدق می‌کند. با این حال، مدل از دیدگاه افراد زیادی یاد گرفته و ممکن است داوری‌اش نمایندهٔ دیدگاه جمعی باشد. با <bdi dir="ltr" lang="en">prompt</bdi> متناسب با مدل، می‌توانید در موضوعات زیادی داوری نسبتاً خوبی بگیرید.</p>
+<p id="block-a0b37288e19836ec" data-anchor="">پژوهش‌ها نشان می‌دهند داوری بعضی <bdi dir="ltr" lang="en">AI judge</bdi>ها همبستگی بالایی با داوری انسان دارد. در <bdi dir="ltr">2023</bdi>، <a href="https://arxiv.org/abs/2306.05685">Zheng و همکاران</a> در benchmark خودشان، MT-Bench، دیدند توافق <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> با انسان به <bdi dir="ltr">85%</bdi> می‌رسد و حتی از توافق میان خود انسان‌ها (<bdi dir="ltr">81%</bdi>) بیشتر است. نویسندگان AlpacaEval (<a href="https://arxiv.org/abs/2404.04475">Dubois et al., <bdi dir="ltr">2023</bdi></a>) نیز همبستگی تقریباً کامل (<bdi dir="ltr">0.98</bdi>) با جدول رتبه‌بندی Chat Arena از LMSYS پیدا کردند که بر اساس داوری انسانی است.</p>
+<p id="block-faf711ac322caa51" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> هم پاسخ را ارزیابی می‌کند و هم می‌تواند دلیل قضاوتش را توضیح دهد. توضیح هنگام بازبینی نتایج ارزیابی به کار می‌آید. در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_7_1730150757025099" data-fragment="ch03a_figure_7_1730150757025099">شکل <bdi dir="ltr">3-7</bdi></a>، <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> دلیل قضاوتش را توضیح می‌دهد.</p>
+         
+<p id="block-9d367966d0e596fb" data-anchor="">انعطاف‌پذیری آن باعث می‌شود <bdi dir="ltr" lang="en">AI</bdi> به‌عنوان داور برای طیف گسترده‌ای از کاربردها مفید باشد، و برای برخی از کاربردها، تنها گزینه ارزیابی خودکار است. حتی وقتی قضاوت‌های <bdi dir="ltr" lang="en">AI</bdi> به خوبی قضاوت‌های انسانی نیستند، ممکن است همچنان کافی باشند تا توسعه یک برنامه را هدایت کنند و اطمینان کافی برای راه‌اندازی یک پروژه فراهم نمایند.</p>
+ <figure id="ch03a_figure_7_1730150757025099" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0307-eaff0e94e821.png" alt="تصویر یک مقاله. توضیح به‌صورت خودکار تولید شده است." width="1534" height="1246" id="block-db49d1c6f8feca39" data-anchor="">
+            <figcaption id="block-3bbcb6d088c5b1f8" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-7</bdi>. </span><bdi dir="ltr" lang="en">AI judge</bdi>ها می‌توانند هم امتیاز بدهند و هم تصمیمشان را توضیح دهند.</figcaption>
+          </figure>
+        </div></section>
+        <section data-type="sect2" id="block-20dcdeb4c09daabd" data-anchor=""><div id="ch03a_how_to_use_ai_as_a_judge_1730150757064766" class="sect2" data-anchor="">
+          <h2 id="block-781a78e28d7d3761" data-anchor="">چطور از <bdi dir="ltr" lang="en">AI</bdi> برای داوری استفاده کنیم؟</h2>
+<p id="block-903c5a4417fe07dc" data-anchor=""><span id="ch03.html16" data-type="indexterm" data-anchor=""></span>راه‌های مختلفی برای داوری با <bdi dir="ltr" lang="en">AI</bdi> وجود دارد. می‌توانید کیفیت یک پاسخ را جداگانه بسنجید، با مرجع مقایسه‌اش کنید یا کنار پاسخ دیگری بگذارید. برای هر سه روش نمونه‌<bdi dir="ltr" lang="en">prompt</bdi> ساده‌ای در ادامه آمده است.</p>
+    <ol id="block-e0b63887108a485e" data-anchor="">
+    <li id="block-79629e2d6c7a108f" data-anchor=""><p id="block-c9fb9e19eb3b970b" data-anchor="">کیفیت پاسخ را به تنهایی، با توجه به سوال اصلی، ارزیابی کنید:</p>
+              <pre data-type="programlisting" dir="ltr" id="block-5d9397781e0db22a" data-anchor="">“Given the following question and answer, evaluate how good the answer is
+for the question. Use the score from 1 to 5.
+- 1 means very bad.
+- 5 means very good.
+Question: [QUESTION]
+Answer: [ANSWER]
+Score:”</pre>
+    </li>
+  </ol>
+  <ol class="less_space pagebreak-before" start="2" id="block-ae9e6e2f84e68d7a" data-anchor="">
+    <li id="block-b7de9098bdff2501" data-anchor=""><p id="block-68cca4f79fb49d97" data-anchor="">پاسخ تولیدشده را با پاسخ مرجع مقایسه کنید تا ارزیابی کنید که آیا پاسخ تولیدشده با پاسخ مرجع یکسان است یا خیر. این می‌تواند یک رویکرد جایگزین نسبت به اندازه‌گیری‌های شباهت طراحی‌شده توسط انسان باشد:</p>
+                  <pre data-type="programlisting" dir="ltr" id="block-9829c9f05ad93c85" data-anchor="">“Given the following question, reference answer, and generated answer,
+evaluate whether this generated answer is the same as the reference answer. 
+Output True or False.
+Question: [QUESTION]
+Reference answer: [REFERENCE ANSWER]
+Generated answer: [GENERATED ANSWER]”</pre>
+    </li>
+    <li id="block-e3a9993572135193" data-anchor=""><p id="block-be93f0689417bebd" data-anchor="">دو پاسخ تولید‌شده را مقایسه کنید و تعیین کنید کدام‌یک بهتر است یا پیش‌بینی کنید که کاربران احتمالاً کدام‌یک را ترجیح خواهند داد. این برای تولید داده‌های ترجیح جهت <bdi dir="ltr" lang="en">post-training</bdi> <bdi dir="ltr" lang="en">alignment</bdi> (که در <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">فصل <bdi dir="ltr">2</bdi></a> بحث شده است)، <bdi dir="ltr" lang="en">test-time compute</bdi> (که در <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">فصل <bdi dir="ltr">2</bdi></a> بحث شده است) و رتبه‌بندی مدل‌ها با ارزیابی مقایسه‌ای (که در بخش بعدی بحث شده است) مفید است:</p>
+                  <pre data-type="programlisting" dir="ltr" id="block-3a416adfea9355af" data-anchor="">“Given the following question and two answers, evaluate which answer is
+better. Output A or B.
+Question: [QUESTION]
+A: [FIRST ANSWER]
+B: [SECOND ANSWER]
+The better answer is:”</pre>
+    </li>
+    </ol>
+<p id="block-34f152a931c9fdcb" data-anchor="">از <bdi dir="ltr" lang="en">AI judge</bdi> همه‌منظوره می‌توانید بخواهید با معیار دلخواه پاسخ را بسنجد. مثلاً برای چت‌بات نقش‌آفرینی بسنجید آیا پاسخ با نقش مدنظر کاربر سازگار است و بپرسید «آیا این حرف شبیه چیزی است که گندالف می‌گوید؟» در برنامهٔ تولید عکس تبلیغاتی، شاید بپرسید «از <bdi dir="ltr">1</bdi> تا <bdi dir="ltr">5</bdi> به قابل‌اعتماد بودن محصول در تصویر چه امتیازی می‌دهید؟» <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_3_1730150757038092" data-fragment="ch03a_table_3_1730150757038092">جدول <bdi dir="ltr">3-3</bdi></a> معیارهای آمادهٔ <bdi dir="ltr" lang="en">AI</bdi> as a judge در ابزارهای مختلف را نشان می‌دهد.</p>
+     
+          <table id="ch03a_table_3_1730150757038092" data-anchor="">
+            <caption id="block-ef8b7bcb1650d5cd" data-anchor=""><span class="label">جدول <bdi dir="ltr">3-3</bdi>. </span>نمونه‌هایی از معیارهای آمادهٔ <bdi dir="ltr" lang="en">AI</bdi> as a judge در ابزارهای مختلف، در سپتامبر <bdi dir="ltr">2024</bdi>. با تغییر ابزارها، معیارها هم تغییر می‌کنند.</caption>
+            <thead>
+              <tr>
+<th id="block-21e8a485556ef218" data-anchor="">ابزارهای <bdi dir="ltr" lang="en">AI</bdi></th>
+<th id="block-ce7a57a96328c915" data-anchor="">معیارهای آماده </th>
+              </tr>
+            </thead>
+            <tr>
+<td id="block-c88b5288afd8c0e3" data-anchor="">
+                <a class="orm:hideurl" href="https://oreil.ly/57jOL">Azure <bdi dir="ltr" lang="en">AI</bdi> Studio</a>
+              </td>
+<td id="block-0b853fdd7da75925" data-anchor=""><bdi dir="ltr" lang="en">Groundedness</bdi>، ارتباط، انسجام، روانی و شباهت</td>
+            </tr>
+            <tr>
+<td id="block-a32d8e922ce50ec1" data-anchor="">
+                <a class="orm:hideurl" href="https://oreil.ly/2oEO1"> MLflow.metrics </a>
+              </td>
+<td id="block-9727d53d48f61aaf" data-anchor="">Faithfulness، ‏relevance</td>
+            </tr>
+            <tr>
+<td id="block-4fb54bb486364655" data-anchor="">
+                <a class="orm:hideurl" href="https://oreil.ly/R1sCz">LangChain Criteria Evaluation</a>
+              </td>
+<td id="block-cbea1b00b2aafccb" data-anchor="">اختصار، ارتباط با پرسش، درستی، انسجام، زیان‌بار بودن، سوءنیت، مفید بودن، بحث‌برانگیز بودن، زن‌ستیزی، بی‌ملاحظگی و مجرمانه بودن</td>
+            </tr>
+            <tr>
+<td id="block-51e6e47bf9474ed7" data-anchor="">
+                <a class="orm:hideurl" href="https://oreil.ly/5T3ey"> Ragas </a>
+              </td>
+<td id="block-dfa3684e68614a88" data-anchor="">Faithfulness، ‏answer relevance</td>
+            </tr>
+          </table>
+<p id="block-d845da22ade169c2" data-anchor="">معیارهای <bdi dir="ltr" lang="en">AI</bdi> as a judge استاندارد مشترکی ندارند. امتیاز relevance از Azure <bdi dir="ltr" lang="en">AI</bdi> Studio ممکن است با همان امتیاز از MLflow فرق زیادی داشته باشد. نتیجه به مدل داور و <bdi dir="ltr" lang="en">prompt</bdi> بستگی دارد.</p>
+<p id="block-a76c9ef8242b2b87" data-anchor="">نوشتن <bdi dir="ltr" lang="en">prompt</bdi> برای <bdi dir="ltr" lang="en">AI judge</bdi> شبیه نوشتن <bdi dir="ltr" lang="en">prompt</bdi> برای هر برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> است. در حالت کلی باید موارد زیر را روشن کنید.</p>
+          <ol id="block-a99ef284f1e0f9d1" data-anchor="">
+<li id="block-7fae29e72b46fb0f" data-anchor=""><p id="block-fdd916eb106ab314" data-anchor="">وظیفهٔ مدل، مثلاً سنجیدن ارتباط بین پاسخ تولیدشده و پرسش.</p></li>
+<li id="block-d6da23d8ded71642" data-anchor=""><p id="block-09935d93cc7c63bc" data-anchor="">معیار ارزیابی، مثلاً «با توجه به <bdi dir="ltr" lang="en">ground truth</bdi> بررسی کنید آیا جواب تولیدشده اطلاعات کافی برای پاسخ به پرسش دارد.» هرچه دستور جزئیات بیشتری داشته باشد بهتر است. </p></li>
+<li id="block-ca963dd1665d9446" data-anchor=""><p id="block-a66b9364443bef66" data-anchor="">سیستم امتیازدهی، که می‌تواند یکی از موارد زیر باشد:</p>
+          <ul id="block-ad30899dd1ff75ec" data-anchor="">
+<li id="block-fe9f3622d9ec5b58" data-anchor=""><p id="block-19e187cd7a45a1c7" data-anchor=""><bdi dir="ltr" lang="en">Classification</bdi>، مانند خوب/بد یا مرتبط/نامرتبط/خنثی.</p></li>
+<li id="block-a2e0841b75d2bb0c" data-anchor=""><p id="block-66863c5e8c4a57ff" data-anchor="">ارزش‌های عددی گسسته، مانند <bdi dir="ltr">1</bdi> تا <bdi dir="ltr">5</bdi>. ارزش‌های عددی گسسته می‌توانند به عنوان یک مورد خاص از <bdi dir="ltr" lang="en">classification</bdi> در نظر گرفته شوند، جایی که هر کلاس دارای یک تفسیر عددی به جای تفسیر معنایی است.</p></li>
+<li id="block-d5fd5990fb055e38" data-anchor=""><p id="block-de1cbccc11821efd" data-anchor="">ارزش‌های عددی پیوسته، مانند بین <bdi dir="ltr">0</bdi> و <bdi dir="ltr">1</bdi>، مثلاً زمانی که می‌خواهید درجه شباهت را ارزیابی کنید.</p></li>
+</ul>
+</li>
+</ol>
+         
+          <div data-type="tip" id="block-ef2d2756ef4137c2" data-anchor=""><h6 id="block-1eae0289d35f2210" data-anchor="">نکته</h6>
+<p id="block-90db34599e87bbac" data-anchor="">مدل‌های زبانی معمولاً با متن بهتر از عدد کار می‌کنند. گزارش شده <bdi dir="ltr" lang="en">AI judge</bdi>ها در <bdi dir="ltr" lang="en">classification</bdi> عملکرد بهتری نسبت به امتیازدهی عددی دارند.</p>
+<p id="block-49f987c31942733b" data-anchor="">در امتیازدهی عددی، به نظر می‌رسد امتیاز گسسته بهتر از پیوسته جواب می‌دهد. در عمل، با وسیع‌تر شدن بازهٔ گسسته، مدل ضعیف‌تر عمل می‌کند. بازهٔ رایج از <bdi dir="ltr">1</bdi> تا <bdi dir="ltr">5</bdi> است.</p>
+          </div>
+<p id="block-10bf5e8892e396c0" data-anchor=""><bdi dir="ltr" lang="en">prompt</bdi> حاوی مثال معمولاً بهتر جواب می‌دهد. اگر از <bdi dir="ltr">1</bdi> تا <bdi dir="ltr">5</bdi> امتیاز می‌دهید، برای امتیازهای <bdi dir="ltr">1</bdi>، <bdi dir="ltr">2</bdi>، <bdi dir="ltr">3</bdi>، <bdi dir="ltr">4</bdi> و <bdi dir="ltr">5</bdi> نمونه بیاورید و اگر می‌شود دلیل هر امتیاز را بنویسید. روش‌های <bdi dir="ltr" lang="en">prompting</bdi> در <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">فصل <bdi dir="ltr">5</bdi></a> بررسی شده‌اند.</p>
+<p id="block-a5b928b551a5c239" data-anchor="">این بخشی از <bdi dir="ltr" lang="en">prompt</bdi> است که برای معیارهای <a href="https://oreil.ly/Hlkax"><em>relevance</em></a> توسط Azure <bdi dir="ltr" lang="en">AI</bdi> Studio استفاده می‌شود. این بخش توضیح می‌دهد که وظیفه چیست، معیارها کدامند، سیستم امتیازدهی چگونه است، یک نمونه ورودی با امتیاز پایین را نشان می‌دهد و توجیهی برای اینکه چرا این ورودی امتیاز پایینی دارد ارائه می‌دهد. بخشی از <bdi dir="ltr" lang="en">prompt</bdi> برای اختصار حذف شده است.</p>
+<pre data-type="programlisting" dir="ltr" id="block-60023558adec97d4" data-anchor="">Your task is to score the relevance between a generated answer and the question
+based on the ground truth answer in the range between 1 and 5, and please also 
+provide the scoring reason.
+
+Your primary focus should be on determining whether the generated answer
+contains sufficient information to address the given question according to the 
+ground truth answer. …
+
+If the generated answer contradicts the ground truth answer, it will receive a 
+low score of 1-2.
+
+For example, for the question "Is the sky blue?" the ground truth answer is "Yes, 
+the sky is blue." and the generated answer is "No, the sky is not blue."
+
+In this example, the generated answer contradicts the ground truth answer by 
+stating that the sky is not blue, when in fact it is blue.
+
+This inconsistency would result in a low score of 1–2, and the reason for the 
+low score would reflect the contradiction between the generated answer and the 
+ground truth answer.
+          </pre>
+<p id="block-6c5db029b2229ae3" data-anchor=""><a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_8_1730150757025107" data-fragment="ch03a_figure_8_1730150757025107">شکل <bdi dir="ltr">3-8</bdi></a> نمونه‌ای از یک <bdi dir="ltr" lang="en">AI judge</bdi> را نشان می‌دهد که کیفیت پاسخ را در صورتی که سوال داده شده باشد، ارزیابی می‌کند.</p>
+          <figure id="ch03a_figure_8_1730150757025107" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0308-4a967fd65c70.png" alt="نموداری از یک پرسش. توضیح به‌صورت خودکار تولید شده است." width="1353" height="540" id="block-45e93e4e5a699441" data-anchor="">
+            <figcaption id="block-92e4f3590b6bee38" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-8</bdi>. </span>مثالی از یک <bdi dir="ltr" lang="en">AI judge</bdi> که کیفیت پاسخی را که به یک پرسش داده شده ارزیابی می‌کند.</figcaption>
+          </figure>
+<p id="block-43ee16c7065f8f52" data-anchor=""><bdi dir="ltr" lang="en">AI judge</bdi> سیستمی است که مدل و <bdi dir="ltr" lang="en">prompt</bdi> را با هم دارد. تغییر مدل، <bdi dir="ltr" lang="en">prompt</bdi> یا تنظیمات sampling، داور متفاوتی به وجود می‌آورد.<span id="id940" data-type="indexterm" data-anchor=""></span></p>
+        </div></section>
+        <section data-type="sect2" id="block-64466c45b373e1d9" data-anchor=""><div id="ch03a_limitations_of_ai_as_a_judge_1730150757064796" class="sect2" data-anchor="">
+          <h2 id="block-e9e9347cf1ac27ca" data-anchor="">محدودیت‌های داوری با <bdi dir="ltr" lang="en">AI</bdi></h2>
+<p id="block-2c29b6742d913567" data-anchor=""><span id="ch03.html17" data-type="indexterm" data-anchor=""></span>با وجود مزایای <bdi dir="ltr" lang="en">AI</bdi> as a judge، بسیاری از تیم‌ها در پذیرش آن تردید دارند. ارزیابی <bdi dir="ltr" lang="en">AI</bdi> با خود <bdi dir="ltr" lang="en">AI</bdi> ممکن است دوری به نظر برسد. ماهیت احتمالی مدل هم باعث می‌شود داوری‌اش چندان قابل‌اتکا به نظر نرسد. <bdi dir="ltr" lang="en">AI judge</bdi> می‌تواند هزینه و <bdi dir="ltr" lang="en">latency</bdi> قابل‌توجهی به برنامه اضافه کند. بعضی تیم‌ها به همین دلیل آن را گزینهٔ پشتیبان می‌دانند، به‌ویژه در production و وقتی روش دیگری برای ارزیابی ندارند.</p>
+          <section data-type="sect3" id="block-b5f774a929f12b5a" data-anchor=""><div id="ch03a_inconsistency_1730150757064821" class="sect3" data-anchor="">
+            <h3 id="block-6f171727b8929297" data-anchor="">ناسازگاری</h3>
+<p id="block-645ee12729e3b59a" data-anchor=""><span id="id941" data-type="indexterm" data-anchor=""></span><span id="id942" data-type="indexterm" data-anchor=""></span>برای اینکه بشود به ارزیابی اعتماد کرد، نتیجه باید ثبات داشته باشد. <bdi dir="ltr" lang="en">AI judge</bdi> مانند دیگر برنامه‌های <bdi dir="ltr" lang="en">AI</bdi> احتمالی است. با تغییر <bdi dir="ltr" lang="en">prompt</bdi>، یک داور می‌تواند برای ورودی یکسان امتیاز متفاوتی بدهد. حتی با همان داور و همان دستور هم ممکن است دو بار اجرا دو امتیاز متفاوت بدهد. این inconsistency بازتولید نتیجه و اعتماد به آن را دشوار می‌کند.</p>
+<p id="block-9de70486c3271a10" data-anchor="">می‌توان ثبات <bdi dir="ltr" lang="en">AI judge</bdi> را بیشتر کرد. <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">فصل <bdi dir="ltr">2</bdi></a> نشان می‌دهد چطور با متغیرهای sampling این کار را انجام دهید. <a href="https://arxiv.org/abs/2306.05685">Zheng و همکاران (<bdi dir="ltr">2023</bdi>)</a> نشان دادند مثال‌های ارزیابی در <bdi dir="ltr" lang="en">prompt</bdi> می‌توانند <bdi dir="ltr" lang="en">consistency</bdi> مدل <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> را از <bdi dir="ltr">65%</bdi> به <bdi dir="ltr">77.5%</bdi> برسانند. آن‌ها گفتند ثبات به‌خودی‌خود به معنای دقت بالا نیست و داور شاید همان اشتباه را هر بار تکرار کند. مثال بیشتر <bdi dir="ltr" lang="en">prompt</bdi> را بلندتر و <bdi dir="ltr" lang="en">inference</bdi> را گران‌تر می‌کند. در آزمایششان، هزینهٔ <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> با مثال بیشتر چهار برابر شد.</p>
+          </div></section>
+          <section data-type="sect3" id="block-d6ff30d6d08518e4" data-anchor=""><div id="ch03a_criteria_ambiguity_1730150757064846" class="sect3" data-anchor="">
+            <h3 id="block-7d66b82030065820" data-anchor="">ابهام معیار</h3>
+<p id="block-8430a208b98414df" data-anchor=""><span id="ch03.html18" data-type="indexterm" data-anchor=""></span><span id="ch03.html19" data-type="indexterm" data-anchor=""></span><span id="ch03.html19a" data-type="indexterm" data-anchor=""></span>معیار <bdi dir="ltr" lang="en">AI</bdi> as a judge، برخلاف بسیاری از معیارهای طراحی‌شده به دست انسان، استاندارد مشترکی ندارد و به‌آسانی می‌شود آن را بد تفسیر یا استفاده کرد. در زمان نگارش، ابزارهای open source یعنی MLflow، ‏Ragas و LlamaIndex هر سه معیار آمادهٔ <em>faithfulness</em> را برای سنجش وفاداری خروجی به context دارند، ولی دستورها و مقیاس امتیازشان فرق دارد. در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_4_1730150757038100" data-fragment="ch03a_table_4_1730150757038100">جدول <bdi dir="ltr">3-4</bdi></a> می‌بینید MLflow از <bdi dir="ltr">1</bdi> تا <bdi dir="ltr">5</bdi> امتیاز می‌دهد، Ragas از <bdi dir="ltr">0</bdi> و <bdi dir="ltr">1</bdi> استفاده می‌کند و <bdi dir="ltr" lang="en">prompt</bdi> در LlamaIndex خروجی YES یا NO می‌خواهد.</p>
+            <table id="ch03a_table_4_1730150757038100" data-anchor="">
+              <caption id="block-b6f3bf43b648e5ed" data-anchor=""><span class="label">جدول <bdi dir="ltr">3-4</bdi>. </span><bdi dir="ltr" lang="en">prompt</bdi> پیش‌فرض ابزارها برای معیار یکسان می‌تواند کاملاً متفاوت باشد.</caption>
+              <thead>
+                <tr>
+  <th id="block-ce549cc583e22ec5" data-anchor="">ابزار</th>
+  <th id="block-8b459457e8f054ea" data-anchor=""><bdi dir="ltr" lang="en">Prompt</bdi><br> [بخشی برای اختصار حذف شده]</th>
+  <th id="block-c65b33afece0b3af" data-anchor="">سیستم امتیازدهی</th>
+                </tr>
+              </thead>
+              <tr>
+  <td id="block-f7f5a432cea4b29a" data-anchor="">
+    <a class="orm:hideurl" href="https://github.com/mlflow/mlflow/blob/5cdae7c4321015620032d02a3b84fb6127247392/mlflow/metrics/genai/prompts/v1.py">MLflow</a></td>
+  <td id="block-dbbcc867aed29f36" data-anchor=""><code dir="ltr">Faithfulness is only evaluated with the provided output and provided context, please ignore the provided input entirely when scoring faithfulness.</code> <span class="keep-together"><code dir="ltr">Faithfulness</code></span> <code dir="ltr">assesses how much of the</code> <span class="keep-together"><code dir="ltr">provided</code></span> <code dir="ltr">output is factually consistent with the provided context.…</code><br> <br>
+    <p id="block-4f065a590136b793" data-anchor=""><code dir="ltr">Faithfulness: Below are the details for different scores:</code></p>
+    
+   <p id="block-89e61904753b162d" data-anchor=""><code dir="ltr">- Score 1: None of the claims in the output can be inferred from the provided</code> <span class="keep-together"><code dir="ltr">context.</code></span></p>
+
+    <p id="block-f1808af6bb34a70a" data-anchor=""><code dir="ltr">- Score 2: …</code></p>
+  </td>
+  <td id="block-399945aaf81881fb" data-anchor=""><bdi dir="ltr">1</bdi>–<bdi dir="ltr">5</bdi></td>
+              </tr>
+              <tr>
+  <td id="block-907cfbdf747db631" data-anchor=""><a class="orm:hideurl" href="https://github.com/explodinggradients/ragas/blob/b276f59c0d4eb4795dc28966bfbce14d5aacd140/src/ragas/metrics/_faithfulness.py#L93C1-L94C1">Ragas</a></td>
+  <td id="block-c4ee002950c51179" data-anchor=""><code dir="ltr">Your task is to judge the faithfulness of a series of statements based on a given context. For each statement you must return verdict as 1 if the </code><span class="keep-together"><code dir="ltr">statement</code></span> <code dir="ltr">can be verified based on the context or 0 if the statement can not be verified based on the context.</code></td>
+  <td id="block-b6b7f7fa358e12f8" data-anchor=""><bdi dir="ltr">0</bdi> و <bdi dir="ltr">1</bdi></td>
+              </tr>
+              <tr>
+  <td id="block-440617335fc798e7" data-anchor=""><a class="orm:hideurl" href="https://github.com/run-llama/llama_index/blob/main/llama-index-core/llama_index/core/evaluation/faithfulness.py">LlamaIndex</a></td>
+  <td id="block-99785bbdcfac0762" data-anchor=""><p id="block-c0eed48f03dd115e" data-anchor=""><code dir="ltr">Please tell if a given piece of information is supported by the context.</code></p>
+    <p id="block-2aa5a14dbaecf269" data-anchor=""><code dir="ltr">You need to answer with either YES or NO.</code></p>
+    <p id="block-429a92761c71ad0a" data-anchor=""><code dir="ltr">Answer YES if any of the context </code> <span class="keep-together"><code dir="ltr">supports</code></span> <code dir="ltr">the information, even if most of the context is unrelated. Some examples are </code> <span class="keep-together"><code dir="ltr">provided</code></span> <code dir="ltr">below.</code></p>
+    <br>
+    <p id="block-ee52d43806cc9e29" data-anchor=""><code dir="ltr">Information: Apple pie is generally double-crusted.</code></p>
+    <p id="block-7a48efe78e05d203" data-anchor=""><code dir="ltr">Context: An apple pie is a fruit pie… It is generally double-crusted, with</code> <span class="keep-together"><code dir="ltr">pastry</code></span> <code dir="ltr">both above and below the filling ...</code></p>
+    <p id="block-effc72dea9a25fb5" data-anchor=""><code dir="ltr">Answer: YES</code></p></td>
+  <td id="block-d5315b7d68fd53ea" data-anchor="">YES و NO</td>
+              </tr>
+            </table>
+<p id="block-7c4ecf677e7e457b" data-anchor="">امتیازهای faithfulness این سه ابزار قابل مقایسه نیستند. اگر برای یک جفت (context, answer)، ‏MLflow امتیاز <bdi dir="ltr">3</bdi>، ‏Ragas مقدار <bdi dir="ltr">1</bdi> و LlamaIndex خروجی NO بدهد، کدام را استفاده می‌کنید؟</p>
+<p id="block-3dab44eae50f0eec" data-anchor="">برنامه با گذشت زمان تغییر می‌کند، ولی بهتر است روش ارزیابی ثابت باشد تا بتوانید با معیارها تغییرهای برنامه را زیر نظر بگیرید. <bdi dir="ltr" lang="en">AI judge</bdi> هم خودش یک برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> است و ممکن است به‌مرور تغییر کند.</p>
+<p id="block-1134fcfe757b21ba" data-anchor="">فرض کنید امتیاز coherence برنامه ماه گذشته <bdi dir="ltr">90%</bdi> و این ماه <bdi dir="ltr">92%</bdi> شده است. آیا انسجام واقعاً بهتر شده؟ تا وقتی مطمئن نباشید <bdi dir="ltr" lang="en">AI judge</bdi> دو دوره دقیقاً یکی بوده، پاسخ روشن نیست. اگر <bdi dir="ltr" lang="en">prompt</bdi> داور عوض شده باشد چه؟ شاید از <bdi dir="ltr" lang="en">prompt</bdi>ی استفاده کرده‌اید که کمی بهتر عمل می‌کند، یا همکاری غلط تایپی <bdi dir="ltr" lang="en">prompt</bdi> قبلی را گرفته و داور این ماه آسان‌گیرتر شده است.</p>
+<p id="block-15b82185482cf41e" data-anchor="">این می‌تواند به‌ویژه گیج‌کننده باشد اگر برنامه و <bdi dir="ltr" lang="en">AI judge</bdi> توسط تیم‌های متفاوتی مدیریت شوند. تیم <bdi dir="ltr" lang="en">AI judge</bdi> ممکن است بدون اطلاع به تیم برنامه، داورها را تغییر دهد. در نتیجه، تیم برنامه ممکن است به‌اشتباه تغییرات در نتایج ارزیابی را به تغییرات در برنامه نسبت دهد، به‌جای تغییرات در داورها.</p>
+            <div data-type="tip" id="block-3b70822a7a686fb9" data-anchor=""><h6 id="block-25e83c880c902394" data-anchor="">نکته</h6>
+  <p id="block-11e4398ccb65a156" data-anchor="">اگر نمی‌توانید مدل و <bdi dir="ltr" lang="en">prompt</bdi> به‌کاررفته برای <bdi dir="ltr" lang="en">AI judge</bdi> را ببینید، به نتیجهٔ آن اعتماد نکنید.</p>
+            </div>
+<p class="pagebreak-before" id="block-4d2eef4fe764a97a" data-anchor="">استاندارد شدن روش‌های ارزیابی زمان می‌برد. امیدوارم با پیشرفت این حوزه و اضافه شدن <bdi dir="ltr" lang="en">guardrail</bdi>های بیشتر، <bdi dir="ltr" lang="en">AI judge</bdi>ها استانداردتر و قابل‌اتکاتر شوند.<span id="id943" data-type="indexterm" data-anchor=""></span><span id="id944" data-type="indexterm" data-anchor=""></span><span id="id945" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+          <section data-type="sect3" id="block-13deb74156c7c38a" data-anchor=""><div id="ch03a_increased_costs_and_latency_1730150757064872" class="sect3" data-anchor="">
+            <h3 id="block-5d3252028ddf692c" data-anchor="">افزایش هزینه و <bdi dir="ltr" lang="en">latency</bdi></h3>
+<p id="block-1302bf67b6e6d9c0" data-anchor=""><span id="id946" data-type="indexterm" data-anchor=""></span><span id="id947" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">AI judge</bdi> هم برای ارزیابی در مرحلهٔ آزمایش و هم در production به کار می‌رود. خیلی از تیم‌ها برای کاهش ریسک در production از آن به‌عنوان <bdi dir="ltr" lang="en">guardrail</bdi> استفاده می‌کنند و فقط پاسخ‌هایی را نشان می‌دهند که داور مناسب بداند.</p>
+<p id="block-226b1294011be16e" data-anchor="">ارزیابی با مدل قدرتمند می‌تواند گران باشد. اگر <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> هم پاسخ بدهد و هم آن را بسنجد، تعداد فراخوانی‌های <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> دو برابر می‌شود و هزینهٔ <bdi dir="ltr" lang="en">API</bdi> تقریباً دو برابر خواهد شد. اگر برای سه معیار مثل کیفیت کلی پاسخ، factual <bdi dir="ltr" lang="en">consistency</bdi> و toxicity سه <bdi dir="ltr" lang="en">prompt</bdi> جدا داشته باشید، تعداد فراخوانی‌ها چهار برابر می‌شود.<sup><a id="id948-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id948" data-fragment="id948" role="doc-noteref" data-anchor="">17</a></sup></p>
+<p id="block-1b517586de594797" data-anchor="">با مدل ضعیف‌تر به‌عنوان داور می‌توانید هزینه را پایین بیاورید (بخش <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_what_models_can_act_as_judges_1730150757064924" data-fragment="ch03a_what_models_can_act_as_judges_1730150757064924">«چه مدل‌هایی می‌توانند داور باشند؟»</a> را ببینید). <em>Spot-checking</em> هم هزینه را کم می‌کند، یعنی تنها بخشی از پاسخ‌ها را ارزیابی کنید.<sup><a id="id949-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id949" data-fragment="id949" role="doc-noteref" data-anchor="">18</a></sup> در این صورت ممکن است بعضی خطاها را نبینید. سهم بیشتر نمونه‌ها، هم اطمینان به نتیجه و هم هزینه را بالا می‌برد. پیدا کردن تعادل معمولاً آزمون و خطا می‌خواهد. این موضوع در <a data-type="xref" data-chapter="ch04" href="#/read/ai-engineering/ch04/ch04_evaluate_ai_systems_1730130866187863" data-fragment="ch04_evaluate_ai_systems_1730130866187863">فصل <bdi dir="ltr">4</bdi></a> ادامه پیدا می‌کند. در مجموع <bdi dir="ltr" lang="en">AI judge</bdi> از ارزیاب انسانی خیلی ارزان‌تر است.</p>
+<p id="block-f71d68bafb59bbc8" data-anchor="">اضافه کردن <bdi dir="ltr" lang="en">AI judge</bdi> به <bdi dir="ltr" lang="en">pipeline</bdi> در production می‌تواند <bdi dir="ltr" lang="en">latency</bdi> را بیشتر کند. اگر پاسخ پیش از نمایش بررسی شود، ریسک پایین می‌آید و در عوض کاربر بیشتر منتظر می‌ماند. این انتظارِ اضافه شاید روش را برای برنامه با محدودیت سخت‌گیرانهٔ <bdi dir="ltr" lang="en">latency</bdi> نامناسب کند.</p>
+          </div></section>
+          <section data-type="sect3" id="block-a7a53bb1bb38e197" data-anchor=""><div id="ch03a_biases_of_ai_as_a_judge_1730150757064897" class="sect3" data-anchor="">
+            <h3 id="block-ab359625b5d51045" data-anchor="">سوگیری‌های <bdi dir="ltr" lang="en">AI</bdi> به عنوان داور</h3>
+<p id="block-d629b40291fe814f" data-anchor=""><span id="id950" data-type="indexterm" data-anchor=""></span><span id="id951" data-type="indexterm" data-anchor=""></span>ارزیابان انسانی سوگیری‌ها (bias) دارند و قاضی‌های <bdi dir="ltr" lang="en">AI</bdi> نیز همین‌طور. قاضی‌های مختلف <bdi dir="ltr" lang="en">AI</bdi> سوگیری‌های متفاوتی دارند. این بخش برخی از موارد مشترک را بررسی خواهد کرد. آگاهی از سوگیری‌های قاضی‌های <bdi dir="ltr" lang="en">AI</bdi> به شما کمک می‌کند امتیازات آن‌ها را به درستی تفسیر کنید و حتی این سوگیری‌ها را کاهش دهید.</p>
+<p id="block-f845ae68146ba931" data-anchor=""><bdi dir="ltr" lang="en">AI judge</bdi>ها معمولاً <em>self-bias</em> دارند، یعنی پاسخ‌های خودشان را به پاسخ مدل‌های دیگر ترجیح می‌دهند. سازوکاری که کمک می‌کند مدل محتمل‌ترین پاسخ را برای تولید انتخاب کند، به همان پاسخ امتیاز بالایی هم می‌دهد. در <a href="https://arxiv.org/abs/2306.05685">آزمایش Zheng و همکاران در <bdi dir="ltr">2023</bdi></a>، نرخ برد <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> وقتی پاسخ خودش را می‌دید <bdi dir="ltr">10%</bdi> بالاتر بود. این افزایش برای Claude-v1 به <bdi dir="ltr">25%</bdi> رسید.</p>
+<p id="block-efe31450601c5636" data-anchor="">بسیاری از مدل‌ها first-position bias دارند. مثلاً <bdi dir="ltr" lang="en">AI judge</bdi> در <bdi dir="ltr" lang="en">pairwise comparison</bdi> ممکن است پاسخ اول را ترجیح دهد یا اولین مورد فهرست را انتخاب کند. تکرار آزمون با ترتیب‌های مختلف یا نوشتن <bdi dir="ltr" lang="en">prompt</bdi> دقیق می‌تواند این سوگیری را کاهش دهد. در انسان‌ها سوگیری معمول به جهت عکس است. آدم‌ها اغلب <a href="https://oreil.ly/2XDI0">آخرین پاسخی را که می‌بینند</a> ترجیح می‌دهند<em>،</em> که <em>recency bias</em> نام دارد.</p>
+<p id="block-f8052f70cfdbef54" data-anchor="">بعضی <bdi dir="ltr" lang="en">AI judge</bdi>ها <em>verbosity bias</em> دارند و صرف‌نظر از کیفیت پاسخ، جواب بلندتر را ترجیح می‌دهند. <a href="https://arxiv.org/abs/2307.03025">Wu و Aji (<bdi dir="ltr">2023</bdi>)</a> دریافتند هم <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> و هم Claude-<bdi dir="ltr">1</bdi> پاسخ بلندترِ حدود <bdi dir="ltr">100</bdi> واژه‌ای را با وجود خطای factual، به پاسخ درست و کوتاه‌ترِ حدود <bdi dir="ltr">50</bdi> واژه‌ای ترجیح می‌دهند. <a href="https://oreil.ly/IOp9H">Saito و همکاران (<bdi dir="ltr">2023</bdi>)</a> این سوگیری را در وظایف خلاقانه بررسی کردند و دیدند اگر اختلاف طول به‌اندازهٔ کافی زیاد باشد، مثلاً یکی از پاسخ‌ها دو برابر دیگری باشد، داور تقریباً همیشه پاسخ بلندتر را ترجیح می‌دهد.<sup><a id="id952-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id952" data-fragment="id952" role="doc-noteref" data-anchor="">19</a></sup> با این حال، هم Zheng و همکاران (<bdi dir="ltr">2023</bdi>) و هم Saito و همکاران (<bdi dir="ltr">2023</bdi>) دریافتند <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> کمتر از <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">3.5</bdi> گرفتار این سوگیری می‌شود. بنابراین ممکن است با قدرتمندتر شدن مدل‌ها این سوگیری از میان برود.</p>
+<p id="block-a2034bac05499b13" data-anchor="">علاوه بر این سوگیری‌ها، <bdi dir="ltr" lang="en">AI judge</bdi> محدودیت‌های مشترک برنامه‌های <bdi dir="ltr" lang="en">AI</bdi> را دارد، از جمله حریم خصوصی و مالکیت فکری. برای استفاده از مدل اختصاصی به‌عنوان داور، باید داده را به همان مدل بفرستید. اگر ارائه‌دهنده <bdi dir="ltr" lang="en">training data</bdi> را اعلام نکند، نمی‌دانید استفادهٔ تجاری از داور قطعاً بی‌اشکال است یا نه.</p>
+<p id="block-1a5530311a102021" data-anchor="">داوری با <bdi dir="ltr" lang="en">AI</bdi> محدودیت‌هایی دارد، ولی مزایای پرشمارش باعث شده فکر کنم استفاده از آن بیشتر خواهد شد. در کنار <bdi dir="ltr" lang="en">AI judge</bdi>ها باید از روش‌های ارزیابی دقیق، ارزیابی انسانی یا هر دو هم بهره گرفت.<span id="id953" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+        </div></section>
+        <section data-type="sect2" id="block-8e3ed4dd16fea2c5" data-anchor=""><div id="ch03a_what_models_can_act_as_judges_1730150757064924" class="sect2" data-anchor="">
+          <h2 id="block-929b956c7722c1bc" data-anchor="">کدام مدل‌ها می‌توانند داوری کنند؟</h2>
+<p id="block-6e86c4e14c631d5e" data-anchor=""><span id="ch03.html20" data-type="indexterm" data-anchor=""></span>داور می‌تواند از مدل مورد داوری قوی‌تر یا ضعیف‌تر باشد یا همان مدل باشد. هر حالت مزایا و معایبی دارد.</p>
+<p id="block-a294eed466b33fea" data-anchor="">در نگاه اول، یک داور قوی‌تر منطقی به نظر می‌رسد. آیا نباید داور آزمون دانش بیشتری نسبت به شرکت‌کننده آزمون داشته باشد؟ نه تنها مدل‌های قوی‌تر می‌توانند قضاوت‌های بهتری انجام دهند، بلکه می‌توانند با هدایت آن‌ها به تولید پاسخ‌های بهتر، به بهبود مدل‌های ضعیف‌تر نیز کمک کنند.</p>
+<p id="block-22c3f482b131e695" data-anchor="">شاید بپرسید: اگر به مدل قوی‌تر دسترسی دارید، چرا باید از یک مدل ضعیف‌تر برای تولید پاسخ‌ها استفاده کنید؟ پاسخ هزینه و <bdi dir="ltr" lang="en">latency</bdi> است. ممکن است بودجه کافی برای استفاده از مدل قوی‌تر جهت تولید تمام پاسخ‌ها نداشته باشید، بنابراین از آن برای ارزیابی زیرمجموعه‌ای از پاسخ‌ها استفاده می‌کنید. به عنوان مثال، ممکن است از یک مدل ارزان‌قیمت داخلی برای تولید پاسخ‌ها و <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> برای ارزیابی <bdi dir="ltr">1%</bdi> از پاسخ‌ها استفاده کنید.</p>
+<p id="block-238143a7cead0eeb" data-anchor="">مدل قوی‌تر شاید برای برنامهٔ شما کند باشد. می‌توانید با مدل سریع پاسخ بسازید و هم‌زمان مدل قوی‌تر و کندتر در پس‌زمینه ارزیابی کند. اگر مدل قوی پاسخ مدل ضعیف را نامناسب تشخیص دهد، می‌توانید اقدامی اصلاحی انجام دهید، مثلاً پاسخ را با خروجی مدل قوی جایگزین کنید. حالت برعکس هم رایج است. مدل قوی پاسخ می‌سازد و مدل ضعیف در پس‌زمینه آن را ارزیابی می‌کند.</p>
+<p id="block-9732e8117d189a01" data-anchor="">استفاده از مدل قوی‌تر به عنوان داور ما را با دو چالش روبرو می‌کند. اول، قوی‌ترین مدل بدون هیچ داور واجد شرایطی باقی می‌ماند. دوم، ما به یک روش جایگزین ارزیابی نیاز داریم تا مشخص کنیم کدام مدل قوی‌ترین است.</p>
+<p id="block-093c93c8d3d6ee3e" data-anchor=""><span id="id954" data-type="indexterm" data-anchor=""></span>اینکه مدل خودش را داوری کند، یعنی <em>self-evaluation</em> یا <em>self-critique</em>، به‌خاطر self-bias ممکن است شبیه تقلب به نظر برسد. با این حال برای sanity check راه خوبی است. اگر مدل پاسخ خودش را غلط بداند، شاید نتوان چندان به آن تکیه کرد. جدا از بررسی اولیه، درخواست خودارزیابی می‌تواند مدل را به بازنگری و بهبود پاسخ وادارد (<a href="https://arxiv.org/abs/2210.03350">Press et al., <bdi dir="ltr">2022</bdi></a>، <a href="https://arxiv.org/abs/2305.11738">Gou et al., <bdi dir="ltr">2023</bdi></a> و <a href="https://arxiv.org/abs/2310.08118">Valmeekamet et al., <bdi dir="ltr">2023</bdi></a>).<sup><a id="id955-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id955" data-fragment="id955" role="doc-noteref" data-anchor="">20</a></sup> نمونه‌ای را در ادامه می‌بینید.</p>
+          <pre data-type="programlisting" dir="ltr" id="block-74b593e340aa7f34" data-anchor=""><strong>Prompt [from user]</strong>: What’s 10+3?
+<strong>First response [from AI]</strong>: 30
+<strong>Self-critique [from AI]</strong>: Is this answer correct?
+<strong>Final response [from AI]</strong>: No it’s not. The correct answer is 13.
+          </pre>
+<p id="block-300999fd6e01cdeb" data-anchor="">یک پرسش باز این است که آیا قاضی می‌تواند ضعیف‌تر از مدل مورد ارزیابی باشد. برخی استدلال می‌کنند که قضاوت، کاری آسان‌تر از تولید است. هر کسی می‌تواند نظر خود را درباره اینکه آیا یک آهنگ خوب است یا خیر بیان کند، اما همه نمی‌توانند آهنگی بنویسند. مدل‌های ضعیف‌تر باید بتوانند خروجی‌های مدل‌های قوی‌تر را ارزیابی کنند.</p>
+<p id="block-c7ce835d1526292c" data-anchor=""><a href="https://arxiv.org/abs/2306.05685">Zheng و همکاران (<bdi dir="ltr">2023</bdi>)</a> دیدند قضاوت مدل‌های قوی‌تر با ترجیحات انسان همبستگی بیشتری دارد. به همین دلیل مردم به سراغ قوی‌ترین مدلی می‌روند که بودجه‌اش را داشته باشند. اما آزمایش فقط روی داورهای general-purpose بود. مسیری که برایم جالب است، داورهای کوچک و تخصصی‌اند. این مدل‌ها برای داوری مشخص، با معیار و مقیاس امتیاز مشخص آموزش می‌بینند و ممکن است در همان کار از داور بزرگ‌تر و general-purpose قابل‌اتکاتر باشند.</p>
+<p class="pagebreak-before" id="block-7ba336e0ee3353e2" data-anchor=""><bdi dir="ltr" lang="en">AI judge</bdi> کاربردهای گوناگونی دارد و برای هر کدام می‌توان داوری تخصصی ساخت. سه نمونه را بررسی می‌کنم، <bdi dir="ltr" lang="en">reward model</bdi>، ‏reference-based judge و preference model.</p>
+          <dl id="block-343dcd2a825c093e" data-anchor="">
+            <dt id="block-18d6294db9c851ae" data-anchor=""><bdi dir="ltr" lang="en">Reward model</bdi></dt>
+<dd id="block-3c6cc96985e15e76" data-anchor=""><p id="block-d8f8ddeb783e20c4" data-anchor=""><span id="id956" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">reward model</bdi> یک جفت (<bdi dir="ltr" lang="en">prompt</bdi>, response) می‌گیرد و به کیفیت پاسخ با توجه به <bdi dir="ltr" lang="en">prompt</bdi> امتیاز می‌دهد. سال‌هاست این مدل‌ها در <bdi dir="ltr" lang="en">RLHF</bdi> با موفقیت به کار می‌روند. یکی از نمونه‌ها <a href="https://arxiv.org/abs/2311.06720">Cappy</a> از Google (<bdi dir="ltr">2023</bdi>) است. Cappy به هر جفت امتیازی بین <bdi dir="ltr">0</bdi> و <bdi dir="ltr">1</bdi> می‌دهد که میزان درستی جواب را نشان می‌دهد. با <bdi dir="ltr">360</bdi> میلیون پارامتر، ارزیاب سبکی است و از <bdi dir="ltr" lang="en">foundation model</bdi>های general-purpose بسیار کوچک‌تر است.</p></dd>
+            <dt id="block-ac25110a9f2122a9" data-anchor="">داور reference-based</dt>
+<dd id="block-e96527f8add04100" data-anchor=""><p id="block-1243595644df4456" data-anchor=""><span id="id957" data-type="indexterm" data-anchor=""></span><span id="id958" data-type="indexterm" data-anchor=""></span>reference-based judge پاسخ تولیدشده را نسبت به یک یا چند پاسخ مرجع می‌سنجد و می‌تواند امتیاز شباهت یا کیفیتِ پاسخ نسبت به مرجع بدهد. BLEURT (<a href="https://arxiv.org/abs/2004.04696">Sellam et al., <bdi dir="ltr">2020</bdi></a>) جفت (candidate response, reference response) را می‌گیرد و امتیاز شباهت می‌دهد.<sup><a id="id959-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id959" data-fragment="id959" role="doc-noteref" data-anchor="">21</a></sup> Prometheus (<a href="https://arxiv.org/abs/2310.08491">Kim et al., <bdi dir="ltr">2023</bdi></a>) ورودی (<bdi dir="ltr" lang="en">prompt</bdi>, generated response, reference response, scoring rubric) می‌گیرد و با فرض نمرهٔ <bdi dir="ltr">5</bdi> برای پاسخ مرجع، امتیازی بین <bdi dir="ltr">1</bdi> و <bdi dir="ltr">5</bdi> می‌دهد.</p></dd>
+            <dt id="block-7815063851243199" data-anchor="">Preference model</dt>
+<dd id="block-758ce718099ac5d8" data-anchor=""><p id="block-4ad2f0ad12f97ef0" data-anchor=""><span id="id960" data-type="indexterm" data-anchor=""></span>preference model ورودی (<bdi dir="ltr" lang="en">prompt</bdi>، پاسخ <bdi dir="ltr">1</bdi>، پاسخ <bdi dir="ltr">2</bdi>) می‌گیرد و می‌گوید کدام پاسخ بهتر است، یعنی کاربران احتمالاً کدام را ترجیح می‌دهند. این از مسیرهای جالبِ ساخت داور تخصصی است. پیش‌بینی ترجیحات انسان امکانات زیادی فراهم می‌کند. همان‌طور که در <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">فصل <bdi dir="ltr">2</bdi></a> گفتیم، preference data برای <bdi dir="ltr" lang="en">alignment</bdi> لازم است و جمع‌آوری‌اش سخت و پرهزینه است. پیش‌بینی خوب می‌تواند ارزیابی را ساده‌تر و استفاده از مدل را ایمن‌تر کند. از تلاش‌ها در این حوزه می‌توان PandaLM (<a href="https://arxiv.org/abs/2306.05087">Wang et al., <bdi dir="ltr">2023</bdi></a>) و JudgeLM (<a href="https://arxiv.org/abs/2310.17631">Zhu et al., <bdi dir="ltr">2023</bdi></a>) را نام برد. <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_9_1730150757025114" data-fragment="ch03a_figure_9_1730150757025114">شکل <bdi dir="ltr">3-9</bdi></a> نشان می‌دهد PandaLM هم پاسخ بهتر را برمی‌گزیند و هم علت انتخابش را توضیح می‌دهد.</p>
+          
+          <figure id="ch03a_figure_9_1730150757025114" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0309-11c248b8110d.png" alt="تصویری از یک نمودار. توضیح به‌صورت خودکار تولید شده است." width="1423" height="989" id="block-7290d52bfb563aa5" data-anchor="">
+            <figcaption id="block-89dfcaf560aac843" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-9</bdi>. </span>یک نمونه خروجی PandaLM، بر اساس یک <bdi dir="ltr" lang="en">prompt</bdi> انسانی و دو پاسخ تولیدشده. تصویر از Wang et al. (<bdi dir="ltr">2023</bdi>)، با کمی تغییر برای خوانایی. تصویر اصلی تحت مجوز Apache <bdi dir="ltr">2.0</bdi> در دسترس است.</figcaption>
+          </figure>
+          </dd>
+        </dl>
+<p id="block-929e1204d14ac88f" data-anchor="">با وجود محدودیت‌هایش، <bdi dir="ltr" lang="en">AI</bdi> as a judge روشی منعطف و قدرتمند است. استفاده از مدل ارزان‌تر آن را عملی‌تر می‌کند. بسیاری از همکارانم که اول تردید داشتند حالا بیشتر در production به آن تکیه می‌کنند.</p>
+<p id="block-2e170c9a5e99c84f" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> as a judge جالب است و روش بعدی هم به همان اندازه جای بررسی دارد. از طراحی بازی الهام گرفته شده است.<span id="id961" data-type="indexterm" data-anchor=""></span><span id="id962" data-type="indexterm" data-anchor=""></span><span id="id963" data-type="indexterm" data-anchor=""></span></p>
+        </div></section>
+      </div></section>
+      <section data-type="sect1" id="block-4ebafc46b06f829f" data-anchor=""><div id="ch03a_ranking_models_with_comparative_evaluation_1730150757064956" class="sect1" data-anchor="">
+        <h1 id="block-64c333f848db865c" data-anchor="">رتبه‌بندی مدل‌ها با ارزیابی مقایسه‌ای</h1>
+<p id="block-7d1f54af7fb7fd59" data-anchor=""><span id="ch03.html21a" data-type="indexterm" data-anchor=""></span><span id="ch03.html21" data-type="indexterm" data-anchor=""></span><span id="ch03.html22" data-type="indexterm" data-anchor=""></span>اغلب هدف از ارزیابی این است که بفهمید کدام مدل به کارتان می‌آید. برای این منظور مدل‌ها را رتبه‌بندی می‌کنید. دو راه رایج، pointwise evaluation و <span class="keep-together">comparative evaluation</span> هستند.</p>
+<p id="block-1eb2b836983f3fb7" data-anchor=""><span id="id964" data-type="indexterm" data-anchor=""></span>در pointwise evaluation هر مدل را مستقل می‌سنجید<sup><a id="id965-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id965" data-fragment="id965" role="doc-noteref" data-anchor="">22</a></sup> و بر اساس امتیاز رتبه می‌دهید. مثلاً برای پیدا کردن بهترین رقصنده، اجرای هر نفر را جداگانه امتیازدهی می‌کنید و کسی را که بالاترین امتیاز دارد برمی‌گزینید.</p>
+<p id="block-cd4cc50afb1e147c" data-anchor="">با ارزیابی مقایسه‌ای، مدل‌ها را در برابر یکدیگر ارزیابی کرده و رتبه‌بندی را بر اساس نتایج مقایسه محاسبه می‌کنید. برای همان مسابقه رقص، می‌توانید از تمام داوطلبان بخواهید رقص خود را کنار هم اجرا کنند و از داوران بپرسید که رقص کدام داوطلب را بیشتر دوست دارند، و رقصنده‌ای را انتخاب کنید که بیشترین رأی داوران را دارد.</p>
+<p id="block-631831da1f520b49" data-anchor="">برای پاسخ‌هایی که کیفیت آن‌ها ذهنی است، ارزیابی مقایسه‌ای معمولاً آسان‌تر از ارزیابی نقطه‌ای انجام می‌شود. به عنوان مثال، تشخیص اینکه کدام یک از دو آهنگ بهتر است، آسان‌تر از دادن امتیازی مشخص به هر آهنگ است.</p>
+<p id="block-3827234bb77dfaa1" data-anchor="">در <bdi dir="ltr" lang="en">AI</bdi>، ارزیابی مقایسه‌ای نخستین بار توسط <a href="https://arxiv.org/abs/2112.00861">Anthropic</a> در سال <bdi dir="ltr">2021</bdi> برای رتبه‌بندی مدل‌های مختلف استفاده شد. همچنین این روش در پشت لیست رده‌بندی محبوب <a href="https://oreil.ly/MHt5H"><bdi dir="ltr" lang="en">Chatbot</bdi> Arena</a> از LMSYS قرار دارد که مدل‌ها را بر اساس امتیازهای محاسبه شده از مقایسه‌های جفتی مدل‌ها توسط جامعه رتبه‌بندی می‌کند.</p>
+<p id="block-705e757ab8423337" data-anchor=""><span id="id966" data-type="indexterm" data-anchor=""></span>بسیاری از ارائه‌دهندگان مدل از ارزیابی مقایسه‌ای برای ارزیابی مدل‌های خود در محیط تولید استفاده می‌کنند. <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_10_1730150757025123" data-fragment="ch03a_figure_10_1730150757025123">شکل <bdi dir="ltr">3-10</bdi></a> نمونه‌ای از درخواست ChatGPT از کاربران خود برای مقایسه دو خروجی به صورت کنار به کنار را نشان می‌دهد. این خروجی‌ها می‌توانند توسط مدل‌های مختلف تولید شده باشند، یا توسط همان مدل با متغیرهای نمونه‌برداری متفاوت.</p>
+        <figure id="ch03a_figure_10_1730150757025123" class="figure" data-anchor="">
+          <img data-resource="assets/aien-0310-336c21913ed7.png" alt="تصویر یک فرهنگ لغت. توضیح به‌صورت خودکار تولید شده است." width="1838" height="764" id="block-bf4dc7bed9a0c568" data-anchor="">
+          <figcaption id="block-1215e67774359197" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-10</bdi>. </span>ChatGPT گاهی از کاربر می‌خواهد دو خروجی را کنار هم مقایسه کند.</figcaption>
+        </figure>
+<p id="block-7a85c7e4413ceb2c" data-anchor="">برای هر درخواست دو مدل یا بیشتر انتخاب می‌شوند تا جواب بدهند. ارزیاب انسانی یا <bdi dir="ltr" lang="en">AI</bdi> برنده را مشخص می‌کند. خیلی از تیم‌ها گزینهٔ مساوی می‌گذارند تا وقتی پاسخ‌ها به یک اندازه خوب یا بدند، برنده تصادفی انتخاب نشود.</p>
+<p class="pagebreak-before" id="block-5c3695f43bd10b21" data-anchor=""><em>برای پاسخ به همهٔ سؤال‌ها نباید ترجیح را معیار قرار داد.</em> در بسیاری از سؤال‌ها درستی مهم است. تصور کنید بپرسید «آیا تابش تلفن همراه به تومور مغزی مربوط است؟» و مدل «بله» و «نه» را بدهد تا یکی را انتخاب کنید. رأی دادن بر اساس ترجیح ممکن است سیگنال غلط بسازد و اگر آن را در آموزش به کار ببرید، رفتاری ناسازگار با هدف ایجاد کند.</p>
+<p id="block-469dd2c9e5bbbbb3" data-anchor="">درخواست از کاربران برای انتخاب نیز می‌تواند باعث ناامیدی کاربران شود. تصور کنید از مدل یک سوال ریاضی بپرسید چون جواب را نمی‌دانید، و مدل دو جواب متفاوت به شما می‌دهد و از شما می‌خواهد یکی را انتخاب کنید. اگر جواب درست را می‌دانستید، اصلاً از مدل سوال نمی‌پرسیدید.</p>
+<p id="block-0c7bf4be9cd90356" data-anchor="">هنگام گرفتن بازخورد مقایسه‌ای از کاربران باید روشن کنید کدام پرسش‌ها را می‌شود به رأی ترجیحی سپرد. این رأی‌گیری فقط وقتی جواب می‌دهد که رأی‌دهندگان موضوع را بلد باشند. معمولاً در کاربردهایی مناسب است که <bdi dir="ltr" lang="en">AI</bdi> مثل دستیار یا کارآموز به کاربر کمک می‌کند کار آشنایی را سریع‌تر انجام دهد. در کاری که خود کاربر انجامش را بلد نیست، قضاوت ترجیحی قابل‌اتکا نیست.</p>
+<p id="block-7a04d007fcf42fc6" data-anchor="">ارزیابی مقایسه‌ای با A/B testing تفاوت دارد. در A/B testing کاربر در هر نوبت خروجی یک مدل را می‌بیند. در ارزیابی مقایسه‌ای چند خروجی را هم‌زمان می‌بیند.</p>
+<p id="block-2d0b158f918234ff" data-anchor="">به هر مقایسه <span id="id967" data-type="indexterm" data-anchor=""></span><em>match</em> می‌گویند. حاصل کار مجموعه‌ای از مقایسه‌هاست، مانند <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_5_1730150757038107" data-fragment="ch03a_table_5_1730150757038107">جدول <bdi dir="ltr">3-5</bdi></a>.</p>
+        <table id="ch03a_table_5_1730150757038107" data-anchor="">
+          <caption id="block-0b7284bd94d80f6a" data-anchor=""><span class="label">جدول <bdi dir="ltr">3-5</bdi>. </span>نمونه‌هایی از تاریخچه مقایسه‌های جفتی مدل‌ها.</caption>
+          <thead>
+            <tr>
+              <th id="block-d34a8fdbf6466e70" data-anchor="">شمارهٔ match</th>
+              <th id="block-1c2ce0fd0f594deb" data-anchor="">مدل A</th>
+              <th id="block-2cc9f48149913da2" data-anchor="">مدل B</th>
+              <th id="block-fd8585a7fb6384ac" data-anchor="">برنده</th>
+            </tr>
+          </thead>
+          <tr>
+            <td id="block-9b4cde80aad942bc" data-anchor=""><bdi dir="ltr">1</bdi></td>
+            <td id="block-2bba172eeeb068d1" data-anchor="">مدل <bdi dir="ltr">1</bdi></td>
+            <td id="block-b64c70a13fc7a6b5" data-anchor="">مدل <bdi dir="ltr">2</bdi></td>
+            <td id="block-778bd3c30829564e" data-anchor="">مدل <bdi dir="ltr">1</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-8dcea899b406d3e9" data-anchor=""><bdi dir="ltr">2</bdi></td>
+            <td id="block-316da961f3461781" data-anchor="">مدل <bdi dir="ltr">3</bdi></td>
+            <td id="block-d2f6edee4d2bbdaa" data-anchor="">مدل <bdi dir="ltr">10</bdi></td>
+            <td id="block-61a8794044a56947" data-anchor="">مدل <bdi dir="ltr">10</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-41de287e54985ea7" data-anchor=""><bdi dir="ltr">3</bdi></td>
+            <td id="block-6832231c7039d876" data-anchor="">مدل <bdi dir="ltr">7</bdi></td>
+            <td id="block-4fc3768d7a94aa35" data-anchor="">مدل <bdi dir="ltr">4</bdi></td>
+            <td id="block-d732967ce6d4bbad" data-anchor="">مدل <bdi dir="ltr">4</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-bf0dee6aa7699abf" data-anchor="">…</td>
+            <td id="block-dc4d526fb88f74df" data-anchor=""></td>
+            <td id="block-77811ea6d865fd05" data-anchor=""></td>
+            <td id="block-fd60e7d10b5a3e61" data-anchor=""></td>
+          </tr>
+        </table>
+<p id="block-39003476e1c6c71e" data-anchor="">احتمال اینکه A به B ترجیح داده شود، <em>win rate</em> مدل A در برابر B است. می‌توانیم همهٔ matchهای میان آن دو را بررسی کنیم و سهم دفعاتی را که A برنده شده حساب کنیم.</p>
+<p id="block-63142447cd6341d7" data-anchor="">رتبه‌بندی دو مدل آسان است. مدلی که بیشتر می‌برد بالاتر می‌ایستد. هرچه مدل‌ها بیشتر شوند، رتبه‌بندی دشوارتر می‌شود. فرض کنید پنج مدل داریم و win rate تجربی هر جفت در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_6_1730150757038117" data-fragment="ch03a_table_6_1730150757038117">جدول <bdi dir="ltr">3-6</bdi></a> آمده است. از نگاه کردن به داده‌ها مشخص نیست کدام رتبه‌بندی درست است.</p>
+        <table id="ch03a_table_6_1730150757038117" class="less_space pagebreak-before" data-anchor="">
+          <caption id="block-df56c0feb010a4f9" data-anchor=""><span class="label">جدول <bdi dir="ltr">3-6</bdi>. </span>نمونهٔ win rate پنج مدل. ستون A &gt;&gt; B یعنی A به B ترجیح داده شده است.</caption>
+          <thead>
+            <tr>
+              <th id="block-2f55de4b10105927" data-anchor="">شمارهٔ جفت مدل</th>
+              <th id="block-10ecd86c59b76cf8" data-anchor="">مدل A</th>
+              <th id="block-f0d0f1ee8c2ac12f" data-anchor="">مدل B</th>
+              <th id="block-b38ba9437ff8f808" data-anchor="">تعداد matchها</th>
+              <th id="block-f13f9d96a13ba5bb" data-anchor="">A &gt;&gt; B</th>
+            </tr>
+          </thead>
+          <tr>
+            <td id="block-a24d8e73b126eb38" data-anchor=""><bdi dir="ltr">1</bdi></td>
+            <td id="block-37d92ca61b0174ee" data-anchor="">مدل <bdi dir="ltr">1</bdi></td>
+            <td id="block-95aab2c7d78abd3e" data-anchor="">مدل <bdi dir="ltr">2</bdi></td>
+            <td id="block-cffcbf004fe8a722" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-d33961e5c766c5f3" data-anchor=""><bdi dir="ltr">90%</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-68d7792c8bcd9586" data-anchor=""><bdi dir="ltr">2</bdi></td>
+            <td id="block-7d9907aac84fd9f6" data-anchor="">مدل <bdi dir="ltr">1</bdi></td>
+            <td id="block-c4efac71f8041a7d" data-anchor="">مدل <bdi dir="ltr">3</bdi></td>
+            <td id="block-3c00d9d3d30c56dd" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-5dc7095f2439296e" data-anchor=""><bdi dir="ltr">40%</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-958562b65e1b0d60" data-anchor=""><bdi dir="ltr">3</bdi></td>
+            <td id="block-c00f720ef4ed4002" data-anchor="">مدل <bdi dir="ltr">1</bdi></td>
+            <td id="block-ef12c78bef8d4d9b" data-anchor="">مدل <bdi dir="ltr">4</bdi></td>
+            <td id="block-0a8651d93cd0dbdf" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-82717f500147b3e8" data-anchor=""><bdi dir="ltr">15%</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-b4e7340e9992eec7" data-anchor=""><bdi dir="ltr">4</bdi></td>
+            <td id="block-d10116a2a4bdd6c1" data-anchor="">مدل <bdi dir="ltr">1</bdi></td>
+            <td id="block-773680ce2ce7cc6c" data-anchor="">مدل <bdi dir="ltr">5</bdi></td>
+            <td id="block-a76962e3f104ed92" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-85de8ec8507f3799" data-anchor=""><bdi dir="ltr">10%</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-3686e47601526f97" data-anchor=""><bdi dir="ltr">5</bdi></td>
+            <td id="block-a77ee4c522f13a6a" data-anchor="">مدل <bdi dir="ltr">2</bdi></td>
+            <td id="block-2322d5b573edefcf" data-anchor="">مدل <bdi dir="ltr">3</bdi></td>
+            <td id="block-81d4ccf0de74ae9e" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-c1c4fe3ff40fff83" data-anchor=""><bdi dir="ltr">60%</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-222b6e98eaddfe87" data-anchor=""><bdi dir="ltr">6</bdi></td>
+            <td id="block-53c48ba08a3501b8" data-anchor="">مدل <bdi dir="ltr">2</bdi></td>
+            <td id="block-ebd8ec9bbe039baa" data-anchor="">مدل <bdi dir="ltr">4</bdi></td>
+            <td id="block-d0b0278bd59c3eac" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-56985954133669b4" data-anchor=""><bdi dir="ltr">80%</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-e1bcf07b77a5131c" data-anchor=""><bdi dir="ltr">7</bdi></td>
+            <td id="block-db074a2971db40a2" data-anchor="">مدل <bdi dir="ltr">2</bdi></td>
+            <td id="block-bfdf8d88dfd7e7a5" data-anchor="">مدل <bdi dir="ltr">5</bdi></td>
+            <td id="block-a672b93fe305e65e" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-d2d08b5f8a431c80" data-anchor=""><bdi dir="ltr">80%</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-18dc7cd234fb38b7" data-anchor=""><bdi dir="ltr">8</bdi></td>
+            <td id="block-98c3f3322c7ab1ad" data-anchor="">مدل <bdi dir="ltr">3</bdi></td>
+            <td id="block-9f9d743a8261e45a" data-anchor="">مدل <bdi dir="ltr">4</bdi></td>
+            <td id="block-d6eb3ff981b9a035" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-65d96c539052a373" data-anchor=""><bdi dir="ltr">70%</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-881c789dbb9e7710" data-anchor=""><bdi dir="ltr">9</bdi></td>
+            <td id="block-578f3843acca496d" data-anchor="">مدل <bdi dir="ltr">3</bdi></td>
+            <td id="block-b19b89cfc3478974" data-anchor="">مدل <bdi dir="ltr">5</bdi></td>
+            <td id="block-929f926a9bff4610" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-5a604e700f345548" data-anchor=""><bdi dir="ltr">10%</bdi></td>
+          </tr>
+          <tr>
+            <td id="block-85c3e7786dc7a81f" data-anchor=""><bdi dir="ltr">10</bdi></td>
+            <td id="block-f387a0c62befa3a9" data-anchor="">مدل <bdi dir="ltr">4</bdi></td>
+            <td id="block-136943840481f314" data-anchor="">مدل <bdi dir="ltr">5</bdi></td>
+            <td id="block-bf49a7292afec74d" data-anchor=""><bdi dir="ltr">1000</bdi></td>
+            <td id="block-e4fc89c52e308110" data-anchor=""><bdi dir="ltr">20%</bdi></td>
+          </tr>
+        </table>
+<p id="block-f5fa3dd69c70b179" data-anchor=""><span id="id968" data-type="indexterm" data-anchor=""></span>از سیگنال مقایسه‌ای و یک <em>rating algorithm</em> برای رتبه‌بندی مدل‌ها استفاده می‌شود. معمولاً این الگوریتم از مقایسه‌ها به هر مدل امتیازی می‌دهد و بعد مدل‌ها را بر اساس امتیاز مرتب می‌کند.</p>
+<p id="block-f6861e75a6f91300" data-anchor="">ارزیابی مقایسه‌ای در <bdi dir="ltr" lang="en">AI</bdi> تازه است، ولی در حوزه‌های دیگر نزدیک به یک قرن سابقه دارد و به‌ویژه در ورزش و بازی ویدیویی رایج است. الگوریتم‌هایی مثل <bdi dir="ltr" lang="en">Elo</bdi>، ‏Bradley–Terry و TrueSkill را می‌توان برای ارزیابی مدل‌های <bdi dir="ltr" lang="en">AI</bdi> هم به کار گرفت. <span id="id969" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Chatbot</bdi> Arena از LMSYS ابتدا رتبه‌ها را با <bdi dir="ltr" lang="en">Elo</bdi> حساب می‌کرد، اما چون <bdi dir="ltr" lang="en">Elo</bdi> به ترتیب ارزیاب‌ها و <bdi dir="ltr" lang="en">prompt</bdi>ها حساس بود به Bradley–Terry روی آورد.<sup><a id="id970-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id970" data-fragment="id970" role="doc-noteref" data-anchor="">23</a></sup></p>
+<p id="block-b1c99ee042bd52a9" data-anchor=""><em>رتبه‌بندی زمانی درست است که در هر جفت، مدل بالاتر به احتمال بیشتری مدل پایین‌تر را ببرد</em>. اگر A از B بالاتر باشد، کاربران باید در بیش از نیمی از موارد A را ترجیح دهند. </p>
+<p id="block-a9e3333b36e096c8" data-anchor="">از این دید، رتبه‌بندی مسئلهٔ پیش‌بینی است. رتبه را از نتیجهٔ matchهای قبلی حساب می‌کنیم و برای پیش‌بینی نتیجه‌های بعدی به کار می‌بریم. الگوریتم‌های مختلف می‌توانند رتبه‌های مختلف بدهند و <bdi dir="ltr" lang="en">ground truth</bdi> واحدی برای رتبهٔ درست نداریم. کیفیت رتبه‌بندی به دقت پیش‌بینی matchهای آینده بستگی دارد. تحلیل من از <bdi dir="ltr" lang="en">Chatbot</bdi> Arena نشان می‌دهد رتبه‌بندی آن، دست‌کم برای جفت‌های دارای match کافی، خوب است. تحلیل در <a href="https://github.com/chiphuyen/aie-book">repository کتاب در GitHub</a> آمده است.</p>
+        <section data-type="sect2" id="block-97505376374ed773" data-anchor=""><div id="ch03a_challenges_of_comparative_evaluation_1730150757064988" class="sect2" data-anchor="">
+          <h2 id="block-1b010dcc05c5e20a" data-anchor="">چالش‌های ارزیابی مقایسه‌ای</h2>
+<p id="block-0701e18cee49e0ea" data-anchor=""><span id="ch03.html23" data-type="indexterm" data-anchor=""></span>در pointwise evaluation، بخش دشوار طراحی benchmark و معیار برای جمع‌آوری سیگنال درست است و محاسبهٔ رتبه از امتیاز آسان است. در ارزیابی مقایسه‌ای هم گردآوری سیگنال سخت است و هم رتبه‌بندی. سه چالش رایج را در ادامه بررسی می‌کنیم.</p>
+          <section data-type="sect3" id="block-d79fc3c881abb223" data-anchor=""><div id="ch03a_scalability_bottlenecks_1730150757065013" class="sect3" data-anchor="">
+            <h3 id="block-228d6e72e8452d92" data-anchor="">گلوگاه‌های مقیاس‌پذیری</h3>
+<p id="block-fd1d6808ab20d2b7" data-anchor=""><span id="id971" data-type="indexterm" data-anchor=""></span><span id="id972" data-type="indexterm" data-anchor=""></span><span id="id973" data-type="indexterm" data-anchor=""></span><span id="id974" data-type="indexterm" data-anchor=""></span>ارزیابی مقایسه‌ای دادهٔ زیادی می‌خواهد. تعداد جفت‌ها نسبت به تعداد مدل‌ها درجه‌دوم رشد می‌کند. در ژانویهٔ <bdi dir="ltr">2024</bdi>، ‏LMSYS تعداد <bdi dir="ltr">57</bdi> مدل را با <bdi dir="ltr">244,000</bdi> مقایسه سنجید. با اینکه تعداد مقایسه‌ها زیاد است، میانگین فقط <bdi dir="ltr">153</bdi> مقایسه برای هر جفت می‌شود، چون از <bdi dir="ltr">57</bdi> مدل <bdi dir="ltr">1,596</bdi> جفت به دست می‌آید. برای طیف وسیع وظایفی که از <bdi dir="ltr" lang="en">foundation model</bdi> انتظار داریم، این تعداد کم است.</p>
+<p id="block-94814f5bf9b7e42d" data-anchor="">همیشه لازم نیست دو مدل را مستقیم مقایسه کنیم. الگوریتم‌های رتبه‌بندی معمولاً <em>transitivity</em> را فرض می‌کنند. اگر A از B و B از C بالاتر باشد، می‌توان نتیجه گرفت A از C بالاتر است. اگر الگوریتم به نتیجهٔ مقایسهٔ A با B و B با C مطمئن باشد، به مقایسهٔ مستقیم A و C نیازی ندارد.</p>
+<p id="block-079a5be3896f6347" data-anchor="">روشن نیست فرض transitivity برای مدل‌های <bdi dir="ltr" lang="en">AI</bdi> برقرار باشد. <span id="id975" data-type="indexterm" data-anchor=""></span>چند مقاله دربارهٔ <bdi dir="ltr" lang="en">Elo</bdi> در ارزیابی <bdi dir="ltr" lang="en">AI</bdi> این فرض را محدودیت دانسته‌اند (<a href="https://arxiv.org/abs/2311.17295">Boubdir et al.</a>، <a href="https://arxiv.org/abs/1806.02643">Balduzzi et al.</a> و <a href="https://arxiv.org/abs/2312.00886">Munos et al.</a>). به گفتهٔ آن‌ها، ترجیح انسان لزوماً تعدی‌پذیر نیست. وقتی جفت‌های مختلف را ارزیاب‌های متفاوت و با <bdi dir="ltr" lang="en">prompt</bdi>های متفاوت می‌سنجند هم ممکن است این فرض برقرار نباشد.</p>
+<p id="block-e2715305e376aefa" data-anchor="">چالش دیگری نیز وجود دارد که مربوط به ارزیابی مدل‌های جدید است. در ارزیابی مستقل، تنها مدل جدید نیاز به ارزیابی دارد. در ارزیابی مقایسه‌ای، مدل جدید باید در برابر مدل‌های موجود ارزیابی شود، که می‌تواند رتبه‌بندی مدل‌های موجود را تغییر دهد. </p>
+<p id="block-f09d5f334806d527" data-anchor="">این وضعیت ارزیابی مدل‌های خصوصی را هم سخت می‌کند. فرض کنید با دادهٔ داخلی برای شرکتتان مدلی ساخته‌اید و می‌خواهید ببینید مدل عمومی به‌صرفه‌تر است یا نه. <span id="ch03.html24a" data-type="indexterm" data-anchor=""></span>برای ارزیابی مقایسه‌ای احتمالاً باید خودتان سیگنال‌ها را جمع کنید و leaderboard بسازید، یا به یکی از leaderboardهای عمومی هزینه بدهید تا ارزیابی خصوصی انجام دهد.</p>
+<p class="pagebreak-before" id="block-e6a3e13916aaafa7" data-anchor="">الگوریتم بهتر برای جفت کردن مدل‌ها، گلوگاه مقیاس را کمتر می‌کند. تا اینجا فرض کردیم مدل‌ها برای هر match تصادفی انتخاب می‌شوند و هر جفت تقریباً به یک اندازه دیده می‌شود. لازم نیست همهٔ جفت‌ها به تعداد برابر مقایسه شوند. وقتی به نتیجهٔ یک جفت اطمینان پیدا کردیم، می‌توانیم مقایسهٔ آن دو را متوقف کنیم. الگوریتم کارآمد باید matchهایی را انتخاب کند که بیشترین کاهش عدم قطعیت را در رتبه‌بندی کلی ایجاد می‌کنند.</p>
+          </div></section>
+          <section data-type="sect3" id="block-a52914882eb54418" data-anchor=""><div id="ch03a_lack_of_standardization_and_quality_control_1730150757065038" class="sect3" data-anchor="">
+            <h3 id="block-a2400d9e65e1dbe0" data-anchor="">نبود استانداردسازی و کنترل کیفیت</h3>
+<p id="block-40a0a5137c791718" data-anchor=""><span id="ch03.html24" data-type="indexterm" data-anchor=""></span><span id="ch03.html25" data-type="indexterm" data-anchor=""></span>یکی از راه‌های گردآوری سیگنال مقایسه‌ای، crowdsourcing به روش LMSYS <bdi dir="ltr" lang="en">Chatbot</bdi> Arena است. هر کسی می‌تواند به <a href="https://oreil.ly/td_MY">وب‌سایت</a> برود، <bdi dir="ltr" lang="en">prompt</bdi> بدهد، دو پاسخ از مدل‌های بی‌نام بگیرد و به پاسخ بهتر رأی دهد. نام مدل‌ها فقط پس از رأی‌گیری آشکار می‌شود.</p>
+<p id="block-567f1988f620655b" data-anchor="">این روش دامنهٔ وسیعی از سیگنال‌ها را جمع می‌کند و دستکاری‌اش نسبتاً دشوار است.<sup><a id="id976-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id976" data-fragment="id976" role="doc-noteref" data-anchor="">24</a></sup> در عوض، اجرای استانداردسازی و کنترل کیفیت سخت است.</p>
+<p id="block-f76f74265d25836a" data-anchor="">اول اینکه هر کس اینترنت دارد می‌تواند مدل‌ها را با هر <bdi dir="ltr" lang="en">prompt</bdi>ی بیازماید و معیار مشترکی برای پاسخ بهتر وجود ندارد. از داوطلب‌ها سخت است انتظار راستی‌آزمایی همهٔ پاسخ‌ها را داشته باشیم. ممکن است ندانسته به پاسخ خوش‌ظاهر ولی غلط رأی دهند.</p> 
+<p id="block-d3119fcbe47c40a8" data-anchor="">بعضی کاربران جواب مؤدبانه و معتدل می‌خواهند و بعضی پاسخ بی‌پرده. این روش ترجیحات واقعی کاربران را ثبت می‌کند، ولی آن ترجیحات ممکن است مناسب همهٔ کاربردها نباشند. مثلاً اگر کاربر شوخی نامناسب بخواهد و مدل رد کند، شاید رأی منفی بدهد، در حالی که توسعه‌دهنده ترجیح می‌دهد مدل درخواست را رد کند. بعضی هم ممکن است عمداً پاسخ زیان‌بار را انتخاب کنند و رتبه‌بندی را منحرف کنند.</p>
+<p id="block-ba4cf32e098b829f" data-anchor="">دوم اینکه در crowdsourcing، کاربر مدل را بیرون از محیط کاری‌اش ارزیابی می‌کند. بدون context دنیای واقعی، <bdi dir="ltr" lang="en">prompt</bdi> آزمایشی شاید شبیه استفادهٔ معمول نباشد. ممکن است هرچه اول به ذهن کاربر رسید وارد کند و بعید است سراغ <bdi dir="ltr" lang="en">prompting</bdi> پیشرفته برود.</p>
+<p class="pagebreak-before" id="block-c068d928a2aa3c5a" data-anchor="">در میان <a href="https://oreil.ly/eI9Vq"><bdi dir="ltr">33,000</bdi> <bdi dir="ltr" lang="en">prompts</bdi></a> منتشر شده توسط LMSYS <bdi dir="ltr" lang="en">Chatbot</bdi> Arena در <bdi dir="ltr">2023</bdi>، <bdi dir="ltr">180</bdi> از آن‌ها «hello» و «hi» هستند که سهم <bdi dir="ltr">0.55%</bdi> از داده‌ها را تشکیل می‌دهند و این هنوز شامل تغییرات مشابه «hello!»، «hello.»، «hola»، «hey» و غیره نمی‌شود. بسیاری از معماهای ذهنی وجود دارد. سوال «X دارای <bdi dir="ltr">3</bdi> خواهر است، هر کدام یک برادر دارند. چند برادر X دارد؟» <bdi dir="ltr">44</bdi> بار پرسیده شد.</p>
+<p id="block-662ab221a16b62ca" data-anchor="">جواب دادن به <bdi dir="ltr" lang="en">prompt</bdi> ساده آسان است و تفاوت عملکرد مدل‌ها خوب آشکار نمی‌شود. استفاده از تعداد زیادی <bdi dir="ltr" lang="en">prompt</bdi> ساده می‌تواند <span class="keep-together">رتبه‌بندی را مخدوش کند.</span></p>
+<p id="block-b560734dbe20dc99" data-anchor="">اگر leaderboard عمومی نتواند context پیچیده بسازد، مثلاً سندهای مرتبط از پایگاه دادهٔ داخلی شما را به context اضافه کند، رتبه‌اش نشان نمی‌دهد مدل برای سیستم <bdi dir="ltr" lang="en">RAG</bdi> شما چقدر مناسب است. تولید جواب خوب مهارتی جدا از پیدا کردن مرتبط‌ترین سندهاست. </p>
+<p id="block-15fda22efe98c704" data-anchor="">برای استاندارد کردن می‌توان کاربران را به <bdi dir="ltr" lang="en">prompt</bdi>های ازپیش‌تعیین‌شده محدود کرد، ولی در آن صورت leaderboard ممکن است کاربردهای متنوع را پوشش ندهد. LMSYS به کاربران اجازه می‌دهد هر <bdi dir="ltr" lang="en">prompt</bdi>ی بدهند و بعد با مدل داخلی <a href="https://x.com/lmarena_ai/status/1792625968865026427"><bdi dir="ltr" lang="en">prompt</bdi>های دشوار</a> را جدا می‌کند تا رتبه‌بندی فقط بر اساس آن‌ها باشد.</p>
+<p id="block-8d3cbff26b0cc180" data-anchor="">روش دیگر این است که فقط از ارزیاب‌های قابل‌اتکا استفاده کنیم. می‌شود معیار مقایسهٔ دو جواب را به آن‌ها یاد داد یا آموزششان داد از <bdi dir="ltr" lang="en">prompt</bdi> عملی و تکنیک <bdi dir="ltr" lang="en">prompting</bdi> پیشرفته استفاده کنند. Scale همین روش را برای <a href="https://oreil.ly/kIJ9F">leaderboard خصوصی مقایسه‌ای خودش</a> به کار می‌برد. روش گران است و می‌تواند تعداد مقایسه‌های در دسترس را خیلی کم کند.</p>
+<p id="block-36bfb99284cae6ff" data-anchor="">گزینه دیگری این است که ارزیابی مقایسه‌ای را در محصولات خود ادغام کنید و به کاربران اجازه دهید مدل‌ها را در حین <bdi dir="ltr" lang="en">workflows</bdi> خود ارزیابی کنند. به عنوان مثال، برای وظیفه تولید کد، می‌توانید دو قطعه کد را به کاربران در ویرایشگر کد آن‌ها پیشنهاد دهید و به آن‌ها اجازه دهید نسخه بهتری را انتخاب کنند. بسیاری از برنامه‌های چت نیز همین کار را انجام می‌دهند. با این حال، همان‌طور که پیش‌تر ذکر شد، کاربر ممکن است نداند کدام قطعه کد بهتر است، از آنجا که آن‌ها متخصص نیستند.</p>
+<p id="block-541f5e8dd5089a05" data-anchor="">در این زمینه، کاربران ممکن است هر دو گزینه را نخوانده و به‌طور تصادفی روی یکی کلیک کنند. این می‌تواند باعث ایجاد نویز زیادی در نتایج شود. با این حال، سیگنال‌های ناشی از درصد کمی از کاربرانی که به‌درستی رأی می‌دهند، گاهی اوقات کافی است تا به تعیین اینکه کدام مدل بهتر است کمک کند.</p>
+<p id="block-7add29d6ca1f7219" data-anchor=""><em>بعضی تیم‌ها ارزیابی با <bdi dir="ltr" lang="en">AI</bdi> را ترجیح می‌دهند. شاید <bdi dir="ltr" lang="en">AI</bdi> به خوبی متخصص آموزش‌دیده نباشد، ولی می‌تواند از کاربر تصادفی اینترنت قابل‌اتکاتر باشد</em>.<span id="id977" data-type="indexterm" data-anchor=""></span><span id="id978" data-type="indexterm" data-anchor=""></span><span id="id979" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+          <section data-type="sect3" id="block-5700243bf8c31297" data-anchor=""><div id="ch03a_from_comparative_performance_to_absolute_performan_1730150757065065" class="sect3" data-anchor="">
+            <h3 id="block-71a240fa67a35916" data-anchor="">از عملکرد مقایسه‌ای به عملکرد مطلق</h3>
+<p id="block-f9ee153062bf608e" data-anchor=""><span id="id980" data-type="indexterm" data-anchor=""></span><span id="id981" data-type="indexterm" data-anchor=""></span>در بسیاری از برنامه‌ها، مدلی که به‌اندازهٔ کافی خوب باشد نیاز را برآورده می‌کند. ارزیابی مقایسه‌ای می‌گوید کدام مدل بهتر است. برای فهم اینکه کیفیتش در عمل چقدر است و آیا برای کاربرد کافی است، باید چیز بیشتری بدانیم. فرض کنید B بالاتر از A باشد. هر یک از حالت‌های زیر ممکن است.</p>
+            <ol id="block-ba097ce69353ace7" data-anchor="">
+<li id="block-cb14cd5cda41bfe5" data-anchor=""><p id="block-269c7b068ccfddbf" data-anchor="">مدل B خوب است، اما مدل A بد است.</p></li>
+<li id="block-5bfe638ddce4ebd7" data-anchor=""><p id="block-50b9906f1cf44630" data-anchor="">هم مدل A و هم مدل B بد هستند.</p></li>
+<li id="block-edbee7477c3a8643" data-anchor=""><p id="block-2bb2fd6b74b89772" data-anchor="">هر دو مدل A و مدل B خوب هستند.</p></li>
+            </ol>
+<p id="block-98f93aef82fb4e11" data-anchor="">شما به سایر روش‌های ارزیابی نیاز دارید تا مشخص کنید کدام سناریو صحیح است.</p>
+<p id="block-34b2089c9061890e" data-anchor="">فرض کنید مدل A در پشتیبانی مشتری <bdi dir="ltr">70%</bdi> تیکت‌ها را حل می‌کند و B در <bdi dir="ltr">51%</bdi> مقایسه‌ها A را می‌برد. از این win rate برابر <bdi dir="ltr">51%</bdi> معلوم نمی‌شود B چند درخواست را حل می‌کند. چند نفر به من گفتند که به تجربهٔ آن‌ها تغییر <bdi dir="ltr">1%</bdi> در win rate می‌تواند در برنامه‌ای جهش بزرگی بسازد و در برنامهٔ دیگر اثر ناچیزی داشته باشد. </p>
+<p id="block-6b6d38a542b5d575" data-anchor="">هنگام تصمیم‌گیری برای تعویض A با B، ترجیح انسانی همه چیز نیست. ما همچنین به سایر عواملی مانند هزینه اهمیت می‌دهیم. عدم دانستن اینکه چه میزان بهبود عملکرد را باید انتظار داشت، انجام تحلیل هزینه–فایده را دشوار می‌کند. اگر مدل B دو برابر مدل A هزینه دارد، ارزیابی مقایسه‌ای به تنهایی کافی نیست تا به ما کمک کند تعیین کنیم که آیا بهبود عملکرد حاصل از B ارزش هزینه اضافی را دارد یا خیر.<span id="id982" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+        </div></section>
+        <section data-type="sect2" id="block-5ba42042d20ac67f" data-anchor=""><div id="ch03a_the_future_of_comparative_evaluation_1730150757065090" class="sect2" data-anchor="">
+          <h2 id="block-a20ad1bfd3ee6cbb" data-anchor="">آیندهٔ ارزیابی مقایسه‌ای</h2>
+<p id="block-3c625eaf2486302f" data-anchor=""><span id="id983" data-type="indexterm" data-anchor=""></span>با این‌همه محدودیت شاید بپرسید ارزیابی مقایسه‌ای آینده‌ای دارد یا نه. مزیت‌هایش کم نیست. همان‌طور که در <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_post_training_1730147895572108" data-fragment="ch02_post_training_1730147895572108">«<bdi dir="ltr" lang="en">Post-Training</bdi>»</a> گفتیم، مقایسهٔ دو خروجی آسان‌تر از دادن امتیاز مشخص به هر یک است. وقتی مدل‌ها از انسان بهتر عمل کنند، شاید ارزیاب انسانی دیگر نتواند به هر پاسخ امتیاز مشخصی بدهد، ولی بتواند تفاوت پاسخ‌ها را تشخیص دهد. در آن صورت ارزیابی مقایسه‌ای شاید تنها گزینه باشد. مثلاً نویسندگان <bdi dir="ltr" lang="en">Llama</bdi> <bdi dir="ltr">2</bdi> گزارش کردند حتی وقتی نوشتهٔ مدل از توان بهترین annotatorهای انسانی فراتر می‌رود، انسان هنوز با مقایسهٔ دو جواب می‌تواند بازخورد مفید بدهد (<a href="https://arxiv.org/abs/2307.09288">Touvron et al., <bdi dir="ltr">2023</bdi></a>).</p>
+<p id="block-d6447b3aa2f34010" data-anchor=""><span id="id984" data-type="indexterm" data-anchor=""></span>دوم، هدف ارزیابی مقایسه‌ای سنجش کیفیتی است که برایمان مهم است، یعنی ترجیحات انسان. این رویکرد فشار ساخت مداوم benchmarkهای بیشتر برای همراه‌شدن با رشد قابلیت‌های <bdi dir="ltr" lang="en">AI</bdi> را کم می‌کند. benchmark وقتی مدل‌ها نمرهٔ کامل بگیرند <span class="keep-together">بی‌فایده</span> می‌شود. در ارزیابی مقایسه‌ای تا وقتی مدل‌های تازه و قوی‌تر معرفی شوند، سنجش به سقف نمی‌رسد.</p>
+<p id="block-9b4891910780317f" data-anchor="">ارزیابی مقایسه‌ای به‌راحتی قابل دستکاری نیست، زیرا راهی آسان برای تقلب، مانند آموزش مدل خود بر روی داده‌های مرجع، وجود ندارد. به همین دلیل، بسیاری از افراد نتایج لیست‌های رده‌بندی مقایسه‌ای عمومی را بیش از هر لیست رده‌بندی عمومی دیگری مورد اعتماد می‌دانند.</p>
+<p id="block-1492b877da1b2369" data-anchor="">ارزیابی مقایسه‌ای تفاوت‌هایی میان مدل‌ها نشان می‌دهد که از روش‌های دیگر به دست نمی‌آیند. در ارزیابی offline مکمل خوبی برای benchmark است و در ارزیابی online می‌تواند کنار A/B testing به کار رود.<span id="id985" data-type="indexterm" data-anchor=""></span><span id="id986" data-type="indexterm" data-anchor=""></span><span id="id987" data-type="indexterm" data-anchor=""></span></p>
+        </div></section>
+      </div></section>
+      <section data-type="sect1" id="block-d4212c5edeffe991" data-anchor=""><div id="ch03a_summary_1730150757065112" class="sect1" data-anchor="">
+        <h1 id="block-af8851c6c0ddf39c" data-anchor="">خلاصه</h1>
+<p id="block-121da003bad4a49c" data-anchor="">با قوی‌تر شدن مدل‌های <bdi dir="ltr" lang="en">AI</bdi>، احتمال شکست‌های فاجعه‌بار هم بالاتر می‌رود و ارزیابی مهم‌تر می‌شود. از سوی دیگر، ارزیابی مدل‌های قدرتمند با خروجی‌های باز دشوار است. همین دشواری بسیاری از تیم‌ها را به سمت ارزیابی انسانی می‌برد. حضور انسان در چرخه برای بررسی معقول‌بودن نتایج همیشه مفید است و در بسیاری از موارد ارزیابی انسانی ضرورت دارد. تمرکز این فصل بر رویکردهای مختلف ارزیابی خودکار بود.</p>
+<p id="block-0f33969ea99dc7c6" data-anchor="">این فصل با بحثی درباره اینکه چرا <bdi dir="ltr" lang="en">foundation models</bdi> سخت‌تر از مدل‌های یادگیری ماشین سنتی ارزیابی می‌شوند، آغاز می‌شود. در حالی که بسیاری از تکنیک‌های ارزیابی جدید در حال توسعه هستند، سرمایه‌گذاری‌ها در ارزیابی همچنان عقب‌تر از سرمایه‌گذاری‌ها در توسعه مدل و کاربرد باقی می‌ماند.</p>
+<p id="block-4fb94d79591e8039" data-anchor="">بسیاری از <bdi dir="ltr" lang="en">foundation model</bdi>ها مؤلفهٔ <bdi dir="ltr" lang="en">language model</bdi> دارند، پس معیارهای language modeling مثل <bdi dir="ltr" lang="en">perplexity</bdi> و cross entropy را دقیق‌تر بررسی کردیم. خیلی‌ها به من گفته‌اند این معیارها گیج‌کننده‌اند. برای همین بخشی را به تفسیر و کاربرد آن‌ها در ارزیابی و پردازش داده اختصاص دادم.</p>
+<p id="block-13576a1b7f5f8421" data-anchor="">بعد به روش‌های سنجش پاسخ open-ended پرداختیم، functional correctness، امتیاز شباهت و <bdi dir="ltr" lang="en">AI</bdi> as a judge. دو روش نخست exact هستند و <bdi dir="ltr" lang="en">AI</bdi> as a judge ارزیابی subjective است.</p>
+<p id="block-9eac9bd21899b7d4" data-anchor="">معیار subjective به داور وابستگی زیادی دارد و باید نتیجه را با توجه به داور تفسیر کرد. دو <bdi dir="ltr" lang="en">AI judge</bdi> ممکن است برای سنجش یک کیفیت، امتیازهای غیرقابل‌مقایسه بدهند. <bdi dir="ltr" lang="en">AI judge</bdi> هم مانند دیگر برنامه‌ها با بازبینی‌های بعدی تغییر می‌کند و قضاوتش ثابت نمی‌ماند. برای همین benchmark قابل‌اتکایی برای پیگیری تغییرهای برنامه در طول زمان نیست. بهتر است آن را با exact evaluation، ارزیابی انسانی یا هر دو تکمیل کنید.</p>
+<p id="block-eb81d4818eedfa3f" data-anchor="">می‌توانید هر مدل را مستقل بسنجید و بر اساس امتیاز رتبه دهید، یا از سیگنال مقایسه‌ای استفاده کنید و بپرسید کدام مدل بهتر است. ارزیابی مقایسه‌ای در ورزش، به‌خصوص شطرنج، رایج است و در <bdi dir="ltr" lang="en">AI</bdi> هم دارد رواج می‌گیرد. هم این روش و هم <bdi dir="ltr" lang="en">alignment</bdi> در <bdi dir="ltr" lang="en">post-training</bdi> به سیگنال ترجیح نیاز دارند که تهیه‌اش گران است. همین نیاز باعث توسعهٔ preference model شده است، <bdi dir="ltr" lang="en">AI judge</bdi> تخصصی‌ای که پیش‌بینی می‌کند کاربر کدام پاسخ را ترجیح می‌دهد.</p>
+<p id="block-fe27816a083255fd" data-anchor="">معیارهای language modeling و سنجه‌های شباهتِ طراحی‌شده به دست انسان از قبل وجود داشتند. <bdi dir="ltr" lang="en">AI</bdi> as a judge و ارزیابی مقایسه‌ای با ظهور <bdi dir="ltr" lang="en">foundation model</bdi>ها رواج پیدا کردند. بسیاری از تیم‌ها دارند راه اضافه کردنشان به <bdi dir="ltr" lang="en">evaluation pipeline</bdi> را پیدا می‌کنند. فصل بعد به ساخت <bdi dir="ltr" lang="en">pipeline</bdi> قابل‌اتکا برای ارزیابی برنامه‌های open-ended می‌پردازد.<span id="id988" data-type="indexterm" data-anchor=""></span></p>
+      </div></section>
+    <div data-type="footnotes" id="block-5761c5fd66ab1ea6" data-anchor=""><p id="id871" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id871-marker" data-fragment="id871-marker">1</a></sup> در دسامبر <bdi dir="ltr">2023</bdi>، Greg Brockman، از بنیان‌گذاران <bdi dir="ltr" lang="en">OpenAI</bdi>، <a href="https://x.com/gdb/status/1733553161884127435">توییت کرد</a> که «اغلب، به‌شکلی غافلگیرکننده، تنها چیزی که لازم دارید eval است.»</p><p id="id872" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id872-marker" data-fragment="id872-marker">2</a></sup> یک مطالعه <bdi dir="ltr">2023</bdi> توسط <a href="https://oreil.ly/fti6d">a16z</a> نشان داد که <bdi dir="ltr">6</bdi> از بین <bdi dir="ltr">70</bdi> تصمیم‌گیرندگان، مدل‌ها را از طریق توصیه‌های شفاهی ارزیابی کردند.</p><p id="id873" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id873-marker" data-fragment="id873-marker">3</a></sup> همچنین به عنوان <em>vibe check</em> شناخته می‌شود.</p><p id="id874" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id874-marker" data-fragment="id874-marker">4</a></sup> وقتی <bdi dir="ltr" lang="en">GPT</bdi>-o1 از <bdi dir="ltr" lang="en">OpenAI</bdi> در سپتامبر <bdi dir="ltr">2024</bdi> منتشر شد، <a href="https://oreil.ly/4KJQM">ترنس تائو، برندهٔ مدال فیلدز</a>، کار با این مدل را به کار با «دانشجویی متوسط در مقطع تحصیلات تکمیلی که البته کاملاً بی‌کفایت نیست» تشبیه کرد. او حدس زد <bdi dir="ltr" lang="en">AI</bdi> شاید فقط با یکی دو نسل دیگر به سطح یک «دانشجوی توانمند تحصیلات تکمیلی» برسد. بعد از این ارزیابی، خیلی‌ها به شوخی گفتند اگر همین حالا برای ارزیابی مدل‌های <bdi dir="ltr" lang="en">AI</bdi> به درخشان‌ترین ذهن‌های بشر نیاز داریم، در آینده کسی صلاحیت ارزیابی مدل‌ها را نخواهد داشت.</p><p id="id875" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id875-marker" data-fragment="id875-marker">5</a></sup> با کلیدواژه‌های «<bdi dir="ltr" lang="en">LLM</bdi>»، «<bdi dir="ltr" lang="en">GPT</bdi>»، «generative» و «<bdi dir="ltr" lang="en">transformer</bdi>» دنبال تمام repositoryهای دارای دست‌کم <bdi dir="ltr">500</bdi> ستاره گشتم. از بازدیدکنندگان وب‌سایتم <a class="orm:hideurl" href="https://huyenchip.com/llama-police"><em>https://huyenchip.com</em></a> هم خواستم repositoryهای جامانده را معرفی کنند.</p><p id="id878" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id878-marker" data-fragment="id878-marker">6</a></sup> اگرچه همبستگی قوی وجود دارد، عملکرد مدل‌سازی زبان به‌طور کامل عملکرد پایین‌دست را توضیح نمی‌دهد. این یک حوزه فعال پژوهشی است.</p><p id="id881" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id881-marker" data-fragment="id881-marker">7</a></sup> همان‌طور که در <a data-type="xref" data-chapter="ch01" href="#/read/ai-engineering/ch01/ch01_introduction_to_building_ai_applications_with_foun_1730130814984319" data-fragment="ch01_introduction_to_building_ai_applications_with_foun_1730130814984319">فصل <bdi dir="ltr">1</bdi></a> دیدیم، <bdi dir="ltr" lang="en">token</bdi> می‌تواند کاراکتر، واژه یا بخشی از واژه باشد. Claude Shannon در معرفی entropy در <bdi dir="ltr">1951</bdi> با کاراکترها به‌عنوان <bdi dir="ltr" lang="en">token</bdi> کار می‌کرد. به <a href="https://oreil.ly/HjUlH">زبان خودش</a>، <em>«</em>entropy پارامتری آماری است که به‌معنایی نشان می‌دهد هر حرف متنِ یک زبان به‌طور متوسط چقدر اطلاعات تولید می‌کند. اگر زبان را به کارآمدترین شکل به رقم دودویی (<bdi dir="ltr">0</bdi> یا <bdi dir="ltr">1</bdi>) تبدیل کنیم، entropy میانگین تعداد رقم‌های لازم به‌ازای هر حرف زبان اصلی است.»</p><p id="id892" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id892-marker" data-fragment="id892-marker">8</a></sup> یکی از دلایل ترجیح لگاریتم طبیعی به لگاریتم پایهٔ <bdi dir="ltr">2</bdi> این است که بعضی ویژگی‌های آن محاسبات را آسان می‌کنند. مثلاً مشتق ln(<em>x</em>) برابر <bdi dir="ltr">1</bdi>/<em>x</em> است.</p><p id="id895" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id895-marker" data-fragment="id895-marker">9</a></sup> اگر معنی <bdi dir="ltr" lang="en">SFT</bdi> (<bdi dir="ltr" lang="en">supervised finetuning</bdi>) و <bdi dir="ltr" lang="en">RLHF</bdi> (<bdi dir="ltr" lang="en">reinforcement learning from human feedback</bdi>) را به یاد ندارید، به <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">فصل <bdi dir="ltr">2</bdi></a> برگردید.</p><p id="id896" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id896-marker" data-fragment="id896-marker">10</a></sup> <bdi dir="ltr" lang="en">Quantization</bdi> در <a data-type="xref" data-chapter="ch07" href="#/read/ai-engineering/ch07/ch07" data-fragment="ch07">فصل <bdi dir="ltr">7</bdi></a> بحث شده است.</p><p id="id906" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id906-marker" data-fragment="id906-marker">11</a></sup> بسیاری از کارهای پیچیده هدف قابل‌اندازه‌گیری دارند، ولی <bdi dir="ltr" lang="en">AI</bdi> هنوز به‌اندازه‌ای توانا نیست که آن‌ها را end-to-end انجام دهد و ممکن است فقط برای بخشی از راه‌حل به کار برود. گاهی سنجش یک بخش از سنجش نتیجهٔ نهایی سخت‌تر است. در شطرنج، تشخیص برد، باخت یا مساوی از ارزیابی کیفیت یک حرکت آسان‌تر است. </p><p id="id922" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id922-marker" data-fragment="id922-marker">12</a></sup> ممکن است بخواهید برخی پردازش‌ها را نیز انجام دهید، بسته به اینکه آیا می‌خواهید «cats» و «cat» یا «will not» و «won't» به عنوان دو <bdi dir="ltr" lang="en">tokens</bdi> جداگانه در نظر گرفته شوند.</p><p id="id927" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id927-marker" data-fragment="id927-marker">13</a></sup> فضای برداری <bdi dir="ltr">10,000</bdi>بعدی شاید بزرگ به نظر برسد، ولی ابعادش از دادهٔ خام بسیار کمتر است. برای همین <bdi dir="ltr" lang="en">embedding</bdi> را بازنمایی دادهٔ پیچیده در فضای کم‌بُعدتر می‌دانند.</p><p id="id929" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id929-marker" data-fragment="id929-marker">14</a></sup>مدل‌هایی هم هستند که <bdi dir="ltr" lang="en">embedding</bdi> را در سطح واژه تولید می‌کنند. برای نمونه word2vec (Mikolov و همکاران، <a href="https://arxiv.org/abs/1301.3781">«Efficient Estimation of Word Representations in Vector Space»</a>، <em>arXiv</em>، v3، سپتامبر <bdi dir="ltr">7</bdi>، <bdi dir="ltr">2013</bdi>) و GloVe (Pennington و همکاران، <a href="https://oreil.ly/O5QTX">«GloVe: Global Vectors for Word Representation»</a>، وبلاگ گروه پردازش زبان طبیعی Stanford، <bdi dir="ltr">2014</bdi>) <bdi dir="ltr" lang="en">embedding</bdi> واژه می‌سازند، درحالی‌که مدل‌های دیگری <bdi dir="ltr" lang="en">embedding</bdi> را در سطح سند تولید می‌کنند.</p><p id="id937" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id937-marker" data-fragment="id937-marker">15</a></sup> اینجا <em><bdi dir="ltr" lang="en">AI judge</bdi></em> به ارزیاب خروجی مدل اشاره دارد و کاربرد <bdi dir="ltr" lang="en">AI</bdi> برای قضاوت در دادگاه بحث دیگری است.</p><p id="id938" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id938-marker" data-fragment="id938-marker">16</a></sup> در <bdi dir="ltr">2017</bdi> در کارگاهی در NeurIPS، ‏<a href="https://x.com/chipro/status/937384141791698944">MEWR</a> (Machine translation <bdi dir="ltr" lang="en">Evaluation metric</bdi> Without Reference text) را ارائه کردم، روشی برای ارزیابی خودکار ترجمهٔ ماشینی با مدل زبانی قوی‌تر. گرفتاری‌های زندگی باعث شد این مسیر پژوهشی را ادامه ندهم.</p><p id="id948" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id948-marker" data-fragment="id948-marker">17</a></sup> در برخی موارد، ارزیابی ممکن است بخش عمده‌ای از بودجه را اشغال کند، حتی بیشتر از تولید پاسخ.</p><p id="id949" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id949-marker" data-fragment="id949-marker">18</a></sup>Spot-checking همان sampling است.</p><p id="id952" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id952-marker" data-fragment="id952-marker">19</a></sup> Saito و همکاران (<bdi dir="ltr">2023</bdi>) دیدند انسان‌ها هم پاسخ بلندتر را ترجیح می‌دهند، اما این تمایل بسیار ضعیف‌تر است.</p><p id="id955" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id955-marker" data-fragment="id955-marker">20</a></sup> این تکنیک گاهی به عنوان <em>self-critique</em> یا <em>self-ask</em> نامیده می‌شود.</p><p id="id959" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id959-marker" data-fragment="id959-marker">21</a></sup> بازهٔ امتیاز BLEURT گیج‌کننده است و تقریباً <a href="https://github.com/google-research/bleurt/issues/1">از منفیِ <bdi dir="ltr">2.5</bdi> تا <bdi dir="ltr">1.0</bdi></a> است. این نمونه‌ای از ابهام معیار در <bdi dir="ltr" lang="en">AI judge</bdi> است، چون بازهٔ امتیاز می‌تواند قراردادی باشد.</p><p id="id965" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id965-marker" data-fragment="id965-marker">22</a></sup>مثلاً با استفاده از <a href="https://en.wikipedia.org/wiki/Likert_scale">Likert scale</a>.</p><p id="id970" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id970-marker" data-fragment="id970-marker">23</a></sup> با وجود اینکه <bdi dir="ltr" lang="en">Chatbot</bdi> Arena از الگوریتم امتیازدهی <bdi dir="ltr" lang="en">Elo</bdi> استفاده نمی‌کند، توسعه‌دهندگان آن برای مدتی همچنان به امتیازات مدل خود «<bdi dir="ltr" lang="en">Elo</bdi> scores» ارجاع می‌دادند. آن‌ها امتیازهای برادلی-تری (Bradley-Terry) حاصل را به گونه‌ای مقیاس‌گذاری کردند که شبیه امتیازهای <bdi dir="ltr" lang="en">Elo</bdi> به نظر برسند. این مقیاس‌گذاری تا حدی پیچیده است. هر امتیاز در <bdi dir="ltr">400</bdi> (مقیاس مورد استفاده در <bdi dir="ltr" lang="en">Elo</bdi>) ضرب و به <bdi dir="ltr">1,000</bdi> (امتیاز اولیه <bdi dir="ltr" lang="en">Elo</bdi> score) اضافه می‌شود. سپس این امتیاز مجدداً مقیاس‌گذاری می‌شود تا مدل <bdi dir="ltr" lang="en">Llama</bdi>-13b امتیازی برابر با <bdi dir="ltr">800</bdi> داشته باشد.</p><p id="id976" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id976-marker" data-fragment="id976-marker">24</a></sup> با محبوب‌تر شدن <bdi dir="ltr" lang="en">Chatbot</bdi> Arena، تلاش برای دستکاری رتبه‌بندی هم بیشتر شده است. کسی به من نگفته خودش این کار را کرده، اما چند توسعه‌دهنده مطمئن بودند رقبایشان برای دستکاری تلاش می‌کنند.</p></div></div></section></article>

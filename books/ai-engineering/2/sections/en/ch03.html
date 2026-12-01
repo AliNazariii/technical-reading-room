@@ -1,0 +1,1120 @@
+<article><section data-type="chapter" id="block-772901a09a2c1f6a" data-anchor=""><div id="ch03a_evaluation_methodology_1730150757064067" class="chapter" data-anchor="">
+      <h1 id="block-e25aaeab5951ef7d" data-anchor=""><span class="label">Chapter 3. </span>Evaluation Methodology</h1>
+<p id="block-9235897057b1f2e9" data-anchor=""><span id="ch03.html0" data-type="indexterm" data-anchor=""></span>The more AI is used, the more opportunity there is for catastrophic failure. We’ve already seen many failures in the short time that foundation models have been around. A man committed suicide after being <a href="https://oreil.ly/tMH21">encouraged by a chatbot</a>. Lawyers submitted <a href="https://oreil.ly/-0Iq1">false evidence hallucinated by AI</a>. Air Canada was ordered to pay damages when its AI chatbot <a href="https://oreil.ly/kKWnZ">gave a passenger false information</a>. Without a way to quality control AI outputs, the risk of AI might outweigh its benefits for many applications.</p>
+<p id="block-1c706103f4349595" data-anchor="">As teams rush to adopt AI, many quickly realize that the biggest hurdle to bringing AI applications to reality is evaluation. For some applications, figuring out evaluation can take up the majority of the development effort.<sup><a id="id871-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id871" data-fragment="id871" role="doc-noteref" data-anchor="">1</a></sup></p>
+<p id="block-2b143109de6a11f7" data-anchor="">Due to the importance and complexity of evaluation, this book has two chapters on it. This chapter covers different evaluation methods used to evaluate open-ended models, how these methods work, and their limitations. The next chapter focuses on how to use these methods to select models for your application and build an evaluation pipeline to evaluate your application.</p>
+<p id="block-931a3397438cb0df" data-anchor="">While I discuss evaluation in its own chapters, evaluation has to be considered in the context of a whole system, not in isolation. Evaluation aims to mitigate risks and uncover opportunities. To mitigate risks, you first need to identify the places where your system is likely to fail and design your evaluation around them. Often, this may require redesigning your system to enhance visibility into its failures. Without a clear understanding of where your system fails, no amount of evaluation metrics or tools can make the system robust.</p>
+<p id="block-00a2c8d75d157c8f" data-anchor="">Before diving into evaluation methods, it’s important to acknowledge the challenges of evaluating foundation models. Because evaluation is difficult, many people settle for <em>word of mouth</em><sup><sup><a id="id872-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id872" data-fragment="id872" role="doc-noteref" data-anchor="">2</a></sup></sup> (e.g., someone says that the model X is good) or eyeballing the results.<sup><a id="id873-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id873" data-fragment="id873" role="doc-noteref" data-anchor="">3</a></sup> This creates even more risk and slows application iteration. Instead, we need to invest in systematic evaluation to make the results more reliable.</p>
+<p id="block-f58e45587fd94f66" data-anchor="">Since many foundation models have a language model component, this chapter will provide a quick overview of the metrics used to evaluate language models, including cross entropy and perplexity. These metrics are essential for guiding the training and finetuning of language models and are frequently used in many evaluation methods. </p>
+<p id="block-e4280c00317e5397" data-anchor="">Evaluating foundation models is especially challenging because they are open-ended, and I’ll cover best practices for how to tackle these. Using human evaluators remains a necessary option for many applications. However, given how slow and expensive human annotations can be, the goal is to automate the process. This book focuses on automatic evaluation, which includes both exact and subjective evaluation.</p>
+<p id="block-5706c4307b75cfbd" data-anchor="">The rising star of subjective evaluation is AI as a judge—the approach of using AI to evaluate AI responses. It’s subjective because the score depends on what model and prompt the AI judge uses. While this approach is gaining rapid traction in the industry, it also invites intense opposition from those who believe that AI isn’t trustworthy enough for this important task. I’m especially excited to go deeper into this discussion, and I hope you will be, too.</p>
+      <section data-type="sect1" id="block-1eb212e3bee137f9" data-anchor=""><div id="ch03a_challenges_of_evaluating_foundation_models_1730150757064282" class="sect1" data-anchor="">
+        <h1 id="block-4d037a64e7465424" data-anchor="">Challenges of Evaluating Foundation Models</h1>
+<p id="block-209f75b2a6d6261c" data-anchor=""><span id="ch03.html1" data-type="indexterm" data-anchor=""></span><span id="ch03.html2" data-type="indexterm" data-anchor=""></span>Evaluating ML models has always been difficult. With the introduction of foundation models, evaluation has become even more so. There are multiple reasons why evaluating foundation models is more challenging than evaluating traditional ML models.</p>
+<p id="block-c781c290df1eb598" data-anchor="">First, the more intelligent AI models become, the harder it is to evaluate them. Most people can tell if a first grader’s math solution is wrong. Few can do the same for a PhD-level math solution.<sup><a id="id874-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id874" data-fragment="id874" role="doc-noteref" data-anchor="">4</a></sup> It’s easy to tell if a book summary is bad if it’s gibberish, but a lot harder if the summary is coherent. To validate the quality of a summary, you might need to read the book first. This brings us to a corollary: evaluation can be so much more time-consuming for sophisticated tasks. You can no longer evaluate a response based on how it sounds. You’ll also need to fact-check, reason, and even incorporate domain expertise.</p>
+<p id="block-b32a99a1c6853163" data-anchor="">Second, the open-ended nature of foundation models undermines the traditional approach of evaluating a model against ground truths. With traditional ML, most tasks are close-ended. For example, a classification model can only output among the expected categories. To evaluate a classification model, you can evaluate its outputs against the expected outputs. If the expected output is category X but the model’s output is category Y, the model is wrong. However, for an open-ended task, for a given input, there are so many possible correct responses. It’s impossible to curate a comprehensive list of correct outputs to compare against.</p>
+<p id="block-1ff88f1cb0a6c8a2" data-anchor="">Third, most foundation models are treated as black boxes, either because model providers choose not to expose models’ details, or because application developers lack the expertise to understand them. Details such as the model architecture, training data, and the training process can reveal a lot about a model’s strengths and weaknesses. Without those details, you can evaluate only a model by observing its outputs.</p>
+<p id="block-9139a2ccb602e996" data-anchor="">At the same time, publicly available evaluation benchmarks have proven to be inadequate for evaluating foundation models. Ideally, evaluation benchmarks should <span class="keep-together">capture</span> the full range of model capabilities. As AI progresses, benchmarks need to evolve to catch up. A benchmark becomes saturated for a model once the model achieves the perfect score. With foundation models, benchmarks are becoming saturated fast. The benchmark <a href="https://arxiv.org/abs/1804.07461">GLUE</a> (General Language Understanding Evaluation) came out in 2018 and became saturated in just a year, necessitating the introduction of <a href="https://arxiv.org/abs/1905.00537">SuperGLUE</a> in 2019. Similarly, <a href="https://arxiv.org/abs/2104.08773">NaturalInstructions</a> (2021) was replaced by <a href="https://arxiv.org/abs/2204.07705">Super-NaturalInstructions</a> (2022). <a href="https://arxiv.org/abs/2009.03300">MMLU</a> (2020), a strong benchmark that many early foundation models relied on, was largely replaced by <a href="https://arxiv.org/abs/2406.01574">MMLU-Pro</a> (2024).</p>
+<p id="block-c485f73a04672b99" data-anchor="">Last but not least, the scope of evaluation has expanded for general-purpose models. With task-specific models, evaluation involves measuring a model’s performance on its trained task. However, with general-purpose models, evaluation is not only about assessing a model’s performance on known tasks but also about discovering new tasks that the model can do, and these might include tasks that extend beyond human capabilities. Evaluation takes on the added responsibility of exploring the potential and limitations of AI.</p>
+<p class="pagebreak-before" id="block-6ea340f13f4b0709" data-anchor="">The good news is that the new challenges of evaluation have prompted many new methods and benchmarks. <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_1_1730150757025034" data-fragment="ch03a_figure_1_1730150757025034">Figure 3-1</a> shows that the number of published papers on LLM evaluation grew exponentially every month in the first half of 2023, from 2 papers a month to almost 35 papers a month.</p>
+        <figure id="ch03a_figure_1_1730150757025034" class="figure" data-anchor="">
+          <img data-resource="assets/aien-0301-022c079231bd.png" alt="A graph with a line going up
+
+Description automatically generated" width="1093" height="914" id="block-3e53b4b39281c4c0" data-anchor="">
+          <figcaption id="block-f3110349b1452dd1" data-anchor=""><span class="label">Figure 3-1. </span>The trend of LLMs evaluation papers over time. Image from <a href="https://arxiv.org/abs/2307.03109">Chang et al. (2023)</a>.</figcaption>
+        </figure> 
+<p id="block-e4b48cc7b386fab7" data-anchor="">In my own analysis of the <a href="https://huyenchip.com/llama-police">top 1,000 AI-related repositories on GitHub</a>, as ranked by the number of stars, I found over 50 repositories dedicated to evaluation (as of May 2024).<sup><a id="id875-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id875" data-fragment="id875" role="doc-noteref" data-anchor="">5</a></sup> When plotting the number of evaluation repositories by their creation date, the growth curve looks exponential, as shown in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_2_1730150757025049" data-fragment="ch03a_figure_2_1730150757025049">Figure 3-2</a>.</p>
+       
+<p id="block-c1e94c80826dbc90" data-anchor="">The bad news is that despite the increased interest in evaluation, it lags behind in terms of interest in the rest of the AI engineering pipeline. <a href="https://arxiv.org/abs/1806.02643">Balduzzi et al. from DeepMind</a> noted in their paper that “developing evaluations has received little systematic attention compared to developing algorithms.” According to the paper, experiment results are almost exclusively used to improve algorithms and are rarely used to improve evaluation. Recognizing the lack of investments in evaluation, <a href="https://oreil.ly/gPbjS">Anthropic</a> called on policymakers to increase government funding and grants both for developing new evaluation methodologies and analyzing the robustness of existing <span class="keep-together">evaluations.</span> </p>
+
+ <figure id="ch03a_figure_2_1730150757025049" class="figure" data-anchor="">
+          <img data-resource="assets/aien-0302-a6f8667838aa.png" alt="A graph of a graph showing the growth of a number of people
+
+Description automatically generated with medium confidence" width="1951" height="1102" id="block-f4d492a6033becbb" data-anchor="">
+          <figcaption id="block-4bf351d946bc2b7c" data-anchor=""><span class="label">Figure 3-2. </span>Number of open source evaluation repositories among the 1,000 most popular AI repositories on GitHub.</figcaption>
+        </figure>
+
+<p id="block-56c6c5deb2ca6ddb" data-anchor="">To further demonstrate how the investment in evaluation lags behind other areas in the AI space, the number of tools for evaluation is small compared to the number of tools for modeling and training and AI orchestration, as shown in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_3_1730150757025061" data-fragment="ch03a_figure_3_1730150757025061">Figure 3-3</a>.</p>
+
+
+
+<p id="block-5b435c21ec802f9c" data-anchor="">Inadequate investment leads to inadequate infrastructure, making it hard for people to carry out systematic evaluations. When asked how they are evaluating their AI applications, many people told me that they just eyeballed the results. Many have a small set of go-to prompts that they use to evaluate models. The process of curating these prompts is ad hoc, usually based on the curator’s personal experience instead of based on the application’s needs. You might be able to get away with this ad hoc approach when getting a project off the ground, but it won’t be sufficient for application iteration. This book focuses on a systematic approach to evaluation.<span id="id876" data-type="indexterm" data-anchor=""></span><span id="id877" data-type="indexterm" data-anchor=""></span></p>
+
+ <figure id="ch03a_figure_3_1730150757025061" class="figure" data-anchor="">
+          <img data-resource="assets/aien-0303-4bcee700d57f.png" alt="A bar graph with text
+
+Description automatically generated" width="1555" height="946" id="block-9eb65242c77f89a1" data-anchor="">
+          <figcaption id="block-473241cb421d0b8e" data-anchor=""><span class="label">Figure 3-3. </span>According to data sourced from my list of the 1,000 most popular AI repositories on GitHub, evaluation lags behind other aspects of AI engineering in terms of open source tools.</figcaption>
+        </figure>
+
+      </div></section>
+      <section data-type="sect1" id="block-36db76794d8bb15c" data-anchor=""><div id="ch03a_understanding_language_modeling_metrics_1730150757064322" class="sect1" data-anchor="">
+        <h1 id="block-8266cc0e38f320b9" data-anchor="">Understanding Language Modeling Metrics</h1>
+<p id="block-f1bd4bb93ffd0b2a" data-anchor=""><span id="ch03.html3" data-type="indexterm" data-anchor=""></span><span id="ch03.html4" data-type="indexterm" data-anchor=""></span>Foundation models evolved out of language models. Many foundation models still have language models as their main components. For these models, the performance of the language model component tends to be well correlated to the foundation model’s performance on downstream applications (<a href="https://oreil.ly/vX-My">Liu et al., 2023</a>). Therefore, a rough understanding of language modeling metrics can be quite helpful in understanding downstream performance.<sup><a id="id878-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id878" data-fragment="id878" role="doc-noteref" data-anchor="">6</a></sup></p>
+<p id="block-d1a0c17b9e146bf5" data-anchor="">As discussed in <a data-type="xref" data-chapter="ch01" href="#/read/ai-engineering/ch01/ch01_introduction_to_building_ai_applications_with_foun_1730130814984319" data-fragment="ch01_introduction_to_building_ai_applications_with_foun_1730130814984319">Chapter 1</a>, language modeling has been around for decades, popularized by Claude Shannon in his 1951 paper “Prediction and Entropy of Printed English”. The metrics used to guide the development of language models haven’t changed much since then. Most autoregressive language models are trained using cross entropy or its relative, perplexity. When reading papers and model reports, you might also come across bits-per-character (BPC) and bits-per-byte (BPB); both are variations of cross entropy.</p>
+<p id="block-bb70996a7553166f" data-anchor="">All four metrics—cross entropy, perplexity, BPC, and BPB—are closely related. If you know the value of one, you can compute the other three, given the necessary information. While I refer to them as language modeling metrics, they can be used for any model that generates sequences of tokens, including non-text tokens.</p>
+<p id="block-f00e67178ea07744" data-anchor="">Recall that a language model encodes statistical information (how likely a token is to appear in a given context) about languages. Statistically, given the context “I like drinking __”, the next word is more likely to be “tea” than “charcoal”. The more statistical information that a model can capture, the better it is at predicting the next token.</p>
+<p id="block-f5221f26a2ad3385" data-anchor="">In ML lingo, a language model learns the distribution of its training data. The better this model learns, the better it is at predicting what comes next in the training data, and the lower its training cross entropy. As with any ML model, you care about its performance not just on the training data but also on your production data. In general, the closer your data is to a model’s training data, the better the model can perform on your data.</p>
+<p id="block-a6593b46a098be5b" data-anchor="">Compared to the rest of the book, this section is math-heavy. If you find it confusing, feel free to skip the math part and focus on the discussion of how to interpret these metrics. Even if you’re not training or finetuning language models, understanding these metrics can help with evaluating which models to use for your application. These metrics can occasionally be used for certain evaluation and data deduplication techniques, as discussed throughout this book.</p>
+        <section data-type="sect2" id="block-ce9090a3159738ea" data-anchor=""><div id="ch03a_entropy_1730150757064355" class="sect2" data-anchor="">
+          <h2 id="block-67b2e48fc1225bcc" data-anchor="">Entropy</h2>
+<p id="block-34c4c2ad07a92b6c" data-anchor=""><span id="id879" data-type="indexterm" data-anchor=""></span><span id="id880" data-type="indexterm" data-anchor=""></span><em>Entropy</em> measures how much information, on average, a token carries. The higher the entropy, the more information each token carries, and the more bits are needed to represent a token.<sup><a id="id881-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id881" data-fragment="id881" role="doc-noteref" data-anchor="">7</a></sup></p>
+<p id="block-83814c386aec6fe5" data-anchor="">Let’s use a simple example to illustrate this. Imagine you want to create a language to describe positions within a square, as shown in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_4_1730150757025074" data-fragment="ch03a_figure_4_1730150757025074">Figure 3-4</a>. If your language has only two tokens, shown as (a) in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_4_1730150757025074" data-fragment="ch03a_figure_4_1730150757025074">Figure 3-4</a>, each token can tell you whether the position is upper or lower. Since there are only two tokens, one bit is sufficient to represent them. The entropy of this language is, therefore, 1.</p>
+          <figure id="ch03a_figure_4_1730150757025074" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0304-a0cc72121966.png" alt="A couple of squares with numbers
+
+Description automatically generated" width="468" height="264" id="block-22c752d5d254c8cc" data-anchor="">
+            <figcaption id="block-f578820a60721a00" data-anchor=""><span class="label">Figure 3-4. </span>Two languages describe positions within a square. Compared to the language on the left (a), the tokens on the right (b) carry more information, but they need more bits to represent them.</figcaption>
+          </figure>
+<p id="block-b7863722afbefa9c" data-anchor="">If your language has four tokens, shown as (b) in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_4_1730150757025074" data-fragment="ch03a_figure_4_1730150757025074">Figure 3-4</a>, each token can give you a more specific position: upper-left, upper-right, lower-left, or lower-right. However, since there are now four tokens, you need two bits to represent them. The entropy of this language is 2. This language has higher entropy, since each token carries more information, but each token requires more bits to represent.</p>
+<p id="block-f3481e3d8674744c" data-anchor="">Intuitively, entropy measures how difficult it is to predict what comes next in a language. The lower a language’s entropy (the less information a token of a language carries), the more predictable that language. In our previous example, the language with only two tokens is easier to predict than the language with four (you have to predict among only two possible tokens compared to four). This is similar to how, if you can perfectly predict what I will say next, what I say carries no new information.</p>
+        </div></section>
+        <section data-type="sect2" id="block-4b195862885b4d7a" data-anchor=""><div id="ch03a_cross_entropy_1730150757064380" class="sect2" data-anchor="">
+          <h2 id="block-ac69ecdfb42750f2" data-anchor="">Cross Entropy</h2>
+<p id="block-8155eb53b446a6bc" data-anchor=""><span id="id882" data-type="indexterm" data-anchor=""></span><span id="id883" data-type="indexterm" data-anchor=""></span>When you train a language model on a dataset, your goal is to get the model to learn the distribution of this training data. In other words, your goal is to get the model to predict what comes next in the training data. A language model’s cross entropy on a dataset measures how difficult it is for the language model to predict what comes next in this dataset.</p>
+<p id="block-f519d31d8633ba31" data-anchor="">A model’s cross entropy on the training data depends on two qualities:</p>
+          <ol id="block-6447b12d215a0015" data-anchor="">
+<li id="block-41b7ab5de952535f" data-anchor=""><p id="block-788b3e02d6ab8db8" data-anchor="">The training data’s predictability, measured by the training data’s entropy</p></li>
+<li id="block-8822ee78e63117e9" data-anchor=""><p id="block-3a56831ebed41b66" data-anchor="">How the distribution captured by the language model diverges from the true distribution of the training data</p></li>
+          </ol>
+
+<p id="block-526bf3dc63e2fd92" data-anchor="">Entropy and cross entropy share the same mathematical notation, <em>H</em>. Let <em>P</em> be the true distribution of the training data, and <em>Q</em> be the distribution learned by the language model. Accordingly, the following is true:</p>
+<ul id="block-846155ef971c9f73" data-anchor="">
+<li id="block-471c4390ee86c8c1" data-anchor="">The training data’s entropy is, therefore, <em>H</em>(<em>P</em>).</li>
+<li id="block-7c6caa1c096c8d46" data-anchor="">The divergence of <em>Q</em> with respect to <em>P</em> can be measured using the Kullback–Leibler (KL) divergence, which is mathematically represented as <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-a8cb3a01a216eb47" data-anchor="">
+  <mrow>
+    <msub><mi>D</mi> <mrow><mi>K</mi><mi>L</mi></mrow> </msub>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+  </mrow>
+</math>.</li>
+
+<li id="block-0be8050c0d3cc660" data-anchor=""><p id="block-4bb998de2807e301" data-anchor="">The model’s cross entropy with respect to the training data is therefore:
+  <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-e5b020d42a0f2128" data-anchor="">
+  <mrow>
+    <mi>H</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>,</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>=</mo>
+    <mi>H</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>+</mo>
+    <msub><mi>D</mi> <mrow><mi>K</mi><mi>L</mi></mrow> </msub>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+  </mrow>
+</math>.</p>
+</li>
+</ul>
+
+
+<p id="block-6efa73ba7613cd42" data-anchor="">Cross entropy isn’t symmetric. The cross entropy of <em>Q</em> with respect to <em>P</em>—<em>H</em>(<em>P</em>, <em>Q</em>)—is different from the cross entropy of <em>P</em> with respect to <em>Q</em>—<em>H</em>(<em>Q</em>, <em>P</em>).</p>
+<p id="block-9a3ef02763a14b8e" data-anchor="">A language model is trained to minimize its cross entropy with respect to the training data. If the language model learns perfectly from its training data, the model’s cross entropy will be exactly the same as the entropy of the training data. The KL divergence of Q with respect to P will then be 0. You can think of a model’s cross entropy as its approximation of the entropy of its training data.</p>
+        </div></section>
+        <section data-type="sect2" id="block-3877f6ef764343cd" data-anchor=""><div id="ch03a_bits_per_character_and_bits_per_byte_1730150757064407" class="sect2" data-anchor="">
+          <h2 id="block-2c25d5108d8d451c" data-anchor="">Bits-per-Character and Bits-per-Byte</h2>
+<p id="block-9886361d84f6e547" data-anchor=""><span id="id884" data-type="indexterm" data-anchor=""></span><span id="id885" data-type="indexterm" data-anchor=""></span><span id="id886" data-type="indexterm" data-anchor=""></span><span id="id887" data-type="indexterm" data-anchor=""></span><span id="id888" data-type="indexterm" data-anchor=""></span><span id="id889" data-type="indexterm" data-anchor=""></span>One unit of entropy and cross entropy is bits. If the cross entropy of a language model is 6 bits, this language model needs 6 bits to represent each token.</p>
+<p id="block-ff8c82529645a558" data-anchor=""><span id="id890" data-type="indexterm" data-anchor=""></span>Since different models have different tokenization methods—for example, one model uses words as tokens and another uses characters as tokens—the number of bits per token isn’t comparable across models. Some use the number of <em>bits-per-character</em> (BPC) instead. If the number of bits per token is 6 and on average, each token consists of 2 characters, the BPC is 6/2 = 3.</p>
+<p id="block-8c4c86fe064496d6" data-anchor="">One complication with BPC arises from different character encoding schemes. For example, with ASCII, each character is encoded using 7 bits, but with UTF-8, a character can be encoded using anywhere between 8 and 32 bits. A more standardized metric would be <em>bits-per-byte </em>(BPB), the number of bits a language model needs to represent one byte of the original training data. If the BPC is 3 and each character is 7 bits, or ⅞ of a byte, then the BPB is 3 / (⅞) = 3.43.</p>
+<p id="block-d8b6d4781f616812" data-anchor="">Cross entropy tells us how efficient a language model will be at compressing text. If the BPB of a language model is 3.43, meaning it can represent each original byte (8 bits) using 3.43 bits, this language model can compress the original training text to less than half the text’s original size.</p>
+        
+        </div></section>
+        <section data-type="sect2" id="block-a022b25510b641cf" data-anchor=""><div id="ch03a_perplexity_1730150757064432" class="sect2" data-anchor="">
+          <h2 id="block-60d740d57a739cc9" data-anchor="">Perplexity</h2>
+<p id="block-692c2d7cabee0bbc" data-anchor=""><span id="id891" data-type="indexterm" data-anchor=""></span><span id="ch03.html6" data-type="indexterm" data-anchor=""></span><em>Perplexity</em> is the exponential of entropy and cross entropy. Perplexity is often shortened to PPL. Given a dataset with the true distribution <em>P</em>, its perplexity is defined as:</p>
+
+          <div data-type="equation" id="block-a7462ce643bc757a" data-anchor="">
+          <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-07ab251a10eb0264" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <mi>P</mi>
+    <mi>L</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>=</mo>
+    <msup><mn>2</mn> <mrow><mi>H</mi><mo>(</mo><mi>P</mi><mo>)</mo></mrow> </msup>
+  </mrow>
+</math>
+</div>
+<p class="pagebreak-before" id="block-3b109cbd9e96e106" data-anchor="">The perplexity of a language model (with the learned distribution <em>Q</em>) on this dataset is defined as:</p>
+
+          <div data-type="equation" id="block-f1d61b7d45e08127" data-anchor="">
+          <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-8e1135f170a1fc1c" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <mi>P</mi>
+    <mi>L</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>,</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>=</mo>
+    <msup><mn>2</mn> <mrow><mi>H</mi><mo>(</mo><mi>P</mi><mo>,</mo><mi>Q</mi><mo>)</mo></mrow> </msup>
+  </mrow>
+</math>
+</div>
+
+<p id="block-74e221320a6820d2" data-anchor="">If cross entropy measures how difficult it is for a model to predict the next token, perplexity measures the amount of uncertainty it has when predicting the next token. Higher uncertainty means there are more possible options for the next token.</p>
+<p id="block-8c3197c47840c6ca" data-anchor="">Consider a language model trained to encode the 4 position tokens, as in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_4_1730150757025074" data-fragment="ch03a_figure_4_1730150757025074">Figure 3-4</a> (b), perfectly. The cross entropy of this language model is 2 bits. If this language model tries to predict a position in the square, it has to choose among 2<sup></sup> = 4 possible options. Thus, this language model has a perplexity of 4.</p>
+<p id="block-ed4066bd420d0cd8" data-anchor="">So far, I’ve been using <em>bit</em> as the unit for entropy and cross entropy. Each bit can represent 2 unique values, hence the base of 2 in the preceding perplexity equation. </p>
+<p id="block-ed6070b7abb4e539" data-anchor="">Popular ML frameworks, including TensorFlow and PyTorch, use <em>nat</em> (natural log) as the unit for entropy and cross entropy. Nat uses the <a href="https://en.wikipedia.org/wiki/E_(mathematical_constant)">base of <em>e</em></a>, the base of natural logarithm.<sup><a id="id892-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id892" data-fragment="id892" role="doc-noteref" data-anchor="">8</a></sup> If you use <em>nat</em> as the unit, perplexity is the exponential of <em>e</em>:</p>
+<div data-type="equation" id="block-21d771471c2e67f3" data-anchor="">
+          <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-3ad0638047cad558" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <mi>P</mi>
+    <mi>L</mi>
+    <mrow>
+      <mo>(</mo>
+      <mi>P</mi>
+      <mo>,</mo>
+      <mi>Q</mi>
+      <mo>)</mo>
+    </mrow>
+    <mo>=</mo>
+    <msup><mi>e</mi> <mrow><mi>H</mi><mo>(</mo><mi>P</mi><mo>,</mo><mi>Q</mi><mo>)</mo></mrow> </msup>
+  </mrow>
+</math>
+</div>
+<p id="block-74922d5403edfdd4" data-anchor="">Due to the confusion around <em>bit</em> and <em>nat</em>, many people report perplexity, instead of cross entropy, when reporting their language models’ performance.</p>
+        </div></section>
+
+        <section data-type="sect2" id="block-6fa1c807a0e7c4a6" data-anchor=""><div id="ch03a_perplexity_interpretation_and_use_cases_1730150757064462" class="sect2" data-anchor="">
+          <h2 id="block-17de45db4436f7ec" data-anchor="">Perplexity Interpretation and Use Cases</h2>
+<p id="block-153c2458d4ca471a" data-anchor=""><span id="ch03.html5" data-type="indexterm" data-anchor=""></span>As discussed, cross entropy, perplexity, BPC, and BPB are variations of language models’ predictive accuracy measurements. The more accurately a model can predict a text, the lower these metrics are. In this book, I’ll use perplexity as the default <span class="keep-together">language</span> modeling metric. Remember that the more uncertainty the model has in predicting what comes next in a given dataset, the higher the perplexity.</p>
+<p id="block-5e6f701ecf095c52" data-anchor="">What’s considered a good value for perplexity depends on the data itself and how exactly perplexity is computed, such as how many previous tokens a model has access to. Here are some general rules:</p>
+          <dl class="pagebreak-before" id="block-7fb4e53c128a8eec" data-anchor="">
+            <dt class="less_space" id="block-cd77059fe7e3ee52" data-anchor="">More structured data gives lower expected perplexity</dt>
+<dd id="block-0f7ad134dad5dc8b" data-anchor=""><p class="less_space" id="block-173e4a31501cbc79" data-anchor=""><span id="id893" data-type="indexterm" data-anchor=""></span>More structured data is more predictable. For example, HTML code is more predictable than everyday text. If you see an opening HTML tag like <code dir="ltr">&lt;head&gt;,</code> you can predict that there should be a closing tag, <code dir="ltr">&lt;/head&gt;,</code> nearby. Therefore, the expected perplexity of a model on HTML code should be lower than the expected perplexity of a model on everyday text.</p></dd>
+            <dt id="block-100a0ce9f5906992" data-anchor="">The bigger the vocabulary, the higher the perplexity</dt>
+<dd id="block-37e178978f30ae3a" data-anchor=""><p id="block-dd1bacec0c612ba5" data-anchor=""><span id="id894" data-type="indexterm" data-anchor=""></span>Intuitively, the more possible tokens there are, the harder it is for the model to predict the next token. For example, a model’s perplexity on a children’s book will likely be lower than the same model’s perplexity on <em>War and Peace</em>. For the same dataset, say in English, character-based perplexity (predicting the next character) will be lower than word-based perplexity (predicting the next word), because the number of possible characters is smaller than the number of possible words.</p></dd>
+            <dt id="block-55ff5825e47cf839" data-anchor="">The longer the context length, the lower the perplexity</dt>
+<dd id="block-dc175dda809696ce" data-anchor=""><p id="block-ca4fef71a13e780f" data-anchor="">The more context a model has, the less uncertainty it will have in predicting the next token. In 1951, Claude Shannon evaluated his model’s cross entropy by using it to predict the next token conditioned on up to 10 previous tokens. As of this writing, a model’s perplexity can typically be computed and conditioned on between 500 and 10,000 previous tokens, and possibly more, upperbounded by the model’s maximum context length.</p></dd>
+          </dl>
+<p id="block-f9e400458a260970" data-anchor="">For reference, it’s not uncommon to see perplexity values as low as 3 or even lower. If all tokens in a hypothetical language have an equal chance of happening, a perplexity of 3 means that this model has a 1 in 3 chance of predicting the next token correctly. Given that a model’s vocabulary is in the order of 10,000s and 100,000s, these odds are incredible.</p>
+
+<p id="block-a01d3bfd7683be3a" data-anchor="">Other than guiding the training of language models, perplexity is useful in many parts of an AI engineering workflow. First, perplexity is a good proxy for a model’s capabilities. If a model’s bad at predicting the next token, its performance on downstream tasks will also likely be bad. OpenAI’s GPT-2 report shows that larger models, which are also more powerful models, consistently give lower perplexity on a range of datasets, as shown in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_1_1730150757038068" data-fragment="ch03a_table_1_1730150757038068">Table 3-1</a>. Sadly, following the trend of companies being increasingly more secretive about their models, many have stopped reporting their models’ perplexity. </p>
+          
+<table id="ch03a_table_1_1730150757038068" class="less_space pagebreak-before" data-anchor="">
+<caption id="block-74ead6464ada1fcf" data-anchor=""><span class="label">Table 3-1. </span>Larger GPT-2 models consistently give lower perplexity on different datasets. Source: <a href="https://oreil.ly/Loidb">OpenAI, 2018</a>.</caption>
+            <thead>
+              <tr>
+<th id="block-f965daa15ba8d2a8" data-anchor=""> </th>
+<th id="block-8b2e1f489e275ab1" data-anchor="">LAMBADA<br>
+(PPL)</th>
+<th id="block-58a7718fcf1c9f2f" data-anchor="">LAMBADA<br>
+(ACC)</th>
+<th id="block-758d52d6afc9eb44" data-anchor="">CBT-CN<br>
+(ACC)</th>
+<th id="block-a6cd97634785d047" data-anchor="">CBT-NE<br>
+(ACC)</th>
+<th id="block-35b43afdcf5151bb" data-anchor="">WikiText2<br>
+(PPL)</th>
+<th id="block-3a446a6ee243fdfa" data-anchor="">PTB<br>
+(PPL)</th>
+<th id="block-f1a21ee297c85a54" data-anchor="">enwiki8<br>
+(BPB)</th>
+<th id="block-63f156ae8a753368" data-anchor="">text8<br>
+(BPC)</th>
+<th id="block-e24324d9a4b3d680" data-anchor="">WikiText103<br>
+(PBL)</th>
+<th id="block-81fe4c98809bf860" data-anchor="">IBW<br>
+(PPL)</th>
+              </tr>
+            </thead>
+            <tr>
+<td id="block-75b09e3443d34714" data-anchor="">SOTA</td>
+<td id="block-6e37e747a1b92147" data-anchor="">99.8</td>
+<td id="block-5a2818d23585bdf4" data-anchor="">59.23</td>
+<td id="block-b31c1419831b4a98" data-anchor="">85.7</td>
+<td id="block-c3c2924cbfb0db6d" data-anchor="">82.3</td>
+<td id="block-48d0647c4cf0739e" data-anchor="">39.14</td>
+<td id="block-664372afcf29db99" data-anchor="">46.54</td>
+<td id="block-54166bfe4340988b" data-anchor="">0.99</td>
+<td id="block-4cb90f0b888ed9ef" data-anchor="">1.08</td>
+<td id="block-99e498f1632b0e09" data-anchor="">18.3</td>
+<td id="block-d7c16fe0c8fc65ee" data-anchor="">21.8</td>
+            </tr>
+            <tr>
+<td id="block-3a7b42f41256d0af" data-anchor="">117M</td>
+<td id="block-569b5471e03fa722" data-anchor="">35.13</td>
+<td id="block-e928dea10cfa2af6" data-anchor="">45.99</td>
+<td id="block-62ee1878386ffde9" data-anchor="">87.65</td>
+<td id="block-7fdb1d659e0e8f5c" data-anchor="">83.4</td>
+<td id="block-5d8df1eebbc05a84" data-anchor="">29.41</td>
+<td id="block-9a6452c102d331e0" data-anchor="">65.85</td>
+<td id="block-857a99c907497f0a" data-anchor="">1.16</td>
+<td id="block-f1f5fe81ba4956d5" data-anchor="">1.17</td>
+<td id="block-901a6fff31305edb" data-anchor="">37.50</td>
+<td id="block-ffd110f08c2c97a6" data-anchor="">75.20</td>
+            </tr>
+            <tr>
+<td id="block-dc036ecbdacf2684" data-anchor="">345M</td>
+<td id="block-fcb14ddb95253ab6" data-anchor="">15.60</td>
+<td id="block-eba6402a2b13f433" data-anchor="">55.48</td>
+<td id="block-df63875407b2211f" data-anchor="">92.35</td>
+<td id="block-bbdb87a19d9c5586" data-anchor="">87.1</td>
+<td id="block-7265d5de7c3f436a" data-anchor="">22.76</td>
+<td id="block-17dae3470b5dc962" data-anchor="">47.33</td>
+<td id="block-956d754c748b0b18" data-anchor="">1.01</td>
+<td id="block-dceaba0acea0fed0" data-anchor="">1.06</td>
+<td id="block-84aae4fb6392b32c" data-anchor="">26.37</td>
+<td id="block-2065d0c056b4d061" data-anchor="">55.72</td>
+            </tr>
+            <tr>
+<td id="block-843890d6e23b9fa4" data-anchor="">762M</td>
+<td id="block-33db752c7f07a794" data-anchor="">10.87</td>
+<td id="block-cd7ee120976268d7" data-anchor="">60.12</td>
+<td id="block-f9a5e70b62c7cf3e" data-anchor="">93.45</td>
+<td id="block-fb1f2f7a005bf5a1" data-anchor="">88.0</td>
+<td id="block-c17f7f33adacbd1f" data-anchor="">19.93</td>
+<td id="block-25bdf1adf87b259c" data-anchor="">40.31</td>
+<td id="block-b16266ccc474a83d" data-anchor="">0.97</td>
+<td id="block-f41bb87710e6c52e" data-anchor="">1.02</td>
+<td id="block-3eb154403279f5ed" data-anchor="">22.05</td>
+<td id="block-4182c32d7a125589" data-anchor="">44.575</td>
+            </tr>
+            <tr>
+<td id="block-0a9c5678cf915bb8" data-anchor="">1542M</td>
+<td id="block-5f019fbe58861331" data-anchor="">8.63</td>
+<td id="block-8d881381099e6582" data-anchor="">63.24</td>
+<td id="block-d3d7fa06f7731f86" data-anchor="">93.30</td>
+<td id="block-232403cd8361697b" data-anchor="">89.05</td>
+<td id="block-dc42392c56601d5c" data-anchor="">18.34</td>
+<td id="block-0f4a008e551906b4" data-anchor="">35.76</td>
+<td id="block-c69f637c7dad71b3" data-anchor="">0.93</td>
+<td id="block-e14c8f4fb44f6c3b" data-anchor="">0.98</td>
+<td id="block-03d0e613c0cd20c1" data-anchor="">17.48</td>
+<td id="block-eafa93c3ddd8963b" data-anchor="">42.16</td>
+            </tr>
+          </table>
+          <div data-type="warning" id="block-41d893be28a06952" data-anchor=""><h6 id="block-ba06b0f011a8a433" data-anchor="">Warning</h6>
+<p id="block-dedab1ee173427ba" data-anchor="">Perplexity might not be a great proxy to evaluate models that have been post-trained using techniques like SFT and RLHF.<sup><a id="id895-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id895" data-fragment="id895" role="doc-noteref" data-anchor="">9</a></sup> Post-training is about teaching models how to complete tasks. As a model gets better at completing tasks, it might get worse at predicting the next tokens. A language model’s perplexity typically increases after post-training. Some people say that post-training <em>collapses</em> entropy. Similarly, quantization—a technique that reduces a model’s numerical precision and, with it, its memory footprint—can also change a model’s perplexity in unexpected ways.<sup><a id="id896-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id896" data-fragment="id896" role="doc-noteref" data-anchor="">10</a></sup></p>
+          </div>
+<p id="block-e9e9a5f3aaf4db60" data-anchor="">Recall that the perplexity of a model with respect to a text measures how difficult it is for this model to predict this text. For a given model, perplexity is the lowest for texts that the model has seen and memorized during training. Therefore, perplexity can be used to detect whether a text was in a model’s training data. <span id="id897" data-type="indexterm" data-anchor=""></span>This is useful for detecting data contamination—if a model’s perplexity on a benchmark’s data is low, this benchmark was likely included in the model’s training data, making the model’s <span class="keep-together">performance</span> on this benchmark less trustworthy. This can also be used for <span class="keep-together">deduplication</span> of training data: e.g., add new data to the existing training dataset only if the perplexity of the new data is high.</p>
+<p id="block-930847643a0a3bc7" data-anchor="">Perplexity is the highest for unpredictable texts, such as texts expressing unusual ideas (like “my dog teaches quantum physics in his free time”) or gibberish (like “home cat go eye”). Therefore, perplexity can be used to detect abnormal texts.<span id="id898" data-type="indexterm" data-anchor=""></span><span id="id899" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-f3f12ab5d7a02d73" data-anchor="">Perplexity and its related metrics help us understand the performance of the underlying language model, which is a proxy for understanding the model’s performance on downstream tasks. The rest of the chapter discusses how to measure a model’s performance on downstream tasks directly.<span id="id900" data-type="indexterm" data-anchor=""></span><span id="id901" data-type="indexterm" data-anchor=""></span></p>
+
+          <aside data-type="sidebar" id="block-f0cabca8bf14331a" data-anchor=""><div id="id902" class="sidebar" data-anchor="">
+            <h1 id="block-5ef4e7be9421d8a3" data-anchor="">How to Use a Language Model to Compute a Text’s Perplexity</h1>
+
+<p id="block-167ce9e8ab016716" data-anchor=""><span id="id903" data-type="indexterm" data-anchor=""></span><span id="id904" data-type="indexterm" data-anchor=""></span>A model’s perplexity with respect to a text measures how difficult it is for the model to predict that text. Given a language model <em>X</em>, and a sequence of tokens <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-2cd3404d6ab0a6c4" data-anchor="">
+  <mrow>
+    <mo>[</mo>
+    <msub><mi>x</mi> <mn>1</mn> </msub>
+    <mo>,</mo>
+    <msub><mi>x</mi> <mn>2</mn> </msub>
+    <mo>,</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>,</mo>
+    <msub><mi>x</mi> <mi>n</mi> </msub>
+    <mo>]</mo>
+  </mrow>
+</math>, <em>X</em>’s perplexity for this sequence is:</p>
+<div data-type="equation" id="block-1633e6cc2a66f24d" data-anchor="">
+            <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-8becdf91d6e969d0" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <msup><mrow><mo>(</mo><msub><mi>x</mi> <mn>1</mn> </msub><mo>,</mo><msub><mi>x</mi> <mn>2</mn> </msub><mo>,</mo><mo>.</mo><mo>.</mo><mo>.</mo><mo>,</mo><msub><mi>x</mi> <mi>n</mi> </msub><mo>)</mo></mrow> <mrow><mo>-</mo><mfrac><mn>1</mn> <mi>n</mi></mfrac></mrow> </msup>
+    <mo>=</mo>
+    <msup><mrow><mo>(</mo><mfrac><mn>1</mn> <mrow><mi>P</mi><mo>(</mo><msub><mi>x</mi> <mn>1</mn> </msub><mo>,</mo><msub><mi>x</mi> <mn>2</mn> </msub><mo>,</mo><mi>â</mi><mi></mi><mi>¦</mi><mo>,</mo><msub><mi>x</mi> <mi>n</mi> </msub><mo>)</mo></mrow></mfrac><mo>)</mo></mrow> <mfrac><mn>1</mn> <mi>n</mi></mfrac> </msup>
+    <mo>=</mo>
+    <msup><mrow><mo>(</mo><msubsup><mo>∏</mo> <mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow> <mi>n</mi> </msubsup><mfrac><mn>1</mn> <mrow><mi>P</mi><mo>(</mo><msub><mi>x</mi> <mi>i</mi> </msub><mo>|</mo><msub><mi>x</mi> <mn>1</mn> </msub><mo>,</mo><mo>.</mo><mo>.</mo><mo>.</mo><mo>,</mo><msub><mi>x</mi> <mrow><mi>i</mi><mo>-</mo><mn>1</mn></mrow> </msub><mo>)</mo></mrow></mfrac><mo>)</mo></mrow> <mfrac><mn>1</mn> <mi>n</mi></mfrac> </msup>
+  </mrow>
+</math>
+</div>
+<p id="block-c715d99dca442297" data-anchor="">where <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-43e09e8a23b95261" data-anchor="">
+  <mrow>
+    <mi>P</mi>
+    <mo>(</mo>
+    <msub><mi>x</mi> <mi>i</mi> </msub>
+    <mo>|</mo>
+    <msub><mi>x</mi> <mn>1</mn> </msub>
+    <mo>,</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>,</mo>
+    <msub><mi>x</mi> <mrow><mi>i</mi><mo>-</mo><mn>1</mn></mrow> </msub>
+    <mo>)</mo>
+  </mrow>
+</math> denotes the probability that <em>X</em> assigns to the token <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-4ae78b6143241990" data-anchor="">
+  <msub><mi>x</mi> <mi>i</mi> </msub>
+</math> given the previous tokens <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-8a62d1b1fe75c108" data-anchor="">
+  <mrow>
+    <msub><mi>x</mi> <mn>1</mn> </msub>
+    <mo>,</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>.</mo>
+    <mo>,</mo>
+    <msub><mi>x</mi> <mrow><mi>i</mi><mo>-</mo><mn>1</mn></mrow> </msub>
+  </mrow>
+</math>.</p>
+
+<p id="block-7cb01fd56dbbe8ef" data-anchor="">To compute perplexity, you need access to the probabilities (or logprobs) the language model assigns to each next token. Unfortunately, not all commercial models expose their models’ logprobs, as discussed in <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">Chapter 2</a>.</p>
+          </div></aside>
+
+
+        </div></section>
+      </div></section>
+      <section data-type="sect1" id="block-b7653aa2753bd80e" data-anchor=""><div id="ch03a_exact_evaluation_1730150757064499" class="sect1" data-anchor="">
+        <h1 id="block-d19dc21ae84e1a80" data-anchor="">Exact Evaluation</h1>
+<p id="block-1c93d580fd746427" data-anchor=""><span id="ch03.html7" data-type="indexterm" data-anchor=""></span><span id="ch03.html8" data-type="indexterm" data-anchor=""></span>When evaluating models’ performance, it’s important to differentiate between exact and subjective evaluation. Exact evaluation produces judgment without ambiguity. For example, if the answer to a multiple-choice question is A and you pick B, your answer is wrong. There’s no ambiguity around that. On the other hand, essay grading is subjective. An essay’s score depends on who grades the essay. The same person, if asked twice some time apart, can give the same essay different scores. Essay grading can become more exact with clear grading guidelines. As you’ll see in the next section, AI as a judge is subjective. The evaluation result can change based on the judge model and the prompt.</p>
+<p id="block-93479437df09fcf2" data-anchor="">I’ll cover two evaluation approaches that produce exact scores: functional correctness and similarity measurements against reference data. Note that this section focuses <span class="keep-together">on evaluating</span> open-ended responses (arbitrary text generation) as opposed to <span class="keep-together">close-ended</span> responses (such as classification). This is not because foundation models aren’t being used for close-ended tasks. In fact, many foundation model systems have at least a classification component, typically for intent classification or scoring. This section focuses on open-ended evaluation because close-ended evaluation is already well understood.</p>
+        <section class="pagebreak-before" data-type="sect2" id="block-68bfec37659948c8" data-anchor=""><div id="ch03a_functional_correctness_1730150757064533" class="sect2" data-anchor="">
+          <h2 class="less_space" id="block-b90dcfbd903e65d3" data-anchor="">Functional Correctness</h2>
+<p id="block-694e15da3ffc850e" data-anchor=""><span id="ch03.html9" data-type="indexterm" data-anchor=""></span>Functional correctness evaluation means evaluating a system based on whether it performs the intended functionality. For example, if you ask a model to create a website, does the generated website meet your requirements? If you ask a model to make a reservation at a certain restaurant, does the model succeed?</p>
+<p id="block-3aa085ffdc037d0c" data-anchor="">Functional correctness is the ultimate metric for evaluating the performance of any application, as it measures whether your application does what it’s intended to do. However, functional correctness isn’t always straightforward to measure, and its measurement can’t be easily automated.</p>
+<p id="block-8799b607dc1fdfc2" data-anchor="">Code generation is an example of a task where functional correctness measurement can be automated. Functional correctness in coding is sometimes <em>execution accuracy</em>. Say you ask the model to write a Python function, <code dir="ltr">gcd(num1, num2)</code>, to find the greatest common denominator (gcd) of two numbers, num1 and num2. The generated code can then be input into a Python interpreter to check whether the code is valid and if it is, whether it outputs the correct result of a given pair <code dir="ltr">(num1, num2)</code>. For example, given the pair <code dir="ltr">(num1=15, num2=20)</code>, if the function <code dir="ltr">gcd(15, 20)</code> doesn’t return 5, the correct answer, you know that the function is wrong.</p>
+<p id="block-bb638a2cd3a5d85d" data-anchor="">Long before AI was used for writing code, automatically verifying code’s functional correctness was standard practice in software engineering. Code is typically validated with <a href="https://en.wikipedia.org/wiki/Unit_testing">unit tests</a> where code is executed in different scenarios to ensure that it generates the expected outputs. Functional correctness evaluation is how coding platforms like LeetCode and HackerRank validate the submitted solutions.</p>
+<p id="block-b0e2907607fc2fdc" data-anchor="">Popular benchmarks for evaluating AI’s code generation capabilities, such as <a href="https://oreil.ly/CjYs9">OpenAI’s HumanEval</a> and <a href="https://github.com/google-research/google-research/tree/master/mbpp">Google’s MBPP</a> (Mostly Basic Python Problems Dataset) use functional correctness as their metrics. <span id="id905" data-type="indexterm" data-anchor=""></span>Benchmarks for text-to-SQL (generating SQL queries from natural languages) like Spider (<a href="https://oreil.ly/ijU20">Yu et al., 2018</a>), BIRD-SQL (Big Bench for Large-scale Database Grounded Text-to-SQL Evaluation) (<a href="https://oreil.ly/rrSS9">Li et al., 2023</a>), and WikiSQL (<a href="https://arxiv.org/abs/1709.00103">Zhong, et al., 2017</a>) also rely on functional <span class="keep-together">correctness.</span></p>
+<p id="block-4ae65c1e24c85de5" data-anchor="">A benchmark problem comes with a set of test cases. Each test case consists of a scenario the code should run and the expected output for that scenario. Here’s an example of a problem and its test cases in HumanEval: </p>
+
+         <pre data-type="programlisting" dir="ltr" id="block-ebe13faef85d7235" data-anchor=""><strong>Problem</strong>
+
+from typing import List
+
+def has_close_elements(numbers: List[float], threshold: float) -&gt; bool:
+      """ Check if in given list of numbers, are any two numbers closer to each 
+      other than given threshold.
+      &gt;&gt;&gt; has_close_elements([1.0, 2.0, 3.0], 0.5) False
+      &gt;&gt;&gt; has_close_elements([1.0, 2.8, 3.0, 4.0, 5.0, 2.0], 0.3) True 
+      """
+
+<strong>Test cases (each assert statement represents a test case)</strong>
+
+def check(candidate):
+      assert candidate([1.0, 2.0, 3.9, 4.0, 5.0, 2.2], 0.3) == True
+      assert candidate([1.0, 2.0, 3.9, 4.0, 5.0, 2.2], 0.05) == False
+      assert candidate([1.0, 2.0, 5.9, 4.0, 5.0], 0.95) == True
+      assert candidate([1.0, 2.0, 5.9, 4.0, 5.0], 0.8) == False
+      assert candidate([1.0, 2.0, 3.0, 4.0, 5.0, 2.0], 0.1) == True
+      assert candidate([1.1, 2.2, 3.1, 4.1, 5.1], 1.0) == True
+      assert candidate([1.1, 2.2, 3.1, 4.1, 5.1], 0.5) == False
+</pre>
+
+<p id="block-6fdac6bfdb6d7f3b" data-anchor="">When evaluating a model, for each problem a number of code samples, denoted as <em>k</em>, are generated. A model solves a problem if any of the <em>k</em> code samples it generated pass all of that problem’s test cases. The final score, called <em>pass@k</em>, is the fraction of the solved problems out of all problems. If there are 10 problems and a model solves 5 with <em>k</em> = 3, then that model’s pass@3 score is 50%. The more code samples a model generates, the more chance the model has at solving each problem, hence the greater the final score. This means that in expectation, pass@1 score should be lower than pass@3, which, in turn, should be lower than pass@10.</p>
+<p id="block-8ae9d68ebb4d4bb9" data-anchor="">Another category of tasks whose functional correctness can be automatically evaluated is game bots. If you create a bot to play <em>Tetris</em>, you can tell how good the bot is by the score it gets. Tasks with measurable objectives can typically be evaluated using functional correctness. For example, if you ask AI to schedule your workloads to optimize energy consumption, the AI’s performance can be measured by how much energy it saves.<sup><a id="id906-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id906" data-fragment="id906" role="doc-noteref" data-anchor="">11</a></sup><span id="id907" data-type="indexterm" data-anchor=""></span></p>
+        </div></section>
+        <section data-type="sect2" id="block-28f8e088d2215876" data-anchor=""><div id="ch03a_similarity_measurements_against_reference_data_1730150757064564" class="sect2" data-anchor="">
+          <h2 id="block-92b88af01f983921" data-anchor="">Similarity Measurements Against Reference Data</h2>
+<p id="block-d29289e6963cef0a" data-anchor=""><span id="ch03.html10" data-type="indexterm" data-anchor=""></span>If the task you care about can’t be automatically evaluated using functional correctness, one common approach is to evaluate AI’s outputs against reference data. For example, if you ask a model to translate a sentence from French to English, you can evaluate the generated English translation against the correct English translation.</p>
+<p id="block-9a6c614b49d9b119" data-anchor="">Each example in the reference data follows the format (input, reference responses). An input can have multiple reference responses, such as multiple possible English translations of a French sentence. Reference responses are also called <span id="id908" data-type="indexterm" data-anchor=""></span><span id="id909" data-type="indexterm" data-anchor=""></span><span id="id910" data-type="indexterm" data-anchor=""></span><span id="id911" data-type="indexterm" data-anchor=""></span><span id="id912" data-type="indexterm" data-anchor=""></span><em>ground truths</em> or <em>canonical responses</em>. Metrics that require references are <em>reference-based</em>, and metrics that don’t are<em> reference-free</em>. </p>
+<p id="block-6e086e2f56ea8174" data-anchor="">Since this evaluation approach requires reference data, it’s bottlenecked by how much and how fast reference data can be generated. Reference data is generated typically by humans and increasingly by AIs. Using human-generated data as the reference means that we treat human performance as the gold standard, and AI’s performance is measured against human performance. Human-generated data can be expensive and time-consuming to generate, leading many to use AI to generate reference data instead. AI-generated data might still need human reviews, but the labor needed to review it is much less than the labor needed to generate reference data from scratch.</p>
+<p id="block-50f4c69da91e7f96" data-anchor="">Generated responses that are more similar to the reference responses are considered better. There are four ways to measure the similarity between two open-ended texts:</p>
+          <ol id="block-dcaea8487cfc4751" data-anchor="">
+<li id="block-8df52451fb9a5d5f" data-anchor=""><p id="block-746a3e238c4c6492" data-anchor="">Asking an evaluator to make the judgment whether two texts are the same</p></li>
+<li id="block-621f49aa7f2955e6" data-anchor=""><p id="block-d39b62306ca25388" data-anchor="">Exact match: whether the generated response matches one of the reference responses exactly</p></li>
+<li id="block-f195dc235a1fa6ef" data-anchor=""><p id="block-5242fb39918b5428" data-anchor="">Lexical similarity: how similar the generated response looks to the reference responses</p></li>
+<li id="block-1956637182a9da6f" data-anchor=""><p id="block-2033d2899484d345" data-anchor="">Semantic similarity: how close the generated response is to the reference responses in meaning (semantics)</p></li>
+          </ol>
+<p id="block-9544be95e83d58ea" data-anchor="">Two responses can be compared by human evaluators or AI evaluators. AI evaluators are increasingly common and will be the focus of the next section.</p>
+<p id="block-112dc7abe6459ff9" data-anchor="">This section focuses on hand-designed metrics: exact match, lexical similarity, and semantic similarity. Scores by exact matching are binary (match or not), whereas the other two scores are on a sliding scale (such as between 0 and 1 or between –1 and 1). Despite the ease of use and flexibility of the AI as a judge approach, hand-designed similarity measurements are still widely used in the industry for their exact nature.</p>
+          <div data-type="note" id="block-8a31bba8910e3daf" data-anchor=""><h6 id="block-40925905a80743b4" data-anchor="">Note</h6>
+<p id="block-31aae4db0e21db09" data-anchor="">This section discusses how you can use similarity measurements to evaluate the quality of a generated output. However, you can also use similarity measurements for many other use cases, including but not limited to the following:</p>
+         
+          <dl id="block-867fc9bc499c6a9d" data-anchor="">
+            <dt id="block-d9b336e19cb24df3" data-anchor="">Retrieval and search</dt>
+<dd id="block-9c97d7f5a7ff5a7d" data-anchor=""><p id="block-7a756c676e04fb0b" data-anchor="">find items similar to a query</p></dd>
+            <dt id="block-54941627c6ce2cb6" data-anchor="">Ranking</dt>
+<dd id="block-2031bd8b03e1064b" data-anchor=""><p id="block-39d979a84a075d94" data-anchor=""><span id="id913" data-type="indexterm" data-anchor=""></span>rank items based on how similar they are to a query</p></dd>
+            <dt id="block-9d9d187c22f102ce" data-anchor="">Clustering</dt>
+<dd id="block-b2789bf674853633" data-anchor=""><p id="block-6390e120e6d291c9" data-anchor=""><span id="id914" data-type="indexterm" data-anchor=""></span>cluster items based on how similar they are to each other</p></dd>
+            <dt id="block-45733a88f8161e11" data-anchor="">Anomaly detection</dt>
+<dd id="block-54b734ad36f238a5" data-anchor=""><p id="block-1eef8a0395bbb175" data-anchor=""><span id="id915" data-type="indexterm" data-anchor=""></span>detect items that are the least similar to the rest</p></dd>
+            <dt id="block-d4f1c992d0ec1e73" data-anchor="">Data deduplication</dt>
+<dd id="block-4e76b7c824d0da0b" data-anchor=""><p id="block-f1b1eae63ddf09b0" data-anchor=""><span id="id916" data-type="indexterm" data-anchor=""></span>remove items that are too similar to other items</p></dd>
+          </dl>
+         
+<p id="block-7b926b173a5fad8f" data-anchor="">Techniques discussed in this section will come up again throughout the book.</p>
+          </div>
+          <section data-type="sect3" id="block-c1b28d6987eda149" data-anchor=""><div id="ch03a_exact_match_1730150757064592" class="sect3" data-anchor="">
+            <h3 id="block-931bd247c10eae30" data-anchor="">Exact match</h3>
+<p id="block-3b837cdf398644ff" data-anchor=""><span id="id917" data-type="indexterm" data-anchor=""></span>It’s considered an exact match if the generated response matches one of the reference responses exactly. Exact matching works for tasks that expect short, exact responses such as simple math problems, common knowledge queries, and trivia-style questions. Here are examples of inputs that have short, exact responses:</p>
+            <ul id="block-611cb3ac6d4f8ec6" data-anchor="">
+<li id="block-81e8410e4bfce2a5" data-anchor=""><p id="block-976ae277936c0f15" data-anchor="">“What’s 2 + 3?”</p></li>
+<li id="block-800c90c2337041ae" data-anchor=""><p id="block-bbccea50b08b87c3" data-anchor="">“Who was the first woman to win a Nobel Prize?”</p></li>
+<li id="block-d87e65fade20e154" data-anchor=""><p id="block-174ec0df96b7fd29" data-anchor="">“What’s my current account balance?”</p></li>
+<li id="block-38fdac898c86d447" data-anchor=""><p id="block-3f22ec049a145239" data-anchor="">“Fill in the blank: Paris to France is like ___ to England.”</p></li>
+            </ul>
+<p id="block-be9cb491f65a5e22" data-anchor="">There are variations to matching that take into account formatting issues. One variation is to accept any output that contains the reference response as a match. Consider the question “What’s 2 + 3?” The reference response is “5”. This variation accepts all outputs that contain “5”, including “The answer is 5” and “2 + 3 is 5”.</p>
+<p class="pagebreak-before" id="block-a1e7aafb97e9d492" data-anchor="">However, this variation can sometimes lead to the wrong solution being accepted. Consider the question “What year was Anne Frank born?” Anne Frank was born on June 12, 1929, so the correct response is 1929. If the model outputs “September 12, 1929”, the correct year is included in the output, but the output is factually wrong.</p>
+<p id="block-190a17b861ab7b42" data-anchor="">Beyond simple tasks, exact match rarely works. Given the original French sentence “Comment ça va?”, there are multiple possible English translations, such as “How are you?”, “How is everything?”, and “How are you doing?” If the reference data contains only these three translations and a model generates “How is it going?”, the model’s response will be marked as wrong. The longer and more complex the original text, the more possible translations there are. It’s impossible to create an exhaustive set of possible responses for an input. For complex tasks, lexical similarity and semantic similarity work better.</p>
+          </div></section>
+          <section data-type="sect3" id="block-007f93874bb9d92d" data-anchor=""><div id="ch03a_lexical_similarity_1730150757064617" class="sect3" data-anchor="">
+            <h3 id="block-7b07035391e15e85" data-anchor="">Lexical similarity</h3>
+<p id="block-320b088a430e6342" data-anchor=""><span id="ch03.html11" data-type="indexterm" data-anchor=""></span>Lexical similarity measures how much two texts overlap. You can do this by first breaking each text into smaller tokens.</p>
+<p id="block-d7de30d2eefa0f71" data-anchor="">In its simplest form, lexical similarity can be measured by counting how many tokens two texts have in common. As an example, consider the reference response <em>“My cats scare the mice”</em> and two generated responses:</p>
+            <ul id="block-ad1b66711dddac00" data-anchor="">
+<li id="block-8efe2f8c82596dea" data-anchor=""><p id="block-f4de265b3ca31073" data-anchor="">“My cats eat the mice”</p></li>
+<li id="block-3c8a43f2bda46245" data-anchor=""><p id="block-82a23413f805218f" data-anchor="">“Cats and mice fight all the time”</p></li>
+            </ul>
+<p id="block-7f38de9a85f06223" data-anchor="">Assume that each token is a word. If you count overlapping of individual words only, response A contains 4 out of 5 words in the reference response (the similarity score is 80%), whereas response B contains only 3 out of 5 (the similarity score is 60%). Response A is, therefore, considered more similar to the reference response.</p>
+<p id="block-6d38b02121b4fb4f" data-anchor=""><span id="id918" data-type="indexterm" data-anchor=""></span><span id="id919" data-type="indexterm" data-anchor=""></span><span id="id920" data-type="indexterm" data-anchor=""></span>One way to measure lexical similarity is <em>approximate string matching</em>, known colloquially as <em>fuzzy matching</em>. It measures the similarity between two texts by counting how many edits it’d need to convert from one text to another, a number called <em>edit distance</em>. The usual three edit operations are:</p>
+            <ol id="block-804c75b368132bd3" data-anchor="">
+<li id="block-c56752eea07fe0c4" data-anchor=""><p id="block-196b7282f87fde3f" data-anchor="">Deletion: “b<em>r</em>ad” -&gt; “bad”</p></li>
+<li id="block-89d55d774f9d6394" data-anchor=""><p id="block-c4161de1663006e6" data-anchor="">Insertion: “bad” -&gt; “ba<em>r</em>d”</p></li>
+<li id="block-ae405c0a61a363e2" data-anchor=""><p id="block-f599699ef0a91bde" data-anchor="">Substitution: “b<em>a</em>d” -&gt; “b<em>e</em>d”</p></li>
+            </ol>
+<p id="block-8bc17bc3df3617fe" data-anchor="">Some fuzzy matchers also treat transposition, swapping two letters (e.g., “ma<em>ts</em>” -&gt; “ma<em>st</em>”), to be an edit. However, some fuzzy matchers treat each transposition as two edit operations: one deletion and one insertion.</p>
+<p id="block-4528335f9245980c" data-anchor="">For example, “bad” is one edit to “bard” and three edits to “cash”, so “bad” is considered more similar to “bard” than to “cash”.</p>
+<p id="block-0891c3a9fe41039d" data-anchor=""><span id="id921" data-type="indexterm" data-anchor=""></span>Another way to measure lexical similarity is <em>n-gram similarity</em>, measured based on the overlapping of sequences of tokens, <em>n-grams</em>, instead of single tokens. A 1-gram (unigram) is a token. A 2-gram (bigram) is a set of two tokens. “My cats scare the mice” consists of four bigrams: “my cats”, “cats scare”, “scare the”, and “the mice”. You measure what percentage of n-grams in reference responses is also in the generated response.<sup><a id="id922-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id922" data-fragment="id922" role="doc-noteref" data-anchor="">12</a></sup></p>
+<p id="block-a4d8d12bdd795a89" data-anchor="">Common metrics for lexical similarity are BLEU, ROUGE, METEOR++, TER, <span class="keep-together">and CIDEr.</span> They differ in exactly how the overlapping is calculated. Before foundation models, BLEU, ROUGE, and their relatives were common, especially for translation tasks. Since the rise of foundation models, fewer benchmarks use lexical similarity. Examples of benchmarks that use these metrics are <a href="https://oreil.ly/92yRh">WMT</a>, <a href="https://oreil.ly/BO3-0">COCO Captions</a>, and <a href="https://arxiv.org/abs/2206.11249">GEMv2</a>.</p>
+<p id="block-dfe84eeae1df0f51" data-anchor="">A drawback of this method is that it requires curating a comprehensive set of reference responses. A good response can get a low similarity score if the reference set doesn’t contain any response that looks like it. On some benchmark examples, <a href="https://oreil.ly/OWD2v">Adept</a> found that its model Fuyu performed poorly not because the model’s outputs were wrong, but because some correct answers were missing in the reference data. <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_5_1730150757025084" data-fragment="ch03a_figure_5_1730150757025084">Figure 3-5</a> shows an example of an image-captioning task in which Fuyu generated a correct caption but was given a low score.</p>
+           
+
+
+
+<p id="block-5be4838b55cdc581" data-anchor="">Not only that, but references can be wrong. For example, the organizers of the WMT 2023 Metrics shared task, which focuses on examining evaluation metrics for machine translation, reported that they found many bad reference translations in their data. Low-quality reference data is one of the reasons that reference-free metrics were strong contenders for reference-based metrics in terms of correlation to human judgment (<a href="https://oreil.ly/tmWqk">Freitag et al., 2023</a>).</p>
+
+<p id="block-5a9719c72ffce66b" data-anchor="">Another drawback of this measurement is that higher lexical similarity scores don’t always mean better responses. For example, on HumanEval, a code generation benchmark, OpenAI found that BLEU scores for incorrect and correct solutions were similar. This indicates that optimizing for BLEU scores isn’t the same as optimizing for functional correctness (<a href="https://arxiv.org/abs/2107.03374">Chen et al., 2021</a>).<span id="id923" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="ch03a_figure_5_1730150757025084" class="figure" data-anchor="">
+              <img data-resource="assets/aien-0305-eb325523d637.png" alt="A screenshot of a computer
+
+Description automatically generated" width="1528" height="1174" id="block-3bdb270b0ae4a8b6" data-anchor="">
+              <figcaption id="block-88cb4e30c9de33ed" data-anchor=""><span class="label">Figure 3-5. </span>An example where Fuyu generated a correct option but was given a low score because of the limitation of reference captions.</figcaption>
+            </figure>
+ 
+
+
+          </div></section>
+          <section data-type="sect3" id="block-005586ff07114a7e" data-anchor=""><div id="ch03a_semantic_similarity_1730150757064643" class="sect3" data-anchor="">
+            <h3 id="block-cbbe752c6c54c558" data-anchor="">Semantic similarity</h3>
+<p id="block-e41842a18ccfcdbf" data-anchor=""><span id="ch03.html12" data-type="indexterm" data-anchor=""></span>Lexical similarity measures whether two texts look similar, not whether they have the same meaning. Consider the two sentences “What’s up?” and “How are you?” Lexically, they are different—there’s little overlapping in the words and letters they use. However, semantically, they are close. Conversely, similar-looking texts can mean very different things. “Let’s eat, grandma” and “Let’s eat grandma” mean two completely different things.</p>
+<p id="block-63025c031bc11ded" data-anchor=""><em>Semantic similarity</em> aims to compute the similarity in semantics. This first requires transforming a text into a numerical representation, which is called an <em>embedding</em>. For example, the sentence “the cat sits on a mat” might be represented using an embedding that looks like this: <code dir="ltr">[0.11, 0.02, 0.54]</code>. Semantic similarity is, therefore, also called <em>embedding similarity</em>.</p>
+
+<p class="pagebreak-before" id="block-45c480aff514fc93" data-anchor=""><a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_introduction_to_embedding_1730150757064669" data-fragment="ch03a_introduction_to_embedding_1730150757064669">“Introduction to Embedding”</a> discusses how embeddings work. For now, let’s assume that you have a way to transform texts into embeddings. The similarity between two embeddings can be computed using metrics such as cosine similarity. Two embeddings that are exactly the same have a similarity score of 1. Two opposite embeddings have a similarity score of –1.</p>
+<p id="block-fc4cbbbb65868d88" data-anchor=""><em>I’m using text examples, but semantic similarity can be computed for embeddings of any data modality, including images and audio.</em> Semantic similarity for text is sometimes called semantic textual similarity.</p>
+            <div data-type="warning" id="block-510ebe89207fa9ea" data-anchor=""><h6 id="block-4794d88603e45aef" data-anchor="">Warning</h6>
+  <p id="block-619911621d1df469" data-anchor=""><span id="id924" data-type="indexterm" data-anchor=""></span>While I put semantic similarity in the exact evaluation category, it can be considered subjective, as different embedding algorithms can produce different embeddings. However, given two embeddings, the similarity score between them is computed exactly.</p>
+            </div>
+          
+<p id="block-ab24e04c2e46dd7e" data-anchor="">Mathematically, let A be an embedding of the generated response, and B be an embedding of a reference response. The cosine similarity between A and B is computed as <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-3d9fd79559186a32" data-anchor="">
+  <mrow>
+    <mi>f</mi>
+    <mi>r</mi>
+    <mi>a</mi>
+    <mi>c</mi>
+    <mrow>
+      <mi>A</mi>
+      <mo>·</mo>
+      <mi>B</mi>
+    </mrow>
+    <mrow>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>A</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>B</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+    </mrow>
+  </mrow>
+</math>, with:</p>
+
+            <ul id="block-584035793e446369" data-anchor="">
+<li id="block-11ecc384580fa23a" data-anchor=""><math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-b47211d4fa343812" data-anchor="">
+  <mrow>
+    <mi>A</mi>
+    <mo>·</mo>
+    <mi>B</mi>
+  </mrow>
+</math> being the dot product of A and B</li>
+<li id="block-7f7044b8c60ced3e" data-anchor=""><math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-f3b45830eb43f9de" data-anchor="">
+  <mrow>
+    <mo>|</mo>
+    <mo>|</mo>
+    <mi>A</mi>
+    <mo>|</mo>
+    <mo>|</mo>
+  </mrow>
+</math> being the Euclidean norm (also known as <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-a0268d7e481d59ae" data-anchor="">
+  <msup><mi>L</mi> <mn>2</mn> </msup>
+</math> norm) of A. If A is [0.11, 0.02, 0.54], <math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" id="block-0872a0c9e0990542" data-anchor="">
+  <mrow>
+    <mrow>
+      <mo>|</mo>
+      <mo>|</mo>
+      <mi>A</mi>
+      <mo>|</mo>
+      <mo>|</mo>
+    </mrow>
+    <mo>=</mo>
+    <msqrt>
+      <mrow>
+        <mn>0</mn>
+        <mo>.</mo>
+        <msup><mn>11</mn> <mn>2</mn> </msup>
+        <mo>+</mo>
+        <mn>0</mn>
+        <mo>.</mo>
+        <msup><mn>02</mn> <mn>2</mn> </msup>
+        <mo>+</mo>
+        <mn>0</mn>
+        <mo>.</mo>
+        <msup><mn>54</mn> <mn>2</mn> </msup>
+      </mrow>
+    </msqrt>
+  </mrow>
+</math></li>
+</ul>
+
+<p id="block-02dbe1899d4996f7" data-anchor="">Metrics for semantic textual similarity include <a href="https://arxiv.org/abs/1904.09675">BERTScore</a> (embeddings are generated by BERT) and <a href="https://oreil.ly/v2ENK">MoverScore</a> (embeddings are generated by a mixture of <span class="keep-together">algorithms).</span></p>
+<p id="block-c6e949a66c211172" data-anchor="">Semantic textual similarity doesn’t require a set of reference responses as comprehensive as lexical similarity does. However, the reliability of semantic similarity depends on the quality of the underlying embedding algorithm. Two texts with the same meaning can still have a low semantic similarity score if their embeddings are bad. Another drawback of this measurement is that the underlying embedding algorithm might require nontrivial compute and time to run.</p>
+<p id="block-76733d8213533bdb" data-anchor="">Before we move on to discuss AI as a judge, let’s go over a quick introduction to embedding. The concept of embedding lies at the heart semantic similarity, and is the backbone of many topics we explore throughout the book, including vector search in <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">Chapter 6</a> and data deduplication in <a data-type="xref" data-chapter="ch08" href="#/read/ai-engineering/ch08/ch08_dataset_engineering_1730130932019888" data-fragment="ch08_dataset_engineering_1730130932019888">Chapter 8</a><span id="id925" data-type="indexterm" data-anchor=""></span>.<span id="id926" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+        </div></section>
+<section class="pagebreak-before" data-type="sect2" id="block-6501293e1e8f36dc" data-anchor=""><div id="ch03a_introduction_to_embedding_1730150757064669" class="sect2" data-anchor="">
+          <h2 class="less_space" id="block-b22f2d790c774ef1" data-anchor="">Introduction to Embedding</h2>
+<p id="block-fdf93a103819076d" data-anchor=""><span id="ch03.html13" data-type="indexterm" data-anchor=""></span>Since computers work with numbers, a model needs to convert its input into numerical representations that computers can process. <em>An embedding is a numerical representation that aims to capture the meaning of the original data.</em></p>
+<p id="block-f70dc4dcee5b00a2" data-anchor="">An embedding is a vector. For example, the sentence <em>“the cat sits on a mat”</em> might be represented using an embedding vector that looks like this: <code dir="ltr">[0.11, 0.02, 0.54]</code>. Here, I use a small vector as an example. In reality, the size of an embedding vector (the number of elements in the embedding vector) is typically between 100 and 10,000.<sup><a id="id927-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id927" data-fragment="id927" role="doc-noteref" data-anchor="">13</a></sup></p>
+<p id="block-1ce3cb5f3c30669e" data-anchor=""><span id="id928" data-type="indexterm" data-anchor=""></span>Models trained especially to produce embeddings include the open source models BERT, CLIP (Contrastive Language–Image Pre-training), and <a href="https://github.com/UKPLab/sentence-transformers">Sentence Transformers</a>. There are also proprietary embedding models provided as APIs.<sup><a id="id929-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id929" data-fragment="id929" role="doc-noteref" data-anchor="">14</a></sup> <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_2_1730150757038080" data-fragment="ch03a_table_2_1730150757038080">Table 3-2</a> shows the embedding sizes of some popular models.</p>
+          <table id="ch03a_table_2_1730150757038080" data-anchor="">
+            <caption id="block-d0a709aad5452c43" data-anchor=""><span class="label">Table 3-2. </span>Embedding sizes used by common models.</caption>
+            <thead>
+              <tr>
+<th id="block-4ae2984e8096d60c" data-anchor="">Model</th>
+<th id="block-75abb338571afa1d" data-anchor="">Embedding size</th>
+              </tr>
+            </thead>
+            <tr>
+<td id="block-e0a41c19110c324f" data-anchor="">
+                <a href="https://arxiv.org/abs/1810.04805">Google’s BERT</a>
+              </td>
+<td id="block-620feea7722b50b0" data-anchor="">BERT base: 768<br> BERT large: 1024</td>
+            </tr>
+            <tr>
+<td id="block-3b5d2293c7044453" data-anchor="">
+                <a href="https://oreil.ly/0Cfcw">OpenAI’s CLIP</a>
+              </td>
+<td id="block-96ae61d27422e7e7" data-anchor="">Image: 512<br> Text: 512</td>
+            </tr>
+            <tr>
+<td id="block-852a6a2cb984a47a" data-anchor="">
+                <a href="https://oreil.ly/SBUiU">OpenAI Embeddings API</a>
+              </td>
+<td id="block-ddab25262db45745" data-anchor="">text-embedding-3-small: 1536<br> text-embedding-3-large: 3072</td>
+            </tr>
+            <tr>
+<td id="block-944ecc0054d98f29" data-anchor="">
+                <a href="https://oreil.ly/BNNNm">Cohere’s Embed v3</a>
+              </td>
+<td id="block-4c1b2177b0b51d4f" data-anchor="">embed-english-v3.0: 1024<br> embed-english-light-3.0: 384</td>
+            </tr>
+          </table>
+<p id="block-53e3f02f96e80480" data-anchor="">Because models typically require their inputs to first be transformed into vector representations, many ML models, including GPTs and Llamas, also involve a step to generate embeddings. <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_transformer_architecture_1730147895571820" data-fragment="ch02_transformer_architecture_1730147895571820">“Transformer architecture”</a> visualizes the embedding layer in a transformer model. If you have access to the intermediate layers of these models, you can use them to extract embeddings. However, the quality of these embeddings might not be as good as the embeddings generated by specialized embedding models.</p>
+<p id="block-59bf003e8134fb06" data-anchor=""><span id="id930" data-type="indexterm" data-anchor=""></span>The goal of the embedding algorithm is to produce embeddings that capture the essence of the original data. How do we verify that? The embedding vector <code dir="ltr">[0.11, 0.02, 0.54]</code> looks nothing like the original text “the cat sits on a mat”.</p>
+<p id="block-4e7a025d3de346cd" data-anchor="">At a high level, an embedding algorithm is considered good if more-similar texts have closer embeddings, measured by cosine similarity or related metrics. The embedding of the sentence “the cat sits on a mat” should be closer to the embedding of “the dog plays on the grass” than the embedding of “AI research is super fun”.</p>
+<p id="block-f6408ac49ad06837" data-anchor="">You can also evaluate the quality of embeddings based on their utility for your task. Embeddings are used in many tasks, including classification, topic modeling, recommender systems, and RAG. An example of benchmarks that measure embedding quality on multiple tasks is MTEB, Massive Text Embedding Benchmark (<a href="https://arxiv.org/abs/2210.07316">Muennighoff et al., 2023</a>).</p>
+<p id="block-3c7ca64b87e69572" data-anchor="">I use texts as examples, but any data can have embedding representations. For example, ecommerce solutions like <a href="https://arxiv.org/abs/1607.07326">Criteo</a> and <a href="https://oreil.ly/a6jbV">Coveo</a> have embeddings for products. <a href="https://oreil.ly/uJNFH">Pinterest</a> has embeddings for images, graphs, queries, and even users.</p>
+<p id="block-3752c8f5d4f2ea7a" data-anchor=""><span id="id931" data-type="indexterm" data-anchor=""></span>A new frontier is to create joint embeddings for data of different modalities. CLIP (<a href="https://arxiv.org/abs/2103.00020">Radford et al., 2021</a>) was one of the first major models that could map data of different modalities, text and images, into a joint embedding space. ULIP (unified representation of language, images, and point clouds), (<a href="https://arxiv.org/abs/2212.05171">Xue et al., 2022</a>) aims to create unified representations of text, images, and 3D point clouds. ImageBind (<a href="https://arxiv.org/abs/2305.05665">Girdhar et al., 2023</a>) learns a joint embedding across six different modalities, including text, images, and audio.</p>
+<p id="block-951be198f4b4c4c5" data-anchor=""><a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_6_1730150757025090" data-fragment="ch03a_figure_6_1730150757025090">Figure 3-6</a> visualizes CLIP’s architecture. CLIP is trained using (image, text) pairs. The text corresponding to an image can be the caption or a comment associated with this image. For each (image, text) pair, CLIP uses a text encoder to convert the text to a text embedding, and an image encoder to convert the image to an image embedding. It then projects both these embeddings into a joint embedding space. The training goal is to get the embedding of an image close to the embedding of the corresponding text in this joint space.</p>
+   
+   <figure id="ch03a_figure_6_1730150757025090" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0306-76433c271e3e.png" alt="A diagram of a computer
+
+Description automatically generated" width="1351" height="881" id="block-66bdaaf8512a8571" data-anchor="">
+            <figcaption id="block-719ba36fcee21b92" data-anchor=""><span class="label">Figure 3-6. </span>CLIP’s architecture (Radford et al., 2021).</figcaption>
+          </figure>
+
+       
+<p id="block-92ff11459f05d999" data-anchor="">A joint embedding space that can represent data of different modalities is a <em>multimodal embedding space</em>. In a text–image joint embedding space, the embedding of an image of a man fishing should be closer to the embedding of the text “a fisherman” than the embedding of the text “fashion show”. This joint embedding space allows embeddings of different modalities to be compared and combined. For example, this enables text-based image search. Given a text, it helps you find images closest to this text<span id="id932" data-type="indexterm" data-anchor=""></span>.<span id="id933" data-type="indexterm" data-anchor=""></span><span id="id934" data-type="indexterm" data-anchor=""></span></p>
+
+
+        </div></section>
+      </div></section>
+      <section data-type="sect1" id="block-e324ba26c1ef6131" data-anchor=""><div id="ch03a_ai_as_a_judge_1730150757064706" class="sect1" data-anchor="">
+        <h1 id="block-ca9354970fad80f7" data-anchor="">AI as a Judge</h1>
+<p id="block-606f54195c911153" data-anchor=""><span id="ch03.html14" data-type="indexterm" data-anchor=""></span><span id="ch03.html15" data-type="indexterm" data-anchor=""></span>The challenges of evaluating open-ended responses have led many teams to fall back on human evaluation. As AI has successfully been used to automate many challenging tasks, can AI automate evaluation as well? <span id="id935" data-type="indexterm" data-anchor=""></span>The approach of using AI to evaluate AI is called AI as a judge or LLM as a judge. <span id="id936" data-type="indexterm" data-anchor=""></span>An AI model that is used to evaluate other AI models is called an <em>AI judge</em>.<sup><a id="id937-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id937" data-fragment="id937" role="doc-noteref" data-anchor="">15</a></sup></p>
+<p id="block-8c20b7ab93008934" data-anchor="">While the idea of using AI to automate evaluation has been around for a long time,<sup><a id="id938-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id938" data-fragment="id938" role="doc-noteref" data-anchor="">16</a></sup> it only became practical when AI models became capable of doing so, which was around 2020 with the release of GPT-3. As of this writing, AI as a judge has become one of the most, if not the most, common methods for evaluating AI models in production. Most demos of AI evaluation startups I saw in 2023 and 2024 leveraged AI as a judge in one way or another. <a href="https://oreil.ly/7Fkh-">LangChain’s <em>State of AI</em></a> report in 2023 noted that 58% of evaluations on their platform were done by AI judges. AI as a judge is also an active area of research.</p>
+        <section data-type="sect2" id="block-d6097e4a2131e568" data-anchor=""><div id="ch03a_why_ai_as_a_judge_1730150757064739" class="sect2" data-anchor="">
+          <h2 id="block-570438cc3ef96a2d" data-anchor="">Why AI as a Judge?</h2>
+<p id="block-2f09a48e656c6822" data-anchor=""><span id="id939" data-type="indexterm" data-anchor=""></span>AI judges are fast, easy to use, and relatively cheap compared to human evaluators. They can also work without reference data, which means they can be used in production environments where there is no reference data.</p>
+<p id="block-dbc34352f3c6cbc2" data-anchor="">You can ask AI models to judge an output based on any criteria: correctness, repetitiveness, toxicity, wholesomeness, hallucinations, and more. This is similar to how you can ask a person to give their opinion about anything. You might think, “But you can’t always trust people’s opinions.” That’s true, and you can’t always trust AI’s judgments, either. However, as each AI model is an aggregation of the masses, it’s possible for AI models to make judgments representative of the masses. With the right prompt for the right model, you can get reasonably good judgments on a wide range of topics.</p>
+<p id="block-a0b37288e19836ec" data-anchor="">Studies have shown that certain AI judges are strongly correlated to human evaluators. In 2023, <a href="https://arxiv.org/abs/2306.05685">Zheng et al.</a> found that on their evaluation benchmark, MT-Bench, the agreement between GPT-4 and humans reached 85%, which is even higher than the agreement among humans (81%). AlpacaEval authors (<a href="https://arxiv.org/abs/2404.04475">Dubois et al., 2023</a>) also found that their AI judges have a near perfect (0.98) correlation with LMSYS’s Chat Arena leaderboard, which is evaluated by humans.</p>
+<p id="block-faf711ac322caa51" data-anchor="">Not only can AI evaluate a response, but it can also explain its decision, which can be especially useful when you want to audit your evaluation results. <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_7_1730150757025099" data-fragment="ch03a_figure_7_1730150757025099">Figure 3-7</a> shows an example of GPT-4 explaining its judgment.</p>
+         
+<p id="block-9d367966d0e596fb" data-anchor="">Its flexibility makes AI as a judge useful for a wide range of applications, and for some applications, it’s the only automatic evaluation option. Even when AI judgments aren’t as good as human judgments, they might still be good enough to guide an application’s development and provide sufficient confidence to get a project off the ground.</p>
+ <figure id="ch03a_figure_7_1730150757025099" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0307-eaff0e94e821.png" alt="A screenshot of a paper
+
+Description automatically generated" width="1534" height="1246" id="block-db49d1c6f8feca39" data-anchor="">
+            <figcaption id="block-3bbcb6d088c5b1f8" data-anchor=""><span class="label">Figure 3-7. </span>Not only can AI judges score, they also can explain their decisions.</figcaption>
+          </figure>
+        </div></section>
+        <section data-type="sect2" id="block-20dcdeb4c09daabd" data-anchor=""><div id="ch03a_how_to_use_ai_as_a_judge_1730150757064766" class="sect2" data-anchor="">
+          <h2 id="block-781a78e28d7d3761" data-anchor="">How to Use AI as a Judge</h2>
+<p id="block-903c5a4417fe07dc" data-anchor=""><span id="ch03.html16" data-type="indexterm" data-anchor=""></span>There are many ways you can use AI to make judgments. For example, you can use AI to evaluate the quality of a response by itself, compare that response to reference data, or compare that response to another response. Here are naive example prompts for these three approaches:</p>
+    <ol id="block-e0b63887108a485e" data-anchor="">
+    <li id="block-79629e2d6c7a108f" data-anchor=""><p id="block-c9fb9e19eb3b970b" data-anchor="">Evaluate the quality of a response by itself, given the original question:</p>
+              <pre data-type="programlisting" dir="ltr" id="block-5d9397781e0db22a" data-anchor="">“Given the following question and answer, evaluate how good the answer is
+for the question. Use the score from 1 to 5.
+- 1 means very bad.
+- 5 means very good.
+Question: [QUESTION]
+Answer: [ANSWER]
+Score:”</pre>
+    </li>
+  </ol>
+  <ol class="less_space pagebreak-before" start="2" id="block-ae9e6e2f84e68d7a" data-anchor="">
+    <li id="block-b7de9098bdff2501" data-anchor=""><p id="block-68cca4f79fb49d97" data-anchor="">Compare a generated response to a reference response to evaluate whether the generated response is the same as the reference response. This can be an alternative approach to human-designed similarity measurements:</p>
+                  <pre data-type="programlisting" dir="ltr" id="block-9829c9f05ad93c85" data-anchor="">“Given the following question, reference answer, and generated answer,
+evaluate whether this generated answer is the same as the reference answer. 
+Output True or False.
+Question: [QUESTION]
+Reference answer: [REFERENCE ANSWER]
+Generated answer: [GENERATED ANSWER]”</pre>
+    </li>
+    <li id="block-e3a9993572135193" data-anchor=""><p id="block-be93f0689417bebd" data-anchor="">Compare two generated responses and determine which one is better or predict which one users will likely prefer. This is helpful for generating preference data for post-training alignment (discussed in <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">Chapter 2</a>), test-time compute (discussed in <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">Chapter 2</a>), and ranking models using comparative evaluation (discussed in the next section):</p>
+                  <pre data-type="programlisting" dir="ltr" id="block-3a416adfea9355af" data-anchor="">“Given the following question and two answers, evaluate which answer is
+better. Output A or B.
+Question: [QUESTION]
+A: [FIRST ANSWER]
+B: [SECOND ANSWER]
+The better answer is:”</pre>
+    </li>
+    </ol>
+<p id="block-34f152a931c9fdcb" data-anchor="">A general-purpose AI judge can be asked to evaluate a response based on any criteria. If you’re building a roleplaying chatbot, you might want to evaluate if a chatbot’s response is consistent with the role users want it to play, such as “Does this response sound like something Gandalf would say?” If you’re building an application to generate promotional product photos, you might want to ask “From 1 to 5, how would you rate the trustworthiness of the product in this image?” <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_3_1730150757038092" data-fragment="ch03a_table_3_1730150757038092">Table 3-3</a> shows common built-in AI as a judge criteria offered by some AI tools.</p>
+     
+          <table id="ch03a_table_3_1730150757038092" data-anchor="">
+            <caption id="block-ef8b7bcb1650d5cd" data-anchor=""><span class="label">Table 3-3. </span>Examples of built-in AI as a judge criteria offered by some AI tools, as of September 2024. Note that as these tools evolve, these built-in criteria will change.</caption>
+            <thead>
+              <tr>
+<th id="block-21e8a485556ef218" data-anchor="">AI Tools</th>
+<th id="block-ce7a57a96328c915" data-anchor="">Built-in criteria </th>
+              </tr>
+            </thead>
+            <tr>
+<td id="block-c88b5288afd8c0e3" data-anchor="">
+                <a class="orm:hideurl" href="https://oreil.ly/57jOL">
+                  Azure AI Studio
+                </a>
+              </td>
+<td id="block-0b853fdd7da75925" data-anchor="">Groundedness, relevance, coherence, fluency, similarity</td>
+            </tr>
+            <tr>
+<td id="block-a32d8e922ce50ec1" data-anchor="">
+                <a class="orm:hideurl" href="https://oreil.ly/2oEO1">
+                  MLflow.metrics
+                </a>
+              </td>
+<td id="block-9727d53d48f61aaf" data-anchor="">Faithfulness, relevance</td>
+            </tr>
+            <tr>
+<td id="block-4fb54bb486364655" data-anchor="">
+                <a class="orm:hideurl" href="https://oreil.ly/R1sCz">
+                  LangChain Criteria Evaluation
+                </a>
+              </td>
+<td id="block-cbea1b00b2aafccb" data-anchor="">Conciseness, relevance, correctness, coherence, harmfulness, maliciousness, helpfulness, controversiality, misogyny, insensitivity, criminality</td>
+            </tr>
+            <tr>
+<td id="block-51e6e47bf9474ed7" data-anchor="">
+                <a class="orm:hideurl" href="https://oreil.ly/5T3ey">
+                  Ragas
+                </a>
+              </td>
+<td id="block-dfa3684e68614a88" data-anchor="">Faithfulness, answer relevance</td>
+            </tr>
+          </table>
+<p id="block-d845da22ade169c2" data-anchor="">It’s essential to remember that AI as a judge criteria aren’t standardized. Azure AI Studio’s relevance scores might be very different from MLflow’s relevance scores. These scores depend on the judge’s underlying model and prompt.</p>
+<p id="block-a76c9ef8242b2b87" data-anchor="">How to prompt an AI judge is similar to how to prompt any AI application. In general, a judge’s prompt should clearly explain the following:</p>
+          <ol id="block-a99ef284f1e0f9d1" data-anchor="">
+<li id="block-7fae29e72b46fb0f" data-anchor=""><p id="block-fdd916eb106ab314" data-anchor="">The task the model is to perform, such as to evaluate the relevance between a generated answer and the question.</p></li>
+<li id="block-d6da23d8ded71642" data-anchor=""><p id="block-09935d93cc7c63bc" data-anchor="">The criteria the model should follow to evaluate, such as “Your primary focus should be on determining whether the generated answer contains sufficient information to address the given question according to the ground truth answer”. The more detailed the instruction, the better. </p></li>
+<li id="block-ca963dd1665d9446" data-anchor=""><p id="block-a66b9364443bef66" data-anchor="">The scoring system, which can be one of these:</p>
+          <ul id="block-ad30899dd1ff75ec" data-anchor="">
+<li id="block-fe9f3622d9ec5b58" data-anchor=""><p id="block-19e187cd7a45a1c7" data-anchor="">Classification, such as good/bad or relevant/irrelevant/neutral.</p></li>
+<li id="block-a2e0841b75d2bb0c" data-anchor=""><p id="block-66863c5e8c4a57ff" data-anchor="">Discrete numerical values, such as 1 to 5. Discrete numerical values can be considered a special case of classification, where each class has a numerical interpretation instead of a semantic interpretation.</p></li>
+<li id="block-d5fd5990fb055e38" data-anchor=""><p id="block-de1cbccc11821efd" data-anchor="">Continuous numerical values, such as between 0 and 1, e.g., when you want to evaluate the degree of similarity.</p></li>
+</ul>
+</li>
+</ol>
+         
+          <div data-type="tip" id="block-ef2d2756ef4137c2" data-anchor=""><h6 id="block-1eae0289d35f2210" data-anchor="">Tip</h6>
+<p id="block-90db34599e87bbac" data-anchor="">Language models are generally better with text than with numbers. It’s been reported that AI judges work better with classification than with numerical scoring systems.</p>
+<p id="block-49f987c31942733b" data-anchor="">For numerical scoring systems, discrete scoring seems to work better than continuous scoring. Empirically, the wider the range for discrete scoring, the worse the model seems to get. Typical discrete scoring systems are between 1 and 5.</p>
+          </div>
+<p id="block-10bf5e8892e396c0" data-anchor="">Prompts with examples have been shown to perform better. If you use a scoring system between 1 and 5, include examples of what a response with a score of 1, 2, 3, 4, or 5 looks like, and if possible, why a response receives a certain score. Best practices for prompting are discussed in <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">Chapter 5</a>.</p>
+<p id="block-a5b928b551a5c239" data-anchor="">Here’s part of the prompt used for the criteria <a href="https://oreil.ly/Hlkax"><em>relevance</em></a> by Azure AI Studio. It explains the task, the criteria, the scoring system, an example of an input with a low score, and a justification for why this input has a low score. Part of the prompt was removed for brevity.</p>
+<pre data-type="programlisting" dir="ltr" id="block-60023558adec97d4" data-anchor="">Your task is to score the relevance between a generated answer and the question
+based on the ground truth answer in the range between 1 and 5, and please also 
+provide the scoring reason.
+
+Your primary focus should be on determining whether the generated answer
+contains sufficient information to address the given question according to the 
+ground truth answer. …
+
+If the generated answer contradicts the ground truth answer, it will receive a 
+low score of 1-2.
+
+For example, for the question "Is the sky blue?" the ground truth answer is "Yes, 
+the sky is blue." and the generated answer is "No, the sky is not blue."
+
+In this example, the generated answer contradicts the ground truth answer by 
+stating that the sky is not blue, when in fact it is blue.
+
+This inconsistency would result in a low score of 1–2, and the reason for the 
+low score would reflect the contradiction between the generated answer and the 
+ground truth answer.
+          </pre>
+<p id="block-6c5db029b2229ae3" data-anchor=""><a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_8_1730150757025107" data-fragment="ch03a_figure_8_1730150757025107">Figure 3-8</a> shows an example of an AI judge that evaluates the quality of an answer when given the question.</p>
+          <figure id="ch03a_figure_8_1730150757025107" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0308-4a967fd65c70.png" alt="A diagram of a question
+
+Description automatically generated" width="1353" height="540" id="block-45e93e4e5a699441" data-anchor="">
+            <figcaption id="block-92e4f3590b6bee38" data-anchor=""><span class="label">Figure 3-8. </span>An example of an AI judge that evaluates the quality of an answer given a question.</figcaption>
+          </figure>
+<p id="block-43ee16c7065f8f52" data-anchor="">An AI judge is not just a model—it’s a system that includes both a model and a prompt. Altering the model, the prompt, or the model’s sampling parameters results in a different judge.<span id="id940" data-type="indexterm" data-anchor=""></span></p>
+        </div></section>
+        <section data-type="sect2" id="block-64466c45b373e1d9" data-anchor=""><div id="ch03a_limitations_of_ai_as_a_judge_1730150757064796" class="sect2" data-anchor="">
+          <h2 id="block-e9e9347cf1ac27ca" data-anchor="">Limitations of AI as a Judge</h2>
+<p id="block-2c29b6742d913567" data-anchor=""><span id="ch03.html17" data-type="indexterm" data-anchor=""></span>Despite the many advantages of AI as a judge, many teams are hesitant to adopt this approach. Using AI to evaluate AI seems tautological. The probabilistic nature of AI makes it seem too unreliable to act as an evaluator. AI judges can potentially introduce nontrivial costs and latency to an application. Given these limitations, some teams see AI as a judge as a fallback option when they don’t have any other way of evaluating their systems, especially in production.</p>
+          <section data-type="sect3" id="block-b5f774a929f12b5a" data-anchor=""><div id="ch03a_inconsistency_1730150757064821" class="sect3" data-anchor="">
+            <h3 id="block-6f171727b8929297" data-anchor="">Inconsistency</h3>
+<p id="block-645ee12729e3b59a" data-anchor=""><span id="id941" data-type="indexterm" data-anchor=""></span><span id="id942" data-type="indexterm" data-anchor=""></span>For an evaluation method to be trustworthy, its results should be consistent. Yet AI judges, like all AI applications, are probabilistic. The same judge, on the same input, can output different scores if prompted differently. Even the same judge, prompted with the same instruction, can output different scores if run twice. This inconsistency makes it hard to reproduce or trust evaluation results.</p>
+<p id="block-9de70486c3271a10" data-anchor="">It’s possible to get an AI judge to be more consistent. <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">Chapter 2</a> discusses how to do so with sampling variables. <a href="https://arxiv.org/abs/2306.05685">Zheng et al. (2023)</a> showed that including evaluation examples in the prompt can increase the consistency of GPT-4 from 65% to 77.5%. However, they acknowledged that high consistency may not imply high accuracy—the judge might consistently make the same mistakes. On top of that, including more examples makes prompts longer, and longer prompts mean higher inference costs. In Zheng et al.’s experiment, including more examples in their prompts caused their GPT-4 spending to quadruple.</p>
+          </div></section>
+          <section data-type="sect3" id="block-d6ff30d6d08518e4" data-anchor=""><div id="ch03a_criteria_ambiguity_1730150757064846" class="sect3" data-anchor="">
+            <h3 id="block-7d66b82030065820" data-anchor="">Criteria ambiguity</h3>
+<p id="block-8430a208b98414df" data-anchor=""><span id="ch03.html18" data-type="indexterm" data-anchor=""></span><span id="ch03.html19" data-type="indexterm" data-anchor=""></span><span id="ch03.html19a" data-type="indexterm" data-anchor=""></span>Unlike many human-designed metrics, AI as a judge metrics aren’t standardized, making it easy to misinterpret and misuse them. As of this writing, the open source tools MLflow, Ragas, and LlamaIndex all have the built-in criterion <em>faithfulness</em> to measure how faithful a generated output is to the given context, but their instructions and scoring systems are all different. As shown in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_4_1730150757038100" data-fragment="ch03a_table_4_1730150757038100">Table 3-4</a>, MLflow uses a scoring system from 1 to 5, Ragas uses 0 and 1, whereas LlamaIndex’s prompt asks the judge to output YES and NO.</p>
+            <table id="ch03a_table_4_1730150757038100" data-anchor="">
+              <caption id="block-b6f3bf43b648e5ed" data-anchor=""><span class="label">Table 3-4. </span>Different tools can have very difficult default prompts for the same criteria.</caption>
+              <thead>
+                <tr>
+  <th id="block-ce549cc583e22ec5" data-anchor="">Tool</th>
+  <th id="block-8b459457e8f054ea" data-anchor="">Prompt<br>
+[partially omitted for brevity]</th>
+  <th id="block-c65b33afece0b3af" data-anchor="">Scoring system</th>
+                </tr>
+              </thead>
+              <tr>
+  <td id="block-f7f5a432cea4b29a" data-anchor="">
+    <a class="orm:hideurl" href="https://github.com/mlflow/mlflow/blob/5cdae7c4321015620032d02a3b84fb6127247392/mlflow/metrics/genai/prompts/v1.py">MLflow</a></td>
+  <td id="block-dbbcc867aed29f36" data-anchor=""><code dir="ltr">Faithfulness is only evaluated with the provided output and provided context, please ignore the provided input entirely when scoring faithfulness.</code> <span class="keep-together"><code dir="ltr">Faithfulness</code></span> <code dir="ltr">assesses how much of the</code> <span class="keep-together"><code dir="ltr">provided</code></span> <code dir="ltr">output is factually consistent with the provided context.…</code><br>
+    <br>
+    <p id="block-4f065a590136b793" data-anchor=""><code dir="ltr">Faithfulness: Below are the details for different scores:</code></p>
+    
+   <p id="block-89e61904753b162d" data-anchor=""><code dir="ltr">- Score 1: None of the claims in the output can be inferred from the provided</code> <span class="keep-together"><code dir="ltr">context.</code></span></p>
+
+    <p id="block-f1808af6bb34a70a" data-anchor=""><code dir="ltr">- Score 2: …</code></p>
+  </td>
+  <td id="block-399945aaf81881fb" data-anchor="">1–5</td>
+              </tr>
+              <tr>
+  <td id="block-907cfbdf747db631" data-anchor=""><a class="orm:hideurl" href="https://github.com/explodinggradients/ragas/blob/b276f59c0d4eb4795dc28966bfbce14d5aacd140/src/ragas/metrics/_faithfulness.py#L93C1-L94C1">Ragas</a></td>
+  <td id="block-c4ee002950c51179" data-anchor=""><code dir="ltr">Your task is to judge the faithfulness of a series of statements based on a given context. For each statement you must return verdict as 1 if the </code><span class="keep-together"><code dir="ltr">statement</code></span> <code dir="ltr">can be verified based on the context or 0 if the statement can not be verified based on the context.</code></td>
+  <td id="block-b6b7f7fa358e12f8" data-anchor="">0 and 1</td>
+              </tr>
+              <tr>
+  <td id="block-440617335fc798e7" data-anchor=""><a class="orm:hideurl" href="https://github.com/run-llama/llama_index/blob/main/llama-index-core/llama_index/core/evaluation/faithfulness.py">LlamaIndex</a></td>
+  <td id="block-99785bbdcfac0762" data-anchor=""><p id="block-c0eed48f03dd115e" data-anchor=""><code dir="ltr">Please tell if a given piece of information is supported by the context.</code></p>
+    <p id="block-2aa5a14dbaecf269" data-anchor=""><code dir="ltr">You need to answer with either YES or NO.</code></p>
+    <p id="block-429a92761c71ad0a" data-anchor=""><code dir="ltr">Answer YES if any of the context </code> <span class="keep-together"><code dir="ltr">supports</code></span> <code dir="ltr">the information, even if most of the context is unrelated. Some examples are </code> <span class="keep-together"><code dir="ltr">provided</code></span> <code dir="ltr">below.</code></p>
+    <br>
+    <p id="block-ee52d43806cc9e29" data-anchor=""><code dir="ltr">Information: Apple pie is generally double-crusted.</code></p>
+    <p id="block-7a48efe78e05d203" data-anchor=""><code dir="ltr">Context: An apple pie is a fruit pie… It is generally double-crusted, with</code> <span class="keep-together"><code dir="ltr">pastry</code></span> <code dir="ltr">both above and below the filling ...</code></p>
+    <p id="block-effc72dea9a25fb5" data-anchor=""><code dir="ltr">Answer: YES</code></p></td>
+  <td id="block-d5315b7d68fd53ea" data-anchor="">YES and NO</td>
+              </tr>
+            </table>
+<p id="block-7c4ecf677e7e457b" data-anchor="">The faithfulness scores outputted by these three tools won’t be comparable. If, given a (context, answer) pair, MLflow gives a faithfulness score of 3, Ragas outputs 1, and LlamaIndex outputs NO, which score would you use?</p>
+<p id="block-3dab44eae50f0eec" data-anchor="">An application evolves over time, but the way it’s evaluated ideally should be fixed. This way, evaluation metrics can be used to monitor the application’s changes. However, AI judges are also AI applications, which means that they also can change over time.</p>
+<p id="block-1134fcfe757b21ba" data-anchor="">Imagine that last month, your application’s coherence score was 90%, and this month, this score is 92%. Does this mean that your application’s coherence has improved? It’s hard to answer this question unless you know for sure that the AI judges used in both cases are exactly the same. What if the judge’s prompt this month is different from the one last month? Maybe you switched to a slightly better-performing prompt or a coworker fixed a typo in last month’s prompt, and the judge this month is more lenient.</p>
+<p id="block-15b82185482cf41e" data-anchor="">This can become especially confusing if the application and the AI judge are managed by different teams. The AI judge team might change the judges without informing the application team. As a result, the application team might mistakenly attribute the changes in the evaluation results to changes in the application, rather than the changes in the judges.</p>
+            <div data-type="tip" id="block-3b70822a7a686fb9" data-anchor=""><h6 id="block-25e83c880c902394" data-anchor="">Tip</h6>
+  <p id="block-11e4398ccb65a156" data-anchor="">Do not trust any AI judge if you can’t see the model and the prompt used for the judge.</p>
+            </div>
+<p class="pagebreak-before" id="block-4d2eef4fe764a97a" data-anchor="">Evaluation methods take time to standardize. As the field evolves and more guardrails are introduced, I hope that future AI judges will become a lot more standardized and reliable.<span id="id943" data-type="indexterm" data-anchor=""></span><span id="id944" data-type="indexterm" data-anchor=""></span><span id="id945" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+          <section data-type="sect3" id="block-13deb74156c7c38a" data-anchor=""><div id="ch03a_increased_costs_and_latency_1730150757064872" class="sect3" data-anchor="">
+            <h3 id="block-5d3252028ddf692c" data-anchor="">Increased costs and latency</h3>
+<p id="block-1302bf67b6e6d9c0" data-anchor=""><span id="id946" data-type="indexterm" data-anchor=""></span><span id="id947" data-type="indexterm" data-anchor=""></span>You can use AI judges to evaluate applications both during experimentation and in production. Many teams use AI judges as guardrails in production to reduce risks, showing users only generated responses deemed good by the AI judge.</p>
+<p id="block-226b1294011be16e" data-anchor="">Using powerful models to evaluate responses can be expensive. If you use GPT-4 to both generate and evaluate responses, you’ll do twice as many GPT-4 calls, approximately doubling your API costs. If you have three evaluation prompts because you want to evaluate three criteria—say, overall response quality, factual consistency, and toxicity—you’ll increase your number of API calls four times.<sup><a id="id948-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id948" data-fragment="id948" role="doc-noteref" data-anchor="">17</a></sup></p>
+<p id="block-1b517586de594797" data-anchor="">You can reduce costs by using weaker models as the judges (see <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_what_models_can_act_as_judges_1730150757064924" data-fragment="ch03a_what_models_can_act_as_judges_1730150757064924">“What Models Can Act as Judges?”</a>.) You can also reduce costs with <em>spot-checking</em>: evaluating only a subset of responses.<sup><a id="id949-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id949" data-fragment="id949" role="doc-noteref" data-anchor="">18</a></sup> Spot-checking means you might fail to catch some failures. The larger the percentage of samples you evaluate, the more confidence you will have in your evaluation results, but also the higher the costs. Finding the right balance between cost and confidence might take trial and error. This process is discussed further in <a data-type="xref" data-chapter="ch04" href="#/read/ai-engineering/ch04/ch04_evaluate_ai_systems_1730130866187863" data-fragment="ch04_evaluate_ai_systems_1730130866187863">Chapter 4</a>. All things considered, AI judges are much cheaper than human evaluators.</p>
+<p id="block-f71d68bafb59bbc8" data-anchor="">Implementing AI judges in your production pipeline can add latency. If you evaluate responses before returning them to users, you face a trade-off: reduced risk but increased latency. The added latency might make this option a nonstarter for applications with strict latency requirements.</p>
+          </div></section>
+          <section data-type="sect3" id="block-a7a53bb1bb38e197" data-anchor=""><div id="ch03a_biases_of_ai_as_a_judge_1730150757064897" class="sect3" data-anchor="">
+            <h3 id="block-ab359625b5d51045" data-anchor="">Biases of AI as a judge</h3>
+<p id="block-d629b40291fe814f" data-anchor=""><span id="id950" data-type="indexterm" data-anchor=""></span><span id="id951" data-type="indexterm" data-anchor=""></span>Human evaluators have biases, and so do AI judges. Different AI judges have different biases. This section will discuss some of the common ones. Being aware of your AI judges’ biases helps you interpret their scores correctly and even mitigate these biases.</p>
+<p id="block-f845ae68146ba931" data-anchor="">AI judges tend to have <em>self-bias</em>, where a model favors its own responses over the responses generated by other models. The same mechanism that helps a model compute the most likely response to generate will also give this response a high score. In <a href="https://arxiv.org/abs/2306.05685">Zheng et al.’s 2023 experiment</a>, GPT-4 favors itself with a 10% higher win rate, while Claude-v1 favors itself with a 25% higher win rate.</p>
+<p id="block-efe31450601c5636" data-anchor="">Many AI models have first-position bias. An AI judge may favor the first answer in a pairwise comparison or the first in a list of options. This can be mitigated by repeating the same test multiple times with different orderings or with carefully crafted prompts. The position bias of AI is the opposite of that of humans. Humans tend to favor <a href="https://oreil.ly/2XDI0">the answer they see last</a><em>, </em>which is called <em>recency bias</em>.</p>
+<p id="block-f8052f70cfdbef54" data-anchor="">Some AI judges have <em>verbosity bias</em>, favoring lengthier answers, regardless of their quality. <a href="https://arxiv.org/abs/2307.03025">Wu and Aji (2023)</a> found that both GPT-4 and Claude-1 prefer longer responses (~100 words) with factual errors over shorter, correct responses (~50 words). <a href="https://oreil.ly/IOp9H">Saito et al. (2023)</a> studied this bias for creative tasks and found that when the length difference is large enough (e.g., one response is twice as long as the other), the judge almost always prefers the longer one.<sup><a id="id952-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id952" data-fragment="id952" role="doc-noteref" data-anchor="">19</a></sup> Both Zheng et al. (2023) and Saito et al. (2023), however, discovered that GPT-4 is less prone to this bias than GPT-3.5, suggesting that this bias might go away as models become stronger.</p>
+<p id="block-a2034bac05499b13" data-anchor="">On top of all these biases, AI judges have the same limitations as all AI applications, including privacy and IP. If you use a proprietary model as your judge, you’d need to send your data to this model. If the model provider doesn’t disclose their training data, you won’t know for sure if the judge is commercially safe to use.</p>
+<p id="block-1a5530311a102021" data-anchor="">Despite the limitations of the AI as a judge approach, its many advantages make me believe that its adoption will continue to grow. However, AI judges should be supplemented with exact evaluation methods and/or human evaluation.<span id="id953" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+        </div></section>
+        <section data-type="sect2" id="block-8e3ed4dd16fea2c5" data-anchor=""><div id="ch03a_what_models_can_act_as_judges_1730150757064924" class="sect2" data-anchor="">
+          <h2 id="block-929b956c7722c1bc" data-anchor="">What Models Can Act as Judges?</h2>
+<p id="block-6e86c4e14c631d5e" data-anchor=""><span id="ch03.html20" data-type="indexterm" data-anchor=""></span>The judge can either be stronger, weaker, or the same as the model being judged. Each scenario has its pros and cons.</p>
+<p id="block-a294eed466b33fea" data-anchor="">At first glance, a stronger judge makes sense. Shouldn’t the exam grader be more knowledgeable than the exam taker? Not only can stronger models make better judgments, but they can also help improve weaker models by guiding them to generate better responses.</p>
+<p id="block-22c3f482b131e695" data-anchor="">You might wonder: if you already have access to the stronger model, why bother using a weaker model to generate responses? The answer is cost and latency. You might not have the budget to use the stronger model to generate all responses, so you use it to evaluate a subset of responses. For example, you may use a cheap in-house model to generate responses and GPT-4 to evaluate 1% of the responses.</p>
+<p id="block-238143a7cead0eeb" data-anchor="">The stronger model also might be too slow for your application. You can use a fast model to generate responses while the stronger, but slower, model does evaluation in the background. If the strong model thinks that the weak model’s response is bad, remedy actions might be taken, such as updating the response with that of the strong model. Note that the opposite pattern is also common. You use a strong model to generate responses, with a weak model running in the background to do evaluation.</p>
+<p id="block-9732e8117d189a01" data-anchor="">Using the stronger model as a judge leaves us with two challenges. First, the strongest model will be left with no eligible judge. Second, we need an alternative evaluation method to determine which model is the strongest.</p>
+<p id="block-093c93c8d3d6ee3e" data-anchor=""><span id="id954" data-type="indexterm" data-anchor=""></span>Using a model to judge itself, <em>self-evaluation</em> or <em>self-critique</em>, sounds like cheating, especially because of self-bias. However, self-evaluation can be great for sanity checks. If a model thinks its own response is incorrect, the model might not be that reliable. Beyond sanity checks, asking a model to evaluate itself can nudge a model to revise and improve its responses (<a href="https://arxiv.org/abs/2210.03350">Press et al., 2022</a>; <a href="https://arxiv.org/abs/2305.11738">Gou et al., 2023</a>; <a href="https://arxiv.org/abs/2310.08118">Valmeekamet et al., 2023</a>).<sup><a id="id955-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id955" data-fragment="id955" role="doc-noteref" data-anchor="">20</a></sup> This example shows what self-evaluation might look like:</p>
+          <pre data-type="programlisting" dir="ltr" id="block-74b593e340aa7f34" data-anchor=""><strong>Prompt [from user]</strong>: What’s 10+3?
+<strong>First response [from AI]</strong>: 30
+<strong>Self-critique [from AI]</strong>: Is this answer correct?
+<strong>Final response [from AI]</strong>: No it’s not. The correct answer is 13.
+          </pre>
+<p id="block-300999fd6e01cdeb" data-anchor="">One open question is whether the judge can be weaker than the model being judged. Some argue that judging is an easier task than generating. Anyone can have an opinion about whether a song is good, but not everyone can write a song. Weaker models should be able to judge the outputs of stronger models.</p>
+<p id="block-c7ce835d1526292c" data-anchor=""><a href="https://arxiv.org/abs/2306.05685">Zheng et al. (2023)</a> found that stronger models are better correlated to human preference, which makes people opt for the strongest models they can afford. However, this experiment was limited to general-purpose judges. One research direction that I’m excited about is small, specialized judges. Specialized judges are trained to make specific judgments, using specific criteria and following specific scoring systems. A small, specialized judge can be more reliable than larger, general-purpose judges for specific judgments.</p>
+<p class="pagebreak-before" id="block-7ba336e0ee3353e2" data-anchor="">Because there are many possible ways to use AI judges, there are many possible specialized AI judges. Here, I’ll go over examples of three specialized judges: reward models, reference-based judges, and preference models:</p>
+          <dl id="block-343dcd2a825c093e" data-anchor="">
+            <dt id="block-18d6294db9c851ae" data-anchor="">Reward model</dt>
+<dd id="block-3c6cc96985e15e76" data-anchor=""><p id="block-d8f8ddeb783e20c4" data-anchor=""><span id="id956" data-type="indexterm" data-anchor=""></span>A reward model takes in a (prompt, response) pair and scores how good the response is given the prompt. Reward models have been successfully used in RLHF for many years. <a href="https://arxiv.org/abs/2311.06720">Cappy</a> is an example of a reward model developed by Google (2023). Given a pair of (prompt, response), Cappy produces a score between 0 and 1, indicating how correct the response is. Cappy is a lightweight scorer with 360 million parameters, much smaller than general-purpose foundation models.</p></dd>
+            <dt id="block-ac25110a9f2122a9" data-anchor="">Reference-based judge</dt>
+<dd id="block-e96527f8add04100" data-anchor=""><p id="block-1243595644df4456" data-anchor=""><span id="id957" data-type="indexterm" data-anchor=""></span><span id="id958" data-type="indexterm" data-anchor=""></span>A reference-based judge evaluates the generated response with respect to one or more reference responses. This judge can output a similarity score or a quality score (how good the generated response is compared to the reference responses). For example, BLEURT (<a href="https://arxiv.org/abs/2004.04696">Sellam et al., 2020</a>) takes in a (candidate response, reference response) pair and outputs a similarity score between the candidate and reference response.<sup><a id="id959-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id959" data-fragment="id959" role="doc-noteref" data-anchor="">21</a></sup> Prometheus (<a href="https://arxiv.org/abs/2310.08491">Kim et al., 2023</a>) takes in (prompt, generated response, reference response, scoring rubric) and outputs a quality score between 1 and 5, assuming that the reference response gets a 5.</p></dd>
+            <dt id="block-7815063851243199" data-anchor="">Preference model</dt>
+<dd id="block-758ce718099ac5d8" data-anchor=""><p id="block-4ad2f0ad12f97ef0" data-anchor=""><span id="id960" data-type="indexterm" data-anchor=""></span>A preference model takes in (prompt, response 1, response 2) as input and outputs which of the two responses is better (preferred by users) for the given prompt. This is perhaps one of the more exciting directions for specialized judges. Being able to predict human preference opens up many possibilities. As discussed in <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">Chapter 2</a>, preference data is essential for aligning AI models to human preference, and it’s challenging and expensive to obtain. Having a good human preference predictor can generally make evaluation easier and models safer to use. There have been many initiatives in building preference models, including PandaLM (<a href="https://arxiv.org/abs/2306.05087">Wang et al., 2023</a>) and JudgeLM (<a href="https://arxiv.org/abs/2310.17631">Zhu et al., 2023</a>). <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_9_1730150757025114" data-fragment="ch03a_figure_9_1730150757025114">Figure 3-9</a> shows an example of how PandaLM works. It not only outputs which response is better but also explains its rationale.</p>
+          
+          <figure id="ch03a_figure_9_1730150757025114" class="figure" data-anchor="">
+            <img data-resource="assets/aien-0309-11c248b8110d.png" alt="A diagram of a diagram
+
+Description automatically generated" width="1423" height="989" id="block-7290d52bfb563aa5" data-anchor="">
+            <figcaption id="block-89dfcaf560aac843" data-anchor=""><span class="label">Figure 3-9. </span>An example output of PandaLM, given a human prompt and two generated responses. Picture from Wang et al. (2023), modified slightly for readability. The original image is available under the Apache License 2.0.</figcaption>
+          </figure>
+          </dd>
+        </dl>
+<p id="block-929e1204d14ac88f" data-anchor="">Despite its limitations, the AI as a judge approach is versatile and powerful. Using cheaper models as judges makes it even more useful. Many of my colleagues, who were initially skeptical, have started to rely on it more in production.</p>
+<p id="block-2e170c9a5e99c84f" data-anchor="">AI as a judge is exciting, and the next approach we’ll discuss is just as intriguing. It’s inspired by game design, a fascinating field.<span id="id961" data-type="indexterm" data-anchor=""></span>.<span id="id962" data-type="indexterm" data-anchor=""></span><span id="id963" data-type="indexterm" data-anchor=""></span></p>
+        </div></section>
+      </div></section>
+      <section data-type="sect1" id="block-4ebafc46b06f829f" data-anchor=""><div id="ch03a_ranking_models_with_comparative_evaluation_1730150757064956" class="sect1" data-anchor="">
+        <h1 id="block-64c333f848db865c" data-anchor="">Ranking Models with Comparative Evaluation</h1>
+<p id="block-7d1f54af7fb7fd59" data-anchor=""><span id="ch03.html21a" data-type="indexterm" data-anchor=""></span><span id="ch03.html21" data-type="indexterm" data-anchor=""></span><span id="ch03.html22" data-type="indexterm" data-anchor=""></span>Often, you evaluate models not because you care about their scores, but because you want to know which model is the best for you. What you want is a ranking of these models. You can rank models using either pointwise evaluation or comparative <span class="keep-together">evaluation.</span></p>
+<p id="block-1eb2b836983f3fb7" data-anchor=""><span id="id964" data-type="indexterm" data-anchor=""></span>With pointwise evaluation, you evaluate each model independently,<sup><a id="id965-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id965" data-fragment="id965" role="doc-noteref" data-anchor="">22</a></sup> then rank them by their scores. For example, if you want to find out which dancer is the best, you evaluate each dancer individually, give them a score, then pick the dancer with the highest score.</p>
+<p id="block-cd4cc50afb1e147c" data-anchor="">With comparative evaluation, you evaluate models against each other and compute a ranking from comparison results. For the same dancing contest, you can ask all candidates to dance side-by-side and ask the judges which candidate’s dancing they like the most, and pick the dancer preferred by most judges.</p>
+<p id="block-631831da1f520b49" data-anchor="">For responses whose quality is subjective, comparative evaluation is typically easier to do than pointwise evaluation. For example, it’s easier to tell which song of the two songs is better than to give each song a concrete score.</p>
+<p id="block-3827234bb77dfaa1" data-anchor="">In AI, comparative evaluation was first used in 2021 by <a href="https://arxiv.org/abs/2112.00861">Anthropic</a> to rank different models. It also powers the popular LMSYS’s <a href="https://oreil.ly/MHt5H">Chatbot Arena</a> leaderboard that ranks models using scores computed from pairwise model comparisons from the community.</p>
+<p id="block-705e757ab8423337" data-anchor=""><span id="id966" data-type="indexterm" data-anchor=""></span>Many model providers use comparative evaluation to evaluate their models in production. <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_figure_10_1730150757025123" data-fragment="ch03a_figure_10_1730150757025123">Figure 3-10</a> shows an example of ChatGPT asking its users to compare two outputs side by side. These outputs could be generated by different models, or by the same model with different sampling variables.</p>
+        <figure id="ch03a_figure_10_1730150757025123" class="figure" data-anchor="">
+          <img data-resource="assets/aien-0310-336c21913ed7.png" alt="A screenshot of a dictionary
+
+Description automatically generated" width="1838" height="764" id="block-bf4dc7bed9a0c568" data-anchor="">
+          <figcaption id="block-1215e67774359197" data-anchor=""><span class="label">Figure 3-10. </span>ChatGPT occasionally asks users to compare two outputs side by side.</figcaption>
+        </figure>
+<p id="block-7a85c7e4413ceb2c" data-anchor="">For each request, two or more models are selected to respond. An evaluator, which can be human or AI, picks the winner. Many developers allow for ties to avoid a winner being picked at random when drafts are equally good or bad.</p>
+<p class="pagebreak-before" id="block-5c3695f43bd10b21" data-anchor="">A very important thing to keep in mind is that <em>not all questions should be answered by preference</em>. Many questions should be answered by correctness instead. Imagine asking the model “Is there a link between cell phone radiation and brain tumors?” and the model presents two options, “Yes” and “No”, for you to choose from. Preference-based voting can lead to wrong signals that, if used to train your model, can result in misaligned behaviors.</p>
+<p id="block-469dd2c9e5bbbbb3" data-anchor="">Asking users to pick can also cause user frustration. Imagine asking the model a math question because you don’t know the answer, and the model gives you two different answers and asks you to pick the one you prefer. If you had known the right answer, you wouldn’t have asked the model in the first place.</p>
+<p id="block-0c7bf4be9cd90356" data-anchor="">When collecting comparative feedback from users, one challenge is to determine what questions can be determined by preference voting and what shouldn’t be. Preference-based voting only works if the voters are knowledgeable in the subject. This approach generally works in applications where AI serves as an intern or assistant, helping users speed up tasks they know how to do—and not where users ask AI to perform tasks they themselves don’t know how to do.</p>
+<p id="block-7a04d007fcf42fc6" data-anchor="">Comparative evaluation shouldn’t be confused with A/B testing. In A/B testing, a user sees the output from one candidate model at a time. In comparative evaluation, a user sees outputs from multiple models at the same time.</p>
+<p id="block-2d0b158f918234ff" data-anchor="">Each comparison is called a <span id="id967" data-type="indexterm" data-anchor=""></span><em>match</em>. This process results in a series of comparisons, as shown in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_5_1730150757038107" data-fragment="ch03a_table_5_1730150757038107">Table 3-5</a>.</p>
+        <table id="ch03a_table_5_1730150757038107" data-anchor="">
+          <caption id="block-0b7284bd94d80f6a" data-anchor=""><span class="label">Table 3-5. </span>Examples of a history of pairwise model comparisons.</caption>
+          <thead>
+            <tr>
+              <th id="block-d34a8fdbf6466e70" data-anchor="">Match #</th>
+              <th id="block-1c2ce0fd0f594deb" data-anchor="">Model A</th>
+              <th id="block-2cc9f48149913da2" data-anchor="">Model B</th>
+              <th id="block-fd8585a7fb6384ac" data-anchor="">Winner</th>
+            </tr>
+          </thead>
+          <tr>
+            <td id="block-9b4cde80aad942bc" data-anchor="">1</td>
+            <td id="block-2bba172eeeb068d1" data-anchor="">Model 1</td>
+            <td id="block-b64c70a13fc7a6b5" data-anchor="">Model 2</td>
+            <td id="block-778bd3c30829564e" data-anchor="">Model 1</td>
+          </tr>
+          <tr>
+            <td id="block-8dcea899b406d3e9" data-anchor="">2</td>
+            <td id="block-316da961f3461781" data-anchor="">Model 3</td>
+            <td id="block-d2f6edee4d2bbdaa" data-anchor="">Model 10</td>
+            <td id="block-61a8794044a56947" data-anchor="">Model 10</td>
+          </tr>
+          <tr>
+            <td id="block-41de287e54985ea7" data-anchor="">3</td>
+            <td id="block-6832231c7039d876" data-anchor="">Model 7</td>
+            <td id="block-4fc3768d7a94aa35" data-anchor="">Model 4</td>
+            <td id="block-d732967ce6d4bbad" data-anchor="">Model 4</td>
+          </tr>
+          <tr>
+            <td id="block-bf0dee6aa7699abf" data-anchor="">…</td>
+            <td id="block-dc4d526fb88f74df" data-anchor=""></td>
+            <td id="block-77811ea6d865fd05" data-anchor=""></td>
+            <td id="block-fd60e7d10b5a3e61" data-anchor=""></td>
+          </tr>
+        </table>
+<p id="block-39003476e1c6c71e" data-anchor="">The probability that model A is preferred over model B is the <em>win rate</em> of A over B. We can compute this win rate by looking at all matches between A and B and calculating the percentage in which A wins.</p>
+<p id="block-63142447cd6341d7" data-anchor="">If there are only two models, ranking them is straightforward. The model that wins more often ranks higher. The more models there are, the more challenging ranking becomes. Let’s say that we have five models with the empirical win rates between model pairs, as shown in <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_table_6_1730150757038117" data-fragment="ch03a_table_6_1730150757038117">Table 3-6</a>. It’s not obvious, from looking at the data, how these five models should be ranked.</p>
+        <table id="ch03a_table_6_1730150757038117" class="less_space pagebreak-before" data-anchor="">
+          <caption id="block-df56c0feb010a4f9" data-anchor=""><span class="label">Table 3-6. </span>Example win rates of five models. The A &gt;&gt; B column denotes the event that A is preferred to B.</caption>
+          <thead>
+            <tr>
+              <th id="block-2f55de4b10105927" data-anchor="">Model pair #</th>
+              <th id="block-10ecd86c59b76cf8" data-anchor="">Model A</th>
+              <th id="block-f0d0f1ee8c2ac12f" data-anchor="">Model B</th>
+              <th id="block-b38ba9437ff8f808" data-anchor=""># matches</th>
+              <th id="block-f13f9d96a13ba5bb" data-anchor="">A &gt;&gt; B</th>
+            </tr>
+          </thead>
+          <tr>
+            <td id="block-a24d8e73b126eb38" data-anchor="">1</td>
+            <td id="block-37d92ca61b0174ee" data-anchor="">Model 1</td>
+            <td id="block-95aab2c7d78abd3e" data-anchor="">Model 2</td>
+            <td id="block-cffcbf004fe8a722" data-anchor="">1000</td>
+            <td id="block-d33961e5c766c5f3" data-anchor="">90%</td>
+          </tr>
+          <tr>
+            <td id="block-68d7792c8bcd9586" data-anchor="">2</td>
+            <td id="block-7d9907aac84fd9f6" data-anchor="">Model 1</td>
+            <td id="block-c4efac71f8041a7d" data-anchor="">Model 3</td>
+            <td id="block-3c00d9d3d30c56dd" data-anchor="">1000</td>
+            <td id="block-5dc7095f2439296e" data-anchor="">40%</td>
+          </tr>
+          <tr>
+            <td id="block-958562b65e1b0d60" data-anchor="">3</td>
+            <td id="block-c00f720ef4ed4002" data-anchor="">Model 1</td>
+            <td id="block-ef12c78bef8d4d9b" data-anchor="">Model 4</td>
+            <td id="block-0a8651d93cd0dbdf" data-anchor="">1000</td>
+            <td id="block-82717f500147b3e8" data-anchor="">15%</td>
+          </tr>
+          <tr>
+            <td id="block-b4e7340e9992eec7" data-anchor="">4</td>
+            <td id="block-d10116a2a4bdd6c1" data-anchor="">Model 1</td>
+            <td id="block-773680ce2ce7cc6c" data-anchor="">Model 5</td>
+            <td id="block-a76962e3f104ed92" data-anchor="">1000</td>
+            <td id="block-85de8ec8507f3799" data-anchor="">10%</td>
+          </tr>
+          <tr>
+            <td id="block-3686e47601526f97" data-anchor="">5</td>
+            <td id="block-a77ee4c522f13a6a" data-anchor="">Model 2</td>
+            <td id="block-2322d5b573edefcf" data-anchor="">Model 3</td>
+            <td id="block-81d4ccf0de74ae9e" data-anchor="">1000</td>
+            <td id="block-c1c4fe3ff40fff83" data-anchor="">60%</td>
+          </tr>
+          <tr>
+            <td id="block-222b6e98eaddfe87" data-anchor="">6</td>
+            <td id="block-53c48ba08a3501b8" data-anchor="">Model 2</td>
+            <td id="block-ebd8ec9bbe039baa" data-anchor="">Model 4</td>
+            <td id="block-d0b0278bd59c3eac" data-anchor="">1000</td>
+            <td id="block-56985954133669b4" data-anchor="">80%</td>
+          </tr>
+          <tr>
+            <td id="block-e1bcf07b77a5131c" data-anchor="">7</td>
+            <td id="block-db074a2971db40a2" data-anchor="">Model 2</td>
+            <td id="block-bfdf8d88dfd7e7a5" data-anchor="">Model 5</td>
+            <td id="block-a672b93fe305e65e" data-anchor="">1000</td>
+            <td id="block-d2d08b5f8a431c80" data-anchor="">80%</td>
+          </tr>
+          <tr>
+            <td id="block-18dc7cd234fb38b7" data-anchor="">8</td>
+            <td id="block-98c3f3322c7ab1ad" data-anchor="">Model 3</td>
+            <td id="block-9f9d743a8261e45a" data-anchor="">Model 4</td>
+            <td id="block-d6eb3ff981b9a035" data-anchor="">1000</td>
+            <td id="block-65d96c539052a373" data-anchor="">70%</td>
+          </tr>
+          <tr>
+            <td id="block-881c789dbb9e7710" data-anchor="">9</td>
+            <td id="block-578f3843acca496d" data-anchor="">Model 3</td>
+            <td id="block-b19b89cfc3478974" data-anchor="">Model 5</td>
+            <td id="block-929f926a9bff4610" data-anchor="">1000</td>
+            <td id="block-5a604e700f345548" data-anchor="">10%</td>
+          </tr>
+          <tr>
+            <td id="block-85c3e7786dc7a81f" data-anchor="">10</td>
+            <td id="block-f387a0c62befa3a9" data-anchor="">Model 4</td>
+            <td id="block-136943840481f314" data-anchor="">Model 5</td>
+            <td id="block-bf49a7292afec74d" data-anchor="">1000</td>
+            <td id="block-e4fc89c52e308110" data-anchor="">20%</td>
+          </tr>
+        </table>
+<p id="block-f5fa3dd69c70b179" data-anchor=""><span id="id968" data-type="indexterm" data-anchor=""></span>Given comparative signals, a <em>rating algorithm</em> is then used to compute a ranking of models. Typically, this algorithm first computes a score for each model from the comparative signals and then ranks models by their scores.</p>
+<p id="block-f6861e75a6f91300" data-anchor="">Comparative evaluation is new in AI but has been around for almost a century in other industries. It’s especially popular in sports and video games. Many rating algorithms developed for these other domains can be adapted to evaluating AI models, such as Elo, Bradley–Terry, and TrueSkill. <span id="id969" data-type="indexterm" data-anchor=""></span>LMSYS’s Chatbot Arena originally used Elo to compute models’ ranking but later switched to the Bradley–Terry algorithm because they found Elo sensitive to the order of evaluators and prompts.<sup><a id="id970-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id970" data-fragment="id970" role="doc-noteref" data-anchor="">23</a></sup></p>
+<p id="block-b1c99ee042bd52a9" data-anchor=""><em>A ranking is correct if, for any model pair, the higher-ranked model is more likely to win in a match against the lower-ranked model</em>. If model A ranks higher than model B, users should prefer model A to model B more than half the time. </p>
+<p id="block-a9e3333b36e096c8" data-anchor="">Through this lens, model ranking is a predictive problem. We compute a ranking from historical match outcomes and use it to predict future match outcomes. Different ranking algorithms can produce different rankings, and there’s no ground truth for what the correct ranking is. The quality of a ranking is determined by how good it is in predicting future match outcomes. My analysis of Chatbot Arena’s ranking shows that the produced ranking is good, at least for model pairs with sufficient matches. See the book’s <a href="https://github.com/chiphuyen/aie-book">GitHub repo</a> for the analysis.</p>
+        <section data-type="sect2" id="block-97505376374ed773" data-anchor=""><div id="ch03a_challenges_of_comparative_evaluation_1730150757064988" class="sect2" data-anchor="">
+          <h2 id="block-1b010dcc05c5e20a" data-anchor="">Challenges of Comparative Evaluation</h2>
+<p id="block-0701e18cee49e0ea" data-anchor=""><span id="ch03.html23" data-type="indexterm" data-anchor=""></span>With pointwise evaluation, the heavy-lifting part of the process is in designing the benchmark and metrics to gather the right signals. Computing scores to rank models is easy. With comparative evaluation, both signal gathering and model ranking are challenging. This section goes over the three common challenges of comparative evaluation.</p>
+          <section data-type="sect3" id="block-d79fc3c881abb223" data-anchor=""><div id="ch03a_scalability_bottlenecks_1730150757065013" class="sect3" data-anchor="">
+            <h3 id="block-228d6e72e8452d92" data-anchor="">Scalability bottlenecks</h3>
+<p id="block-fd1d6808ab20d2b7" data-anchor=""><span id="id971" data-type="indexterm" data-anchor=""></span><span id="id972" data-type="indexterm" data-anchor=""></span><span id="id973" data-type="indexterm" data-anchor=""></span><span id="id974" data-type="indexterm" data-anchor=""></span>Comparative evaluation is data-intensive. The number of model pairs to compare grows quadratically with the number of models. In January 2024, LMSYS evaluated 57 models using 244,000 comparisons. Even though this sounds like a lot of comparisons, this averages only 153 comparisons per model pair (57 models correspond to 1,596 model pairs). This is a small number, considering the wide range of tasks we want a foundation model to do.</p>
+<p id="block-94814f5bf9b7e42d" data-anchor="">Fortunately, we don’t always need direct comparisons between two models to determine which one is better. Ranking algorithms typically assume <em>transitivity</em>. If model A ranks higher than B, and B ranks higher than C, then with transitivity, you can infer that A ranks higher than C. This means that if the algorithm is certain that A is better than B and B is better than C, it doesn’t need to compare A against C to know that A is better.</p>
+<p id="block-079a5be3896f6347" data-anchor="">However, it’s unclear if this transitivity assumption holds for AI models. <span id="id975" data-type="indexterm" data-anchor=""></span>Many papers that analyze Elo for AI evaluation cite transitivity assumption as a limitation (<a href="https://arxiv.org/abs/2311.17295">Boubdir et al.</a>; <a href="https://arxiv.org/abs/1806.02643">Balduzzi et al.</a>; and <a href="https://arxiv.org/abs/2312.00886">Munos et al.</a>). They argued that human preference is not necessarily transitive. In addition, non-transitivity can happen because different model pairs are evaluated by different evaluators and on different prompts.</p>
+<p id="block-e2715305e376aefa" data-anchor="">There’s also the challenge of evaluating new models. With independent evaluation, only the new model needs to be evaluated. With comparative evaluation, the new model has to be evaluated against existing models, which can change the ranking of existing models. </p>
+<p id="block-f09d5f334806d527" data-anchor="">This also makes it hard to evaluate private models. Imagine you’ve built a model for your company, using internal data. You want to compare this model with public models to decide whether it would be more beneficial to use a public one. <span id="ch03.html24a" data-type="indexterm" data-anchor=""></span>If you want to use comparative evaluation for your model, you’ll likely have to collect your own comparative signals and create your own leaderboard or pay one of those public leaderboards to run private evaluation for you.</p>
+<p class="pagebreak-before" id="block-e6a3e13916aaafa7" data-anchor="">The scaling bottleneck can be mitigated with better matching algorithms. So far, we’ve assumed that models are selected randomly for each match, so all model pairs appear in approximately the same number of matches. However, not all model pairs need to be equally compared. Once we’re confident about the outcome of a model pair, we can stop matching them against each other. An efficient matching algorithm should sample matches that reduce the most uncertainty in the overall ranking.</p>
+          </div></section>
+          <section data-type="sect3" id="block-a52914882eb54418" data-anchor=""><div id="ch03a_lack_of_standardization_and_quality_control_1730150757065038" class="sect3" data-anchor="">
+            <h3 id="block-a2400d9e65e1dbe0" data-anchor="">Lack of standardization and quality control</h3>
+<p id="block-40a0a5137c791718" data-anchor=""><span id="ch03.html24" data-type="indexterm" data-anchor=""></span><span id="ch03.html25" data-type="indexterm" data-anchor=""></span>One way to collect comparative signals is to crowdsource comparisons to the community the way LMSYS Chatbot Arena does. Anyone can go to <a href="https://oreil.ly/td_MY">the website</a>, enter a prompt, get back two responses from two anonymous models, and vote for the better one. Only after voting is done are the model names revealed.</p>
+<p id="block-567f1988f620655b" data-anchor="">The benefit of this approach is that it captures a wide range of signals and is relatively difficult to game.<sup><a id="id976-marker" data-type="noteref" data-chapter="ch03" href="#/read/ai-engineering/ch03/id976" data-fragment="id976" role="doc-noteref" data-anchor="">24</a></sup> However, the downside is that it’s hard to enforce standardization and quality control.</p>
+<p id="block-f76f74265d25836a" data-anchor="">First, anyone with internet access can use any prompt to evaluate these models, and there’s no standard on what should constitute a better response. It might be a lot to expect volunteers to fact-check the responses, so they might unknowingly prefer responses that sound better but are factually incorrect.</p> 
+<p id="block-d3119fcbe47c40a8" data-anchor="">Some people might prefer polite and moderate responses, while others might prefer responses without a filter. This is both good and bad. It’s good because it helps capture human preference in the wild. It’s bad because human preference in the wild might not be appropriate for all use cases. For example, if a user asks a model to tell an inappropriate joke and a model refuses, the user might downvote it. However, as an application developer, you might prefer that the model refuses. Some users might even maliciously pick the toxic responses as the preferred ones, polluting the ranking.</p>
+<p id="block-ba4cf32e098b829f" data-anchor="">Second, crowdsourcing comparisons require users to evaluate models outside of their working environments. Without real-world grounding, test prompts might not reflect how these models are being used in the real world. People might just use the first prompts that come to mind and are unlikely to use sophisticated prompting techniques.</p>
+<p class="pagebreak-before" id="block-c068d928a2aa3c5a" data-anchor="">Among <a href="https://oreil.ly/eI9Vq">33,000 prompts</a> published by LMSYS Chatbot Arena in 2023, 180 of them are “hello” and “hi”, which account for 0.55% of the data, and this doesn’t yet count variations like “hello!”, “hello.”, “hola”, “hey”, and so on. There are many brainteasers. The question “X has 3 sisters, each has a brother. How many brothers does X have?” was asked 44 times.</p>
+<p id="block-662ab221a16b62ca" data-anchor="">Simple prompts are easy to respond to, making it hard to differentiate models’ performance. Evaluating models using too many simple prompts can pollute the <span class="keep-together">ranking.</span></p>
+<p id="block-b560734dbe20dc99" data-anchor="">If a public leaderboard doesn’t support sophisticated context construction, such as augmenting the context with relevant documents retrieved from your internal databases, its ranking won’t reflect how well a model might work for your RAG system. The ability to generate good responses is different from the ability to retrieve the most relevant documents. </p>
+<p id="block-15fda22efe98c704" data-anchor="">One potential way to enforce standardization is to limit users to a set of predetermined prompts. However, this might impact the leaderboard’s ability to capture diverse use cases. LMSYS instead lets users use any prompts but then filter out <a href="https://x.com/lmarena_ai/status/1792625968865026427">hard prompts</a> using their internal model and rank models using only these hard prompts.</p>
+<p id="block-8d3cbff26b0cc180" data-anchor="">Another way is to use only evaluators that we can trust. We can train evaluators on the criteria to compare two responses or train them to use practical prompts and sophisticated prompting techniques. This is the approach that Scale uses with <a href="https://oreil.ly/kIJ9F">their private comparative leaderboard</a>. The downside of this approach is that it’s expensive and it can severely reduce the number of comparisons we can get.</p>
+<p id="block-36bfb99284cae6ff" data-anchor="">Another option is to incorporate comparative evaluation into your products and let users evaluate models during their workflows. For example, for the code generation task, you can suggest users two code snippets inside the user’s code editor and let them pick the better one. Many chat applications are already doing this. However, as mentioned previously, the user might not know which code snippet is better, since they’re not the expert.</p>
+<p id="block-541f5e8dd5089a05" data-anchor="">On top of that, users might not read both options and just randomly click on one. This can introduce a lot of noise to the results. However, the signals from the small percentage of users who vote correctly can sometimes be sufficient to help determine which model is better.</p>
+<p id="block-7add29d6ca1f7219" data-anchor=""><em>Some teams prefer AI to human evaluators. AI might not be as good as trained human experts but it might be more reliable than random internet users</em>.<span id="id977" data-type="indexterm" data-anchor=""></span><span id="id978" data-type="indexterm" data-anchor=""></span><span id="id979" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+          <section data-type="sect3" id="block-5700243bf8c31297" data-anchor=""><div id="ch03a_from_comparative_performance_to_absolute_performan_1730150757065065" class="sect3" data-anchor="">
+            <h3 id="block-71a240fa67a35916" data-anchor="">From comparative performance to absolute performance</h3>
+<p id="block-f9ee153062bf608e" data-anchor=""><span id="id980" data-type="indexterm" data-anchor=""></span><span id="id981" data-type="indexterm" data-anchor=""></span>For many applications, we don’t necessarily need the best possible models. We need a model that is good enough. Comparative evaluation tells us which model is better. It doesn’t tell us how good a model is or whether this model is good enough for our use case. Let’s say we obtained the ranking that model B is better than model A. Any of the following scenarios could be valid:</p>
+            <ol id="block-ba097ce69353ace7" data-anchor="">
+<li id="block-cb14cd5cda41bfe5" data-anchor=""><p id="block-269c7b068ccfddbf" data-anchor="">Model B is good, but model A is bad.</p></li>
+<li id="block-5bfe638ddce4ebd7" data-anchor=""><p id="block-50b9906f1cf44630" data-anchor="">Both model A and model B are bad.</p></li>
+<li id="block-edbee7477c3a8643" data-anchor=""><p id="block-2bb2fd6b74b89772" data-anchor="">Both model A and model B are good.</p></li>
+            </ol>
+<p id="block-98f93aef82fb4e11" data-anchor="">You need other forms of evaluation to determine which scenario is true.</p>
+<p id="block-34b2089c9061890e" data-anchor="">Imagine that we’re using model A for customer support, and model A can resolve 70% of all the tickets. Consider model B, which wins against A 51% of the time. It’s unclear how this 51% win rate will be converted to the number of requests model B can resolve. Several people have told me that in their experience, a 1% change in the win rate can induce a huge performance boost in some applications but just a minimal boost in other applications. </p>
+<p id="block-6b6d38a542b5d575" data-anchor="">When deciding to swap out A for B, human preference isn’t everything. We also care about other factors like cost. Not knowing what performance boost to expect makes it hard to do the cost–benefit analysis. If model B costs twice as much as A, comparative evaluation isn’t sufficient to help us determine if the performance boost from B will be worth the added cost.<span id="id982" data-type="indexterm" data-anchor=""></span></p>
+          </div></section>
+        </div></section>
+        <section data-type="sect2" id="block-5ba42042d20ac67f" data-anchor=""><div id="ch03a_the_future_of_comparative_evaluation_1730150757065090" class="sect2" data-anchor="">
+          <h2 id="block-a20ad1bfd3ee6cbb" data-anchor="">The Future of Comparative Evaluation</h2>
+<p id="block-3c625eaf2486302f" data-anchor=""><span id="id983" data-type="indexterm" data-anchor=""></span>Given so many limitations of comparative evaluation, you might wonder if there’s a future to it. There are many benefits to comparative evaluation. First, as discussed in <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_post_training_1730147895572108" data-fragment="ch02_post_training_1730147895572108">“Post-Training”</a>, people have found that it’s easier to compare two outputs than to give each output a concrete score. As models become stronger, surpassing human performance, it might become impossible for human evaluators to give model responses concrete scores. However, human evaluators might still be able to detect the difference, and comparative evaluation might remain the only option. For example, the Llama 2 paper shared that when the model ventures into the kind of writing beyond the ability of the best human annotators, humans can still provide valuable feedback when comparing two answers (<a href="https://arxiv.org/abs/2307.09288">Touvron et al., 2023</a>).</p>
+<p id="block-d6447b3aa2f34010" data-anchor=""><span id="id984" data-type="indexterm" data-anchor=""></span>Second, comparative evaluation aims to capture the quality we care about: human preference. It reduces the pressure to have to constantly create more benchmarks to catch up with AI’s ever-expanding capabilities. Unlike benchmarks that become <span class="keep-together">useless</span> when model performance achieves perfect scores, comparative evaluations will never get saturated as long as newer, stronger models are introduced.</p>
+<p id="block-9b4891910780317f" data-anchor="">Comparative evaluation is relatively hard to game, as there’s no easy way to cheat, like training your model on reference data. For this reason, many trust the results of public comparative leaderboards more than any other public leaderboards.</p>
+<p id="block-1492b877da1b2369" data-anchor="">Comparative evaluation can give us discriminating signals about models that can’t be obtained otherwise. For offline evaluation, it can be a great addition to evaluation benchmarks. For online evaluation, it can be complementary to A/B testing.<span id="id985" data-type="indexterm" data-anchor=""></span><span id="id986" data-type="indexterm" data-anchor=""></span><span id="id987" data-type="indexterm" data-anchor=""></span></p>
+        </div></section>
+      </div></section>
+      <section data-type="sect1" id="block-d4212c5edeffe991" data-anchor=""><div id="ch03a_summary_1730150757065112" class="sect1" data-anchor="">
+        <h1 id="block-af8851c6c0ddf39c" data-anchor="">Summary</h1>
+<p id="block-121da003bad4a49c" data-anchor="">The stronger AI models become, the higher the potential for catastrophic failures, which makes evaluation even more important. At the same time, evaluating open-ended, powerful models is challenging. These challenges make many teams turn toward human evaluation. Having humans in the loop for sanity checks is always helpful, and in many cases, human evaluation is essential. However, this chapter focused on different approaches to automatic evaluation.</p>
+<p id="block-0f33969ea99dc7c6" data-anchor="">This chapter starts with a discussion on why foundation models are harder to evaluate than traditional ML models. While many new evaluation techniques are being developed, investments in evaluation still lag behind investments in model and application development.</p>
+<p id="block-4fb94d79591e8039" data-anchor="">Since many foundation models have a language model component, we zoomed into language modeling metrics, including perplexity and cross entropy. Many people I’ve talked to find these metrics confusing, so I included a section on how to interpret these metrics and leverage them in evaluation and data processing.</p>
+<p id="block-13576a1b7f5f8421" data-anchor="">This chapter then shifted the focus to the different approaches to evaluate open-ended responses, including functional correctness, similarity scores, and AI as a judge. The first two evaluation approaches are exact, while AI as a judge evaluation is subjective.</p>
+<p id="block-9eac9bd21899b7d4" data-anchor="">Unlike exact evaluation, subjective metrics are highly dependent on the judge. Their scores need to be interpreted in the context of what judges are being used. Scores aimed to measure the same quality by different AI judges might not be comparable. AI judges, like all AI applications, should be iterated upon, meaning their judgments change. This makes them unreliable as benchmarks to track an application’s changes over time. While promising, AI judges should be supplemented with exact evaluation, human evaluation, or both.</p>
+<p id="block-eb81d4818eedfa3f" data-anchor="">When evaluating models, you can evaluate each model independently, and then rank them by their scores. Alternatively, you can rank them using comparative signals: which of the two models is better? Comparative evaluation is common in sports, especially chess, and is gaining traction in AI evaluation. Both comparative evaluation and the post-training alignment process need preference signals, which are expensive to collect. This motivated the development of preference models: specialized AI judges that predict which response users prefer.</p>
+<p id="block-fe27816a083255fd" data-anchor="">While language modeling metrics and hand-designed similarity measurements have existed for some time, AI as a judge and comparative evaluation have only gained adoption with the emergence of foundation models. Many teams are figuring out how to incorporate them into their evaluation pipelines. Figuring out how to build a reliable evaluation pipeline to evaluate open-ended applications is the topic of the next chapter.<span id="id988" data-type="indexterm" data-anchor=""></span></p>
+      </div></section>
+    <div data-type="footnotes" id="block-5761c5fd66ab1ea6" data-anchor=""><p id="id871" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id871-marker" data-fragment="id871-marker">1</a></sup> In December 2023, Greg Brockman, an OpenAI cofounder, <a href="https://x.com/gdb/status/1733553161884127435">tweeted</a> that “evals are surprisingly often all you need.”</p><p id="id872" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id872-marker" data-fragment="id872-marker">2</a></sup> A 2023 study by <a href="https://oreil.ly/fti6d">a16z</a> showed that 6 out of 70 decision makers evaluated models by word of mouth.</p><p id="id873" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id873-marker" data-fragment="id873-marker">3</a></sup> Also known as <em>vibe check</em>.</p><p id="id874" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id874-marker" data-fragment="id874-marker">4</a></sup> When OpenAI’s GPT-o1 came out in September 2024, the <a href="https://oreil.ly/4KJQM">Fields medalist Terrence Tao</a> compared the experience of working with this model to working with “a mediocre, but not completely incompetent, graduate student.” He speculated that it may only take one or two further iterations until AI reaches the level of a “competent graduate student.” In response to his assessment, many people joked that if we’re already at the point where we need the brightest human minds to evaluate AI models, we’ll have no one qualified to evaluate future models.</p><p id="id875" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id875-marker" data-fragment="id875-marker">5</a></sup> I searched for all repositories with at least 500 stars using the keywords “LLM”, “GPT”, “generative”, and “transformer”. I also crowdsourced for missing repositories through my website <a class="orm:hideurl" href="https://huyenchip.com/llama-police"><em>https://huyenchip.com</em></a>.</p><p id="id878" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id878-marker" data-fragment="id878-marker">6</a></sup> While there’s a strong correlation, language modeling performance doesn’t fully explain downstream performance. This is an active area of research.</p><p id="id881" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id881-marker" data-fragment="id881-marker">7</a></sup> As discussed in <a data-type="xref" data-chapter="ch01" href="#/read/ai-engineering/ch01/ch01_introduction_to_building_ai_applications_with_foun_1730130814984319" data-fragment="ch01_introduction_to_building_ai_applications_with_foun_1730130814984319">Chapter 1</a>, a token can be a character, a word, or part of a word. When Claude Shannon introduced entropy in 1951, the tokens he worked with were characters. Here’s entropy in <a href="https://oreil.ly/HjUlH">his own words</a>: <em>“</em>The entropy is a statistical parameter which measures, in a certain sense, how much information is produced on the average for each letter of a text in the language. If the language is translated into binary digits (0 or 1) in the most efficient way, the entropy is the average number of binary digits required per letter of the original language.”</p><p id="id892" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id892-marker" data-fragment="id892-marker">8</a></sup> One reason many people might prefer natural log over log base 2 is because natural log has certain properties that makes its math easier. For example, the derivative of natural log ln(<em>x</em>) is 1/<em>x</em>.</p><p id="id895" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id895-marker" data-fragment="id895-marker">9</a></sup> If you’re unsure what SFT (supervised finetuning) and RLHF (reinforcement learning from human feedback) mean, revisit <a data-type="xref" data-chapter="ch02" href="#/read/ai-engineering/ch02/ch02_understanding_foundation_models_1730147895571359" data-fragment="ch02_understanding_foundation_models_1730147895571359">Chapter 2</a>.</p><p id="id896" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id896-marker" data-fragment="id896-marker">10</a></sup> Quantization is discussed in <a data-type="xref" data-chapter="ch07" href="#/read/ai-engineering/ch07/ch07" data-fragment="ch07">Chapter 7</a>.</p><p id="id906" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id906-marker" data-fragment="id906-marker">11</a></sup> The challenge is that while many complex tasks have measurable objectives, AI isn’t quite good enough to perform complex tasks end-to-end, so AI might be used to do part of the solution. Sometimes, evaluating a part of a solution is harder than evaluating the end outcome. Imagine you want to evaluate someone’s ability to play chess. It’s easier to evaluate the end game outcome (win/lose/draw) than to evaluate just one move. </p><p id="id922" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id922-marker" data-fragment="id922-marker">12</a></sup> You might also want to do some processing depending on whether you want “cats” and “cat” or “will not” and “won’t” to be considered two separate tokens.</p><p id="id927" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id927-marker" data-fragment="id927-marker">13</a></sup> While a 10,000-element vector space seems high-dimensional, it’s much lower than the dimensionality of the raw data. An embedding is, therefore, considered a representation of complex data in a lower-dimensional space.</p><p id="id929" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id929-marker" data-fragment="id929-marker">14</a></sup> There are also models that generate word embeddings, as opposed to documentation embeddings, such as word2vec (Mikolov et al., <a href="https://arxiv.org/abs/1301.3781">“Efficient Estimation of Word Representations in Vector Space”</a>, <em>arXiv</em>, v3, September 7, 2013) and GloVe (Pennington et al., <a href="https://oreil.ly/O5QTX">“GloVe: Global Vectors for Word Representation”</a>, the Stanford University Natural Language Processing Group (blog), 2014.</p><p id="id937" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id937-marker" data-fragment="id937-marker">15</a></sup> The term <em>AI judge</em> is not to be confused with the use case where AI is used as a judge in court.</p><p id="id938" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id938-marker" data-fragment="id938-marker">16</a></sup> In 2017, I presented at a NeurIPS workshop <a href="https://x.com/chipro/status/937384141791698944">MEWR</a> (Machine translation Evaluation metric Without Reference text), an evaluation method that leverages stronger language models to automatically evaluate machine translations. Sadly, I never pursued this line of research because life got in the way.</p><p id="id948" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id948-marker" data-fragment="id948-marker">17</a></sup> In some cases, evaluation can take up the majority of the budget, even more than response generation.</p><p id="id949" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id949-marker" data-fragment="id949-marker">18</a></sup> Spot-checking is the same as sampling.</p><p id="id952" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id952-marker" data-fragment="id952-marker">19</a></sup> Saito et al. (2023) found that humans tend to favor longer responses too, but to a much lesser extent.</p><p id="id955" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id955-marker" data-fragment="id955-marker">20</a></sup> This technique is sometimes referred to as <em>self-critique</em> or <em>self-ask</em>.</p><p id="id959" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id959-marker" data-fragment="id959-marker">21</a></sup> The BLEURT score range is confusing. It’s approximately <a href="https://github.com/google-research/bleurt/issues/1">between -2.5 and 1.0</a>. This highlights the challenge of criteria ambiguity with AI judges: the score range can be arbitrary.</p><p id="id965" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id965-marker" data-fragment="id965-marker">22</a></sup> Such as using a <a href="https://en.wikipedia.org/wiki/Likert_scale">Likert scale</a>.</p><p id="id970" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id970-marker" data-fragment="id970-marker">23</a></sup> Even though Chatbot Arena stopped using the Elo rating algorithm, its developers, for a while, continued referring to their model ratings “Elo scores”. They scaled the resulting Bradley-Terry scores to make them look like Elo scores. The scaling is fairly complicated. Each score is multiplied by 400 (the scale used in Elo) and added to 1,000 (the initial Elo score). Then this score is rescaled so that the model Llama-13b has a score of 800.</p><p id="id976" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/ai-engineering/ch03/id976-marker" data-fragment="id976-marker">24</a></sup> As Chatbot Arena becomes more popular, attempts to game it have become more common. While no one has admitted to me that they tried to game the ranking, several model developers have told me that they’re convinced their competitors try to game it.</p></div></div></section></article>

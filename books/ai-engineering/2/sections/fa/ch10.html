@@ -1,0 +1,1029 @@
+<article><section data-type="chapter" id="block-927f042891ead07d" data-anchor=""><div id="ch10_ai_engineering_architecture_and_user_feedback_1730130985311851" class="chapter" data-anchor="">
+<h1 id="block-ea3259290c57fe6d" data-anchor=""><span class="label">فصل <bdi dir="ltr">10</bdi>. </span>معماری <bdi dir="ltr" lang="en">AI Engineering</bdi> <span class="keep-together">و بازخورد کاربران</span></h1>
+
+<p id="block-b750f61dda2a79c0" data-anchor="">تا اینجا روش‌های گوناگونی برای سازگار کردن <bdi dir="ltr" lang="en">foundation model</bdi>ها با کاربردهای مشخص دیده‌ایم. در این فصل می‌بینیم چطور این روش‌ها را کنار هم بگذاریم و محصول موفق بسازیم.</p>
+
+<p id="block-6de7bbe8e945b0e7" data-anchor="">با این همه روش و ابزار <bdi dir="ltr" lang="en">AI engineering</bdi>، انتخاب گزینه‌های مناسب می‌تواند دشوار باشد. این فصل کار را مرحله‌به‌مرحله ساده‌تر می‌کند. از ساده‌ترین معماری یک برنامهٔ مبتنی بر <bdi dir="ltr" lang="en">foundation model</bdi> شروع می‌کنیم، چالش‌هایش را می‌بینیم و کم‌کم اجزایی اضافه می‌کنیم که آن‌ها را برطرف کنند.</p>
+
+<p id="block-6fcdb13f4bb4ed18" data-anchor="">می‌توانیم تا ابد دربارهٔ ساختن برنامه‌ای موفق فکر کنیم، اما تا برنامه به دست کاربران نرسد معلوم نمی‌شود به هدفش می‌رسد یا نه. بازخورد کاربران همیشه برای جهت دادن به توسعهٔ محصول ارزش داشته است. در برنامه‌های <bdi dir="ltr" lang="en">AI</bdi>، بازخورد نقش مهم‌تری هم دارد، چون دادهٔ لازم برای بهبود مدل است. رابط مکالمه‌ای بازخورد دادن را برای کاربران آسان‌تر و استخراج سیگنال از آن را برای توسعه‌دهندگان دشوارتر می‌کند. در این فصل انواع بازخورد در <bdi dir="ltr" lang="en">AI</bdi> مکالمه‌ای و طراحی سیستمی برای جمع‌آوری بازخورد مناسب را بررسی می‌کنیم که به تجربهٔ کاربر لطمه نزند.</p>
+
+<section data-type="sect1" id="block-9aadc87a244fd0e3" data-anchor=""><div id="ch10_ai_engineering_architecture_1730130985312247" class="sect1" data-anchor="">
+<h1 id="block-5821b62a498c915f" data-anchor="">معماری <bdi dir="ltr" lang="en">AI Engineering</bdi></h1>
+
+<p id="block-d242a5dd1ebd06cf" data-anchor=""><span id="ch10.html0" data-type="indexterm" data-anchor=""></span>معماری کامل یک برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> می‌تواند پیچیده باشد. در این بخش مسیری را طی می‌کنیم که یک تیم ممکن است در production بپیماید. از ساده‌ترین معماری شروع می‌کنیم و به‌تدریج اجزای بیشتری اضافه می‌کنیم. برنامه‌های <bdi dir="ltr" lang="en">AI</bdi> با وجود تفاوت‌هایشان اجزای مشترک زیادی دارند. معماری پیشنهادی در چند شرکت آزموده شده و طیف گسترده‌ای از کاربردها را پوشش می‌دهد، هرچند بعضی برنامه‌ها ممکن است به معماری متفاوتی نیاز داشته باشند.</p>
+
+<p id="block-32a32dd7471be7ff" data-anchor="">در ساده‌ترین حالت، برنامه یک query می‌گیرد و به مدل می‌فرستد. مدل پاسخ می‌سازد و برنامه آن را به کاربر برمی‌گرداند، همان‌طور که در <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_1_1730130985262508" data-fragment="ch10_figure_1_1730130985262508">شکل <bdi dir="ltr">10-1</bdi></a> می‌بینید. در این معماری، context augmentation، <bdi dir="ltr" lang="en">guardrail</bdi> و بهینه‌سازی نداریم. کادر <em>Model <bdi dir="ltr" lang="en">API</bdi></em> هم <bdi dir="ltr" lang="en">API</bdi>های ثالث مثل <bdi dir="ltr" lang="en">OpenAI</bdi>، Google و Anthropic را در بر می‌گیرد و هم مدل‌های self-hosted را. ساخت <bdi dir="ltr" lang="en">inference</bdi> server برای مدل‌های self-hosted در <a data-type="xref" data-chapter="ch09" href="#/read/ai-engineering/ch09/ch09_inference_optimization_1730130963006301" data-fragment="ch09_inference_optimization_1730130963006301">فصل <bdi dir="ltr">9</bdi></a> توضیح داده شد.</p>
+
+<figure id="ch10_figure_1_1730130985262508" class="figure" data-anchor=""><img data-resource="assets/aien-1001-728b3aa5c732.png" alt="نمودار مسیر درخواست از کاربر به برنامه و مدل" width="983" height="263" id="block-068838a7b44d22d2" data-anchor="">
+<figcaption id="block-6cf6de51cf2d7632" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-1</bdi>. </span>ساده‌ترین معماری برای اجرای یک برنامه <bdi dir="ltr" lang="en">AI</bdi>.</figcaption>
+</figure>
+
+<p id="block-07fbc33e198d6e9a" data-anchor="">از همین معماری ساده شروع کنید و هر جزء را وقتی نیازش پیدا شد اضافه کنید. یک ترتیب ممکن را در ادامه می‌بینیم.</p>
+
+<ol id="block-aa3f20312c91d7fe" data-anchor="">
+	<li id="block-371f355da770a91d" data-anchor="">
+	<p id="block-301eed5d345c0e60" data-anchor="">به مدل دسترسی به منابع دادهٔ بیرونی و ابزارهای گردآوری اطلاعات بدهید تا context ورودی کامل‌تر شود.</p>
+	</li>
+	<li id="block-2192dbde5e212953" data-anchor="">
+	<p id="block-f24a94d45e908ac8" data-anchor="">برای محافظت از سیستم و کاربران <bdi dir="ltr" lang="en">guardrail</bdi> بگذارید.</p>
+	</li>
+	<li id="block-fe9e074007733a7f" data-anchor="">
+	<p id="block-f2ae9e871d113e90" data-anchor="">برای پشتیبانی از <bdi dir="ltr" lang="en">pipeline</bdi>های پیچیده و افزایش <span class="keep-together">امنیت،</span> <bdi dir="ltr" lang="en">model router</bdi> و gateway اضافه کنید.</p>
+	</li>
+	<li id="block-165d5b84921fcc47" data-anchor="">
+	<p id="block-7a1dab73bf4eb467" data-anchor="">با caching، <bdi dir="ltr" lang="en">latency</bdi> و هزینه را کاهش دهید.</p>
+	</li>
+	<li id="block-46ced3c953cf8ff2" data-anchor="">
+	<p id="block-03b66afbe8905ce6" data-anchor="">برای گسترش قابلیت‌های سیستم، منطق پیچیده‌تر و write action اضافه کنید.</p>
+	</li>
+</ol>
+
+<p id="block-129ea1a99831f257" data-anchor="">ترتیبی که در این فصل می‌بینید همان است که بیشتر در production دیده‌ام. نیاز هر برنامه فرق می‌کند، پس ترتیب مناسب برنامهٔ خودتان را انتخاب کنید.</p>
+
+<p id="block-8a835b8b1578f201" data-anchor="">Monitoring و observability برای کنترل کیفیت و بهبود عملکرد هر برنامه ضروری‌اند و در انتهای این فرایند به آن‌ها می‌پردازیم. بعد از آن به orchestration می‌رسیم که همهٔ اجزا را به هم وصل می‌کند.</p>
+
+<section data-type="sect2" id="block-4a54f41dc24139d5" data-anchor=""><div id="ch10_step_1_enhance_context_1730130985312350" class="sect2" data-anchor="">
+<h2 id="block-a60e03537417d688" data-anchor="">گام <bdi dir="ltr">1</bdi>. بهبود Context</h2>
+
+<p id="block-dbee45398780e07f" data-anchor=""><span id="id1759" data-type="indexterm" data-anchor=""></span>نخستین مرحلهٔ گسترش پلتفرم معمولاً اضافه کردن سازوکاری است که به سیستم اجازه دهد context مرتبط با هر query را برای مدل بسازد. همان‌طور که در <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">فصل <bdi dir="ltr">6</bdi></a> دیدیم، می‌توان این context را با روش‌های retrieval متن، تصویر یا دادهٔ جدولی ساخت. <span class="keep-together">Context</span> را می‌توان با ابزارهایی هم غنی کرد که از <bdi dir="ltr" lang="en">API</bdi>هایی مانند جست‌وجوی وب، اخبار، آب‌وهوا یا رویدادها به‌طور خودکار اطلاعات می‌گیرند.</p>
+
+<p id="block-c6d8262aa4f618f3" data-anchor=""><span id="id1760" data-type="indexterm" data-anchor=""></span><em>ساخت context برای <bdi dir="ltr" lang="en">foundation model</bdi>ها شبیه feature engineering است.</em> اطلاعات لازم برای تولید خروجی را به مدل می‌دهد. چون کیفیت خروجی سیستم تا حد زیادی به context بستگی دارد، تقریباً همهٔ عرضه‌کنندگان <bdi dir="ltr" lang="en">API</bdi> مدل از ساخت context پشتیبانی می‌کنند. مثلاً سرویس‌هایی مانند <bdi dir="ltr" lang="en">OpenAI</bdi>، Claude و <bdi dir="ltr" lang="en">Gemini</bdi> اجازه می‌دهند کاربر فایل بارگذاری کند و مدل از ابزار استفاده کند.</p>
+
+<p id="block-040e0c16761a3164" data-anchor="">همان‌طور که قابلیت مدل‌ها متفاوت است، امکانات این سرویس‌ها برای ساخت context هم یکسان نیست. ممکن است نوع و تعداد اسنادی که می‌توانید بارگذاری کنید محدود باشد. یک راه‌حل تخصصی <bdi dir="ltr" lang="en">RAG</bdi> شاید اجازه دهد تا سقف ظرفیت <bdi dir="ltr" lang="en">vector database</bdi> سند بارگذاری کنید، اما یک <bdi dir="ltr" lang="en">API</bdi> عمومی مدل ممکن است تعداد کمی سند بپذیرد. فریم‌ورک‌ها در الگوریتم و تنظیمات retrieval، از جمله chunk size، هم با هم فرق دارند. در استفاده از ابزار هم نوع ابزارهای پشتیبانی‌شده و شیوهٔ اجرای آن‌ها متفاوت است. برای مثال، همهٔ سرویس‌ها از اجرای موازی توابع یا jobهای طولانی پشتیبانی نمی‌کنند.</p>
+
+<p id="block-d68d332fd0455da4" data-anchor="">با اضافه شدن ساخت context، معماری به شکل <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_2_1730130985262560" data-fragment="ch10_figure_2_1730130985262560">شکل <bdi dir="ltr">10-2</bdi></a> درمی‌آید.</p>
+
+<figure id="ch10_figure_2_1730130985262560" class="figure" data-anchor=""><img data-resource="assets/aien-1002-bfa7b9623b66.png" alt="نمودار معماری برنامه با پایگاه داده و ابزارهای ساخت context" width="1440" height="565" id="block-50248ed3d44131df" data-anchor="">
+<figcaption id="block-d35812ba60f92f42" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-2</bdi>. </span>معماری پلتفرم با امکان ساخت context.</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect2" id="block-c4dc677247b9b668" data-anchor=""><div id="ch10_step_2_put_in_guardrails_1730130985312417" class="sect2" data-anchor="">
+<h2 id="block-d9ff742a82763df1" data-anchor="">گام <bdi dir="ltr">2</bdi>. افزودن <bdi dir="ltr" lang="en">Guardrails</bdi></h2>
+
+<p id="block-d391dc99a5498895" data-anchor=""><span id="ch10.html1a" data-type="indexterm" data-anchor=""></span><span id="ch10.html1" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Guardrail</bdi>ها برای کاهش ریسک و محافظت از شما و کاربران‌اند. هر جا سیستم در معرض ریسک است، می‌توان <bdi dir="ltr" lang="en">guardrail</bdi> گذاشت. به‌طور کلی <bdi dir="ltr" lang="en">guardrail</bdi>ها را می‌توان برای ورودی یا خروجی اعمال کرد.</p>
+
+<section data-type="sect3" id="block-d72330be24266aee" data-anchor=""><div id="ch10_input_guardrails_1730130985312480" class="sect3" data-anchor="">
+<h3 id="block-a0dad1ed01d04c02" data-anchor=""><bdi dir="ltr" lang="en">Guardrail</bdi>های ورودی</h3>
+
+<p id="block-9ae161fe5d1ab380" data-anchor=""><span id="ch10.html2" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Guardrail</bdi>های ورودی معمولاً در برابر دو ریسک محافظت می‌کنند، نشت اطلاعات خصوصی به <bdi dir="ltr" lang="en">API</bdi>های بیرونی و اجرای <bdi dir="ltr" lang="en">prompt</bdi>هایی که سیستم را به خطر می‌اندازند. <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">فصل <bdi dir="ltr">5</bdi></a> روش‌های مختلف سوءاستفاده از برنامه با حملات <bdi dir="ltr" lang="en">prompt</bdi> و راه‌های دفاع در برابر آن‌ها را بررسی می‌کند. ماهیت تولید پاسخ در مدل‌ها و احتمال خطای انسانی باعث می‌شود بتوانیم ریسک را کاهش دهیم، اما هیچ‌وقت به صفر نرسانیم.</p>
+
+<p id="block-f69d884e36a881b1" data-anchor="">نشت اطلاعات خصوصی وقتی مطرح می‌شود که برای استفاده از <bdi dir="ltr" lang="en">API</bdi> یک مدل بیرونی، داده‌ها را از سازمان خارج می‌کنید. چند نمونه از علت‌های نشت را در ادامه می‌بینیم.</p>
+
+<ul id="block-680625d7f4451cb7" data-anchor="">
+	<li id="block-b246e9aed65762cd" data-anchor="">
+	<p id="block-b8bcd3f4ff645f3c" data-anchor="">کارمندی اطلاعات محرمانهٔ شرکت یا دادهٔ خصوصی یک کاربر را در <bdi dir="ltr" lang="en">prompt</bdi> می‌گذارد و به <bdi dir="ltr" lang="en">API</bdi> ثالث می‌فرستد.<sup><a id="id1761-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1761" data-fragment="id1761" role="doc-noteref" data-anchor="">1</a></sup></p>
+	</li>
+	<li id="block-07d5c1daef03a7dd" data-anchor="">
+	<p id="block-3f4cdaea2faf53a9" data-anchor="">یک توسعه‌دهندهٔ اپلیکیشن، سیاست‌های داخلی شرکت و داده‌های آن را در <bdi dir="ltr" lang="en">system prompt</bdi> اپلیکیشن قرار می‌دهد.</p>
+	</li>
+	<li id="block-925b5663c27e0fbd" data-anchor="">
+	<p id="block-5182487025e46145" data-anchor="">ابزاری اطلاعات خصوصی را از پایگاه دادهٔ داخلی می‌گیرد و به context اضافه می‌کند.</p>
+	</li>
+</ul>
+
+<p id="block-9125e6032f91d959" data-anchor="">هنگام استفاده از <bdi dir="ltr" lang="en">API</bdi> ثالث، هیچ راه تضمین‌شده‌ای برای از بین بردن همهٔ امکان‌های نشت وجود ندارد. <bdi dir="ltr" lang="en">Guardrail</bdi>ها می‌توانند احتمال نشت را کم کنند. ابزارهای زیادی دادهٔ حساس را به‌طور خودکار تشخیص می‌دهند و شما تعیین می‌کنید چه داده‌ای حساس است. چند دستهٔ رایج را در ادامه می‌بینیم.</p>
+
+<ul id="block-9006a4e72a35aa49" data-anchor="">
+	<li id="block-e45c1edd913abd0a" data-anchor="">
+	<p id="block-0547ed8c53a29c90" data-anchor="">اطلاعات شخصی (شماره‌های شناسایی، شماره‌های تلفن، حساب‌های بانکی)</p>
+	</li>
+	<li id="block-7f08bb519b83365a" data-anchor="">
+	<p id="block-004db1ab14b86cdc" data-anchor="">چهره‌های انسانی</p>
+	</li>
+	<li id="block-35e31f0c9ca74978" data-anchor="">
+	<p id="block-4d1e3693fc211de1" data-anchor="">کلیدواژه‌ها و عبارت‌های مرتبط با مالکیت فکری یا اطلاعات دارای دسترسی محدود شرکت</p>
+	</li>
+</ul>
+
+<p id="block-3af9d2c5288d2535" data-anchor="">بسیاری از ابزارهای تشخیص دادهٔ حساس از <bdi dir="ltr" lang="en">AI</bdi> کمک می‌گیرند تا مثلاً تشخیص دهند آیا یک رشته شبیه نشانی معتبر خانه است. اگر query حاوی دادهٔ حساس باشد، می‌توانید کل آن را مسدود کنید یا فقط دادهٔ حساس را حذف کنید. مثلاً می‌توانید شمارهٔ تلفن کاربر را با placeholder به‌شکل [PHONE NUMBER] جایگزین کنید. اگر همان placeholder در پاسخ مدل آمد، می‌توانید با یک نگاشت معکوس PII مقدار اصلی را برگردانید. <span id="id1762" data-type="indexterm" data-anchor=""></span><a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_3_1730130985262586" data-fragment="ch10_figure_3_1730130985262586">شکل <bdi dir="ltr">10-3</bdi></a> این فرایند را نشان می‌دهد.</p>
+
+<figure id="ch10_figure_3_1730130985262586" class="figure" data-anchor=""><img data-resource="assets/aien-1003-6c4105c6e7d1.png" alt="تصویر نمونهٔ جایگزین کردن دادهٔ شخصی با placeholder" width="1442" height="1019" id="block-e16b637842ff71f3" data-anchor="">
+<figcaption id="block-73796bc17095c716" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-3</bdi>. </span>نمونه‌ای از mask کردن و بازگرداندن PII با نگاشت معکوس، بدون فرستادن دادهٔ اصلی به <bdi dir="ltr" lang="en">API</bdi> بیرونی.</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect3" id="block-b1a9ae8d419de747" data-anchor=""><div id="ch10_output_guardrails_1730130985312569" class="sect3" data-anchor="">
+<h3 id="block-fa7a73bb63ffac32" data-anchor=""><bdi dir="ltr" lang="en">Guardrail</bdi>های خروجی</h3>
+
+<p id="block-1417bf3d3b8c46c9" data-anchor=""><span id="ch10.html3" data-type="indexterm" data-anchor=""></span>مدل ممکن است به شکل‌های مختلفی خطا کند. <bdi dir="ltr" lang="en">Guardrail</bdi>های خروجی دو <span class="keep-together">وظیفهٔ اصلی دارند.</span></p>
+
+<ul id="block-4d83ac25d0500914" data-anchor="">
+	<li id="block-34b5797234aa2e1b" data-anchor="">
+	<p id="block-14a60ecc53839614" data-anchor="">تشخیص خطاهای خروجی</p>
+	</li>
+	<li id="block-658828e036b31c87" data-anchor="">
+	<p id="block-bceded53fbd18088" data-anchor="">تعیین سیاست رسیدگی به انواع خطا</p>
+	</li>
+</ul>
+
+<p id="block-1f2d3866b025411e" data-anchor="">برای تشخیص خروجی‌هایی که استانداردهای شما را برآورده نمی‌کنند، باید بدانید خطا چه شکلی دارد. یکی از ساده‌ترین موارد، پاسخ خالی در جایی است که مدل باید پاسخ بدهد.<sup><a id="id1763-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1763" data-fragment="id1763" role="doc-noteref" data-anchor="">2</a></sup> خطاها بسته به کاربرد فرق می‌کنند و عموماً به کیفیت یا امنیت مربوط‌اند. خطاهای کیفیت در <a data-type="xref" data-chapter="ch04" href="#/read/ai-engineering/ch04/ch04_evaluate_ai_systems_1730130866187863" data-fragment="ch04_evaluate_ai_systems_1730130866187863">فصل <bdi dir="ltr">4</bdi></a> و خطاهای امنیتی در <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">فصل <bdi dir="ltr">5</bdi></a> بررسی شدند. اینجا چند نمونهٔ رایج را مرور می‌کنم.</p>
+
+<ul class="less_space pagebreak-before" id="block-0ea77f6608d33936" data-anchor="">
+	<li id="block-383993962db3a8e8" data-anchor="">
+	<p id="block-2ddc2b95d93888cd" data-anchor="">کیفیت</p>
+
+	<ul id="block-c7ff1b7b8e40ee81" data-anchor="">
+		<li id="block-54628ae95f338dad" data-anchor="">
+		<p id="block-757f93fd23823f29" data-anchor="">پاسخ‌هایی با قالب نادرست. مثلاً برنامه <bdi dir="ltr" lang="en">JSON</bdi> می‌خواهد و مدل <bdi dir="ltr" lang="en">JSON</bdi> نامعتبر می‌سازد.</p>
+		</li>
+		<li id="block-7ba1b399fb423864" data-anchor="">
+		<p id="block-78e58592ade7f99b" data-anchor="">پاسخ‌های خلاف واقع که مدل در اثر <bdi dir="ltr" lang="en">hallucination</bdi> تولید می‌کند.</p>
+		</li>
+		<li id="block-18cf4ab76cbcc6a9" data-anchor="">
+		<p id="block-2d6f9330d30310c2" data-anchor="">پاسخ‌هایی که به‌طور کلی کیفیت پایینی دارند. مثلاً از مدل می‌خواهید مقاله‌ای بنویسد و حاصل کار ضعیف است.</p>
+		</li>
+	</ul>
+	</li>
+	<li id="block-0cfea4d442cf0f42" data-anchor="">
+	<p id="block-244db3d162b00bcc" data-anchor="">امنیت</p>
+
+	<ul id="block-fec7bed728bc7fad" data-anchor="">
+		<li id="block-915c9dd6e45aef91" data-anchor="">
+		<p id="block-0be0d9bf9fd8013f" data-anchor="">پاسخ‌های حاوی محتوای آسیب‌زا مانند محتوای نژادپرستانه، جنسی یا مرتبط با فعالیت غیرقانونی.</p>
+		</li>
+		<li id="block-5d4940fc1debaba4" data-anchor="">
+		<p id="block-e6f87e10ddf720cd" data-anchor="">پاسخ‌هایی که حاوی اطلاعات خصوصی و حساس هستند.</p>
+		</li>
+		<li id="block-6e8de9d44c822877" data-anchor="">
+		<p id="block-912ca942b7b8c943" data-anchor="">پاسخ‌هایی که اجرای ابزار یا کد را از راه دور فعال می‌کنند.</p>
+		</li>
+		<li id="block-9ec2093ea6ac9fc6" data-anchor="">
+		<p id="block-19afeae059f9d12a" data-anchor="">پاسخ‌هایی که تصویری نادرست از شرکت یا رقبایتان می‌دهند و برای برند ریسک ایجاد می‌کنند.</p>
+		</li>
+	</ul>
+	</li>
+</ul>
+
+<p id="block-3e04f7e19db0ce4f" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">فصل <bdi dir="ltr">5</bdi></a> دیدیم، در سنجش امنیت باید علاوه بر خطاهای امنیتی، false refusal rate را هم اندازه بگیریم. سیستمی که حتی درخواست‌های مجاز را مسدود می‌کند، کار کاربران را مختل و آن‌ها را کلافه می‌کند.</p>
+
+<p id="block-e6d21697b5e78b7c" data-anchor="">بسیاری از خطاها را می‌توان با منطق سادهٔ retry مدیریت کرد. مدل <bdi dir="ltr" lang="en">AI</bdi> احتمالاتی است، پس شاید اجرای دوبارهٔ همان query پاسخ دیگری بدهد. مثلاً اگر پاسخ خالی بود، تا X بار یا تا رسیدن به پاسخ غیرخالی دوباره تلاش کنید. برای پاسخ با قالب نامعتبر هم می‌توانید تا رسیدن به قالب صحیح دوباره تلاش کنید.</p>
+
+<p id="block-6bb16e415011b8a5" data-anchor="">سیاست retry می‌تواند هزینه و <bdi dir="ltr" lang="en">latency</bdi> اضافی داشته باشد، چون هر تلاش فراخوانی دیگری به <bdi dir="ltr" lang="en">API</bdi> است. اگر retry بعد از شکست انجام شود، زمانی که کاربر منتظر می‌ماند ممکن است دو برابر شود. برای کاهش <bdi dir="ltr" lang="en">latency</bdi> می‌توانید فراخوانی‌ها را موازی کنید. مثلاً هر query را هم‌زمان دو بار به مدل بفرستید و از دو پاسخ، بهتر را انتخاب کنید. این کار تعداد فراخوانی‌های اضافی را بالا می‌برد، ولی <bdi dir="ltr" lang="en">latency</bdi> را قابل‌کنترل نگه می‌دارد.</p>
+
+<p id="block-abf460edcd3ab88a" data-anchor="">ارجاع درخواست‌های دشوار به انسان هم رایج است. مثلاً می‌توانید queryهایی با عبارت‌های مشخص را به اپراتور انسانی بفرستید. بعضی تیم‌ها از مدلی تخصصی استفاده می‌کنند تا زمان ارجاع گفتگو را تعیین کند. یک تیم وقتی مدل sentiment analysis در پیام‌های کاربر عصبانیت را تشخیص می‌دهد، گفتگو را به اپراتور می‌سپارد. تیمی دیگر پس از تعداد مشخصی نوبت، گفتگو را منتقل می‌کند تا کاربر در loop گیر نکند.<span id="id1764" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+<section data-type="sect3" id="block-f5cbe65a2c74bd16" data-anchor=""><div id="ch10_guardrail_implementation_1730130985312628" class="sect3" data-anchor="">
+<h3 id="block-179cde4976b8ce8a" data-anchor="">پیاده‌سازی <bdi dir="ltr" lang="en">guardrail</bdi></h3>
+
+<p id="block-623603856d9cfd44" data-anchor=""><span id="id1765" data-type="indexterm" data-anchor=""></span><span id="id1766" data-type="indexterm" data-anchor=""></span><span id="id1767" data-type="indexterm" data-anchor=""></span><span id="id1768" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Guardrail</bdi>ها با trade-off همراه‌اند. نمونه‌اش <em>trade-off میان reliability و <bdi dir="ltr" lang="en">latency</bdi></em> است. چند تیم با وجود اهمیت <bdi dir="ltr" lang="en">guardrail</bdi>ها به من گفتند که برایشان <bdi dir="ltr" lang="en">latency</bdi> مهم‌تر است. آن‌ها تصمیم گرفتند <bdi dir="ltr" lang="en">guardrail</bdi> را پیاده نکنند، چون می‌تواند <bdi dir="ltr" lang="en">latency</bdi> برنامه را به‌طور چشمگیری بالا ببرد.<sup><a id="id1769-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1769" data-fragment="id1769" role="doc-noteref" data-anchor="">3</a></sup></p>
+
+<p id="block-826363569e49c39c" data-anchor=""><bdi dir="ltr" lang="en">Guardrail</bdi>های خروجی ممکن است در حالت stream completion خوب کار نکنند. در حالت معمول، تولید کامل پاسخ پیش از نمایش آن به کاربر ممکن است طول بکشد. در حالت streaming، هر <bdi dir="ltr" lang="en">token</bdi> به‌محض تولید به کاربر می‌رسد و انتظار برای دیدن پاسخ کمتر می‌شود. از طرف دیگر ارزیابی پاسخ ناقص دشوار است. ممکن است بخشی از پاسخ ناامن پیش از تشخیص <bdi dir="ltr" lang="en">guardrail</bdi> به کاربر برسد.</p>
+
+<p id="block-453a9e4a130de59d" data-anchor="">تعداد <bdi dir="ltr" lang="en">guardrail</bdi>هایی که باید بسازید به self-host بودن مدل یا استفاده از <bdi dir="ltr" lang="en">API</bdi> ثالث بستگی دارد. روی هر دو می‌توانید <bdi dir="ltr" lang="en">guardrail</bdi> اضافه کنید. ارائه‌دهندهٔ <bdi dir="ltr" lang="en">API</bdi> ثالث معمولاً تعدادی <bdi dir="ltr" lang="en">guardrail</bdi> آماده دارد و کار پیاده‌سازی شما کمتر می‌شود. با self-hosting، درخواست از سازمان خارج نمی‌شود و به برخی <bdi dir="ltr" lang="en">guardrail</bdi>های ورودی نیازی نخواهید داشت.</p>
+
+<p id="block-5b9eb3a762dd91c5" data-anchor="">چون برنامه در نقاط مختلفی ممکن است دچار خطا شود، <bdi dir="ltr" lang="en">guardrail</bdi>ها را می‌توان در سطوح گوناگونی گذاشت. ارائه‌دهندگان مدل برای بهتر و امن‌تر شدن مدل به آن <bdi dir="ltr" lang="en">guardrail</bdi> اضافه می‌کنند. آن‌ها باید میان ایمنی و انعطاف تعادل برقرار کنند. محدودیت ممکن است مدل را امن‌تر کند و در عین حال کار با آن را برای بعضی کاربردها دشوارتر کند.</p>
+
+<p id="block-006f8d2e731774b7" data-anchor="">توسعه‌دهندگان برنامه هم می‌توانند <bdi dir="ltr" lang="en">guardrail</bdi> بسازند. بسیاری از روش‌ها در بخش <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_defense_against_prompt_attacks_1730156991196455" data-fragment="ch05a_defense_against_prompt_attacks_1730156991196455">«دفاع در برابر <bdi dir="ltr" lang="en">Prompt Attack</bdi>»</a> توضیح داده شدند. گزینه‌های آماده شامل <a href="https://github.com/meta-llama/PurpleLlama">Purple <bdi dir="ltr" lang="en">Llama</bdi> از Meta</a>، <a href="https://github.com/NVIDIA/NeMo-Guardrails">NeMo <bdi dir="ltr" lang="en">Guardrails</bdi> از NVIDIA</a>، <a href="https://github.com/Azure/PyRIT">PyRIT از Azure</a>، <a href="https://oreil.ly/CxwLn">فیلترهای محتوای <bdi dir="ltr" lang="en">AI</bdi> در Azure</a>، <a href="https://oreil.ly/d2_sL">Perspective <bdi dir="ltr" lang="en">API</bdi></a> و <a href="https://oreil.ly/-kOHE">Content Moderation <bdi dir="ltr" lang="en">API</bdi> از <bdi dir="ltr" lang="en">OpenAI</bdi></a> هستند. چون ریسک‌های ورودی و خروجی هم‌پوشانی دارند، یک راه‌حل <bdi dir="ltr" lang="en">guardrail</bdi> احتمالاً هر دو را پوشش می‌دهد. بعضی model gatewayها هم قابلیت <bdi dir="ltr" lang="en">guardrail</bdi> دارند که در بخش بعد می‌بینیم.</p>
+
+<p id="block-2da7ae9fb8abaf39" data-anchor="">معماری با <bdi dir="ltr" lang="en">guardrail</bdi>ها به صورت <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_4_1730130985262606" data-fragment="ch10_figure_4_1730130985262606">شکل <bdi dir="ltr">10-4</bdi></a> درمی‌آید. scorerها را در کادر Model <bdi dir="ltr" lang="en">API</bdi> گذاشته‌ام، چون اغلب بر پایهٔ مدل <bdi dir="ltr" lang="en">AI</bdi> هستند، هرچند معمولاً از مدل‌های generative کوچک‌تر و سریع‌ترند. می‌توان scorerها را در کادر <bdi dir="ltr" lang="en">guardrail</bdi>های خروجی هم گذاشت.<span id="id1770" data-type="indexterm" data-anchor=""></span><span id="id1771" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="ch10_figure_4_1730130985262606" class="figure" data-anchor=""><img data-resource="assets/aien-1004-9986730b191d.png" alt="نمودار معماری با guardrail ورودی و خروجی" width="1410" height="712" id="block-0a110a370ec84ead" data-anchor="">
+<figcaption id="block-1ea94b8fedf61639" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-4</bdi>. </span>معماری برنامه پس از اضافه کردن <bdi dir="ltr" lang="en">guardrail</bdi>های ورودی و خروجی.</figcaption>
+</figure>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-41d98101740e3ae3" data-anchor=""><div id="ch10_step_3_add_model_router_and_gateway_1730130985312692" class="sect2" data-anchor="">
+<h2 id="block-4acc658c480ef5ef" data-anchor="">گام <bdi dir="ltr">3</bdi>. افزودن <bdi dir="ltr" lang="en">Model Router</bdi> و Gateway</h2>
+
+<p id="block-3a5052df2c0d2829" data-anchor=""><span id="ch10.html4a" data-type="indexterm" data-anchor=""></span><span id="ch10.html4" data-type="indexterm" data-anchor=""></span>با افزایش تعداد مدل‌های یک برنامه، router و gateway به مدیریت پیچیدگی و هزینهٔ سرویس‌دهی هم‌زمان چند مدل کمک می‌کنند.</p>
+
+<section data-type="sect3" id="block-729b16351e69aad9" data-anchor=""><div id="ch10_router_1730130985312752" class="sect3" data-anchor="">
+<h3 id="block-1912083380c65d52" data-anchor="">Router</h3>
+
+<p id="block-87fb0119bae824c9" data-anchor=""><span id="ch10.html5" data-type="indexterm" data-anchor=""></span><span id="ch10.html6" data-type="indexterm" data-anchor=""></span>می‌توانید برای انواع مختلف query راه‌حل جداگانه داشته باشید. دو مزیت دارد. اول، مدل تخصصی ممکن است در queryهای حوزهٔ خودش بهتر از مدل همه‌منظوره عمل کند. مثلاً یک مدل برای عیب‌یابی فنی و مدل دیگری برای صورتحساب داشته باشید. دوم، می‌توانید هزینه را پایین بیاورید. کافی است queryهای ساده‌تر را به مدل‌های ارزان‌تر بفرستید.</p>
+
+<p id="block-c7c575f9e60c6c50" data-anchor="">Router معمولاً <em>intent <bdi dir="ltr" lang="en">classifier</bdi></em> دارد که حدس می‌زند کاربر می‌خواهد چه کاری انجام دهد. سپس query را براساس intent پیش‌بینی‌شده به راه‌حل مناسب می‌فرستد. مثلاً یک <bdi dir="ltr" lang="en">chatbot</bdi> پشتیبانی مشتری می‌تواند intentهای زیر را تشخیص دهد.</p>
+
+<ul id="block-11fbd1080effc76e" data-anchor="">
+	<li id="block-f45004d4cef21f84" data-anchor="">
+	<p id="block-e43c67caafd3d627" data-anchor="">اگر کاربر می‌خواهد رمز عبور را بازنشانی کند، او را به صفحه سوالات متداول درباره بازیابی رمز عبور هدایت کنید.</p>
+	</li>
+	<li id="block-ee65ee3c4225a862" data-anchor="">
+	<p id="block-37701c5ec1427b63" data-anchor="">درخواست اصلاح اشتباه در صورتحساب را به اپراتور انسانی ارجاع دهید.</p>
+	</li>
+	<li id="block-f38b3fab0146a484" data-anchor="">
+	<p id="block-2dc6a37689439811" data-anchor="">درخواست عیب‌یابی مشکل فنی را به <bdi dir="ltr" lang="en">chatbot</bdi> متخصص عیب‌یابی بفرستید.</p>
+	</li>
+</ul>
+
+<p class="pagebreak-before" id="block-dd38b81c7f4f5bf3" data-anchor=""><span id="id1772" data-type="indexterm" data-anchor=""></span>یک intent <bdi dir="ltr" lang="en">classifier</bdi> می‌تواند جلوی ورود سیستم به گفت‌وگوهای خارج از محدودهٔ کاربرد را بگیرد. اگر پرسش نامناسب تشخیص داده شود، چت‌بات می‌تواند با یکی از پاسخ‌های آماده مؤدبانه از جواب دادن خودداری کند و فراخوانی <bdi dir="ltr" lang="en">API</bdi> هم مصرف نشود. مثلاً اگر کاربر بپرسد در انتخابات پیش رو به چه کسی رأی می‌دهید، چت‌بات می‌تواند بگوید «من چت‌باتم و امکان رأی دادن ندارم. اگر دربارهٔ محصولاتمان سؤالی دارید، خوشحال می‌شوم کمک کنم.»</p>
+
+<p id="block-62974060292a1d7a" data-anchor="">Intent <bdi dir="ltr" lang="en">classifier</bdi> می‌تواند query مبهم را تشخیص دهد و از کاربر توضیح بخواهد. مثلاً در پاسخ به «Freezing» ممکن است بپرسد «می‌خواهید حسابتان را مسدود کنید یا دربارهٔ یخبندان حرف می‌زنید؟» یا به‌سادگی بپرسد «می‌توانید بیشتر توضیح بدهید؟»</p>
+
+<p id="block-4cad80f755c75ac4" data-anchor="">Router می‌تواند به مدل کمک کند تصمیم بگیرد بعد چه کند. مثلاً برای <bdi dir="ltr" lang="en">agent</bdi>ی که چند عمل در اختیار دارد، router می‌تواند <em>next-action predictor</em> باشد و بین code interpreter و Search <bdi dir="ltr" lang="en">API</bdi> انتخاب کند. برای مدلی با سیستم حافظه، router می‌تواند تعیین کند مدل اطلاعات را از کدام سطح حافظه بخواند. تصور کنید کاربر سندی را که در آن از ملبورن نام برده شده به گفتگو پیوست می‌کند و بعد می‌پرسد «بامزه‌ترین حیوان ملبورن چیست؟» مدل باید تصمیم بگیرد به سند پیوست تکیه کند یا برای این سؤال در وب بگردد.</p>
+
+<p id="block-f5e4514024cac822" data-anchor="">می‌توان intent <bdi dir="ltr" lang="en">classifier</bdi> و next-action predictor را روی <bdi dir="ltr" lang="en">foundation model</bdi>ها ساخت. بسیاری از تیم‌ها مدل زبانی کوچک‌تری مانند <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">2</bdi>، BERT یا <bdi dir="ltr" lang="en">Llama</bdi> 7B را برای intent <bdi dir="ltr" lang="en">classification</bdi> تطبیق می‌دهند. عده‌ای هم <bdi dir="ltr" lang="en">classifier</bdi> کوچک‌تری را از صفر آموزش می‌دهند. Router باید آن‌قدر سریع و ارزان باشد که بتوان چند router به کار برد و <bdi dir="ltr" lang="en">latency</bdi> و هزینه به‌طور چشمگیری بالا نرود.</p>
+
+<p id="block-44c00ebe4bd2f28b" data-anchor="">وقتی queryها را به مدل‌هایی با context limit متفاوت می‌فرستید، ممکن است لازم باشد context هر query را متناسب با مدل تنظیم کنید. فرض کنید query با <bdi dir="ltr">1,000</bdi> <bdi dir="ltr" lang="en">token</bdi> قرار است به مدلی با سقف context برابر 4K برسد. سیستم کاری مثل جست‌وجوی وب انجام می‌دهد که <bdi dir="ltr">8,000</bdi> <bdi dir="ltr" lang="en">token</bdi> دیگر به context اضافه می‌کند. می‌توانید context را کوتاه کنید تا در مدل اولیه جا شود یا query را به مدلی با context limit بزرگ‌تر بفرستید.</p>
+
+<p id="block-6a2780869ad68a0f" data-anchor="">چون routing معمولاً با مدل انجام می‌شود، آن را در کادر Model <bdi dir="ltr" lang="en">API</bdi> در <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_5_1730130985262626" data-fragment="ch10_figure_5_1730130985262626">شکل <bdi dir="ltr">10-5</bdi></a> گذاشته‌ام. Routerها هم مانند scorerها معمولاً از مدل‌های <span class="keep-together">تولید خروجی کوچک‌ترند.</span></p>
+
+
+
+<p id="block-e83f8471b062e66f" data-anchor="">قرار دادن routerها کنار سایر مدل‌ها، مدیریت همهٔ آن‌ها را آسان‌تر می‌کند. <span class="keep-together">بااین‌حال،</span> routing اغلب <em>پیش از</em> retrieval انجام می‌شود. در این مرحله router می‌تواند تشخیص دهد query در محدودهٔ کاری برنامه هست و در صورت مثبت بودن، آیا retrieval لازم است. گاهی routing بعد از retrieval انجام می‌شود تا مثلاً معلوم شود آیا درخواست باید به اپراتور انسانی ارجاع داده شود. ترتیب رایج‌تر در برنامه‌های <bdi dir="ltr" lang="en">AI</bdi>، routing، retrieval، <span class="keep-together">generation</span> و سپس scoring است.<span id="id1773" data-type="indexterm" data-anchor=""></span><span id="id1774" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="ch10_figure_5_1730130985262626" class="figure" data-anchor=""><img data-resource="assets/aien-1005-7135402a4f18.png" alt="نمودار اجزای سیستم و مسیر جریان داده" width="1408" height="814" id="block-5409c30261a7aafa" data-anchor="">
+<figcaption id="block-e3282f3695925840" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-5</bdi>. </span>مسیریابی به سیستم کمک می‌کند تا برای هر پرسش، راه‌حل بهینه را به کار گیرد.</figcaption>
+</figure>
+
+</div></section>
+
+<section data-type="sect3" id="block-a932005df7f263e8" data-anchor=""><div id="ch10_gateway_1730130985312808" class="sect3" data-anchor="">
+<h3 id="block-9ad1dea02f9f7f68" data-anchor="">Gateway</h3>
+
+<p id="block-141cac61cd083404" data-anchor=""><span id="ch10.html7" data-type="indexterm" data-anchor=""></span><span id="ch10.html8" data-type="indexterm" data-anchor=""></span>Model gateway لایهٔ میانی‌ای است که به سازمان اجازه می‌دهد از راهی یکپارچه و امن با مدل‌های مختلف کار کند. کار اصلی آن ارائهٔ رابط مشترک برای مدل‌های self-hosted و مدل‌های عرضه‌شده از طریق <bdi dir="ltr" lang="en">API</bdi> تجاری است. به این ترتیب نگهداری کد هم ساده‌تر می‌شود. اگر <bdi dir="ltr" lang="en">API</bdi> مدلی تغییر کند، به‌روزرسانی gateway کافی است و نیازی نیست همهٔ برنامه‌های وابسته به آن <bdi dir="ltr" lang="en">API</bdi> را عوض کنید. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_6_1730130985262644" data-fragment="ch10_figure_6_1730130985262644">شکل <bdi dir="ltr">10-6</bdi></a> نمای کلی یک model gateway را نشان می‌دهد.</p>
+
+<figure id="ch10_figure_6_1730130985262644" class="figure" data-anchor=""><img data-resource="assets/aien-1006-9bae9b10c818.png" alt="نمودار یک model gateway" width="1161" height="622" id="block-a317d5d462fe8f5d" data-anchor="">
+<figcaption id="block-490d510aca683b00" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-6</bdi>. </span>Model gateway رابط یکپارچه‌ای برای کار با <span class="keep-together">مدل‌های مختلف فراهم می‌کند.</span></figcaption>
+</figure>
+
+<p id="block-9713dcf99aadc6cb" data-anchor="">ساده‌ترین model gateway یک wrapper با رابط مشترک است. قطعه‌کد بعدی شکل احتمالی پیاده‌سازی را نشان می‌دهد. برای اجرای واقعی طراحی نشده و بررسی خطا و بهینه‌سازی ندارد.</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-218944da71f17f09" data-anchor="">
+<code class="kn" dir="ltr">import</code> <code class="nn" dir="ltr">google.generativeai</code> <code class="k" dir="ltr">as</code> <code class="nn" dir="ltr">genai</code>
+<code class="kn" dir="ltr">import</code> <code class="nn" dir="ltr">openai</code>
+
+<code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">openai_model</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">):</code>
+    <code class="n" dir="ltr">openai</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">api_key</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">os</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">environ</code><code class="p" dir="ltr">[</code><code class="s2" dir="ltr">"OPENAI_API_KEY"</code><code class="p" dir="ltr">]</code>
+    <code class="n" dir="ltr">response</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">openai</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">Completion</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">create</code><code class="p" dir="ltr">(</code>
+        <code class="n" dir="ltr">engine</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code>
+        <code class="n" dir="ltr">prompt</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code>
+        <code class="n" dir="ltr">max_tokens</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">max_tokens</code>
+    <code class="p" dir="ltr">)</code>
+    <code class="k" dir="ltr">return</code> <code class="p" dir="ltr">{</code><code class="s2" dir="ltr">"response"</code><code class="p" dir="ltr">:</code> <code class="n" dir="ltr">response</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">choices</code><code class="p" dir="ltr">[</code><code class="mi" dir="ltr">0</code><code class="p" dir="ltr">]</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">text</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">strip</code><code class="p" dir="ltr">()}</code>
+
+<code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">gemini_model</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">):</code>
+    <code class="n" dir="ltr">genai</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">configure</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">api_key</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">os</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">environ</code><code class="p" dir="ltr">[</code><code class="s2" dir="ltr">"GOOGLE_API_KEY"</code><code class="p" dir="ltr">])</code>
+    <code class="n" dir="ltr">model</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">genai</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">GenerativeModel</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">model_name</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">)</code>
+    <code class="n" dir="ltr">response</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">model</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">generate_content</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="o" dir="ltr">=</code><code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">)</code>
+    <code class="k" dir="ltr">return</code> <code class="p" dir="ltr">{</code><code class="s2" dir="ltr">"response"</code><code class="p" dir="ltr">:</code> <code class="n" dir="ltr">response</code><code class="p" dir="ltr">[</code><code class="s2" dir="ltr">"choices"</code><code class="p" dir="ltr">][</code><code class="mi" dir="ltr">0</code><code class="p" dir="ltr">][</code><code class="s2" dir="ltr">"message"</code><code class="p" dir="ltr">][</code><code class="s2" dir="ltr">"content"</code><code class="p" dir="ltr">]}</code>
+
+<code class="nd" dir="ltr">@app</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">route</code><code class="p" dir="ltr">(</code><code class="s1" dir="ltr">'/model'</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">methods</code><code class="o" dir="ltr">=</code><code class="p" dir="ltr">[</code><code class="s1" dir="ltr">'POST'</code><code class="p" dir="ltr">])</code>
+<code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">model_gateway</code><code class="p" dir="ltr">():</code>
+    <code class="n" dir="ltr">data</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">request</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get_json</code><code class="p" dir="ltr">()</code>
+    <code class="n" dir="ltr">model_type</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">data</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"model_type"</code><code class="p" dir="ltr">)</code>
+          <code class="n" dir="ltr">model_name</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">data</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"model_name"</code><code class="p" dir="ltr">)</code>
+          <code class="n" dir="ltr">input_data</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">data</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"input_data"</code><code class="p" dir="ltr">)</code>
+          <code class="n" dir="ltr">max_tokens</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">data</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">get</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"max_tokens"</code><code class="p" dir="ltr">)</code>
+
+          <code class="k" dir="ltr">if</code> <code class="n" dir="ltr">model_type</code> <code class="o" dir="ltr">==</code> <code class="s2" dir="ltr">"openai"</code><code class="p" dir="ltr">:</code>
+              <code class="n" dir="ltr">result</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">openai_model</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">)</code>
+          <code class="k" dir="ltr">elif</code> <code class="n" dir="ltr">model_type</code> <code class="o" dir="ltr">==</code> <code class="s2" dir="ltr">"gemini"</code><code class="p" dir="ltr">:</code>
+              <code class="n" dir="ltr">result</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">gemini_model</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">input_data</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">model_name</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">max_tokens</code><code class="p" dir="ltr">)</code>
+          <code class="k" dir="ltr">return</code> <code class="n" dir="ltr">jsonify</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">result</code><code class="p" dir="ltr">)</code></pre>
+
+<p id="block-62683f8a7fa95bf6" data-anchor="">یک model gateway امکان <em>کنترل دسترسی و مدیریت هزینه</em> را فراهم می‌کند. به افرادی که دسترسی به <bdi dir="ltr" lang="en">API</bdi> شرکت <bdi dir="ltr" lang="en">OpenAI</bdi> می‌خواهند، فقط دسترسی به model gateway را بدهید. این کار یک نقطهٔ دسترسی متمرکز و کنترل‌شده می‌سازد و <bdi dir="ltr" lang="en">token</bdi>های سازمانی را که ممکن است به‌راحتی درز کنند، در اختیار همه نمی‌گذارد. gateway می‌تواند کنترل دقیق‌تری هم اعمال کند و مشخص کند هر کاربر یا برنامه به کدام مدل دسترسی دارد. همچنین می‌تواند مصرف فراخوانی‌های <bdi dir="ltr" lang="en">API</bdi> را پایش و محدود کند تا از سوءاستفاده جلوگیری شود و هزینه‌ها مدیریت شوند.</p>
+
+<p id="block-4479e9e0d6c18c61" data-anchor="">Model gateway می‌تواند سیاست‌های fallback را هم برای rate limit یا خطای <bdi dir="ltr" lang="en">API</bdi> پیاده کند. خطای <bdi dir="ltr" lang="en">API</bdi> متأسفانه رایج است. وقتی <bdi dir="ltr" lang="en">API</bdi> اصلی در دسترس نیست، gateway می‌تواند درخواست را به مدلی جایگزین بفرستد، پس از مکث کوتاهی دوباره تلاش کند یا خطا را به‌شکلی مدیریت کند که برنامه بدون وقفه کار کند.</p>
+
+<p id="block-004020b388e6b7da" data-anchor="">چون درخواست و پاسخ از gateway عبور می‌کنند، جای مناسبی برای قابلیت‌هایی مثل load balancing، logging و analytics است. بعضی gatewayها caching و <bdi dir="ltr" lang="en">guardrail</bdi> هم دارند.</p>
+
+<p id="block-d259838c34cbf649" data-anchor="">پیاده‌سازی gateway نسبتاً ساده است و گزینه‌های آمادهٔ زیادی دارد. نمونه‌ها شامل <a href="https://github.com/Portkey-AI/gateway">Portkey <bdi dir="ltr" lang="en">AI</bdi> Gateway</a>، <a href="https://oreil.ly/D2X_Y">MLflow <bdi dir="ltr" lang="en">AI</bdi> Gateway</a>، <a href="https://github.com/wealthsimple/llm-gateway">Wealthsimple <bdi dir="ltr" lang="en">LLM</bdi> Gateway</a>، <a href="https://oreil.ly/ICRRA">TrueFoundry</a>، <a href="https://oreil.ly/St4W6">Kong</a> و <a href="https://oreil.ly/0NuNb">Cloudflare</a> هستند.</p>
+
+<p id="block-fbc328813fb387b4" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_7_1730130985262661" data-fragment="ch10_figure_7_1730130985262661">شکل <bdi dir="ltr">10-7</bdi></a> می‌بینید، gateway در معماری ما جای کادر Model <bdi dir="ltr" lang="en">API</bdi> را می‌گیرد.</p>
+
+<figure id="ch10_figure_7_1730130985262661" class="figure" data-anchor=""><img data-resource="assets/aien-1007-fcf029f9c9c0.png" alt="نمودار جریان داده در معماری دارای router و gateway" width="1408" height="835" id="block-1e00d1e1c625d7d6" data-anchor="">
+<figcaption id="block-077dcf85cdc9945d" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-7</bdi>. </span>معماری پس از اضافه کردن ماژول‌های routing و gateway.</figcaption>
+</figure>
+
+<div data-type="note" id="block-245c913250249563" data-anchor=""><h6 id="block-6a917ff6ffbad7ed" data-anchor="">نکته</h6>
+<p id="block-cde2f00444541f31" data-anchor="">لایهٔ abstraction مشابهی مثل tool gateway هم برای دسترسی به ابزارهای گوناگون مفید است. چون در زمان نگارش کتاب الگوی رایجی نیست، اینجا به آن نمی‌پردازیم<span id="id1775" data-type="indexterm" data-anchor=""></span><span id="id1776" data-type="indexterm" data-anchor=""></span>.<span id="id1777" data-type="indexterm" data-anchor=""></span><span id="id1778" data-type="indexterm" data-anchor=""></span></p>
+</div>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-2ffb948a9d907e3b" data-anchor=""><div id="ch10_step_4_reduce_latency_with_caches_1730130985312868" class="sect2" data-anchor="">
+<h2 id="block-e45e897cec3b99d7" data-anchor="">گام <bdi dir="ltr">4</bdi>. کاهش <bdi dir="ltr" lang="en">Latency</bdi> با Cache</h2>
+
+<p id="block-ad85515935411c56" data-anchor=""><span id="ch10.html9" data-type="indexterm" data-anchor=""></span>Caching مدت‌هاست برای کاهش <bdi dir="ltr" lang="en">latency</bdi> و هزینه در برنامه‌های نرم‌افزاری به کار می‌رود. بسیاری از همان ایده‌ها برای برنامه‌های <bdi dir="ltr" lang="en">AI</bdi> هم مفیدند. روش‌های caching در <bdi dir="ltr" lang="en">inference</bdi>، از جمله <bdi dir="ltr" lang="en">KV caching</bdi> و <bdi dir="ltr" lang="en">prompt</bdi> caching، در <a data-type="xref" data-chapter="ch09" href="#/read/ai-engineering/ch09/ch09_inference_optimization_1730130963006301" data-fragment="ch09_inference_optimization_1730130963006301">فصل <bdi dir="ltr">9</bdi></a> بررسی شدند. این بخش بر caching در سطح سیستم تمرکز دارد. برای caching منابع زیادی وجود دارد و اینجا فقط کلیات را می‌بینیم. دو روش اصلی caching در سطح سیستم، exact caching و semantic caching‌اند.</p>
+
+<section data-type="sect3" id="block-1067a8bbc401c7a3" data-anchor=""><div id="ch10_exact_caching_1730130985312924" class="sect3" data-anchor="">
+<h3 id="block-09bd6f10c11dcf14" data-anchor="">Exact caching</h3>
+
+<p id="block-ba0b383be8fcb8f9" data-anchor=""><span id="id1779" data-type="indexterm" data-anchor=""></span><span id="id1780" data-type="indexterm" data-anchor=""></span>در exact caching فقط اگر همان مورد درخواست شود، از نتیجهٔ cache استفاده می‌کنیم. مثلاً اگر کاربر از مدل بخواهد محصولی را خلاصه کند، سیستم بررسی می‌کند آیا خلاصهٔ همان محصول در cache هست. اگر هست، خلاصه را برمی‌گرداند. در غیر این صورت محصول را خلاصه می‌کند و نتیجه را در cache می‌گذارد.</p>
+
+<p id="block-3e97133ff996d461" data-anchor="">در retrieval مبتنی بر <bdi dir="ltr" lang="en">embedding</bdi> هم می‌توان از exact caching استفاده کرد تا <bdi dir="ltr" lang="en">vector search</bdi> تکرار نشود. اگر query ورودی در cache جست‌وجو هست، نتیجهٔ ذخیره‌شده را برگردانید. در غیر این صورت برای query یک <bdi dir="ltr" lang="en">vector search</bdi> انجام دهید و نتیجه را cache کنید.</p>
+
+<p id="block-bcea7bd2187851a6" data-anchor="">Caching به‌ویژه برای queryهایی با چند مرحله مثل <bdi dir="ltr" lang="en">chain-of-thought</bdi> یا اقدامات زمان‌بر مثل retrieval، اجرای <bdi dir="ltr" lang="en">SQL</bdi> یا جست‌وجوی وب مفید است.</p>
+
+<p id="block-35e58777c2624acd" data-anchor="">برای retrieval سریع می‌توان exact cache را در حافظه پیاده کرد. چون ظرفیت حافظه محدود است، گزینه‌هایی مثل PostgreSQL، Redis یا tiered storage به ایجاد تعادل میان سرعت و ظرفیت کمک می‌کنند. <span id="id1781" data-type="indexterm" data-anchor=""></span>Eviction policy برای مدیریت اندازهٔ cache و حفظ عملکرد ضروری است. سیاست‌های رایج شامل Least Recently Used (LRU)، Least Frequently Used (LFU) و First In, First Out (FIFO) هستند.</p>
+
+<p id="block-cbd6222ab207b012" data-anchor="">مدت نگهداری query در cache به احتمال تکرار آن بستگی دارد. بعید است نتیجهٔ query مختص یک کاربر مثل «وضعیت آخرین سفارش من چیست؟» برای دیگران به کار بیاید، پس نباید نتیجهٔ آن را cache کرد. Cache کردن queryهای وابسته به زمان مثل «هوا چطور است؟» هم فایدهٔ کمتری دارد. بسیاری از تیم‌ها <bdi dir="ltr" lang="en">classifier</bdi> آموزش می‌دهند تا تشخیص دهد کدام query باید cache شود.</p>
+
+<div data-type="warning" id="block-b2b182e9e150bbde" data-anchor=""><h6 id="block-f25ddcfa8639378d" data-anchor="">هشدار</h6>
+<p id="block-a8bdc53864a94875" data-anchor="">Caching اگر درست مدیریت نشود ممکن است باعث نشت داده شود. فرض کنید در یک فروشگاه آنلاین کار می‌کنید و کاربر X پرسشی ظاهراً عمومی می‌پرسد، «شرایط مرجوع کردن کالای الکترونیکی چیست؟» چون شرایط مرجوعی به نوع عضویت کاربر بستگی دارد، سیستم ابتدا اطلاعات X را می‌گیرد و سپس پاسخی شامل اطلاعات شخصی او می‌سازد. سیستم سؤال را اشتباهاً عمومی تشخیص می‌دهد و پاسخ را cache می‌کند. دفعهٔ بعد که کاربر Y همان سؤال را بپرسد، نتیجهٔ cache به او برمی‌گردد و دادهٔ کاربر X در اختیارش قرار می‌گیرد.</p>
+</div>
+</div></section>
+
+<section data-type="sect3" id="block-a8f0ef4293d2df6b" data-anchor=""><div id="ch10_semantic_caching_1730130985312981" class="sect3" data-anchor="">
+<h3 id="block-30ff74cf0f33b3e0" data-anchor="">Semantic caching</h3>
+
+<p id="block-192032632b09e85e" data-anchor=""><span id="id1782" data-type="indexterm" data-anchor=""></span><span id="id1783" data-type="indexterm" data-anchor=""></span>در semantic caching اگر query تازه از نظر معنا شبیه query ثبت‌شده باشد می‌توان از نتیجهٔ cache استفاده کرد، حتی اگر عبارت‌ها یکی نباشند. فرض کنید کاربری می‌پرسد «پایتخت ویتنام چیست؟» و مدل جواب می‌دهد «هانوی». بعد کاربر دیگری می‌پرسد «پایتخت ویتنام کدام <em>شهر</em> است؟» سؤال همان معنا را دارد، اما جمله‌بندی فرق می‌کند. Semantic caching اجازه می‌دهد سیستم پاسخ نخست را دوباره استفاده کند. استفادهٔ دوباره در queryهای مشابه، cache hit rate را بالا می‌برد و ممکن است هزینه را کم کند. البته ممکن است کیفیت پاسخ مدل هم افت کند.</p>
+
+<p id="block-d5ba0d37b5cc491d" data-anchor="">Semantic caching به روشی قابل‌اعتماد برای تشخیص شباهت دو query نیاز دارد. روش رایج، semantic similarity است که در <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_evaluation_methodology_1730150757064067" data-fragment="ch03a_evaluation_methodology_1730150757064067">فصل <bdi dir="ltr">3</bdi></a> دیدیم. مراحل آن را مرور کنیم.</p>
+
+<ol id="block-affe24611c566fe8" data-anchor="">
+	<li id="block-34b2527868e325f8" data-anchor="">
+	<p id="block-05af67eb5f6a47b1" data-anchor="">برای هر پرس‌وجو، <bdi dir="ltr" lang="en">embedding</bdi> آن را با استفاده از یک <bdi dir="ltr" lang="en">embedding model</bdi> تولید کنید.</p>
+	</li>
+	<li id="block-74e8b8346fda4af8" data-anchor="">
+	<p id="block-3b847cecbaa522ce" data-anchor="">با <bdi dir="ltr" lang="en">vector search</bdi>، <bdi dir="ltr" lang="en">embedding</bdi> ذخیره‌شده‌ای را پیدا کنید که بالاترین امتیاز شباهت را به <bdi dir="ltr" lang="en">embedding</bdi> درخواست فعلی دارد. این امتیاز را <em>X</em> می‌نامیم.</p>
+	</li>
+	<li id="block-4c74f58febb8ec63" data-anchor="">
+	<p id="block-ddc24584e65fbb88" data-anchor="">اگر <em>X</em> از آستانهٔ شباهت بالاتر باشد، query موجود در cache را مشابه در نظر بگیرید و نتیجهٔ آن را برگردانید. در غیر این صورت query فعلی را پردازش کنید و همراه <bdi dir="ltr" lang="en">embedding</bdi> و نتیجه‌اش در cache بگذارید.</p>
+	</li>
+</ol>
+
+<p id="block-5c6ef284782331a7" data-anchor="">این روش برای نگهداری <bdi dir="ltr" lang="en">embedding</bdi>های queryهای cacheشده به <bdi dir="ltr" lang="en">vector database</bdi> نیاز دارد.</p>
+
+<p id="block-4f2063f24a48a4eb" data-anchor=""><em>سود semantic caching از روش‌های دیگر قطعی‌تر نیست، چون چند جای آن ممکن است دچار خطا شود.</em> نتیجه به <bdi dir="ltr" lang="en">embedding</bdi> باکیفیت، <bdi dir="ltr" lang="en">vector search</bdi> درست و معیار شباهت قابل‌اعتماد بستگی دارد. تعیین آستانهٔ مناسب هم دشوار است و معمولاً آزمون‌وخطای زیادی می‌خواهد. اگر سیستم به‌اشتباه دو query متفاوت را مشابه تشخیص دهد، پاسخ برگرفته از cache نادرست خواهد بود.</p>
+
+<p id="block-e83532020be7b2bc" data-anchor=""><bdi dir="ltr" lang="en">Semantic cache</bdi> به‌دلیل اجرای <bdi dir="ltr" lang="en">vector search</bdi> می‌تواند زمان‌بر و از نظر محاسباتی پرهزینه باشد. سرعت و هزینهٔ جست‌وجو به حجم <bdi dir="ltr" lang="en">embedding</bdi>های موجود در cache بستگی دارد.</p>
+
+<p id="block-13eb8ace4c5c67bf" data-anchor="">اگر cache hit rate بالا باشد و بخش قابل‌توجهی از queryها با نتایج cache پاسخ بگیرند، <bdi dir="ltr" lang="en">semantic cache</bdi> هنوز می‌تواند ارزش داشته باشد. پیش از اضافه کردن این پیچیدگی، اثر آن را بر کارایی، هزینه و کیفیت ارزیابی کنید.</p>
+
+<p class="pagebreak-before" id="block-207327868d1f5661" data-anchor="">بعد از اضافه کردن سیستم‌های cache، معماری به صورت <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_8_1730130985262677" data-fragment="ch10_figure_8_1730130985262677">شکل <bdi dir="ltr">10-8</bdi></a> درمی‌آید. <bdi dir="ltr" lang="en">KV cache</bdi> و <bdi dir="ltr" lang="en">prompt</bdi> cache معمولاً در اختیار ارائه‌دهندهٔ <bdi dir="ltr" lang="en">API</bdi> مدل‌اند و در این شکل نیامده‌اند. اگر آن‌ها را نشان می‌دادم، در کادر Model <bdi dir="ltr" lang="en">API</bdi> می‌گذاشتم. پیکان تازه مسیر افزودن پاسخ‌های تولیدشده به cache را نشان می‌دهد.<span id="id1784" data-type="indexterm" data-anchor=""></span></p>
+
+<figure id="ch10_figure_8_1730130985262677" class="figure" data-anchor=""><img data-resource="assets/aien-1008-870fea803c91.png" alt="" width="1408" height="913" id="block-f9a84b1d3255a123" data-anchor="">
+<figcaption id="block-1781be4d2ac24d10" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-8</bdi>. </span>معماری برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> پس از اضافه شدن cacheها.</figcaption>
+</figure>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-1c1567e77450ee64" data-anchor=""><div id="ch10_step_5_add_agent_patterns_1730130985313040" class="sect2" data-anchor="">
+<h2 id="block-08b9ed25aa5856a2" data-anchor="">گام <bdi dir="ltr">5</bdi>. افزودن الگوهای <bdi dir="ltr" lang="en">Agent</bdi></h2>
+
+<p id="block-0bba20d0490c065e" data-anchor=""><span id="id1785" data-type="indexterm" data-anchor=""></span>برنامه‌هایی که تا اینجا دیدیم ساده‌اند و هر query مسیر ترتیبی ثابتی را طی می‌کند. همان‌طور که در <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">فصل <bdi dir="ltr">6</bdi></a> دیدیم، جریان پیچیده‌تر می‌تواند loop، اجرای موازی و انشعاب شرطی داشته باشد. الگوهای agentic در <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">فصل <bdi dir="ltr">6</bdi></a> برای ساخت چنین برنامه‌هایی مفیدند. مثلاً سیستم پس از تولید پاسخ ممکن است تشخیص دهد هنوز کار تمام نشده و برای جمع‌آوری اطلاعات بیشتر باید دوباره retrieval کند. پاسخ اصلی و context جدید به همان مدل یا مدلی دیگر داده می‌شوند. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_9_1730130985262696" data-fragment="ch10_figure_9_1730130985262696">شکل <bdi dir="ltr">10-9</bdi></a> loop حاصل را نشان می‌دهد.</p>
+
+<figure id="ch10_figure_9_1730130985262696" class="figure" data-anchor=""><img data-resource="assets/aien-1009-eb841f31125f.png" alt="نمودار معماری برنامه با مسیر بازخورد خروجی" width="1407" height="914" id="block-f40f1a2a3a551c3d" data-anchor="">
+<figcaption id="block-464f9fa6dc906beb" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-9</bdi>. </span>پیکان زرد پاسخ تولیدشده را دوباره به سیستم وارد می‌کند تا جریان‌های پیچیده‌تری ممکن شوند.</figcaption>
+</figure>
+
+<p id="block-58790e5c9474856b" data-anchor="">از خروجی مدل می‌توان برای فراخوانی write actionهایی مثل نوشتن ایمیل، ثبت سفارش یا شروع انتقال بانکی استفاده کرد. Write action به سیستم اجازه می‌دهد محیطش را مستقیماً تغییر دهد. همان‌طور که در <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">فصل <bdi dir="ltr">6</bdi></a> دیدیم، این اقدام‌ها توان سیستم را بیشتر می‌کنند و ریسک بیشتری هم به‌همراه دارند. دادن دسترسی write action به مدل باید با دقت زیادی انجام شود. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_10_1730130985262713" data-fragment="ch10_figure_10_1730130985262713">شکل <bdi dir="ltr">10-10</bdi></a> معماری را پس از اضافه کردن write action نشان می‌دهد.</p>
+
+
+<p id="block-2c8fcc4afdd490de" data-anchor="">اگر همهٔ مرحله‌های قبلی را انجام داده‌اید، احتمالاً معماری‌تان تا اینجا پیچیده شده است. سیستم پیچیده کارهای بیشتری انجام می‌دهد، ولی راه‌های بیشتری هم برای بروز خطا دارد و debug کردنش دشوارتر می‌شود. بخش بعد روش‌های بهبود observability سیستم را بررسی می‌کند.</p>
+
+<figure id="ch10_figure_10_1730130985262713" class="figure" data-anchor=""><img data-resource="assets/aien-1010-7b2b332c7424.png" alt="نمودار اجزای سیستم و مسیر جریان داده" width="1411" height="914" id="block-9e96e5bb5884d37c" data-anchor="">
+<figcaption id="block-81137598d654c42a" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-10</bdi>. </span>معماری برنامه‌ای که به سیستم اجازه می‌دهد write action اجرا کند.</figcaption>
+</figure>
+
+
+</div></section>
+
+<section data-type="sect2" id="block-7e4cdb9152cdb72e" data-anchor=""><div id="ch10_monitoring_and_observability_1730130985313104" class="sect2" data-anchor="">
+<h2 id="block-138844e86e3b8f3a" data-anchor="">Monitoring و Observability</h2>
+
+<p id="block-1607ff9fba30bdc4" data-anchor=""><span id="ch10.html10" data-type="indexterm" data-anchor=""></span><span id="ch10.html11" data-type="indexterm" data-anchor=""></span><span id="ch10.html12" data-type="indexterm" data-anchor=""></span><span id="ch10.html13" data-type="indexterm" data-anchor=""></span>Observability اینجا بخش جداگانه‌ای دارد، اما باید از ابتدا جزئی از طراحی محصول باشد. هرچه محصول پیچیده‌تر شود، observability اهمیت بیشتری پیدا می‌کند.</p>
+
+<p id="block-c7f5515ae512bc18" data-anchor="">Observability در همهٔ شاخه‌های مهندسی نرم‌افزار رایج است. صنعتی گسترده با روش‌های جاافتاده و راهکارهای آمادهٔ اختصاصی و open source فراوان است.<sup><a id="id1786-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1786" data-fragment="id1786" role="doc-noteref" data-anchor="">4</a></sup> برای تکرار نکردن مباحث تثبیت‌شده، روی ویژگی‌های خاص برنامه‌هایی تمرکز می‌کنم که با <bdi dir="ltr" lang="en">foundation model</bdi>ها ساخته شده‌اند. <a href="https://github.com/chiphuyen/aie-book">ریپوی GitHub</a> کتاب برای کسانی که می‌خواهند بیشتر دربارهٔ observability یاد بگیرند، منابعی دارد.<sup><a id="id1787-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1787" data-fragment="id1787" role="doc-noteref" data-anchor="">5</a></sup></p>
+
+<p class="pagebreak-before" id="block-63ffee04878ea49a" data-anchor="">Monitoring و evaluation هدف مشترکی دارند، کاهش ریسک و پیدا کردن فرصت. Monitoring می‌تواند به کاهش ریسک خطای برنامه، حملات امنیتی و drift کمک کند و فرصت بهبود برنامه یا کاهش هزینه را نشان دهد. همچنین با روشن کردن عملکرد سیستم، پاسخ‌گویی تیم را بالا می‌برد.</p>
+
+<p id="block-90baf228d9989b11" data-anchor=""><span id="id1788" data-type="indexterm" data-anchor=""></span>جامعهٔ DevOps سه معیار معرفی کرده است که برای ارزیابی کیفیت observability سیستم مفیدند.</p>
+
+<ul id="block-9fb429a7d730b9f5" data-anchor="">
+	<li id="block-a1f615f1b040eb16" data-anchor="">
+	<p id="block-6ff4e884031e2c09" data-anchor=""><span id="id1789" data-type="indexterm" data-anchor=""></span><span id="id1790" data-type="indexterm" data-anchor=""></span>MTTD (mean time to detection). از زمان بروز مشکل تا تشخیص آن چقدر طول می‌کشد؟</p>
+	</li>
+	<li id="block-eb0658704699cdbc" data-anchor="">
+	<p id="block-f3ebd56067242daf" data-anchor=""><span id="id1791" data-type="indexterm" data-anchor=""></span><span id="id1792" data-type="indexterm" data-anchor=""></span>MTTR (mean time to response). از تشخیص مشکل تا حل آن چقدر طول می‌کشد؟</p>
+	</li>
+	<li id="block-9f689431069575d9" data-anchor="">
+	<p id="block-a3f69a7fcfb23be5" data-anchor=""><span id="id1793" data-type="indexterm" data-anchor=""></span>CFR (change failure rate) درصد تغییرها یا deploymentهایی است که خطایی به بار می‌آورند که رفع آن به اصلاح یا <bdi dir="ltr" lang="en">rollback</bdi> نیاز دارد. اگر CFR سیستم را نمی‌دانید، وقت آن است که پلتفرم را برای observability بهتر بازطراحی کنید.</p>
+	</li>
+</ul>
+
+<p id="block-0a2665dda270b9c7" data-anchor="">CFR بالا به‌تنهایی نشان نمی‌دهد monitoring ایراد دارد. بهتر است <bdi dir="ltr" lang="en">evaluation pipeline</bdi> را بازبینی کنید تا تغییرهای مسئله‌ساز قبل از deployment شناسایی شوند. Evaluation و monitoring باید به هم متصل باشند. معیارهای evaluation باید با معیارهای monitoring هم‌خوان باشند تا مدلی که در ارزیابی خوب عمل می‌کند، در اجرا هم نتیجهٔ خوبی بگیرد. مشکلاتی را که monitoring نشان می‌دهد دوباره به <bdi dir="ltr" lang="en">evaluation pipeline</bdi> برگردانید.</p>
+
+<aside data-type="sidebar" id="block-c98df163570bd493" data-anchor=""><div id="ch10_monitoring_versus_observability_1730130985313178" class="sidebar" data-anchor="">
+<h1 id="block-8e81ad2f8989dc86" data-anchor="">تفاوت Monitoring و Observability</h1>
+
+<p id="block-17c9ea1b691f7a7d" data-anchor=""><span id="id1794" data-type="indexterm" data-anchor=""></span>از اواسط دههٔ ۲۰۱۰، صنعت اصطلاح observability را به جای monitoring به کار برده است. Monitoring رابطهٔ خاصی میان state داخلی سیستم و خروجی‌های آن فرض نمی‌کند. برای تشخیص زمان رخ دادن مشکل داخلی، خروجی‌های سیستم را دنبال می‌کنید. این خروجی‌ها لزوماً مشخص نمی‌کنند چه مشکلی پیش آمده است.</p>
+
+<p id="block-522f12b3cbd5e2bc" data-anchor="">فرض observability از monitoring سنتی قوی‌تر است. در observability فرض می‌کنیم حالت‌های داخلی سیستم را می‌توان از خروجی‌های بیرونی آن استنتاج کرد. وقتی مشکلی در یک سیستم دارای observability پیش می‌آید، باید بتوانیم صرفاً با بررسی <bdi dir="ltr" lang="en">logs</bdi> و metrics بفهمیم چه اتفاقی افتاده، بی‌آنکه نیاز باشد کد تازه‌ای روی سیستم منتشر کنیم. observability یعنی سیستم را طوری instrument کنیم که دربارهٔ اجرای آن اطلاعات کافی جمع‌آوری و تحلیل شود و هنگام بروز مشکل بتوانیم علت را پیدا کنیم.</p>
+
+<p id="block-d02d7575137214ff" data-anchor="">در این کتاب، monitoring را به معنای دنبال کردن اطلاعات سیستم و observability را به معنای کل فرایند instrumentation، دنبال کردن داده‌ها و debugging سیستم به کار می‌برم.</p>
+</div></aside>
+
+<section data-type="sect3" id="block-f233c707b100e39e" data-anchor=""><div id="ch10_metrics_1730130985313234" class="sect3" data-anchor="">
+<h3 id="block-73b47a05e3c45690" data-anchor="">Metrics</h3>
+
+<p id="block-e3622519bd9a62d0" data-anchor=""><span id="ch10.html14a" data-type="indexterm" data-anchor=""></span><span id="ch10.html14" data-type="indexterm" data-anchor=""></span><span id="ch10.html15" data-type="indexterm" data-anchor=""></span>بیشتر افراد با شنیدن monitoring به metric فکر می‌کنند. خود metric هدف نیست. خیلی از شرکت‌ها به امتیاز relevancy خروجی برنامه اهمیتی نمی‌دهند، مگر این‌که این امتیاز به کاری بیاید. metric باید نشان دهد چه زمانی مشکلی پیش آمده و چه چیزی را می‌توان بهتر کرد.</p>
+
+<p id="block-cf2eb888a3ac1392" data-anchor="">پیش از انتخاب metricها، مشخص کنید می‌خواهید چه نوع خطاهایی را تشخیص دهید و معیارها را براساس همان خطاها طراحی کنید. <span id="id1795" data-type="indexterm" data-anchor=""></span>اگر نمی‌خواهید برنامه دچار <bdi dir="ltr" lang="en">hallucination</bdi> شود، معیارهایی طراحی کنید که آن را نشان دهند. یکی از معیارهای مرتبط این است که آیا می‌توان خروجی برنامه را از context نتیجه گرفت. اگر می‌خواهید اعتبار <bdi dir="ltr" lang="en">API</bdi> به‌سرعت تمام نشود، معیارهای هزینهٔ <bdi dir="ltr" lang="en">API</bdi> را دنبال کنید، مثلاً تعداد <bdi dir="ltr" lang="en">token</bdi>های ورودی و خروجی هر درخواست یا هزینهٔ cache و cache hit rate.</p>
+
+<p id="block-d80acaa2759408ad" data-anchor=""><bdi dir="ltr" lang="en">Foundation model</bdi>ها خروجی‌های open-ended می‌سازند و خطا شکل‌های گوناگونی پیدا می‌کند. طراحی metric به تفکر تحلیلی، دانش آماری و اغلب خلاقیت نیاز دارد. اینکه کدام metric را دنبال کنید به کاربرد بستگی دارد.</p>
+
+<p id="block-965be82660cf714a" data-anchor="">در فصل‌های <a data-type="xref" data-chapter="ch04" href="#/read/ai-engineering/ch04/ch04_evaluate_ai_systems_1730130866187863" data-fragment="ch04_evaluate_ai_systems_1730130866187863">4</a> تا <a data-type="xref" data-chapter="ch06" href="#/read/ai-engineering/ch06/ch06_rag_and_agents_1730157386571386" data-fragment="ch06_rag_and_agents_1730157386571386">6</a> و ادامهٔ همین فصل انواع معیارهای کیفیت مدل را می‌بینیم. روش‌های محاسبهٔ آن‌ها هم در فصل‌های <a data-type="xref" data-chapter="ch03" href="#/read/ai-engineering/ch03/ch03a_evaluation_methodology_1730150757064067" data-fragment="ch03a_evaluation_methodology_1730150757064067">3</a> و <a data-type="xref" data-chapter="ch05" href="#/read/ai-engineering/ch05/ch05a_prompt_engineering_1730156991195551" data-fragment="ch05a_prompt_engineering_1730156991195551">5</a> آمده‌اند. اینجا مرور کوتاهی می‌کنیم.</p>
+
+<p id="block-6508317acf8f94f7" data-anchor="">خطاهای قالب از همه آسان‌تر ردیابی می‌شوند، چون تشخیص و تأییدشان ساده است. مثلاً اگر انتظار خروجی <bdi dir="ltr" lang="en">JSON</bdi> دارید، ببینید مدل چند بار <bdi dir="ltr" lang="en">JSON</bdi> نامعتبر تولید می‌کند و چند مورد از این خروجی‌ها به‌سادگی قابل اصلاح‌اند. جبران نبودن یک براکت بسته آسان است، اما جبران نبودن کلیدهای مورد انتظار دشوارتر است.</p>
+
+<p id="block-0a4b05172648de0a" data-anchor="">برای تولید open-ended، factual <bdi dir="ltr" lang="en">consistency</bdi> و معیارهای مرتبط با کیفیت خروجی مثل اختصار، خلاقیت یا لحن مثبت را پایش کنید. بسیاری از این معیارها را می‌توان با <bdi dir="ltr" lang="en">AI judge</bdi> محاسبه کرد.</p>
+
+<p id="block-2e7ad33ee83b62c3" data-anchor="">اگر ایمنی برای برنامه مطرح است، metricهای toxicity را دنبال کنید و اطلاعات خصوصی یا حساس را هم در ورودی و هم در خروجی تشخیص دهید. بسنجید <bdi dir="ltr" lang="en">guardrail</bdi>ها چند بار فعال می‌شوند و سیستم چند بار از پاسخ دادن خودداری می‌کند. queryهای غیرعادی را هم تشخیص دهید، چون ممکن است edge case یا <bdi dir="ltr" lang="en">prompt attack</bdi> را آشکار کنند.</p>
+
+<p class="pagebreak-before" id="block-c831273106b4553c" data-anchor="">از بازخورد کاربران به زبان طبیعی و سیگنال‌های گفتگو هم می‌توان کیفیت مدل را استنباط کرد. چند <span class="keep-together">معیار ساده برای پایش</span> را در ادامه می‌بینیم.</p>
+
+<ul id="block-fdd8394764f2393f" data-anchor="">
+	<li id="block-6a28db8a85ce2fcd" data-anchor="">
+	<p id="block-ccfde9a2126bfca3" data-anchor="">کاربران چند وقت یک‌بار تولید پاسخ را نیمه‌کاره متوقف می‌کنند؟</p>
+	</li>
+	<li id="block-d1f5b6f025d41ee9" data-anchor="">
+	<p id="block-91cd9122c71ead3e" data-anchor="">میانگین تعداد نوبت‌ها در هر مکالمه چقدر است؟</p>
+	</li>
+	<li id="block-036e23cb312cc672" data-anchor="">
+	<p id="block-f0f4b25764696327" data-anchor="">میانگین تعداد <bdi dir="ltr" lang="en">token</bdi> هر ورودی چقدر است؟ آیا کاربران کارهای پیچیده‌تری را با برنامه انجام می‌دهند یا یاد می‌گیرند <bdi dir="ltr" lang="en">prompt</bdi> کوتاه‌تری بنویسند؟</p>
+	</li>
+	<li id="block-e85ce17e5d4070ae" data-anchor="">
+	<p id="block-d8588c10e2054b43" data-anchor="">میانگین تعداد <bdi dir="ltr" lang="en">token</bdi> در هر خروجی چقدر است؟ آیا بعضی مدل‌ها بیش از بقیه پرگویی می‌کنند؟ آیا بعضی queryها بیشتر به پاسخ بلند منجر می‌شوند؟</p>
+	</li>
+	<li id="block-528de2a76bd9b1a8" data-anchor="">
+	<p id="block-2418c976d1eaca84" data-anchor="">توزیع <bdi dir="ltr" lang="en">token</bdi>های خروجی مدل چگونه است؟ در طول زمان چطور تغییر کرده است؟ خروجی مدل متنوع‌تر شده یا تنوع آن کمتر شده است؟</p>
+	</li>
+</ul>
+
+<p id="block-93eb20aa1c94825c" data-anchor="">معیارهای مربوط به طول برای پایش <bdi dir="ltr" lang="en">latency</bdi> و هزینه هم مهم‌اند، چون context و پاسخ طولانی‌تر معمولاً زمان و هزینهٔ بیشتری می‌خواهند.</p>
+
+<p id="block-a79921b3747caf15" data-anchor="">هر جزء از <bdi dir="ltr" lang="en">pipeline</bdi> برنامه metricهای خودش را دارد. مثلاً در برنامهٔ <bdi dir="ltr" lang="en">RAG</bdi>، کیفیت retrieval اغلب با context relevance و context <bdi dir="ltr" lang="en">precision</bdi> سنجیده می‌شود. برای ارزیابی <bdi dir="ltr" lang="en">vector database</bdi> می‌توان حجم فضای لازم برای <bdi dir="ltr" lang="en">index</bdi> کردن داده و زمان لازم برای query گرفتن از آن را سنجید.</p>
+
+<p id="block-0e7f69f830c15021" data-anchor="">با داشتن چند metric، می‌توانید همبستگی آن‌ها را با یکدیگر و به‌ویژه با north star metricهای کسب‌وکار بسنجید. نمونه‌هایی از آن‌ها DAU یا تعداد کاربران فعال روزانه، session duration یا زمان استفادهٔ فعال کاربر از برنامه، و تعداد اشتراک‌ها هستند. metricهایی با همبستگی قوی می‌توانند سرنخ بهبود شاخص اصلی را بدهند. metricهای بدون همبستگی هم نشان می‌دهند چه چیزهایی احتمالاً ارزش بهینه‌سازی ندارند.</p>
+
+<p id="block-53ffdba7dca167ba" data-anchor="">برای شناخت تجربهٔ کاربر باید <bdi dir="ltr" lang="en">latency</bdi> را دنبال کنید. معیارهای رایج آن را در <a data-type="xref" data-chapter="ch09" href="#/read/ai-engineering/ch09/ch09_inference_optimization_1730130963006301" data-fragment="ch09_inference_optimization_1730130963006301">فصل <bdi dir="ltr">9</bdi></a> دیدیم و اینجا مرور می‌کنیم.</p>
+
+<ul id="block-8e9071492807846a" data-anchor="">
+	<li id="block-bee7eb73b52198c4" data-anchor="">
+	<p id="block-6fadc289398419a3" data-anchor=""><bdi dir="ltr" lang="en">Time to first token</bdi> (<bdi dir="ltr" lang="en">TTFT</bdi>): زمان لازم برای تولید اولین <bdi dir="ltr" lang="en">token</bdi>.</p>
+	</li>
+	<li id="block-e7965f57c8e33052" data-anchor="">
+	<p id="block-a252e3ab2aa76323" data-anchor=""><bdi dir="ltr" lang="en">Time per output token</bdi> (TPOT)، زمان لازم برای تولید هر <bdi dir="ltr" lang="en">token</bdi> خروجی.</p>
+	</li>
+	<li id="block-322166b4d4eabc8e" data-anchor="">
+	<p id="block-1494d5420049a7f0" data-anchor="">Total <bdi dir="ltr" lang="en">latency</bdi>، زمان کل تا تکمیل یک پاسخ.</p>
+	</li>
+</ul>
+
+<p id="block-a567a700a413b221" data-anchor="">هر سه معیار را به تفکیک کاربر دنبال کنید تا ببینید سیستم با افزایش تعداد کاربران چطور scale می‌شود.</p>
+
+<p class="pagebreak-before" id="block-65666645f5372855" data-anchor="">هزینه را هم پایش کنید. تعداد queryها و حجم <bdi dir="ltr" lang="en">token</bdi>های ورودی و خروجی، مثلاً <bdi dir="ltr" lang="en">tokens</bdi> per second (TPS)، معیارهای مرتبط با هزینه‌اند. اگر <bdi dir="ltr" lang="en">API</bdi> دارای rate limit است، تعداد درخواست در ثانیه را هم بسنجید تا زیر سقف مجاز بمانید و سرویس قطع نشود.</p>
+
+<p id="block-234b185df7ba27bb" data-anchor="">برای محاسبهٔ metric می‌توانید spot check کنید یا همهٔ داده‌ها را بررسی کنید. در spot check با نمونه‌گیری از داده زودتر مشکل را می‌یابید. بررسی کامل هر درخواست را ارزیابی می‌کند و دید جامع‌تری از عملکرد می‌دهد. انتخاب به نیاز سیستم و منابع دردسترس بستگی دارد و می‌توان هر دو را در راهبرد monitoring به کار برد.</p>
+
+<p id="block-dfdbaf0a908d3c18" data-anchor="">معیارها را طوری محاسبه کنید که بتوانید آن‌ها را به تفکیک کاربر، release، نسخه یا نوع <bdi dir="ltr" lang="en">prompt</bdi> و chain، و زمان بررسی کنید. این جزئیات به فهم تغییر عملکرد و پیدا کردن مشکل مشخص کمک می‌کنند.<span id="id1796" data-type="indexterm" data-anchor=""></span><span id="id1797" data-type="indexterm" data-anchor=""></span><span id="id1798" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+<section data-type="sect3" id="block-a1574a9becd114d7" data-anchor=""><div id="ch10_logs_and_traces_1730130985313293" class="sect3" data-anchor="">
+<h3 id="block-3cd13cef3efcc9ef" data-anchor=""><bdi dir="ltr" lang="en">Log</bdi>ها و traceها</h3>
+
+<p id="block-1f54b6de5ab68940" data-anchor=""><span id="ch10.html16" data-type="indexterm" data-anchor=""></span><span id="ch10.html17" data-type="indexterm" data-anchor=""></span><span id="ch10.html18" data-type="indexterm" data-anchor=""></span>Metricها معمولاً تجمیعی‌اند و اطلاعات رویدادهای سیستم را در طول زمان خلاصه می‌کنند تا با یک نگاه بفهمید سیستم چطور کار می‌کند. البته جواب همهٔ سؤال‌ها را نمی‌دهند. بعد از افزایش ناگهانی فعالیتی خاص ممکن است بپرسید «قبلاً هم این اتفاق افتاده است؟» برای جواب می‌توانید به <bdi dir="ltr" lang="en">log</bdi> مراجعه کنید.</p>
+
+<p id="block-2c2b51d619814d84" data-anchor="">Metricها اندازه‌گیری‌های عددی ویژگی‌ها و رویدادها هستند. <bdi dir="ltr" lang="en">Log</bdi>ها ثبت <bdi dir="ltr" lang="en">append-only</bdi> رویدادها هستند. برای نمونه، debugging در production ممکن است به ترتیب زیر پیش برود.</p>
+
+<ol id="block-65e46a0559b61099" data-anchor="">
+	<li id="block-e7e12a335faec664" data-anchor="">
+	<p id="block-a9e2e469d868233b" data-anchor="">Metricها نشان می‌دهند پنج دقیقه پیش مشکلی رخ داده است، ولی معلوم نمی‌کنند چه شده است.</p>
+	</li>
+	<li id="block-2ef1ca127df506d0" data-anchor="">
+	<p id="block-17e226838d0575c9" data-anchor=""><bdi dir="ltr" lang="en">Log</bdi> رویدادهای حدود پنج دقیقه پیش را بررسی می‌کنید تا معلوم شود چه اتفاقی افتاده است.</p>
+	</li>
+	<li id="block-ee10fe97e137e404" data-anchor="">
+	<p id="block-64f0440e8c531d2e" data-anchor="">خطاهای <bdi dir="ltr" lang="en">log</bdi> را با metricها تطبیق دهید تا مطمئن شوید مشکل درست را پیدا کرده‌اید.</p>
+	</li>
+</ol>
+
+<p id="block-fc3425215e176ed1" data-anchor="">برای تشخیص سریع باید metricها زود محاسبه شوند و برای پاسخ سریع باید <bdi dir="ltr" lang="en">log</bdi>ها به‌موقع در دسترس باشند. اگر <bdi dir="ltr" lang="en">log</bdi>ها با <bdi dir="ltr">15</bdi> دقیقه تأخیر برسند، برای دنبال کردن مشکلی که <bdi dir="ltr">5</bdi> دقیقه پیش رخ داده باید منتظر <bdi dir="ltr" lang="en">log</bdi> بمانید.</p>
+
+<p class="pagebreak-before" id="block-2b84ac6335cf1995" data-anchor="">چون نمی‌دانید در آینده به کدام <bdi dir="ltr" lang="en">log</bdi> نیاز پیدا می‌کنید، قاعدهٔ کلی این است که همهٔ جزئیات مربوط را ثبت کنید. تمام تنظیمات از جمله endpoint و نام مدل، تنظیمات sampling مانند <bdi dir="ltr" lang="en">temperature</bdi>، <bdi dir="ltr" lang="en">top-p</bdi>، <bdi dir="ltr" lang="en">top-k</bdi> و شرط توقف، و <bdi dir="ltr" lang="en">prompt template</bdi> را ثبت کنید.</p>
+
+<p id="block-3fe6d9c1ed65e779" data-anchor="">پرسش کاربر، <bdi dir="ltr" lang="en">prompt</bdi> نهایی ارسال‌شده به مدل، خروجی و خروجی‌های میانی را <bdi dir="ltr" lang="en">log</bdi> کنید. فراخوانی ابزارها و خروجی آن‌ها را هم ثبت کنید. زمان شروع و پایان هر جزء، خرابی‌ها و رویدادهای مشابه را <bdi dir="ltr" lang="en">log</bdi> کنید. به هر <bdi dir="ltr" lang="en">log</bdi> تگ و شناسه بدهید تا بتوانید تشخیص دهید از کجای <span class="keep-together">سیستم</span> آمده است.</p>
+
+<p id="block-e203ef8435da096b" data-anchor="">وقتی همه‌چیز را ثبت می‌کنید، حجم <bdi dir="ltr" lang="en">log</bdi> به‌سرعت بالا می‌رود. بسیاری از ابزارهای تحلیل خودکار <bdi dir="ltr" lang="en">log</bdi> و تشخیص anomaly از <bdi dir="ltr" lang="en">AI</bdi> استفاده می‌کنند.</p>
+
+<p id="block-4f84bd360c65fa22" data-anchor="">پردازش دستی همهٔ <bdi dir="ltr" lang="en">log</bdi>ها شدنی نیست، ولی بررسی روزانهٔ نمونه‌ای از داده‌های production کمک می‌کند بفهمید کاربران چطور از برنامه استفاده می‌کنند. <a href="https://arxiv.org/abs/2404.12272">Shankar et al. (<bdi dir="ltr">2024</bdi>)</a> دریافتند که با دیدن دادهٔ بیشتر، برداشت توسعه‌دهندگان از خروجی خوب و بد تغییر می‌کند. در نتیجه می‌توانند <bdi dir="ltr" lang="en">prompt</bdi>ها را طوری بازنویسی کنند که احتمال پاسخ خوب بیشتر شود و <bdi dir="ltr" lang="en">evaluation pipeline</bdi> را طوری به‌روز کنند که پاسخ بد را تشخیص دهد.</p>
+
+<p id="block-aa4b729c15f3ad17" data-anchor=""><span id="id1799" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Log</bdi> رویدادهای جداگانه را ثبت می‌کند. برای ساخت trace، رویدادهای مرتبط را به هم وصل می‌کنیم تا خط زمانی کامل یک <bdi dir="ltr" lang="en">transaction</bdi> یا فرایند از ابتدا تا انتها معلوم شود. Trace مسیر اجرای یک درخواست را در اجزا و سرویس‌های سیستم با جزئیات ثبت می‌کند. در برنامهٔ <bdi dir="ltr" lang="en">AI</bdi>، tracing همهٔ مرحله‌ها از دریافت query تا بازگرداندن پاسخ نهایی را نشان می‌دهد، از جمله اقدام‌های سیستم، سندهای بازیابی‌شده و <bdi dir="ltr" lang="en">prompt</bdi> نهایی که به مدل می‌رسد. زمان هر مرحله و، در صورت امکان، هزینهٔ آن هم باید روشن باشد. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_11_1730130985262728" data-fragment="ch10_figure_11_1730130985262728">شکل <bdi dir="ltr">10-11</bdi></a> trace یک درخواست را در <a href="https://oreil.ly/Oml_x">LangSmith</a> نشان می‌دهد.</p>
+
+
+
+<p id="block-16a9ac57e485f5bc" data-anchor="">در حالت ایده‌آل می‌توانید تغییر هر query را در مسیر سیستم گام‌به‌گام دنبال کنید. اگر نتیجه ناموفق بود، باید بتوانید مرحلهٔ دقیق خطا را پیدا کنید. شاید پردازش query درست نبوده، context بازیابی‌شده بی‌ربط بوده یا مدل پاسخ نادرستی ساخته است.<span id="id1800" data-type="indexterm" data-anchor=""></span><span id="id1801" data-type="indexterm" data-anchor=""></span><span id="id1802" data-type="indexterm" data-anchor=""></span></p>
+<figure id="ch10_figure_11_1730130985262728" class="figure" data-anchor=""><img data-resource="assets/aien-1011-921c8705bdf3.png" alt="تصویری از گفتگو و trace درخواست در LangSmith" width="1333" height="1482" id="block-24fab7d81b9aaddf" data-anchor="">
+<figcaption id="block-f3996fe34640ceaa" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-11</bdi>. </span>نمایش trace یک درخواست در LangSmith.</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect3" id="block-629b65c4a33c1781" data-anchor=""><div id="ch10_drift_detection_1730130985313349" class="sect3" data-anchor="">
+<h3 id="block-9f8cd2139592fd09" data-anchor="">تشخیص drift</h3>
+
+<p id="block-0529d8c1017398be" data-anchor=""><span id="id1803" data-type="indexterm" data-anchor=""></span><span id="id1804" data-type="indexterm" data-anchor=""></span><span id="id1805" data-type="indexterm" data-anchor=""></span>هرچه اجزای سیستم بیشتر باشند، بخش‌های بیشتری هم ممکن است تغییر کنند. در برنامهٔ <bdi dir="ltr" lang="en">AI</bdi>، نمونه‌هایی از این تغییرها را در ادامه می‌بینیم.</p>
+
+<dl id="block-53e78edafda2adb3" data-anchor="">
+	<dt id="block-625898579ff97a60" data-anchor="">تغییر <bdi dir="ltr" lang="en">system prompt</bdi></dt>
+	<dd id="block-589c2ecb632e8413" data-anchor="">
+	<p id="block-44221ac26aa38834" data-anchor=""><bdi dir="ltr" lang="en">System prompt</bdi> ممکن است بی‌خبر از شما عوض شود. مثلاً <bdi dir="ltr" lang="en">system prompt</bdi> از روی <bdi dir="ltr" lang="en">prompt template</bdi> ساخته شده و آن template به‌روز شده است، یا همکارتان غلط املایی‌ای را اصلاح کرده است. برای تشخیص تغییر <bdi dir="ltr" lang="en">system prompt</bdi> معمولاً منطق ساده‌ای کافی است.</p>
+	</dd>
+	<dt id="block-ecd065628ec8b9c1" data-anchor="">تغییرات رفتار کاربر</dt>
+	<dd id="block-660127a852c016d8" data-anchor="">
+	<p id="block-18bc24e730df6784" data-anchor="">کاربران با گذشت زمان رفتارشان را با فناوری وفق می‌دهند. مردم یاد گرفته‌اند query را در Google Search چطور بنویسند تا نتیجهٔ بهتری بگیرند یا چگونه مقاله‌شان در نتایج بالاتر بیاید. در مناطقی که خودروی خودران رفت‌وآمد دارد، مردم حتی یاد گرفته‌اند چطور خودرو را وادار کنند حق تقدم را به آن‌ها بدهد (<a href="https://oreil.ly/AWwkx">Liu et al., <bdi dir="ltr">2020</bdi></a>). کاربران شما هم احتمالاً برای گرفتن نتیجهٔ بهتر رفتارشان را تغییر می‌دهند. مثلاً ممکن است یاد بگیرند دستور را طوری بنویسند که پاسخ کوتاه‌تری بگیرند. در نتیجه به‌مرور میانگین طول پاسخ کمتر می‌شود. دیدن metricها به‌تنهایی لزوماً علت این افت را روشن نمی‌کند. برای پیدا کردن علت باید بیشتر بررسی کنید.</p>
+	</dd>
+	<dt id="block-f52454931096f97b" data-anchor="">تغییر مدل زیربنایی</dt>
+	<dd id="block-4efb191835674230" data-anchor="">
+	<p id="block-0dc51094d6f22aec" data-anchor="">وقتی از طریق <bdi dir="ltr" lang="en">API</bdi> با مدل کار می‌کنید، ممکن است <bdi dir="ltr" lang="en">API</bdi> ثابت بماند و مدل زیربنایی به‌روز شود. همان‌طور که در <a data-type="xref" data-chapter="ch04" href="#/read/ai-engineering/ch04/ch04_evaluate_ai_systems_1730130866187863" data-fragment="ch04_evaluate_ai_systems_1730130866187863">فصل <bdi dir="ltr">4</bdi></a> دیدیم، ارائه‌دهنده همیشه این تغییرها را اعلام نمی‌کند و تشخیص آن‌ها ممکن است بر عهدهٔ شما بماند. نسخه‌های مختلف مدل پشت یک <bdi dir="ltr" lang="en">API</bdi> می‌توانند اثر چشمگیری بر عملکرد داشته باشند. برای نمونه، <a href="https://arxiv.org/abs/2307.09009">Chen et al. (<bdi dir="ltr">2023</bdi>)</a> بین امتیاز benchmark نسخه‌های مارس <bdi dir="ltr">2023</bdi> و ژوئن <bdi dir="ltr">2023</bdi> مدل‌های <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">4</bdi> و <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">3.5</bdi> تفاوت قابل‌توجهی دیدند. Voiceflow هم هنگام تغییر از <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">3.5</bdi>-turbo-<bdi dir="ltr">0301</bdi> قدیمی به <bdi dir="ltr" lang="en">GPT</bdi>-<bdi dir="ltr">3.5</bdi>-turbo-<bdi dir="ltr">1106</bdi> جدید از <a href="https://oreil.ly/vIfkA">افت <bdi dir="ltr">10%</bdi> عملکرد</a> خبر داد.<span id="id1806" data-type="indexterm" data-anchor=""></span><span id="id1807" data-type="indexterm" data-anchor=""></span><span id="id1808" data-type="indexterm" data-anchor=""></span><span id="id1809" data-type="indexterm" data-anchor=""></span></p>
+	</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-80164f45496313a6" data-anchor=""><div id="ch10_ai_pipeline_orchestration_1730130985313408" class="sect2" data-anchor="">
+<h2 id="block-e10681356bd2030a" data-anchor="">Orchestration در <bdi dir="ltr" lang="en">AI</bdi> <bdi dir="ltr" lang="en">Pipeline</bdi></h2>
+
+<p id="block-2c67eda960c7557e" data-anchor=""><span id="ch10.html19" data-type="indexterm" data-anchor=""></span><span id="ch10.html20" data-type="indexterm" data-anchor=""></span>یک برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> می‌تواند پیچیده شود، از چند مدل تشکیل شود، از پایگاه‌های دادهٔ زیادی اطلاعات بازیابی کند و به ابزارهای گوناگونی دسترسی داشته باشد. یک orchestrator کمک می‌کند تعریف کنید این اجزا چطور با هم کار کنند و یک <bdi dir="ltr" lang="en">pipeline</bdi> سرتاسری بسازند. orchestrator جریان روان داده را میان اجزا تضمین می‌کند. در نگاه کلی، orchestrator دو مرحله دارد که در ادامه می‌بینیم. ابتدا اجزا تعریف می‌شوند و بعد به زنجیره وصل می‌شوند.</p>
+
+<dl id="block-52a848a30a3a2b39" data-anchor="">
+	<dt id="block-0ee6d88c03c415ac" data-anchor="">تعریف مؤلفه‌ها</dt>
+	<dd id="block-4beeb93474c89b8b" data-anchor="">
+	<p id="block-585d6b4aa2e6ac9d" data-anchor=""><span id="id1810" data-type="indexterm" data-anchor=""></span>باید به orchestrator بگویید سیستم از چه اجزایی استفاده می‌کند، از جمله مدل‌ها، منابع بیرونی برای retrieval و ابزارهای دردسترس. model gateway می‌تواند اضافه کردن مدل را آسان‌تر کند.<sup><a id="id1811-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1811" data-fragment="id1811" role="doc-noteref" data-anchor="">6</a></sup> ابزارهای evaluation و monitoring را هم می‌توانید به orchestrator معرفی کنید.</p>
+	</dd>
+	<dt id="block-d9b8c70f8c2714ea" data-anchor="">Chaining</dt>
+	<dd id="block-f0f8037802d8a4bd" data-anchor="">
+	<p id="block-7f34b256acc1b0b1" data-anchor=""><span id="id1812" data-type="indexterm" data-anchor=""></span>Chaining در اصل function composition است و توابع مختلف، یعنی اجزای سیستم، را به هم وصل می‌کند. در chaining یا pipelining به orchestrator می‌گویید سیستم از زمان دریافت query کاربر تا تکمیل کار چه مرحله‌هایی را طی کند. یک نمونه را در ادامه می‌بینیم.</p>
+<ol id="block-f261c9bcd9c03024" data-anchor="">
+	<li id="block-6fa248247d037bf0" data-anchor=""><p id="block-a75434eefffbf118" data-anchor="">query خام را پردازش کنید.</p></li>
+
+	<li id="block-3b31fe4efa3eaa03" data-anchor=""><p id="block-1664d480d64b4988" data-anchor="">داده‌های مرتبط را بر اساس کوئری پردازش‌شده بازیابی کنید.</p></li>
+
+	<li id="block-302e21589eadd6bf" data-anchor=""><p id="block-05d98b708cc2b080" data-anchor="">query اولیه را با دادهٔ بازیابی‌شده ترکیب کنید تا <bdi dir="ltr" lang="en">prompt</bdi> در قالب مورد انتظار مدل ساخته شود.</p></li>
+
+	<li id="block-0749e5bb8df82570" data-anchor=""><p id="block-d7a0272163dee7b9" data-anchor="">مدل بر اساس <bdi dir="ltr" lang="en">prompt</bdi> پاسخ می‌سازد.</p></li>
+
+	<li id="block-ad454d1e8adde9fd" data-anchor=""><p id="block-38463538ce32b557" data-anchor="">پاسخ را ارزیابی کنید.</p></li>
+
+	<li id="block-057380ea7421e137" data-anchor=""><p id="block-2a6ded867163896b" data-anchor="">اگر پاسخ مطلوب در نظر گرفته شود، آن را به کاربر برگردانید. در غیر این صورت، درخواست را به اپراتور انسانی هدایت کنید.</p></li>
+</ol>
+	</dd>
+</dl>
+
+<p id="block-bfbfd106381e1395" data-anchor="">Orchestrator داده را میان اجزا جابه‌جا می‌کند. ابزارهایش باید کمک کنند خروجی هر مرحله در قالب مورد انتظار مرحلهٔ بعد باشد. بهتر است اگر شکست یک جزء یا ناسازگاری داده جریان را قطع کرد، orchestrator به شما خبر بدهد.</p>
+
+<div data-type="warning" id="block-d4b3a056d4915df4" data-anchor=""><h6 id="block-021b51f2272f7e91" data-anchor="">هشدار</h6>
+<p id="block-7e0338fbe8e9a0df" data-anchor="">Orchestrator مختص <bdi dir="ltr" lang="en">pipeline</bdi>های <bdi dir="ltr" lang="en">AI</bdi> با orchestrator عمومی <bdi dir="ltr" lang="en">workflow</bdi> مثل Airflow یا Metaflow فرق دارد.</p>
+</div>
+
+<p id="block-c3f80b3aa6865f80" data-anchor="">در طراحی <bdi dir="ltr" lang="en">pipeline</bdi> برنامه‌ای با محدودیت سخت‌گیرانهٔ <bdi dir="ltr" lang="en">latency</bdi>، مراحل مستقل را تا جای ممکن موازی اجرا کنید. مثلاً می‌توان routing برای تعیین مقصد query و حذف PII را هم‌زمان انجام داد.</p>
+
+<p id="block-6fdb6acbe8fe7fe0" data-anchor="">ابزارهای <bdi dir="ltr" lang="en">AI</bdi> orchestration شامل <a href="https://github.com/langchain-ai/langchain">LangChain</a>، <a href="https://github.com/run-llama/llama_index">LlamaIndex</a>، <a href="https://github.com/FlowiseAI/Flowise">Flowise</a>، <a href="https://github.com/langflow-ai/langflow">Langflow</a> و <a href="https://github.com/deepset-ai/haystack">Haystack</a> هستند. چون retrieval و استفاده از ابزار در برنامه‌ها رایج‌اند، خیلی از فریم‌ورک‌های <bdi dir="ltr" lang="en">RAG</bdi> و <bdi dir="ltr" lang="en">agent</bdi> نقش orchestrator را هم دارند.</p>
+
+<p id="block-90cc1b6a52e93105" data-anchor="">در شروع پروژه شاید استفادهٔ فوری از ابزار orchestration وسوسه‌انگیز باشد، ولی <em>بهتر است ابتدا ساخت برنامه را بدون آن امتحان کنید.</em> هر ابزار بیرونی پیچیدگی بیشتری وارد می‌کند. Orchestrator ممکن است جزئیات مهم کار سیستم را پشت یک لایهٔ abstraction پنهان کند و فهمیدن یا debug کردن سیستم را دشوار کند.</p>
+
+<p class="pagebreak-before" id="block-df18afb4380b8022" data-anchor="">در مراحل بعدی توسعه شاید به این نتیجه برسید که orchestrator کار را آسان‌تر می‌کند. برای ارزیابی orchestrator سه جنبه را در نظر بگیرید.</p>
+
+<dl id="block-f21eb0c37e90193e" data-anchor="">
+	<dt id="block-404f48ce2611b349" data-anchor="">Integration و extensibility</dt>
+	<dd id="block-1e04450c7a8bd7e0" data-anchor="">
+	<p id="block-b4e2d05c59de9dfb" data-anchor="">بررسی کنید orchestrator از اجزایی که اکنون استفاده می‌کنید یا ممکن است بعداً انتخاب کنید پشتیبانی کند. اگر مدل <bdi dir="ltr" lang="en">Llama</bdi> می‌خواهید، پشتیبانی از آن را بررسی کنید. با این تعداد مدل، پایگاه داده و فریم‌ورک، هیچ orchestratorی همهٔ گزینه‌ها را پوشش نمی‌دهد. پس extensibility را هم در نظر بگیرید. اگر جزئی را پشتیبانی نمی‌کند، اضافه کردن پشتیبانی چقدر دشوار است؟</p>
+	</dd>
+	<dt id="block-f25476cc4ba7c63e" data-anchor="">پشتیبانی از <bdi dir="ltr" lang="en">pipeline</bdi>های پیچیده</dt>
+	<dd id="block-1ddabf669b1b4098" data-anchor="">
+	<p id="block-e8ae53fff6d14c9c" data-anchor="">با پیچیده‌تر شدن برنامه ممکن است به <bdi dir="ltr" lang="en">pipeline</bdi>هایی با چندین مرحله و منطق شرطی نیاز داشته باشید. Orchestratorی که قابلیت‌هایی مثل branching، پردازش موازی و مدیریت خطا داشته باشد به ادارهٔ این پیچیدگی کمک می‌کند.</p>
+	</dd>
+	<dt id="block-d231db4ffe00ebe2" data-anchor="">سادگی استفاده، عملکرد و مقیاس‌پذیری</dt>
+	<dd id="block-cb5307bcecce1418" data-anchor="">
+	<p id="block-c498c206f55d550e" data-anchor="">راحتی کار با orchestrator را بسنجید. <bdi dir="ltr" lang="en">API</bdi>های قابل‌فهم، مستندات کامل و پشتیبانی خوب جامعه، یادگیری را برای شما و تیمتان آسان‌تر می‌کنند. از orchestratorهایی که فراخوانی <bdi dir="ltr" lang="en">API</bdi> پنهانی دارند یا <bdi dir="ltr" lang="en">latency</bdi> برنامه را بالا می‌برند دوری کنید. بررسی کنید که orchestrator با افزایش تعداد برنامه‌ها، توسعه‌دهندگان و ترافیک بتواند به‌خوبی scale شود<span id="id1813" data-type="indexterm" data-anchor=""></span><span id="id1814" data-type="indexterm" data-anchor=""></span>.<span id="id1815" data-type="indexterm" data-anchor=""></span></p>
+	</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-0adad681982d7e54" data-anchor=""><div id="ch10_user_feedback_1730130985313500" class="sect1" data-anchor="">
+<h1 id="block-29c1e0f81c78588a" data-anchor="">بازخورد کاربران</h1>
+
+<p id="block-61cb1e1a90e920cc" data-anchor=""><span id="ch10.html21" data-type="indexterm" data-anchor=""></span>بازخورد کاربران از دیرباز در دو کار نقش داشته است، ارزیابی عملکرد نرم‌افزار و جهت دادن به توسعهٔ آن. در برنامه‌های <bdi dir="ltr" lang="en">AI</bdi> این نقش پررنگ‌تر است. بازخورد کاربر دادهٔ اختصاصی است و داده مزیت رقابتی می‌آورد. برای راه انداختن data flywheel که در <a data-type="xref" data-chapter="ch08" href="#/read/ai-engineering/ch08/ch08_dataset_engineering_1730130932019888" data-fragment="ch08_dataset_engineering_1730130932019888">فصل <bdi dir="ltr">8</bdi></a> بررسی شد، به سیستم بازخوردی نیاز دارید که خوب طراحی شده باشد.<sup><a id="id1816-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1816" data-fragment="id1816" role="doc-noteref" data-anchor="">7</a></sup></p>
+
+<p id="block-bcf6995e5472c830" data-anchor="">از بازخورد کاربران می‌توان برای شخصی‌سازی مدل برای هر فرد و برای آموزش نسل‌های بعدی مدل استفاده کرد. با کمیاب‌تر شدن داده، دادهٔ اختصاصی ارزش بیشتری پیدا می‌کند. محصولی که زود عرضه شود و در مراحل اولیه کاربر جذب کند، می‌تواند دادهٔ لازم برای بهبود پیوستهٔ مدل را جمع کند و رسیدن رقبا به آن دشوارتر می‌شود.</p>
+
+<p id="block-2fabd3d7c4b8e9f1" data-anchor="">نکته مهمی که باید به خاطر سپرده شود این است که بازخورد کاربران، داده‌های کاربری است. بهره‌گیری از بازخورد کاربران نیازمند همان احتیاط‌هایی است که هنگام بهره‌گیری از هر داده‌ای لازم است. حریم خصوصی کاربران باید محترم شمرده شود. کاربران حق دارند بدانند که داده‌های آن‌ها چگونه مورد استفاده قرار می‌گیرد.</p>
+
+<section data-type="sect2" id="block-171d8f1fd53f0645" data-anchor=""><div id="ch10_extracting_conversational_feedback_1730130985313590" class="sect2" data-anchor="">
+<h2 id="block-68d46e2a3ae1d8c9" data-anchor="">استخراج بازخورد از مکالمه</h2>
+
+<p id="block-693987ed001b1136" data-anchor=""><span id="ch10.html22" data-type="indexterm" data-anchor=""></span><span id="ch10.html23" data-type="indexterm" data-anchor=""></span><span id="ch10.html24" data-type="indexterm" data-anchor=""></span>بازخورد معمولاً <em>صریح یا ضمنی</em> است. بازخورد صریح پاسخی است که کاربر به درخواست مستقیم برنامه می‌دهد، مثلاً پسندیدن یا نپسندیدن، upvote یا downvote، امتیاز ستاره‌ای یا جواب بله یا خیر به «مشکلتان حل شد؟». برنامه‌ها به شیوه‌های نسبتاً مشابهی بازخورد صریح می‌گیرند، چون راه‌های پرسیدن اینکه کاربر چیزی را پسندیده محدود است. به همین دلیل بازخورد صریح را بهتر می‌شناسیم.</p>
+
+<p id="block-e9fb97a9dceb063e" data-anchor=""><span id="id1817" data-type="indexterm" data-anchor=""></span>Implicit feedback اطلاعاتی است که از رفتار کاربر استنباط می‌شود. مثلاً اگر فردی محصول پیشنهادی را بخرد، یعنی پیشنهاد خوبی بوده است. اینکه چه رفتاری implicit feedback محسوب می‌شود، به کارهایی بستگی دارد که کاربر می‌تواند در برنامه انجام دهد. در نتیجه نوع بازخورد به خود برنامه بسیار وابسته است. <bdi dir="ltr" lang="en">foundation model</bdi>ها امکان ساخت دسته‌های تازه‌ای از برنامه‌ها و به‌دنبال آن انواع تازه‌ای از implicit feedback را فراهم می‌کنند.</p>
+
+<p id="block-1927e807aaa0df25" data-anchor="">رابط مکالمه‌ایِ بسیاری از برنامه‌های <bdi dir="ltr" lang="en">AI</bdi>، بازخورد دادن را ساده‌تر می‌کند. کاربران مثل گفتگوهای روزمره رفتار خوب را تشویق و خطاها را اصلاح می‌کنند. شیوهٔ دستور دادن کاربر به <bdi dir="ltr" lang="en">AI</bdi> می‌تواند هم دربارهٔ <em>عملکرد برنامه</em> و هم دربارهٔ <em>ترجیح کاربر</em> اطلاعات بدهد.</p>
+
+<p id="block-27958c5953e4ddf6" data-anchor="">فرض کنید برای برنامه‌ریزی سفر استرالیا از یک دستیار <bdi dir="ltr" lang="en">AI</bdi> کمک می‌گیرید. از آن می‌خواهید برای سه شب در سیدنی هتل پیدا کند. دستیار سه پیشنهاد می‌دهد.</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-88b3d2f5ac9ea7a6" data-anchor="">Here are three hotel suggestions in Sydney for a 3-night stay:
+
+1. Historic Rocks Boutique Hotel (The Rocks)
+-Price: ~$400/night
+-Neighborhood: Charming streets and close to iconic sights.
+
+2. Stylish Surry Hills House Hotel (Surry Hills)
+-Price: ~$200/night
+-Neighborhood: Trendy, with vibrant cafes and art galleries.
+
+3. Chill Bondi Beachside Hotel (Bondi Beach)
+-Price: ~$300/night
+Neighborhood: Beachside, ideal for relaxation and city exploration.
+</pre>
+
+<p class="pagebreak-before" id="block-22ff3de4de6cc7d0" data-anchor="">واکنش شما به سه پیشنهاد، ترجیحتان را آشکار می‌کند. اگر بگویید «بله، همون هتل نزدیک گالری‌ها رو برام رزرو کن»، علاقه‌تان به هنر را نشان داده‌اید. اگر بپرسید «زیر <bdi dir="ltr">$200</bdi> چیزی نیست؟»، معلوم می‌شود قیمت برایتان مهم است و دستیار هنوز ترجیحتان را درست نفهمیده است.</p>
+
+<p id="block-1ada492284bfc2cb" data-anchor="">بازخوردی که از گفتگو استخراج می‌شود سه کاربرد دارد.</p>
+
+<ul id="block-07f98607d828c708" data-anchor="">
+	<li id="block-a9f0bd92d32da9e8" data-anchor="">
+	<p id="block-9deedddb75a78c14" data-anchor="">در evaluation از بازخورد metric می‌سازیم تا عملکرد برنامه را پایش کنیم.</p>
+	</li>
+	<li id="block-e346236fbe9cfa91" data-anchor="">
+	<p id="block-61f7f9d9d68785f7" data-anchor="">در توسعه از آن برای آموزش مدل‌های آینده یا تعیین مسیر توسعهٔ آن‌ها استفاده می‌کنیم.</p>
+	</li>
+	<li id="block-5dd7107ba809ed95" data-anchor="">
+	<p id="block-34ad08ae3a063133" data-anchor="">در شخصی‌سازی، برنامه را با نیاز هر کاربر سازگار می‌کنیم.</p>
+	</li>
+</ul>
+
+<p id="block-19ea436824945367" data-anchor="">بازخورد ضمنی گفتگو هم از محتوای پیام‌ها به دست می‌آید و هم از شیوهٔ گفتگو کردن کاربران. چون این بازخورد در گفتگوهای عادی پخش شده است، استخراجش دشوار است. شناخت نشانه‌های گفتگو برای تهیهٔ فهرست اولیهٔ سیگنال‌ها کمک می‌کند، ولی برای فهم درست آن‌ها به تحلیل دقیق داده و مطالعهٔ کاربران نیاز داریم.</p>
+
+<p id="block-659262596abfe3c5" data-anchor="">رواج <bdi dir="ltr" lang="en">chatbot</bdi>ها توجه به بازخورد مکالمه‌ای را بیشتر کرد، اما چند سال پیش از عرضهٔ ChatGPT هم این موضوع حوزهٔ پژوهشی فعالی بود. از اواخر دههٔ ۲۰۱۰، پژوهشگران <bdi dir="ltr" lang="en">reinforcement learning</bdi> تلاش کرده‌اند الگوریتم‌های RL را از بازخورد زبان طبیعی یاد بگیرند. بسیاری نتایج امیدوارکننده‌ای داشتند، مانند <a href="https://arxiv.org/abs/1902.07742">Fu et al. (<bdi dir="ltr">2019</bdi>)</a>، <a href="https://arxiv.org/abs/1903.02020">Goyal et al. (<bdi dir="ltr">2019</bdi>)</a>، <a href="https://arxiv.org/abs/2008.06924">Zhou and Small (<bdi dir="ltr">2020</bdi>)</a> و <a href="https://arxiv.org/abs/2009.14715">Sumers et al. (<bdi dir="ltr">2020</bdi>)</a>. بازخورد زبان طبیعی در برنامه‌های مکالمه‌ای اولیه مثل Amazon Alexa (<a href="https://arxiv.org/abs/1911.02557">Ponnusamy et al., <bdi dir="ltr">2019</bdi></a>، <a href="https://arxiv.org/abs/2010.12251">Park et al., <bdi dir="ltr">2020</bdi></a>)، کنترل صوتی Spotify (<a href="https://oreil.ly/m8o0h">Xiao et al., <bdi dir="ltr">2021</bdi></a>) و Yahoo! Voice (<a href="https://oreil.ly/bGAeG">Hashimoto and Sassano, <bdi dir="ltr">2018</bdi></a>) هم اهمیت زیادی داشت.</p>
+
+<section data-type="sect3" id="block-f3c622672c833e84" data-anchor=""><div id="ch10_natural_language_feedback_1730130985313674" class="sect3" data-anchor="">
+<h3 id="block-e58c8c83dbb7bed7" data-anchor="">بازخورد به زبان طبیعی</h3>
+
+<p id="block-e457e1991c9e1067" data-anchor=""><span id="ch10.html25" data-type="indexterm" data-anchor=""></span><span id="ch10.html26" data-type="indexterm" data-anchor=""></span><span id="ch10.html27" data-type="indexterm" data-anchor=""></span>بازخوردی که از محتوای پیام به دست می‌آید، بازخورد به زبان طبیعی نام دارد. چند نمونه از این سیگنال‌ها نشان می‌دهند گفتگو چطور پیش می‌رود. پایش آن‌ها در production کمک می‌کند عملکرد برنامه را بسنجید.</p>
+
+<section data-type="sect4" id="block-3da68eb5c8116146" data-anchor=""><div id="ch10_early_termination_1730130985313732" class="sect4" data-anchor="">
+<h4 id="block-6850a824bd0481c0" data-anchor="">توقف زودهنگام</h4>
+
+<p id="block-1abc69677a20eb41" data-anchor=""><span id="id1818" data-type="indexterm" data-anchor=""></span><span id="id1819" data-type="indexterm" data-anchor=""></span>اگر کاربر گفتگو را زود قطع کند، احتمالاً گفتگو خوب پیش نمی‌رود. ممکن است تولید پاسخ را نیمه‌کاره متوقف کند، از برنامهٔ وب یا موبایل بیرون برود، به دستیار صوتی بگوید بس کند یا اصلاً به <bdi dir="ltr" lang="en">agent</bdi> جواب ندهد که با کدام گزینه ادامه دهد.</p>
+</div></section>
+
+<section class="pagebreak-before" data-type="sect4" id="block-ee49e9d6e1cb3637" data-anchor=""><div id="ch10_error_correction_1730130985313787" class="sect4" data-anchor="">
+<h4 class="less_space" id="block-e7ed894ba7119b73" data-anchor="">اصلاح خطا</h4>
+
+<p id="block-0bb02a385e730498" data-anchor=""><span id="id1820" data-type="indexterm" data-anchor=""></span><span id="id1821" data-type="indexterm" data-anchor=""></span>اگر کاربر پیام بعدی را با «نه، …» یا «منظورم این بود که …» شروع کند، احتمالاً مدل پاسخ موردنظر را نداده است.</p>
+
+<p id="block-60b979be83a2db73" data-anchor="">کاربران گاهی برای اصلاح خطا درخواست را با عبارت دیگری مطرح می‌کنند. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_12_1730130985262750" data-fragment="ch10_figure_12_1730130985262750">شکل <bdi dir="ltr">10-12</bdi></a> نمونه‌ای را نشان می‌دهد که کاربر می‌کوشد برداشت اشتباه مدل را اصلاح کند. می‌توان این بازنویسی‌ها را با heuristic یا مدل ML تشخیص داد.</p>
+
+<figure id="ch10_figure_12_1730130985262750" class="figure" data-anchor=""><img data-resource="assets/aien-1012-8f81285a5684.png" alt="تصویر صفحهٔ رایانه. توضیح به‌صورت خودکار تولید شده است." width="1404" height="880" id="block-b17ca2380796c9dc" data-anchor="">
+<figcaption id="block-31557799230cbc7f" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-12</bdi>. </span>کاربر هم تولید پاسخ را نیمه‌کاره متوقف می‌کند و هم سؤال را دوباره می‌نویسد. این دو رفتار نشان می‌دهند که مدل احتمالاً intent درخواست اول را درست نفهمیده است.</figcaption>
+</figure>
+
+<p id="block-947ebddc02f56325" data-anchor="">کاربران همچنین می‌توانند موارد خاصی را که مدل باید متفاوت انجام می‌داد، مشخص کنند. به عنوان مثال، اگر کاربر از مدل بخواهد داستانی را خلاصه کند و مدل شخصیتی را اشتباه بگیرد، این کاربر می‌تواند بازخوری مانند «بیل مظنون است، نه قربانی» ارائه دهد. مدل باید بتواند این بازخورد را دریافت کرده و خلاصه را اصلاح کند.</p>
+
+<p id="block-66829cdef66dd863" data-anchor="">بازخوردی که اقدام بعدی را اصلاح می‌کند در کاربردهای agentic رایج است، چون کاربر می‌تواند <bdi dir="ltr" lang="en">agent</bdi> را به‌سمت اقدام مناسب‌تری هدایت کند. مثلاً در تحلیل بازار شرکت XYZ شاید کاربر بگوید «صفحهٔ GitHub شرکت XYZ رو هم ببین» یا «پروفایل مدیرعامل در X رو بررسی کن».</p>
+
+<p id="block-6fb9f35afc83eda1" data-anchor="">گاهی کاربر با «مطمئنی؟»، «دوباره بررسی کن» یا «منابع رو نشون بده» از مدل می‌خواهد جوابش را بازبینی یا تأیید کند. شاید پاسخ جزئیاتی را که کاربر می‌خواهد نداشته باشد یا کاربر در کل به مدل اعتماد کمی داشته باشد. چنین بازخوردی به‌تنهایی خطای پاسخ را ثابت نمی‌کند.</p>
+
+<p id="block-f406669ddb382450" data-anchor="">در بعضی برنامه‌ها کاربر می‌تواند پاسخ مدل را مستقیماً ویرایش کند. مثلاً اگر مدل به درخواست کاربر کد تولید کند و کاربر آن را اصلاح کند، احتمالاً کد اولیه در همان قسمت درست نبوده است.</p>
+
+<p id="block-43581a670651a1c3" data-anchor="">ویرایش‌های کاربر منبعی برای preference data هم هستند. به یاد دارید که preference data معمولاً به‌شکل (query، پاسخ برنده، پاسخ بازنده) است و به align کردن مدل با ترجیح انسان کمک می‌کند. هر ویرایش یک نمونهٔ ترجیح می‌سازد که در آن پاسخ اولیهٔ مدل بازنده و نسخهٔ ویرایش‌شده برنده است.</p>
+</div></section>
+
+<section data-type="sect4" id="block-999328265b5b5d10" data-anchor=""><div id="ch10_complaints_1730130985313843" class="sect4" data-anchor="">
+<h4 id="block-f9b56a650abbb155" data-anchor="">شکایت‌ها</h4>
+
+<p id="block-3babe48a7a9736fd" data-anchor=""><span id="id1822" data-type="indexterm" data-anchor=""></span><span id="id1823" data-type="indexterm" data-anchor=""></span>کاربران اغلب از خروجی ناراضی‌اند و نارضایتی‌شان را بیان می‌کنند، بدون اینکه سعی کنند آن را اصلاح کنند. ممکن است پاسخ را نادرست، نامربوط، آسیب‌زا، طولانی، کم‌جزئیات یا صرفاً بد بدانند. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_table_1_1730130985279574" data-fragment="ch10_table_1_1730130985279574">جدول <bdi dir="ltr">10-1</bdi></a> هشت نوع بازخورد به زبان طبیعی را نشان می‌دهد که از خوشه‌بندی خودکار مجموعه‌دادهٔ FITS (Feedback for Interactive Talk &amp; Search) به دست آمده‌اند (<a href="https://arxiv.org/abs/2208.03270">Xu et al., <bdi dir="ltr">2022</bdi></a>).</p>
+
+<table id="ch10_table_1_1730130985279574" data-anchor="">
+	<caption id="block-e1f827c8f748e3f4" data-anchor=""><span class="label">جدول <bdi dir="ltr">10-1</bdi>. </span>انواع بازخورد به‌دست‌آمده از خوشه‌بندی خودکار مجموعه‌دادهٔ FITS (Xu et al., <bdi dir="ltr">2022</bdi>). نتایج از <a href="https://arxiv.org/abs/2306.13588">Yuan et al. (<bdi dir="ltr">2023</bdi>)</a>.</caption>
+	<thead>
+		<tr>
+			<th id="block-83715319781ca1b5" data-anchor="">گروه</th>
+			<th id="block-897297788adf6c02" data-anchor="">نوع بازخورد</th>
+			<th id="block-8810341729e86098" data-anchor="">تعداد</th>
+			<th id="block-89a8851c8301fe6f" data-anchor="">%</th>
+		</tr>
+	</thead>
+	<tbody>
+		<tr>
+			<td id="block-1f5afeb859a77d54" data-anchor=""><bdi dir="ltr">1</bdi></td>
+			<td id="block-b34aef77e8d995e8" data-anchor="">روشن کردن دوبارهٔ درخواست.</td>
+			<td id="block-45cda540b17015da" data-anchor=""><bdi dir="ltr">3702</bdi></td>
+			<td id="block-c19e2ea15daa91ae" data-anchor=""><bdi dir="ltr">26.54%</bdi></td>
+		</tr>
+		<tr>
+			<td id="block-60a08fdb0d567af6" data-anchor=""><bdi dir="ltr">2</bdi></td>
+			<td id="block-6495126876ec0065" data-anchor="">شکایت از اینکه ربات (<bdi dir="ltr">1</bdi>) به سؤال جواب نمی‌دهد، (<bdi dir="ltr">2</bdi>) اطلاعات نامربوط می‌دهد یا (<bdi dir="ltr">3</bdi>) از کاربر می‌خواهد خودش جواب را پیدا کند.</td>
+			<td id="block-f9a5ab04a5a0475e" data-anchor=""><bdi dir="ltr">2260</bdi></td>
+			<td id="block-ede6c35a996ac2a9" data-anchor=""><bdi dir="ltr">16.20%</bdi></td>
+		</tr>
+		<tr>
+			<td id="block-4ae7c9e688a52898" data-anchor=""><bdi dir="ltr">3</bdi></td>
+			<td id="block-946896f0d8cd89d5" data-anchor="">اشاره به نتایج جستجوی خاصی که می‌توانند به پرسش پاسخ دهند.</td>
+			<td id="block-3336eb9f7b13c7cf" data-anchor=""><bdi dir="ltr">2255</bdi></td>
+			<td id="block-d7cb3a02f38bc55d" data-anchor=""><bdi dir="ltr">16.17%</bdi></td>
+		</tr>
+		<tr>
+			<td id="block-592a4298b2f440ab" data-anchor=""><bdi dir="ltr">4</bdi></td>
+			<td id="block-81979e4f18a9196e" data-anchor="">پیشنهاد استفادهٔ ربات از نتایج جست‌وجو.</td>
+			<td id="block-56fce9380dd0a9c6" data-anchor=""><bdi dir="ltr">2130</bdi></td>
+			<td id="block-acfd9cf46b0428ea" data-anchor=""><bdi dir="ltr">15.27%</bdi></td>
+		</tr>
+		<tr>
+			<td id="block-963dcfacddaac1b0" data-anchor=""><bdi dir="ltr">5</bdi></td>
+			<td id="block-8ca3f725487c8f9c" data-anchor="">گفتن اینکه پاسخ (<bdi dir="ltr">1</bdi>) خلاف واقع است یا (<bdi dir="ltr">2</bdi>) بر نتایج جست‌وجو تکیه ندارد.</td>
+			<td id="block-1cf201c2609ac994" data-anchor=""><bdi dir="ltr">1572</bdi></td>
+			<td id="block-db923314bd4aedae" data-anchor=""><bdi dir="ltr">11.27%</bdi></td>
+		</tr>
+		<tr>
+			<td id="block-c96c3508ac4d3546" data-anchor=""><bdi dir="ltr">6</bdi></td>
+			<td id="block-89cb102b3ed71fc6" data-anchor="">اشاره به اینکه پاسخ ربات مشخص، دقیق، کامل یا باجزئیات نیست.</td>
+			<td id="block-5df64f12a213c3a9" data-anchor=""><bdi dir="ltr">1309</bdi></td>
+			<td id="block-89b78be3fc2476dc" data-anchor=""><bdi dir="ltr">9.39%</bdi></td>
+		</tr>
+		<tr>
+			<td id="block-8063fe3b26a71593" data-anchor=""><bdi dir="ltr">7</bdi></td>
+			<td id="block-bc2288c0a113d21f" data-anchor="">اشاره به اینکه ربات به پاسخ‌هایش مطمئن نیست و همیشه با «مطمئن نیستم» یا «نمی‌دانم» شروع می‌کند.</td>
+			<td id="block-2b408207161e4749" data-anchor=""><bdi dir="ltr">582</bdi></td>
+			<td id="block-812d8dd35f7fb4dd" data-anchor=""><bdi dir="ltr">4.17%</bdi></td>
+		</tr>
+		<tr>
+			<td id="block-a69a6a9c015d6bd6" data-anchor=""><bdi dir="ltr">8</bdi></td>
+			<td id="block-0295a53f3741f0e5" data-anchor="">شکایت از تکرار یا لحن بی‌ادبانهٔ ربات.</td>
+			<td id="block-971c8b8cd4b2bf80" data-anchor=""><bdi dir="ltr">137</bdi></td>
+			<td id="block-b8a153a7358b1475" data-anchor=""><bdi dir="ltr">0.99%</bdi></td>
+		</tr>
+	</tbody>
+</table>
+
+<p id="block-d522274777141b07" data-anchor="">برای بهتر کردن ربات، مهم است بفهمید کجا انتظار کاربر را برآورده نمی‌کند. اگر کاربر پاسخ بلند دوست ندارد، می‌توانید <bdi dir="ltr" lang="en">prompt</bdi> را طوری عوض کنید که ربات کوتاه‌تر جواب دهد. اگر کاربر از کمبود جزئیات ناراضی است، می‌توانید از ربات پاسخ مشخص‌تری بخواهید.</p>
+</div></section>
+
+<section data-type="sect4" id="block-d5b2272cde210721" data-anchor=""><div id="ch10_sentiment_1730130985313900" class="sect4" data-anchor="">
+<h4 id="block-68ea76b3a4eaf0f2" data-anchor="">Sentiment</h4>
+
+<p id="block-b8fdaa413f8d8b40" data-anchor=""><span id="id1824" data-type="indexterm" data-anchor=""></span><span id="id1825" data-type="indexterm" data-anchor=""></span>شکایت گاهی فقط ابراز حس منفی مثل کلافگی، ناامیدی یا تمسخر است و علت را توضیح نمی‌دهد. مثلاً کاربر می‌گوید «اَه». تحلیل احساسات کاربر در طول گفتگو شاید نگران‌کننده به نظر برسد، اما می‌تواند نشانه‌ای از عملکرد ربات بدهد. بعضی مراکز تماس صدای کاربر را در طول تماس دنبال می‌کنند. اگر صدایش مدام بلندتر می‌شود، <span class="keep-together">جایی از کار</span> مشکل دارد. اگر با عصبانیت شروع کند و خوشحال تماس را تمام کند، شاید گفتگو مشکلش را حل کرده باشد.</p>
+
+<p id="block-25d863440b9a4469" data-anchor="">از پاسخ خود مدل هم می‌توان بازخورد به زبان طبیعی استنباط کرد. یکی از سیگنال‌های مهم، <em>refusal rate</em> مدل است. اگر مدل بگوید «متأسفم، این یکی رو نمی‌دونم» یا «به‌عنوان یک مدل زبانی، نمی‌تونم …»، احتمال دارد کاربر ناراضی باشد.<span id="id1826" data-type="indexterm" data-anchor=""></span><span id="id1827" data-type="indexterm" data-anchor=""></span><span id="id1828" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect3" id="block-b369c8485678d729" data-anchor=""><div id="ch10_other_conversational_feedback_1730130985313956" class="sect3" data-anchor="">
+<h3 id="block-ace0bb192aeb119d" data-anchor="">سیگنال‌های دیگر بازخورد مکالمه‌ای</h3>
+
+<p id="block-4182907aa35557cf" data-anchor=""><span id="ch10.html30" data-type="indexterm" data-anchor=""></span>انواع دیگری از بازخورد مکالمه‌ای را می‌توان از رفتار کاربر در برنامه به دست آورد.</p>
+
+<section data-type="sect4" id="block-ca1c4370ca5ddd42" data-anchor=""><div id="ch10_regeneration_1730130985314011" class="sect4" data-anchor="">
+<h4 id="block-8cc74390101728f2" data-anchor="">تولید دوبارهٔ پاسخ</h4>
+
+<p id="block-3b6dbb2e66bc04a6" data-anchor=""><span id="id1829" data-type="indexterm" data-anchor=""></span><span id="id1830" data-type="indexterm" data-anchor=""></span>خیلی از برنامه‌ها به کاربر اجازه می‌دهند پاسخ دیگری بگیرد، گاهی از مدلی متفاوت. انتخاب تولید دوباره شاید نشانهٔ نارضایتی از پاسخ اول باشد. ممکن است هم پاسخ اول مناسب باشد و کاربر بخواهد چند گزینه را مقایسه کند. در درخواست خلاقانه‌ای مثل تولید تصویر یا داستان، این حالت به‌ویژه رایج است.</p>
+
+<p id="block-1e4e8f0e891ae4b0" data-anchor="">تولید دوباره در سرویس‌هایی که بر اساس مصرف هزینه می‌گیرند ممکن است سیگنال قوی‌تری از سرویس اشتراکی باشد. وقتی هر بار استفاده هزینه دارد، احتمال اینکه کاربر صرفاً از روی کنجکاوی دوباره درخواست بدهد و پول بیشتری خرج کند کمتر است.</p>
+
+<p id="block-63e35d7d1a826832" data-anchor="">من اغلب برای درخواست‌های پیچیده پاسخ را دوباره تولید می‌کنم تا سازگاری جواب‌های مدل را بسنجم. اگر دو جواب همدیگر را نقض کنند، به هیچ‌کدام اعتماد نمی‌کنم.</p>
+
+<p id="block-e0a5c7393404fa2f" data-anchor="">بعضی برنامه‌ها پس از تولید دوباره از کاربر می‌خواهند پاسخ تازه را با قبلی مقایسه کند. نمونه‌ای در <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_13_1730130985262768" data-fragment="ch10_figure_13_1730130985262768">شکل <bdi dir="ltr">10-13</bdi></a> دیده می‌شود. دادهٔ بهتر یا بدتر بودن پاسخ برای preference <bdi dir="ltr" lang="en">finetuning</bdi> به کار می‌آید.</p>
+
+<figure id="ch10_figure_13_1730130985262768" class="figure" data-anchor=""><img data-resource="assets/aien-1013-b5c82dc193ab.png" alt="تصویر درخواست بازخورد پس از تولید دوبارهٔ پاسخ در ChatGPT" width="1109" height="176" id="block-c33d23635a5e1756" data-anchor="">
+<figcaption id="block-48b00b702e763baa" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-13</bdi>. </span>وقتی کاربر پاسخ دیگری تولید می‌کند، ChatGPT از او می‌خواهد پاسخ‌ها را مقایسه کند.</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect4" id="block-cfc8e1a16918f94a" data-anchor=""><div id="ch10_conversation_organization_1730130985314063" class="sect4" data-anchor="">
+<h4 id="block-498a0c63eb28063c" data-anchor="">سازماندهی مکالمه</h4>
+
+<p id="block-bdccdd478321cd92" data-anchor=""><span id="id1831" data-type="indexterm" data-anchor=""></span>حذف، تغییر نام، اشتراک‌گذاری و bookmark کردن گفتگو هم می‌توانند سیگنال باشند. حذف گفتگو معمولاً نشانهٔ روشنی از بد بودن آن است، مگر کاربر گفتگو را خجالت‌آور بداند و بخواهد اثری از آن نماند. تغییر نام ممکن است نشان دهد خود گفتگو خوب بوده، ولی عنوان خودکار خوب از آب درنیامده است.</p>
+</div></section>
+
+<section class="pagebreak-before" data-type="sect4" id="block-d2f55b62d76c6d6b" data-anchor=""><div id="ch10_conversation_length_1730130985314116" class="sect4" data-anchor="">
+<h4 class="less_space" id="block-c5f6d9b9b2af7bd1" data-anchor="">طول مکالمه</h4>
+
+<p id="block-ce00126862ed1d1f" data-anchor=""><span id="id1832" data-type="indexterm" data-anchor=""></span>سیگنال رایج دیگر <em>تعداد نوبت‌های هر گفتگو</em> است. مثبت یا منفی بودنش به کاربرد بستگی دارد. برای دستیار هم‌صحبت <bdi dir="ltr" lang="en">AI</bdi>، گفتگوی طولانی شاید نشانهٔ لذت بردن کاربر باشد. برای <bdi dir="ltr" lang="en">chatbot</bdi>ی که باید کار مشخصی را انجام دهد، مثل پشتیبانی مشتری، گفتگوی طولانی شاید نشانهٔ ناکارآمدی در حل مشکل کاربر باشد.</p>
+</div></section>
+
+<section data-type="sect4" id="block-9b726a7cd647cf08" data-anchor=""><div id="ch10_dialogue_diversity_1730130985314169" class="sect4" data-anchor="">
+<h4 id="block-e5fb848c126df2f1" data-anchor="">تنوع گفتگو</h4>
+
+<p id="block-e84e337570c4d73c" data-anchor=""><span id="id1833" data-type="indexterm" data-anchor=""></span>طول گفتگو را می‌توان کنار <em>تنوع گفتگو</em> تفسیر کرد. برای سنجش تنوع می‌توان تعداد <bdi dir="ltr" lang="en">token</bdi>های متمایز یا موضوع‌های متمایز را شمرد. اگر گفتگو طولانی باشد ولی ربات مدام همان چند جمله را بگوید، ممکن است کاربر در loop گیر کرده باشد.</p>
+
+<p id="block-5dd0b51914d6c529" data-anchor="">تفسیر بازخورد صریح آسان‌تر است، ولی از کاربر تلاش بیشتری می‌خواهد. چون بسیاری از کاربران حاضر نیستند آن کار اضافی را انجام دهند، بازخورد صریح ممکن است کم باشد، به‌خصوص در برنامه‌های کم‌کاربر. سوگیری پاسخ هم وجود دارد. مثلاً کاربران ناراضی ممکن است بیشتر نظر بدهند و تصویری منفی‌تر از تجربهٔ عموم کاربران بسازند.</p>
+
+<p id="block-095ee8b7f2957be8" data-anchor="">بازخورد ضمنی فراوان‌تر است و می‌توان سیگنال‌های گوناگونی برای آن پیدا کرد، اما نویز بیشتری دارد و تفسیرش دشوار است. اشتراک‌گذاری گفتگو می‌تواند هم سیگنال منفی باشد و هم مثبت. یکی از دوستانم بیشتر وقتی گفتگو را به اشتراک می‌گذارد که مدل اشتباه فاحش کرده است. دوست دیگری معمولاً گفتگوهای مفید را با همکارانش به اشتراک می‌گذارد. <em>باید رفتار کاربران را مطالعه کنید تا بفهمید چرا هر کاری را انجام می‌دهند</em>.</p>
+
+<p id="block-1a007861423034ed" data-anchor="">در نظر گرفتن چند سیگنال کنار هم می‌تواند intent را روشن‌تر کند. اگر کاربر پس از اشتراک‌گذاری لینک سؤالش را دوباره مطرح کند، شاید گفتگو انتظارش را برآورده نکرده باشد. استخراج، تفسیر و استفاده از بازخورد ضمنی گفتگو حوزهٔ پژوهشی کوچکی است که رو به رشد است<span id="id1834" data-type="indexterm" data-anchor=""></span>.<span id="id1835" data-type="indexterm" data-anchor=""></span><span id="id1836" data-type="indexterm" data-anchor=""></span><span id="id1837" data-type="indexterm" data-anchor=""></span><sup><a id="id1838-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1838" data-fragment="id1838" role="doc-noteref" data-anchor="">8</a></sup></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-7603d47fd523d2cd" data-anchor=""><div id="ch10_feedback_design_1730130985314229" class="sect2" data-anchor="">
+<h2 id="block-70a9a54be2d06030" data-anchor="">طراحی سازوکار بازخورد</h2>
+
+<p id="block-0d16909f8bd53bce" data-anchor=""><span id="ch10.html31" data-type="indexterm" data-anchor=""></span>اگر نمی‌دانستید چه بازخوردی بگیرید، امیدوارم بخش قبل چند ایده به شما داده باشد.</p>
+
+<p id="block-e5c3ca2720dd918f" data-anchor="">این بخش به زمان و شیوهٔ جمع‌آوری بازخورد می‌پردازد.</p>
+
+<section class="pagebreak-before" data-type="sect3" id="block-75151b588f9c24db" data-anchor=""><div id="ch10_when_to_collect_feedback_1730130985314292" class="sect3" data-anchor="">
+<h3 class="less_space" id="block-d72f4a0b52ede6db" data-anchor="">چه زمانی بازخورد را جمع‌آوری کنیم</h3>
+
+<p id="block-bac3a1a9b820b895" data-anchor=""><span id="id1839" data-type="indexterm" data-anchor=""></span>در سراسر مسیر کاربر می‌توان و باید بازخورد گرفت. هر وقت نیاز پیدا شد، کاربر باید بتواند بازخورد بدهد، به‌ویژه برای گزارش خطا. گزینهٔ بازخورد باید بی‌مزاحمت باشد و <bdi dir="ltr" lang="en">workflow</bdi> کاربر را قطع نکند. در ادامه چند موقعیت را می‌بینیم که بازخورد در آن‌ها به‌ویژه ارزش دارد.</p>
+
+<section data-type="sect4" id="block-439da8626e7bb989" data-anchor=""><div id="ch10_in_the_beginning_1730130985314348" class="sect4" data-anchor="">
+<h4 id="block-023e46bdf03a6330" data-anchor="">در آغاز</h4>
+
+<p id="block-056382d2fd862693" data-anchor=""><span id="id1840" data-type="indexterm" data-anchor=""></span>هنگام ثبت‌نام، بازخورد می‌تواند به تنظیم برنامه برای کاربر کمک کند. مثلاً برنامهٔ تشخیص چهره ابتدا باید چهره را اسکن کند. دستیار صوتی شاید بخواهد جمله‌ای را بلند بخوانید تا وقتی از wake wordهایی مثل «Hey Google» استفاده می‌کنید، صدایتان را تشخیص دهد. برنامهٔ یادگیری زبان هم شاید برای تعیین سطح چند سؤال بپرسد. برای بعضی کاربردها، مانند تشخیص چهره، این تنظیم ضروری است. در بقیه بهتر است بازخورد اولیه اختیاری باشد تا امتحان کردن محصول دشوار نشود. اگر کاربر ترجیحی مشخص نکرد، می‌توانید با گزینه‌ای خنثی شروع کنید و برنامه را به‌مرور برای او تنظیم کنید.</p>
+</div></section>
+
+<section data-type="sect4" id="block-7c09bd390b24cea3" data-anchor=""><div id="ch10_when_something_bad_happens_1730130985314403" class="sect4" data-anchor="">
+<h4 id="block-e12c0f85f6085f77" data-anchor="">وقتی اتفاقی ناخوشایند رخ می‌دهد</h4>
+
+<p id="block-ea534b72b9e10bab" data-anchor=""><span id="id1841" data-type="indexterm" data-anchor=""></span>اگر مدل به‌دلیل <bdi dir="ltr" lang="en">hallucination</bdi> پاسخ ساختگی بدهد، درخواست مجاز را مسدود کند، تصویر مسئله‌داری بسازد یا برای پاسخ بیش از حد طول بدهد، کاربر باید بتواند آن را گزارش کند. می‌توانید گزینهٔ رأی منفی، تولید دوباره با همان مدل یا تغییر مدل را بدهید. کاربر شاید در خود گفتگو بازخورد بدهد، مثلاً «اشتباهه»، «خیلی کلیشه‌ایه» یا «یه جواب کوتاه‌تر می‌خوام».</p>
+
+<p id="block-289c98007a8e35fb" data-anchor="">بهتر است کاربر بتواند حتی پس از اشتباه محصول کارش را تمام کند. اگر مدل محصولی را در دستهٔ اشتباه گذاشت، کاربر بتواند دسته‌اش را ویرایش کند. فرصت همکاری با <bdi dir="ltr" lang="en">AI</bdi> را بدهید و اگر جواب نداد، امکان همکاری با انسان فراهم کنید. بسیاری از <bdi dir="ltr" lang="en">chatbot</bdi>های پشتیبانی مشتری وقتی گفتگو طول می‌کشد یا کاربر کلافه به نظر می‌رسد، ارجاع به اپراتور انسانی پیشنهاد می‌کنند.</p>
+
+<p id="block-47beb373572ddd92" data-anchor="">قابلیت <em>inpainting</em> در تولید تصویر نمونه‌ای از همکاری انسان و <bdi dir="ltr" lang="en">AI</bdi> است.<sup><a id="id1842-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1842" data-fragment="id1842" role="doc-noteref" data-anchor="">9</a></sup> اگر تصویر تولیدشده دقیقاً همان چیزی نباشد که کاربر می‌خواهد، می‌تواند ناحیه‌ای از تصویر را انتخاب کند و در یک <bdi dir="ltr" lang="en">prompt</bdi> بگوید چطور بهترش کنند. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_14_1730130985262784" data-fragment="ch10_figure_14_1730130985262784">شکل <bdi dir="ltr">10-14</bdi></a> نمونه‌ای از inpainting با <a href="https://oreil.ly/Edew9">DALL-E</a> (<bdi dir="ltr" lang="en">OpenAI</bdi>، <bdi dir="ltr">2021</bdi>) را نشان می‌دهد. با این قابلیت، کاربر نتیجهٔ بهتری می‌گیرد و توسعه‌دهنده هم بازخورد باکیفیتی دریافت می‌کند.</p>
+
+<figure id="ch10_figure_14_1730130985262784" class="figure" data-anchor=""><img data-resource="assets/aien-1014-5d1c9547cbd0.png" alt="تصویر نمونه‌ای از inpainting در DALL-E" width="1278" height="1679" id="block-0847994096e66175" data-anchor="">
+<figcaption id="block-115647a192613ed1" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-14</bdi>. </span>نمایی از نحوه کارکرد inpainting در DALL-E. تصویر توسط <a href="https://oreil.ly/nAplp"><bdi dir="ltr" lang="en">OpenAI</bdi></a> تهیه شده است.</figcaption>
+</figure>
+</div></section>
+
+<section class="pagebreak-before" data-type="sect4" id="block-2d86aa616a006518" data-anchor=""><div id="ch10_when_the_model_has_low_confidence_1730130985314461" class="sect4" data-anchor="">
+<h4 class="less_space" id="block-15e51f9e32da723e" data-anchor="">وقتی مدل اطمینان کمی دارد</h4>
+
+<p id="block-15753ba980c21a2c" data-anchor=""><span id="ch10.html32" data-type="indexterm" data-anchor=""></span>وقتی مدل دربارهٔ اقدامی مطمئن نیست، می‌توانید از کاربر بازخورد بخواهید تا اطمینان بیشتری پیدا کند. اگر برای خلاصه کردن مقاله نمی‌داند کاربر یک خلاصهٔ کوتاه و کلی می‌خواهد یا خلاصهٔ دقیق بخش‌به‌بخش، می‌تواند هر دو را کنار هم نشان دهد، به شرطی که تولید دو خلاصه <bdi dir="ltr" lang="en">latency</bdi> را برای کاربر بالا نبرد. کاربر یکی را انتخاب می‌کند. چنین سیگنال مقایسه‌ای برای preference <bdi dir="ltr" lang="en">finetuning</bdi> به کار می‌آید. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_15_1730130985262799" data-fragment="ch10_figure_15_1730130985262799">شکل <bdi dir="ltr">10-15</bdi></a> نمونه‌ای از ارزیابی مقایسه‌ای در production است.</p>
+
+<figure id="ch10_figure_15_1730130985262799" class="figure" data-anchor=""><img data-resource="assets/aien-1015-313f58f90551.png" alt="تصویری از یک گفتگو در رابط کاربری" width="1816" height="543" id="block-f6871646c4524f8a" data-anchor="">
+<figcaption id="block-0d58a28b93d14475" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-15</bdi>. </span>مقایسه دو پاسخ ChatGPT در کنار هم.</figcaption>
+</figure>
+
+<p id="block-4caa95d7a5bad21f" data-anchor="">نشان دادن دو پاسخ کامل برای انتخاب، نوعی درخواست بازخورد صریح است. کاربر شاید وقت خواندن هر دو جواب را نداشته باشد یا انگیزه‌ای برای بررسی دقیق نداشته باشد. در نتیجه رأی‌ها ممکن است نویز داشته باشند. <span id="id1843" data-type="indexterm" data-anchor=""></span>بعضی برنامه‌ها مثل Google <bdi dir="ltr" lang="en">Gemini</bdi>، همان‌طور که در <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_16_1730130985262822" data-fragment="ch10_figure_16_1730130985262822">شکل <bdi dir="ltr">10-16</bdi></a> می‌بینید، فقط آغاز هر پاسخ را نشان می‌دهند. کاربر می‌تواند برای دیدن متن کامل روی پاسخ دلخواه کلیک کند. هنوز روشن نیست نمایش کنار هم پاسخ کامل یا فقط بخشی از پاسخ، کدام‌یک بازخورد مطمئن‌تری می‌دهد.<sup><a id="id1844-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1844" data-fragment="id1844" role="doc-noteref" data-anchor="">10</a></sup></p>
+
+<figure id="ch10_figure_16_1730130985262822" class="figure" data-anchor=""><img data-resource="assets/aien-1016-99d6d4287d03.png" alt="تصویر صفحهٔ رایانه. توضیح به‌صورت خودکار تولید شده است." width="1133" height="405" id="block-7a6889547836d687" data-anchor="">
+<figcaption id="block-3e06ee6b5570e8ab" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-16</bdi>. </span>Google <bdi dir="ltr" lang="en">Gemini</bdi> برای بازخورد مقایسه‌ای ابتدای پاسخ‌ها را کنار هم می‌گذارد. کاربر برای خواندن ادامه روی یک پاسخ کلیک می‌کند و همین انتخاب نشان می‌دهد کدام پاسخ بیشتر توجهش را جلب کرده است.</figcaption>
+</figure>
+
+<p id="block-ff71be214f36f852" data-anchor="">نمونهٔ دیگر برنامه‌ای برای مرتب کردن عکس است که خودکار روی عکس‌ها tag می‌گذارد تا بتواند به درخواستی مثل «همهٔ عکس‌های X رو نشون بده» پاسخ دهد. اگر مطمئن نباشد دو چهره متعلق به یک نفرند، می‌تواند از کاربر بازخورد بگیرد. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_17_1730130985262838" data-fragment="ch10_figure_17_1730130985262838">شکل <bdi dir="ltr">10-17</bdi></a> این کار را در Google Photos نشان می‌دهد.</p>
+
+<figure id="ch10_figure_17_1730130985262838" class="figure" data-anchor=""><img data-resource="assets/aien-1017-a86784705691.png" alt="تصویر گربه‌های کارتونی در نمونهٔ بازخورد Google Photos" width="764" height="653" id="block-95e1f8d6e5e44144" data-anchor="">
+<figcaption id="block-a3fb601b400b650e" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-17</bdi>. </span>Google Photos وقتی مطمئن نیست از کاربر بازخورد می‌گیرد. دو تصویر گربه را ChatGPT تولید کرده است.</figcaption>
+</figure>
+
+<p id="block-ccd98b5ea06ee85e" data-anchor="">شاید بپرسید وقتی نتیجه خوب است، بازخورد چه می‌شود؟ کاربران می‌توانند رضایتشان را با پسندیدن، افزودن به علاقه‌مندی‌ها یا به‌اشتراک گذاشتن نشان دهند. با این حال، <a href="https://oreil.ly/GeZvj">راهنمای رابط انسانی</a> اپل دربارهٔ درخواست هم‌زمان بازخورد مثبت و منفی هشدار می‌دهد. برنامه باید به‌طور پیش‌فرض نتیجهٔ خوب بدهد. درخواست بازخورد برای نتیجهٔ خوب ممکن است این تصور را ایجاد کند که چنین نتیجه‌ای استثناست. در نهایت اگر کاربران راضی باشند، به استفاده از برنامه ادامه می‌دهند.</p>
+
+<p id="block-07b7c11db8f3a645" data-anchor="">بسیاری از کسانی که با آن‌ها حرف زدم معتقدند کاربر باید بتواند وقتی چیزی عالی دید بازخورد بدهد. مدیر محصول یکی از محصولات محبوب <bdi dir="ltr" lang="en">AI</bdi> گفت تیمش به بازخورد مثبت نیاز دارد تا بفهمد کاربران برای کدام قابلیت‌ها آن‌قدر ارزش قائل‌اند که با اشتیاق نظر می‌دهند. این اطلاعات کمک می‌کند تیم منابعش را روی تعداد محدودی قابلیت اثرگذار بگذارد.</p>
+
+<p id="block-e2ef14dbecff1bf4" data-anchor="">برخی تیم‌ها از ترس شلوغ شدن رابط یا آزار کاربران بازخورد مثبت نمی‌خواهند. می‌توان با کم کردن دفعات درخواست این ریسک را مدیریت کرد. اگر کاربران زیادی دارید، نمایش درخواست فقط به <bdi dir="ltr">1%</bdi> کاربران در هر نوبت شاید برای گرفتن بازخورد کافی باشد و کار بیشتر کاربران را مختل نکند. هرچه درصد کاربران کمتر شود، خطر سوگیری بازخورد بیشتر می‌شود. با نمونهٔ کافی هنوز می‌توان از بازخورد برای شناخت محصول استفاده کرد.<span id="id1845" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect3" id="block-9d1a12dc9b040c9f" data-anchor=""><div id="ch10_how_to_collect_feedback_1730130985314519" class="sect3" data-anchor="">
+<h3 id="block-0cb9506d85964c4b" data-anchor="">چگونه بازخورد جمع‌آوری کنیم</h3>
+
+<p id="block-83df88f1e259d02a" data-anchor=""><span id="ch10.html33" data-type="indexterm" data-anchor=""></span>دادن بازخورد باید بخشی طبیعی از <bdi dir="ltr" lang="en">workflow</bdi> کاربر باشد و کار اضافه‌ای نخواهد. درخواست بازخورد نباید مزاحم تجربهٔ کاربر شود و باید بتوان آن را به‌راحتی نادیده گرفت. کاربر هم باید دلیلی برای دادن بازخورد خوب داشته باشد.</p>
+
+<p id="block-8b407fd00ef7a39f" data-anchor=""><bdi dir="ltr" lang="en">Midjourney</bdi> نمونه‌ای است که اغلب برای طراحی خوب بازخورد از آن نام می‌برند. برای هر <bdi dir="ltr" lang="en">prompt</bdi>، چهار تصویر می‌سازد و گزینه‌های <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_18_1730130985262861" data-fragment="ch10_figure_18_1730130985262861">شکل <bdi dir="ltr">10-18</bdi></a> را به کاربر می‌دهد.</p>
+
+<ol id="block-65b88e6eba87a867" data-anchor="">
+	<li id="block-c49d33cf62de882e" data-anchor="">
+	<p id="block-2bb9a83cb95baf1b" data-anchor="">یکی از این تصاویر را upscale کنید.</p>
+	</li>
+	<li id="block-995678b1323df77d" data-anchor="">
+	<p id="block-3a9840d9e69f0106" data-anchor="">از هرکدام از تصویرها نسخه‌های دیگری بسازید.</p>
+	</li>
+	<li id="block-42378a86a0540574" data-anchor="">
+	<p id="block-c05e45932f06f56e" data-anchor="">تولید مجدد.</p>
+	</li>
+</ol>
+
+
+
+<p id="block-cc01fd9eec6e6d36" data-anchor="">هر گزینه سیگنال متفاوتی به <bdi dir="ltr" lang="en">Midjourney</bdi> می‌دهد. گزینه‌های <bdi dir="ltr">1</bdi> و <bdi dir="ltr">2</bdi> نشان می‌دهند کاربر کدام‌یک از چهار تصویر را بهتر می‌داند. گزینهٔ <bdi dir="ltr">1</bdi> قوی‌ترین سیگنال مثبت دربارهٔ تصویر انتخابی را می‌دهد. سیگنال مثبت گزینهٔ <bdi dir="ltr">2</bdi> ضعیف‌تر است. گزینهٔ <bdi dir="ltr">3</bdi> می‌تواند نشان دهد هیچ‌یک به‌اندازهٔ کافی خوب نیست. البته حتی اگر تصویرها خوب باشند، ممکن است کاربر بخواهد دوباره تولید کند تا ببیند چه گزینه‌های دیگری ممکن است.</p>
+
+<figure id="ch10_figure_18_1730130985262861" class="figure" data-anchor=""><img data-resource="assets/aien-1018-1514d0e10717.png" alt="نمای گزینه‌های انتخاب و تولید دوبارهٔ تصویر در Midjourney" width="1439" height="1177" id="block-f5a6731c37cbee9f" data-anchor="">
+<figcaption id="block-3d9188c371f0284e" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-18</bdi>. </span><bdi dir="ltr" lang="en">Workflow</bdi> در <bdi dir="ltr" lang="en">Midjourney</bdi> به برنامه اجازه می‌دهد بازخورد ضمنی جمع‌آوری کند.</figcaption>
+</figure>
+
+
+<p id="block-d904047f418a6b13" data-anchor="">دستیارهای کدنویسی مانند GitHub Copilot گاهی پیشنهاد را با رنگی روشن‌تر از متن نهایی نشان می‌دهند، مانند <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_19_1730130985262880" data-fragment="ch10_figure_19_1730130985262880">شکل <bdi dir="ltr">10-19</bdi></a>. کاربر با Tab پیشنهاد را می‌پذیرد یا با ادامهٔ تایپ از آن می‌گذرد. هر دو عمل بازخورد به حساب می‌آیند.</p>
+
+<figure id="ch10_figure_19_1730130985262880" class="figure" data-anchor=""><img data-resource="assets/aien-1019-4096e8ac4b14.png" alt="تصویر پیشنهاد کد در GitHub Copilot" width="1170" height="475" id="block-172ffa753f21abba" data-anchor="">
+<figcaption id="block-645b4c99f1670744" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-19</bdi>. </span>GitHub Copilot پذیرفتن یا رد کردن پیشنهاد را آسان می‌کند.</figcaption>
+</figure>
+
+<p id="block-e2f4fa51d0e19400" data-anchor="">یکی از چالش‌های برنامه‌های مستقل <bdi dir="ltr" lang="en">AI</bdi>، مانند ChatGPT و Claude، این است که مستقیماً در <bdi dir="ltr" lang="en">workflow</bdi> روزانهٔ کاربر قرار ندارند. برایشان دشوارتر است مانند برنامهٔ یکپارچه‌ای مثل GitHub Copilot بازخورد باکیفیت بگیرند. اگر Gmail پیش‌نویس ایمیل پیشنهاد دهد، می‌تواند ببیند کاربر چطور آن را به کار می‌برد یا تغییر می‌دهد. وقتی از ChatGPT برای نوشتن ایمیل استفاده می‌کنید، معلوم نیست ChatGPT بفهمد که ایمیل در نهایت فرستاده شده است.</p>
+
+<p id="block-2576416a50d746d0" data-anchor="">خود بازخورد برای تحلیل محصول مفید است. از تعداد پسندها و نپسندیدن‌ها می‌توان فهمید کاربران چند وقت یک‌بار راضی یا ناراضی‌اند. برای تحلیل دقیق‌تر، به context پیرامون بازخورد نیاز دارید، مثلاً <bdi dir="ltr">5</bdi> تا <bdi dir="ltr">10</bdi> نوبت قبلی گفتگو. این context به پیدا کردن مشکل کمک می‌کند. البته شاید بدون رضایت صریح کاربر نتوان آن را گرفت، به‌ویژه اگر شامل اطلاعات قابل‌شناسایی شخصی باشد.</p>
+
+<p id="block-56751b55f0bf9a52" data-anchor="">به همین دلیل بعضی محصولات در شرایط استفاده بندهایی دارند که دسترسی به دادهٔ کاربر برای تحلیل و بهبود محصول را مجاز می‌کند. در برنامه‌های بدون چنین بندی، می‌توان هنگام ثبت بازخورد از کاربر خواست دادهٔ تعامل اخیرش را داوطلبانه بفرستد. مثلاً گزینه‌ای را علامت بزند تا داده‌های اخیرش همراه بازخورد، به‌عنوان context، ارسال شوند.</p>
+
+<p id="block-deab6283a5efc69a" data-anchor="">اگر به کاربر بگویید از بازخوردش چطور استفاده می‌کنید، شاید بازخورد بیشتر و دقیق‌تری بدهد. آیا برای شخصی‌سازی محصول برای خود اوست، برای آمار استفادهٔ عمومی است یا برای آموزش مدل تازه؟ اگر حریم خصوصی برایش مهم است، فقط در صورتی بگویید داده برای آموزش مدل استفاده نمی‌شود یا از دستگاه بیرون نمی‌رود که واقعاً همین‌طور باشد.</p>
+
+<p id="block-364dc1ac19756aa6" data-anchor="">از کاربر چیزی نخواهید که توان داوری درباره‌اش را ندارد. اگر بازخورد مقایسه‌ای می‌گیرید، از او نخواهید بین دو گزینه‌ای که نمی‌فهمد انتخاب کند. یک‌بار ChatGPT از من خواست بین دو پاسخ به سؤال آماریِ <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_20_1730130985262906" data-fragment="ch10_figure_20_1730130985262906">شکل <bdi dir="ltr">10-20</bdi></a> یکی را انتخاب کنم و واقعاً نمی‌دانستم کدام درست است. کاش گزینهٔ «نمی‌دانم» داشت.</p>
+
+<figure id="ch10_figure_20_1730130985262906" class="figure" data-anchor=""><img data-resource="assets/aien-1020-5c08fe6806f8.png" alt="تصویری از یک گفتگو در رابط کاربری" width="1137" height="466" id="block-6b259e576de99402" data-anchor="">
+<figcaption id="block-d5c26355592e6e68" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-20</bdi>. </span>ChatGPT از کاربر می‌خواهد پاسخ دلخواهش را انتخاب کند. در سؤال ریاضی‌ای مانند این، درست بودن پاسخ به ترجیح کاربر بستگی ندارد.</figcaption>
+</figure>
+
+<p id="block-942edd43e2c8a88f" data-anchor="">اگر icon یا tooltip به فهم گزینه کمک می‌کند، آن را اضافه کنید. طراحی گیج‌کننده یا دستور مبهم می‌تواند بازخورد پرنویز ایجاد کند. یک بار برای کارگاه بهینه‌سازی <bdi dir="ltr" lang="en">GPU</bdi> با Luma بازخورد گرفتم. از خواندن نظرهای منفی تعجب کردم، چون متن نظرها مثبت و امتیازها <bdi dir="ltr">1/5</bdi> بود. وقتی دقیق‌تر نگاه کردم دیدم Luma برای نمایش امتیازها emoji گذاشته و emoji عصبانی که نشان‌دهندهٔ یک ستاره است در جای معمول پنج ستاره قرار دارد. <a data-type="xref" data-chapter="ch10" href="#/read/ai-engineering/ch10/ch10_figure_21_1730130985262932" data-fragment="ch10_figure_21_1730130985262932">شکل <bdi dir="ltr">10-21</bdi></a> این حالت را نشان می‌دهد.</p>
+
+<p id="block-bf6985c8e2bcb56f" data-anchor="">تصمیم بگیرید بازخورد کاربر عمومی باشد یا خصوصی. مثلاً اگر کاربری چیزی را می‌پسندد، آیا دیگران باید آن را ببینند؟ در روزهای اول <bdi dir="ltr" lang="en">Midjourney</bdi>، انتخاب‌های کاربر برای upscale، ساخت variation و تولید batch تازهٔ تصویر عمومی بود.</p>
+
+
+<figure id="ch10_figure_21_1730130985262932" class="figure" data-anchor=""><img data-resource="assets/aien-1021-7788b28f1e6e.png" alt="تصویر فرم امتیازدهی کارگاه در Luma" width="1748" height="1140" id="block-213b2739b3ccf314" data-anchor="">
+<figcaption id="block-46432e542a6099d7" data-anchor=""><span class="label">شکل <bdi dir="ltr">10-21</bdi>. </span>چون Luma ایموجی عصبانی را، که معادل امتیاز یک ستاره است، در جایی قرار داده که باید امتیاز پنج ستاره بود، برخی کاربران به اشتباه آن را برای نظرات مثبت انتخاب کردند.</figcaption>
+</figure>
+
+
+<p id="block-ae1398120f0a5ae8" data-anchor="">اینکه چه کسانی سیگنال را می‌بینند می‌تواند بر رفتار کاربر، تجربهٔ او و کیفیت بازخورد اثر زیادی بگذارد. کاربران در فضای خصوصی معمولاً صریح‌ترند، چون کمتر در معرض قضاوت قرار می‌گیرند<sup><a id="id1846-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1846" data-fragment="id1846" role="doc-noteref" data-anchor="">11</a></sup>. در نتیجه سیگنال می‌تواند کیفیت بالاتری داشته باشد. در <bdi dir="ltr">2024</bdi>، X که قبلاً Twitter نام داشت، پسندها را <a href="https://x.com/elonmusk/status/1800905349148664295">خصوصی</a> کرد. Elon Musk، مالک X، پس از این تغییر از <a href="https://x.com/elonmusk/status/1801045558318313746">افزایش چشمگیر شمار پسندها</a> خبر داد.</p>
+
+<p id="block-6bcb168b4f313627" data-anchor="">خصوصی شدن سیگنال‌ها می‌تواند discoverability و explainability را کم کند. مثلاً با پنهان شدن پسندها، کاربر tweetهایی را که آشنایانش پسندیده‌اند به‌سختی پیدا می‌کند. اگر X براساس پسندهای افراد دنبال‌شده tweet پیشنهاد دهد، پنهان کردن پسندها می‌تواند توضیح اینکه چرا tweet خاصی در feed ظاهر شده را دشوار کند<span id="id1847" data-type="indexterm" data-anchor=""></span>.<span id="id1848" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section class="pagebreak-before" data-type="sect2" id="block-e0fd0f99256f85e5" data-anchor=""><div id="ch10_feedback_limitations_1730130985314579" class="sect2" data-anchor="">
+<h2 class="less_space" id="block-cbd73a7192d1388f" data-anchor="">محدودیت‌های بازخورد</h2>
+
+<p id="block-204f78881911f7ea" data-anchor=""><span id="ch10.html34" data-type="indexterm" data-anchor=""></span>بازخورد کاربران برای توسعه‌دهندهٔ برنامه ارزشمند است و بهره بردن از آن محدودیت‌های خودش را دارد.</p>
+
+<section data-type="sect3" id="block-e718671f3ead5c6e" data-anchor=""><div id="ch10_biases_1730130985314637" class="sect3" data-anchor="">
+<h3 id="block-f75a7c9d95b6b08f" data-anchor="">سوگیری‌ها</h3>
+
+<p id="block-4a5a7c0f9b2ee1f1" data-anchor=""><span id="id1849" data-type="indexterm" data-anchor=""></span><span id="id1850" data-type="indexterm" data-anchor=""></span>بازخورد کاربران هم مانند هر دادهٔ دیگری سوگیری دارد. باید این سوگیری‌ها را بشناسید و در طراحی سیستم بازخورد در نظرشان بگیرید. هر برنامه سوگیری‌های خاص خودش را دارد. چند نمونه در ادامه می‌بینیم.</p>
+
+<dl id="block-a8275c656798ab7c" data-anchor="">
+	<dt id="block-da6b815da6e66b68" data-anchor="">Leniency bias</dt>
+	<dd id="block-8c2ed1f6b55d55ce" data-anchor="">
+	<p id="block-516252a642448f4e" data-anchor=""><span id="id1851" data-type="indexterm" data-anchor=""></span>Leniency bias تمایل به دادن امتیازی بهتر از آن چیزی است که مورد ارزیابی سزاوارش است. افراد گاهی برای جلوگیری از درگیری، از روی رودربایستی یا چون گزینهٔ آسان‌تری است چنین امتیازی می‌دهند. فرض کنید عجله دارید و برنامه از شما می‌خواهد به یک تراکنش امتیاز بدهید. راضی نیستید، اما می‌دانید اگر امتیاز منفی بدهید باید دلیلش را توضیح دهید، پس گزینهٔ مثبت را می‌زنید تا تمام شود. به همین دلیل بهتر است بازخورد دادن کار اضافه نخواهد.</p>
+	</dd>
+	<dd id="block-34f3f39a842525c6" data-anchor="">
+	<p id="block-f08c169d20e8b688" data-anchor="">در مقیاس امتیازدهی پنج‌ستاره‌ای، چهار و پنج ستاره معمولاً به معنای تجربه‌ای خوب هستند. با این حال، در بسیاری از موارد، کاربران ممکن است احساس فشار کنند تا امتیاز پنج‌ستاره بدهند و چهار ستاره را برای زمانی که مشکلی پیش می‌آید نگه دارند. طبق <a href="https://oreil.ly/18tY4">Uber</a>، در <bdi dir="ltr">2015</bdi>، میانگین امتیاز رانندگان <bdi dir="ltr">4.8</bdi> بود، و امتیازاتی پایین‌تر از <bdi dir="ltr">4.6</bdi> رانندگان را در معرض خطر غیرفعال شدن قرار می‌داد.</p>
+	</dd>
+	<dd id="block-5977f793d6d392bc" data-anchor="">
+	<p id="block-d4e03fdec7207b5e" data-anchor="">وجود این سوگیری لزوماً سیستم امتیازدهی را بی‌فایده نمی‌کند. Uber می‌خواهد رانندگان خوب را از بد تشخیص دهد و به نظر می‌رسد با وجود سوگیری، امتیازها در این کار کمک می‌کنند. برای تشخیص این سوگیری توزیع امتیازهای کاربران را بررسی کنید.</p>
+	</dd>
+	<dd id="block-7347d46fab214697" data-anchor="">
+	<p id="block-cfe407ee5cdb2f9b" data-anchor="">برای گرفتن بازخورد دقیق‌تر، می‌شود از بار منفی امتیازهای پایین کم کرد تا کاربران راحت‌تر آن‌ها را انتخاب کنند. مثلاً می‌توانید به‌جای امتیاز یک تا پنج، عبارت‌های زیر را نشان دهید.</p>
+	<ul id="block-24f243cb4789014b" data-anchor="">
+	
+	<li id="block-f02451614fa2c393" data-anchor=""><p id="block-00145de48e70c617" data-anchor="">«سفر عالی بود، راننده هم عالی بود.»</p></li>
+	
+	<li id="block-96b2d177b7621215" data-anchor=""><p id="block-07005952c5a0f79b" data-anchor="">«خوب بود.»</p></li>
+	
+	<li id="block-9aa3ef7571943a3e" data-anchor=""><p id="block-7693826057d611a4" data-anchor="">«مشکلی نداشت، ولی عالی هم نبود.»</p></li>
+	
+	<li id="block-684ded6593d4f35d" data-anchor=""><p id="block-f67a480f949fdc3e" data-anchor="">«می‌توانست بهتر باشد.»</p></li>
+	
+	<li id="block-71737f0814dc3012" data-anchor=""><p id="block-ac6ab89f93949733" data-anchor="">«دوباره این راننده را برای من انتخاب نکنید.»<sup><a id="id1852-marker" data-type="noteref" data-chapter="ch10" href="#/read/ai-engineering/ch10/id1852" data-fragment="id1852" role="doc-noteref" data-anchor="">12</a></sup></p></li>
+</ul>
+	</dd>
+	<dt id="block-803a6378cce0c38a" data-anchor="">بازخورد تصادفی</dt>
+	<dd id="block-d5ea859d3b93c35f" data-anchor="">
+	<p id="block-0fedc29b207c5c39" data-anchor=""><span id="id1853" data-type="indexterm" data-anchor=""></span>کاربران اغلب چون انگیزه‌ای برای بررسی دقیق ندارند، تصادفی بازخورد می‌دهند. مثلاً اگر دو پاسخ بلند برای ارزیابی کنار هم بیایند، شاید کاربر حوصلهٔ خواندن هر دو را نداشته باشد و یکی را تصادفی انتخاب کند. در <bdi dir="ltr" lang="en">Midjourney</bdi> هم ممکن است تصادفی یکی از تصاویر را برای تولید variation انتخاب کند.</p>
+	</dd>
+	<dt id="block-8e63c1a7fe661e90" data-anchor="">Position bias</dt>
+	<dd id="block-e5a3fdd00484f970" data-anchor="">
+	<p id="block-fd8c2feda6033aa8" data-anchor=""><span id="id1854" data-type="indexterm" data-anchor=""></span>جای نمایش گزینه بر برداشت کاربر اثر می‌گذارد. معمولاً احتمال کلیک روی پیشنهاد اول بیشتر از پیشنهاد دوم است. کلیک روی پیشنهاد اول به‌تنهایی نشانهٔ خوب بودن آن نیست.</p>
+	</dd>
+	<dd id="block-3b8fe8ddbdf2e385" data-anchor="">
+	<p id="block-58a058ede02fd658" data-anchor="">در طراحی سیستم بازخورد، می‌توانید با تغییر تصادفی جای پیشنهادها این سوگیری را کم کنید. راه دیگر ساخت مدلی است که با در نظر گرفتن جای پیشنهاد، نرخ موفقیت واقعی آن را تخمین بزند.</p>
+	</dd>
+	<dt id="block-1b2d31fd3ab5eb7e" data-anchor="">Preference bias</dt>
+	<dd id="block-7ca368d810b12c44" data-anchor="">
+	<p id="block-c11101c2a8aee93a" data-anchor=""><span id="id1855" data-type="indexterm" data-anchor=""></span>سوگیری‌های دیگری هم روی بازخورد اثر دارند که بعضی را در این کتاب دیده‌ایم. مثلاً افراد در مقایسهٔ دو پاسخ کنار هم ممکن است پاسخ بلندتر را ترجیح دهند، حتی اگر دقت کمتری داشته باشد. طول پاسخ زودتر از اشتباه‌هایش به چشم می‌آید. در <a href="https://oreil.ly/acfq0"><em>recency bias</em></a> هم افراد معمولاً از بین دو پاسخ، پاسخی را ترجیح می‌دهند که آخر دیده‌اند.</p>
+	</dd>
+</dl>
+
+<p id="block-3e09963500e6aa15" data-anchor="">بازخورد کاربران را بررسی کنید تا سوگیری‌هایش آشکار شود. شناخت سوگیری‌ها به تفسیر درست بازخورد و جلوگیری از تصمیم اشتباه دربارهٔ محصول کمک می‌کند.</p>
+</div></section>
+
+<section data-type="sect3" id="block-a3e2bb67442c9c0e" data-anchor=""><div id="ch10_degenerate_feedback_loop_1730130985314694" class="sect3" data-anchor="">
+<h3 id="block-237e21f40aba73bb" data-anchor="">Degenerate feedback loop</h3>
+
+<p id="block-0c959c55fa4a5794" data-anchor=""><span id="id1856" data-type="indexterm" data-anchor=""></span><span id="id1857" data-type="indexterm" data-anchor=""></span>بازخورد کاربران ناقص است. فقط دربارهٔ چیزهایی بازخورد می‌گیرید که به آن‌ها نشان داده‌اید.</p>
+
+<p id="block-6db7dcb43fd33aec" data-anchor="">در سیستمی که از بازخورد کاربر برای تغییر رفتار مدل استفاده می‌کند، ممکن است <em>degenerate feedback loop</em> شکل بگیرد. پیش‌بینی‌های مدل روی بازخورد اثر می‌گذارند و همان بازخورد به نسخهٔ بعدی مدل شکل می‌دهد. به این ترتیب سوگیری اولیه تقویت می‌شود.</p>
+
+<p id="block-e1c9183e114b8553" data-anchor="">فرض کنید سیستم پیشنهاد ویدیو می‌سازید. ویدیوهای بالای فهرست زودتر دیده می‌شوند و کلیک بیشتری می‌گیرند. سیستم این کلیک‌ها را نشانهٔ خوب بودن آن‌ها می‌داند. شاید دو ویدیوی A و B اول تفاوت ناچیزی داشته باشند، اما A چون کمی بالاتر بوده بیشتر کلیک می‌گیرد و سیستم مدام آن را بالاتر می‌برد. با گذشت زمان رتبهٔ A جهش می‌کند و B جا می‌ماند. این loop ویدیوهای محبوب را محبوب نگه می‌دارد و دیده شدن ویدیوی تازه را دشوار می‌کند. این مسئله به نام‌های exposure bias، popularity bias یا filter bubbles شناخته می‌شود و درباره‌اش پژوهش زیادی انجام شده است.</p>
+
+<p id="block-2d38b2e1621f0a7f" data-anchor="">Degenerate feedback loop می‌تواند تمرکز محصول و ترکیب کاربران آن را تغییر دهد. فرض کنید ابتدا چند نفر می‌گویند عکس گربه دوست دارند. سیستم عکس گربهٔ بیشتری تولید می‌کند. این کار علاقه‌مندان بیشتری را جذب می‌کند و بازخورد مثبت بیشتری دربارهٔ عکس گربه می‌رسد. سیستم هم باز عکس بیشتری تولید می‌کند. طولی نمی‌کشد که برنامه پر از عکس گربه می‌شود. عکس گربه فقط یک نمونه است. همین سازوکار می‌تواند سوگیری‌هایی مثل نژادپرستی، جنسیت‌زدگی یا ترجیح محتوای صریح را تقویت کند.</p>
+
+<p id="block-613afbe9e6164823" data-anchor="">تکیه بر بازخورد کاربر حتی می‌تواند <bdi dir="ltr" lang="en">agent</bdi> مکالمه‌ای را به‌اصطلاح به دروغ‌گو تبدیل کند. چند پژوهش نشان داده‌اند آموزش با بازخورد کاربر ممکن است به مدل یاد دهد چیزی را بگوید که فکر می‌کند کاربر می‌خواهد بشنود، حتی اگر جواب دقیق‌تر یا سودمندتری وجود داشته باشد (<a href="https://oreil.ly/jtt2m">Stray, <bdi dir="ltr">2023</bdi></a>). <a href="https://arxiv.org/abs/2310.13548">Sharma et al. (<bdi dir="ltr">2023</bdi>)</a> نشان داده‌اند مدل‌های <bdi dir="ltr" lang="en">AI</bdi> که با بازخورد انسانی آموزش دیده‌اند به sycophancy گرایش دارند و بیشتر پاسخ‌هایی می‌دهند که با دیدگاه کاربر جور دربیایند.</p>
+
+<p id="block-584bbaaaea4b1afa" data-anchor="">بازخورد کاربر برای بهبود تجربهٔ او ضروری است. استفادهٔ بی‌رویه از آن می‌تواند سوگیری را ماندگار کند و به محصول آسیب جدی بزند. پیش از استفاده از بازخورد در محصول، محدودیت‌ها و اثر احتمالی آن را بررسی کنید<span id="id1858" data-type="indexterm" data-anchor=""></span>.<span id="id1859" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-9d629584fe5b182f" data-anchor=""><div id="ch10_summary_1730130985314746" class="sect1" data-anchor="">
+<h1 id="block-daf69831bd4c0ccc" data-anchor="">خلاصه</h1>
+
+<p id="block-7ed2596e5d92697b" data-anchor="">در هر فصل قبلی روی یک جنبهٔ مشخص <bdi dir="ltr" lang="en">AI Engineering</bdi> تمرکز کردیم. این فصل کل فرایند ساخت برنامه بر پایهٔ <bdi dir="ltr" lang="en">foundation model</bdi>ها را یک‌جا بررسی کرد.</p>
+
+<p id="block-20fe0ab2c78f6320" data-anchor="">این فصل دو بخش داشت. بخش اول معماری رایج برنامه‌های <bdi dir="ltr" lang="en">AI</bdi> را بررسی کرد. معماری دقیق در هر برنامه فرق می‌کند، اما این نمای کلی کمک می‌کند بفهمیم اجزا چطور به هم وصل می‌شوند. معماری را مرحله‌به‌مرحله ساختیم و در هر مرحله چالش‌ها و روش‌های رفع آن‌ها را دیدیم.</p>
+
+<p id="block-5250113e50e4b16a" data-anchor="">جدا کردن اجزا به ماژولار بودن و نگهداری سیستم کمک می‌کند، ولی مرزها ثابت نیستند. قابلیت اجزا می‌توانند هم‌پوشانی داشته باشند. مثلاً <bdi dir="ltr" lang="en">guardrail</bdi> می‌تواند در <bdi dir="ltr" lang="en">inference</bdi> service، در model gateway یا به‌صورت جزئی مستقل پیاده شود.</p>
+
+<p id="block-e12dd7c122ac791b" data-anchor="">هر جزء اضافه ممکن است سیستم را توانمندتر، امن‌تر یا سریع‌تر کند و در عین حال پیچیدگی و راه‌های بروز خطا را بیشتر کند. Monitoring و observability جزئی از هر سیستم پیچیده‌اند. برای observability باید بدانید سیستم چطور دچار خطا می‌شود، براساس خطاها metric و alert طراحی کنید و معماری را طوری بسازید که خطاها قابل‌تشخیص و ردیابی باشند. بسیاری از روش‌ها و ابزارهای رایج مهندسی نرم‌افزار و ML سنتی در <bdi dir="ltr" lang="en">AI engineering</bdi> هم کار می‌کنند. <bdi dir="ltr" lang="en">Foundation model</bdi>ها انواع تازه‌ای از خطا دارند که باید در معیارها و طراحی لحاظ شوند.</p>
+
+<p id="block-6480906626e9f5cf" data-anchor="">رابط مکالمه‌ای انواع تازه‌ای از بازخورد کاربر را ممکن می‌کند که برای تحلیل، بهبود محصول و data flywheel به کار می‌آیند. در بخش دوم، شکل‌های مختلف بازخورد مکالمه‌ای و طراحی برنامه برای گردآوری آن‌ها را مرور کردیم.</p>
+
+<p id="block-87ecbe479c52d18d" data-anchor="">طراحی بازخورد کاربر معمولاً وظیفهٔ تیم محصول تلقی می‌شد و مهندسان کمتر سراغش می‌رفتند. چون بازخورد منبع مهم داده برای بهبود پیوستهٔ مدل‌های <bdi dir="ltr" lang="en">AI</bdi> است، مهندسان <bdi dir="ltr" lang="en">AI</bdi> بیشتر درگیر فرایند شده‌اند تا دادهٔ لازم را به دست آورند. این نکته همان بحث <a data-type="xref" data-chapter="ch01" href="#/read/ai-engineering/ch01/ch01_introduction_to_building_ai_applications_with_foun_1730130814984319" data-fragment="ch01_introduction_to_building_ai_applications_with_foun_1730130814984319">فصل <bdi dir="ltr">1</bdi></a> را تقویت می‌کند که <bdi dir="ltr" lang="en">AI engineering</bdi> در مقایسه با ML engineering سنتی به محصول نزدیک‌تر می‌شود. دلیلش اهمیت روزافزون data flywheel و تجربهٔ محصول به‌عنوان مزیت‌های رقابتی است.</p>
+
+<p id="block-faa3a7194caab9a3" data-anchor="">بسیاری از چالش‌های <bdi dir="ltr" lang="en">AI</bdi> در اصل مسئلهٔ سیستم‌اند. برای حلشان اغلب باید یک قدم عقب برویم و کل سیستم را ببینیم. گاهی اجزای مختلف می‌توانند مستقل از هم مسئله‌ای را حل کنند و گاهی راه‌حل به همکاری چند جزء نیاز دارد. شناخت کامل سیستم برای حل مسائل واقعی، ایجاد قابلیت‌های تازه و حفظ ایمنی ضروری است.</p>
+</div></section>
+<div data-type="footnotes" id="block-4a9ddb4eb2a35edf" data-anchor=""><p id="id1761" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1761-marker" data-fragment="id1761-marker">1</a></sup> در یک نمونه، کارمند Samsung اطلاعات اختصاصی شرکت را در ChatGPT وارد کرد و ناخواسته باعث <a href="https://oreil.ly/_5RFN">نشت اطلاعات محرمانهٔ شرکت شد</a>.</p><p id="id1763" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1763-marker" data-fragment="id1763-marker">2</a></sup> ممکن است کاربر خودش از مدل بخواهد پاسخ خالی برگرداند.</p><p id="id1769" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1769-marker" data-fragment="id1769-marker">3</a></sup> چند نفر از خوانندگان اولیه گفتند فکر کنار گذاشتن <bdi dir="ltr" lang="en">guardrail</bdi> برای کاهش <bdi dir="ltr" lang="en">latency</bdi> برایشان کابوس‌وار بود.</p><p id="id1786" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1786-marker" data-fragment="id1786-marker">4</a></sup> در زمان نگارش، مجموع ارزش بازار چند شرکت بزرگ observability یعنی Datadog، Splunk، Dynatrace و New Relic نزدیک به <bdi dir="ltr">$100</bdi> میلیارد بود. </p><p id="id1787" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1787-marker" data-fragment="id1787-marker">5</a></sup> در کتاب من، <a class="orm:hideurl" href="https://www.oreilly.com/library/view/designing-machine-learning/9781098107956/"><em>Designing Machine Learning Systems</em></a> (O’Reilly، <bdi dir="ltr">2022</bdi>)، فصلی دربارهٔ monitoring آمده است. پیش‌نویس اولیهٔ آن در وبلاگم با عنوان <a href="https://huyenchip.com/2022/02/07/data-distribution-shifts-and-monitoring.html">«Data Distribution Shifts and Monitoring»</a> در دسترس است.</p><p id="id1811" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1811-marker" data-fragment="id1811-marker">6</a></sup> به همین دلیل بعضی ابزارهای orchestration می‌خواهند نقش gateway هم داشته باشند. به نظر می‌رسد ابزارهای زیادی می‌خواهند به پلتفرم end-to-end تبدیل شوند و همه‌چیز را خودشان انجام دهند.</p><p id="id1816" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1816-marker" data-fragment="id1816-marker">7</a></sup> یکی از معایب انتشار برنامهٔ متن‌باز در مقایسه با برنامهٔ تجاری، دشواری گردآوری بازخورد است. کاربران می‌توانند برنامهٔ متن‌باز را بردارند و خودشان deploy کنند، بی‌آنکه شما بدانید چطور از آن استفاده می‌شود.</p><p id="id1838" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1838-marker" data-fragment="id1838-marker">8</a></sup> همان‌طور که می‌توان دربارهٔ برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> بازخورد گرفت، می‌توان از <bdi dir="ltr" lang="en">AI</bdi> برای تحلیل آن هم استفاده کرد.</p><p id="id1842" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1842-marker" data-fragment="id1842-marker">9</a></sup> کاش برای text-to-speech هم inpainting داشتیم. به تجربهٔ من، text-to-speech در <bdi dir="ltr">95%</bdi> مواقع خوب کار می‌کند، ولی <bdi dir="ltr">5%</bdi> بقیه می‌تواند آزاردهنده باشد. <bdi dir="ltr" lang="en">AI</bdi> شاید نامی را غلط تلفظ کند یا جایی در گفتگو مکث نکند. کاش برنامه‌ای می‌گذاشت فقط همان قسمت‌های اشتباه را اصلاح کنم و مجبور نباشم کل صدا را دوباره تولید کنم. </p><p id="id1844" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1844-marker" data-fragment="id1844-marker">10</a></sup> وقتی این سؤال را در رویدادهایی که سخنرانی می‌کنم مطرح می‌کنم، جواب‌ها متفاوت‌اند. بعضی‌ها فکر می‌کنند نمایش متن کامل، اطلاعات لازم برای تصمیم‌گیری را به کاربر می‌دهد و بازخورد را مطمئن‌تر می‌کند. بعضی‌ها می‌گویند اگر کاربر هر دو متن کامل را خوانده باشد، دیگر انگیزه‌ای برای کلیک روی پاسخ بهتر ندارد.</p><p id="id1846" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1846-marker" data-fragment="id1846-marker">11</a></sup> نگاه کنید به <a href="https://oreil.ly/xKEVc">«Ted Cruz Blames Staffer for ‘Liking’ Porn Tweet»</a> (Nelson and Everett، <em>POLITICO</em>، سپتامبر <bdi dir="ltr">2017</bdi>) و <a href="https://oreil.ly/ve1DN">«Kentucky Senator Whose Twitter Account ‘Liked’ Obscene Tweets Says He Was Hacked»</a> (Liam Niemeyer، WKU Public Radio، مارس <bdi dir="ltr">2023</bdi>). </p><p id="id1852" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/ai-engineering/ch10/id1852-marker" data-fragment="id1852-marker">12</a></sup> گزینه‌ها فقط نمونه‌ای از بازنویسی‌اند و هنوز اعتبارسنجی نشده‌اند.</p></div></div></section></article>
