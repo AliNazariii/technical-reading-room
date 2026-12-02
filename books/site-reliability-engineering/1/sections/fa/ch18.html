@@ -1,0 +1,606 @@
+<article><section data-type="chapter" id="block-691d9025dfab9643" data-anchor=""><div id="ch18" class="chapter" data-anchor="">
+<h1 id="block-0d1bc6581a1f40bc" data-anchor=""><span class="label">فصل <bdi dir="ltr">18</bdi>. </span>Platform Engineering در SRE</h1>
+
+
+<p class="byline" id="block-73bc5ca931a4b2fd" data-anchor="">نوشتهٔ Chris Jones و Christof Leng<br>‏ <span class="keep-together">با همکاری David Grizzanti و James Brookbank</span></p>
+
+<p id="block-3275628c07f4a7ba" data-anchor="">چرخهٔ عمر سیستم، از ایده تا بازنشستگی، در یک اکوسیستم می‌گذرد. سیستم با سیستم‌های دیگر ارتباط دارد، روی سیستمی اجرا می‌شود و سیستم دیگری آن را مانیتور می‌کند.<sup><a id="id2597-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2597" data-fragment="id2597" role="doc-noteref" data-anchor="">1</a></sup> شناخت و تغییر <em>روابط</em> میان سیستم‌ها و حتی ارتباط‌های داخلی هر سیستم، بخش بزرگی از کار SRE است.<sup><a id="id2598-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2598" data-fragment="id2598" role="doc-noteref" data-anchor="">2</a></sup></p>
+
+<p id="block-6e207e422e3865ef" data-anchor="">پلتفرم production<span id="prodplat_imp" data-type="indexterm" data-anchor=""></span> لایهٔ Abstraction سازمان برای مجموعهٔ زیرساختش است، از ارتباط میان سیستم‌ها، CI/CD،‏ Observability،‏ Orchestration و Capacity Management تا Load Balancing و سیستم‌های Storage. اغلب ابزارهای عملیاتی مشترک را هم دربر می‌گیرد و زمینهٔ استفاده از این اجزای پایه را فراهم می‌کند، گاهی با انتخاب‌های پیش‌فرض مشخص.</p>
+
+<p id="block-200081e007103a63" data-anchor="">پلتفرم production خوب، زیرساخت را برای توسعه‌دهندگان و اپراتورها به محصول Self-Service ساده‌ای تبدیل می‌کند. طراحی ضعیف یا نبود طراحی می‌تواند کار را گیج‌کننده کند. پلتفرم یک سازمان ممکن است ساده باشد. هر سرویس روی ماشین فیزیکی مشترک اجرا می‌شود، Release دستی با کپی Source Code،‏ Compile روی VM و Restart کردن Binary صورت می‌گیرد و اپراتور برای Monitoring موردی از SSH وارد می‌شود تا <code translate="no" dir="ltr">top</code> اجرا کند و انتهای <bdi dir="ltr" lang="en">Log</bdi>های متنی را بخواند. پلتفرم سازمان دیگر ممکن است پیچیده‌تر باشد. Source Code در Git است، با هر Commit جدید CI/CD خودکار یک Pod غیرقابل‌تغییر Kubernetes می‌سازد و ترافیک ورودی خودکار از Pod قبلی به بعدی منتقل می‌شود. بیشتر پلتفرم production گوگل را در بخش‌های دیگر این کتاب (نگاه کنید به <a data-type="xref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/ch03" data-fragment="ch03">فصل <bdi dir="ltr">3</bdi></a>) و در <a href="https://sre.google/sre-book/production-environment">ویرایش قبل</a> توضیح داده‌ایم.</p>
+
+<p id="block-41104e4b9278d365" data-anchor="">با بزرگ‌تر و پیچیده‌تر شدن سازمان، نیاز به انسجام اکوسیستم بیشتر می‌شود. در هر مقیاس ارزش دارد فکر کنید اجزای پلتفرم چطور هماهنگ کار کنند. در حالت ایدئال پلتفرم production،‏ Policy را از راه فناوری اعمال می‌کند و بار شناختی کار با زیرساخت را از دوش مهندسان کم می‌کند. reliability پیش‌فرض حاصل از این کار، جلوی دسته‌هایی از outage شناخته‌شده را در مقیاس می‌گیرد. همچنین می‌توان روش‌های برتر reliability را به‌صورت متمرکز <span id="id2599" data-type="indexterm" data-anchor=""></span>پیاده کرد تا اجرای دستی آن‌ها در هر سیستم لازم نباشد.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-19c7953c209ac339" data-anchor=""><div id="ch18_platform_engineering" class="sect1" data-anchor="">
+<h1 id="block-0e77320372cae79f" data-anchor="">Platform Engineering</h1>
+
+<p id="block-10f28d04af5eb334" data-anchor="">Platform <span id="id2600" data-type="indexterm" data-anchor=""></span>Engineering فرایند طراحی، ساخت، نگه‌داری و تکامل اکوسیستم در طول زمان و ترجیحاً با هدف و دوراندیشی است.<sup><a id="id2601-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2601" data-fragment="id2601" role="doc-noteref" data-anchor="">3</a></sup> گاهی تیمی اختصاصی این کار را انجام می‌دهد یا جهت می‌دهد. گاهی حاصل طبیعی مجموعه تصمیم‌های گروه‌هایی است که هرکدام روی بخش خود تمرکز داشتند و کل پلتفرم را در نظر نگرفتند. شاید به‌خاطر <a href="https://oreil.ly/Rua7B"><em>Bounded Rationality</em></a> یا <a href="https://oreil.ly/w7-yk"><em>Local Rationality</em></a>. گاهی هم کل اکوسیستم آن‌قدر بزرگ و پیچیده است که نمی‌توان آن را یک موجودیت واحد دید.</p>
+
+<p id="block-8ae966813f066500" data-anchor="">SREها اغلب در هر دو سوی پلتفرم production هستند. از یک سو مشتری پلتفرم‌اند و سرویس‌های داخلی، بیرونی یا هر دو را در همان اکوسیستم اجرا می‌کنند. ممکن است SRE محصول باشند که مالک یک یا چند سرویس نزدیک به هم با لایه‌های گوناگون از Frontend تا Backend هستند.<sup><a id="id2602-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2602" data-fragment="id2602" role="doc-noteref" data-anchor="">4</a></sup> ممکن است SRE زیرساخت باشند و بخشی یا همهٔ زیرساخت مشترک پلتفرم مانند Storage، شبکه یا Observability را اداره کنند. هر دو گروه معمولاً تخصص عمیقی دربارهٔ سرویس‌هایشان دارند و بخش زیادی از بار توسعه را بر دوش می‌گیرند.</p>
+
+<p id="block-144fc6db6ba59818" data-anchor="">الگوی سوم تیم SRE <em>افقی</em> است. به کل سازمان محصول دربارهٔ Incident Management و طراحی سیستم مشورت و پشتیبانی می‌دهد، ابزارها و سرویس‌های مشترک را اجرا می‌کند و شاید برای ساخت و عملیات سرویس‌ها استاندارد تعیین کند. چون از سرویس‌های متفاوت بسیار بیشتری پشتیبانی می‌کنند،<sup><a id="id2603-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2603" data-fragment="id2603" role="doc-noteref" data-anchor="">5</a></sup> درگیری آن‌ها با هر سرویس اغلب کم‌عمق‌تر است و مسئولیت <span class="keep-together">اصلی</span> production معمولاً با توسعه‌دهندگان همان سرویس می‌ماند. چنین تیمی معمولاً در درجهٔ اول درگیر Platform Engineering است.</p>
+
+<p id="block-23701ac4d8711ebf" data-anchor="">در کنار اجزای فنی <span id="id2604" data-type="indexterm" data-anchor=""></span><span id="id2605" data-type="indexterm" data-anchor=""></span>پلتفرم، باید تصمیم‌های Policy و اجتماعی‌فنی هم گرفت. پرسش‌های زیر می‌توانند به چارچوب‌دادن تصمیم‌ها کمک کنند.</p>
+
+<ul id="block-83a5cf02a341036d" data-anchor="">
+<li id="block-b1e9c617d351546d" data-anchor="">
+<p id="block-4ed0c38a430e1deb" data-anchor="">سیستم‌ها چطور به پلتفرم دسترسی می‌گیرند؟ مجوز ویژه می‌خواهند؟ باید از قبل ظرفیت رزرو کنند؟</p>
+</li>
+<li id="block-537ec35faca4a599" data-anchor="">
+<p id="block-55277e269ebc6de8" data-anchor="">چند Instance از سیستم و در کجا باید اجرا کنیم؟ چطور بفهمیم انتخاب درست است یا باید تغییرش دهیم؟</p>
+</li>
+<li id="block-a013c7f82c0018fe" data-anchor="">
+<p id="block-7a11377b1abbc301" data-anchor="">اگر می‌خواهیم سیستم به سیستم دیگری وابسته شود، برای دسترسی مجوز لازم است؟ Quota دارد؟ اگر دارد چطور تعیین می‌شود؟ چه Performanceی را می‌توانیم انتظار داشته باشیم؟</p>
+</li>
+<li id="block-baad4b4799fdc425" data-anchor="">
+<p id="block-c1492b5e57985e9f" data-anchor="">سرویس‌هایی که به سرویس دیگر وابسته‌اند باید هزینهٔ مصرف بدهند؟ چطور صورت‌حساب صادر می‌شود و آیا برای سرویس درآمد قابل‌مصرف ایجاد می‌کند یا فقط ابزار حسابداری است؟</p>
+</li>
+<li id="block-bd00fcb37a062a2a" data-anchor="">
+<p id="block-34c4e1106f6addc6" data-anchor="">برای مواردی مانند Monitoring سیستم و جابه‌جایی داده میان آن‌ها استاندارد مشترک داشته باشیم یا تیم‌ها آزاد باشند انتخاب کنند؟ زبان‌های قابل استفاده در production را محدود کنیم؟</p>
+</li>
+<li id="block-6acdf41ff9d674f0" data-anchor="">
+<p id="block-464d5745427f0043" data-anchor="">چه کسانی می‌توانند برای Debugging یا تغییر تنظیم‌ها به Control Plane دسترسی داشته باشند؟</p>
+</li>
+<li id="block-be21f9a3ce2342e8" data-anchor="">
+<p id="block-8db00318ac6cb25c" data-anchor="">تیم‌ها را به استفادهٔ مجدد از چیزهای موجود تشویق یا ملزم کنیم یا اجازه دهیم اجزا را دوباره پیاده یا جایگزین کنند؟</p>
+</li>
+<li id="block-6586a5a88da02b97" data-anchor="">
+<p id="block-c72b9a06516ba247" data-anchor="">اولویت ما دشوارکردن اشتباه است یا آسان‌کردن امتحان چیزهای جدید، حتی وقتی جواب نمی‌دهند؟</p>
+</li>
+</ul>
+
+<p id="block-b23b30946f04a745" data-anchor="">برای هر پرسش پاسخ‌های زیادی هست. پاسخ مناسب بر اساس تحمل ریسک، توان فنی، ملاحظات بودجه و سازمان و Path Dependency بین سازمان‌ها و حتی در طول زمان داخل یک سازمان فرق می‌کند.</p>
+
+<p id="block-1c21cebefa58048b" data-anchor="">با تعریف Policy پلتفرم در مستندات و کد، هم رفتار پلتفرم را تعیین می‌کنید و هم روش تعامل کاربران و انگیزه‌هایی را شکل می‌دهید که بر تکامل آینده اثر دارند. بعضی پیامدها روشن، قابل‌پیش‌بینی و مطلوب‌اند. بعضی دیگر از طراحی، قواعد صریح، عرف‌های مکتوب و نانوشته و تصور درست یا نادرست کاربران دربارهٔ رفتار پلتفرم برمی‌آیند.<sup><a id="id2606-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2606" data-fragment="id2606" role="doc-noteref" data-anchor="">6</a></sup></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-16c6d5069f960622" data-anchor=""><div id="ch18_what_is_a_platform" data-anchor="">
+<h2 id="block-c8e105f31c9a9aa2" data-anchor="">پلتفرم چیست؟</h2>
+
+<p id="block-f1e3b921f47a362d" data-anchor="">پلتفرم خوب <span id="id2607" data-type="indexterm" data-anchor=""></span><span id="id2608" data-type="indexterm" data-anchor=""></span>مسئول اطمینان از reliability زیرساخت است، از هماهنگی میان Processها،‏ Task Scheduling و Orchestration و Capacity Management تا جزئیاتی مانند Retry پیام و Access Control. روشی یکدست و اصولی برای ارتباط، توسعه‌پذیری، Observability،‏ Supportability و Graceful Degradation به توسعه‌دهندگان می‌دهد. تصمیم‌های کوچک و بزرگ طراحی، تجربهٔ واقعی کاربران و ترجیح‌های فنی طراحان را منعکس می‌کنند.</p>
+
+<p id="block-9fb6f0a19c42bc82" data-anchor="">وقتی بیشتر یا همهٔ توسعه‌دهندگان Application از همان پلتفرم استفاده می‌کنند، احتمالاً reliability بالا می‌رود. همه به آن وابسته‌اند و انگیزه دارند موفق شود، پس چرخهٔ بهبود شکل می‌گیرد. یک تغییر Scheduling یا Resource Management در لایهٔ پلتفرم می‌تواند روی هر Application اجراشده اثر خوب یا بد بگذارد. روش‌های خوب SRE ریسک را کم و سرعت توسعهٔ Feature را حفظ می‌کنند.</p>
+
+<p id="block-30e71058606ae597" data-anchor="">پلتفرم production چیست؟ به‌اختصار مجموعهٔ زیرساخت و ابزارهایی است که سیستم‌ها روی آن ساخته شده‌اند، همراه با فرهنگ سازمانی که استفاده از آن‌ها را ممکن می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-849183681cb61c87" data-anchor=""><div id="ch18_curating_solutions" data-anchor="">
+<h2 id="block-45e99ea343064bc1" data-anchor="">انتخاب و سامان‌دهی راهکارها</h2>
+
+<p id="block-45c42b71563e732a" data-anchor="">در Google اصول reliability را <span id="tols_dev_cuat" data-type="indexterm" data-anchor=""></span>مستقیماً در نرم‌افزاری پیاده می‌کنیم که SRE و توسعه‌دهنده هر روز به کار می‌برند. سیستم تأییدشدهٔ Deployment به‌طور پیش‌فرض Canary Analysis خودکار، Progressive Rollout و SLO Monitoring یکپارچه دارد. این روش بین استقلال عمل و استانداردسازی توازن برقرار می‌کند و بار شناختی را کم و Onboarding را سریع می‌کند. همچنین سطح پایهٔ یکدستی از reliability در کل سازمان برقرار می‌شود.</p>
+
+<p id="block-b20d6b689e0e8a63" data-anchor="">فرهنگ مهندسی Google اصلی قدیمی دارد: «نیازمندی‌ها را بگویید تا بتوان راه‌حل را بر اساس آن‌ها ساخت.» این اصل نوآوری و استقلال عمل را تقویت کرد و به تیم‌ها اجازه داد راهکاری متناسب با نیازشان بسازند. در آغاز SRE، همین نگاه برای reliability هم به کار رفت. تیم‌ها نیاز سیستم به reliability را می‌فهمیدند و آزاد بودند برای رسیدن به آن، سیستم Monitoring،‏ Deployment و Alerting خودشان را بسازند.</p>
+
+<p id="block-a112c73758242ce8" data-anchor="">این مدل در محیط‌های جدا از هم مؤثر بود. با رشد مقیاس، بلوغ و ارتباط میان سیستم‌های Google، محدودیت‌هایش روشن شد. رویکرد «فقط نیازمندی» کار زیادی را تکرار می‌کرد، چون تیم‌های بی‌شماری مستقل همان مسئله‌های بنیادی را حل می‌کردند. SREهایی که تیم عوض می‌کردند باید مجموعه‌ای کاملاً تازه از ابزارها و <bdi dir="ltr" lang="en">Workflow</bdi>ها یاد می‌گرفتند و شروع سختی داشتند.</p>
+
+<p id="block-eb5ea86e7aaf8440" data-anchor="">هزینهٔ روبه‌رشد آزمایش‌های موردی در هر تیم، مدل حاکمیت را از «فقط نیازمندی» به «نیازمندی همراه با راهکارهای گزینش‌شده» تغییر داد. قرار نیست Toolchain یکپارچهٔ واحدی تحمیل شود. مجموعه‌ای از ابزارهای بررسی‌شده، دارای پشتیبانی و یکپارچه فراهم می‌کنیم که عملیات سرویس را راهنمایی می‌کنند و به تیم اطمینان می‌دهند. برای مسئلهٔ مشخص چند راهکار مناسب فراهم می‌کنیم تا هر تیم انتخاب متناسب با نیازش داشته باشد.</p>
+
+<p id="block-2332f7c033bda8e9" data-anchor="">گزینش درست راهکارها <span id="id2609" data-type="indexterm" data-anchor=""></span>باعث می‌شود روش <em>درست</em> مدیریت تغییر، راه <em>آسان</em> هم باشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a301a2e528206f10" data-anchor=""><div id="ch18_platform_policies" data-anchor="">
+<h2 id="block-0572a59f4df2ac98" data-anchor="">سیاست‌های پلتفرم</h2>
+
+<p id="block-4afb57fff28added" data-anchor="">Style Guideها <span id="plat_pol" data-type="indexterm" data-anchor=""></span><span id="pol_plat" data-type="indexterm" data-anchor=""></span>در Software Engineering ابزار قدرتمندی برای پایداری، یکدستی و جابه‌جایی مهندس میان Codebaseهای پیچیده‌اند.<sup><a id="id2610-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2610" data-fragment="id2610" role="doc-noteref" data-anchor="">7</a></sup> سیاست پلتفرم، Style Guide برای محیط production است. باعث می‌شود همهٔ سیستم‌ها هماهنگ از زیرساخت استفاده کنند. این یکدستی شاید گزینهٔ مهندسان را محدود کند و در عوض دوری از دام‌های رایج و کار با سیستم ناآشنا را آسان کند. این مزیت هم جابه‌جایی مهندسان بین پروژه‌ها را آسان می‌کند و هم به SREها کمک می‌کند که معمولاً چند سیستم و Dependencyهای Upstream و Downstream آن‌ها را بر عهده دارند.</p>
+
+<p id="block-58379219d90b9d2f" data-anchor="">همان‌طور که Linter می‌تواند Style Guide یک زبان را اعمال کند، <span id="id2611" data-type="indexterm" data-anchor=""></span>Compliance Checkerها<sup><a id="id2612-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2612" data-fragment="id2612" role="doc-noteref" data-anchor="">8</a></sup> هم می‌توانند Policy پلتفرم را اجرا کنند. Configuration و استفادهٔ فعلی زیرساخت را می‌سنجند و تخلف را برای مهندس مشخص می‌کنند. این کار هم Compliance را بیشتر می‌کند و هم بار شناختی را پایین می‌آورد. مهندس می‌تواند به ابزار تکیه کند تا تغییر لازم را نشان دهد و در حالت ایدئال فوراً اصلاح پیشنهاد کند، بدون اینکه همهٔ قواعد و تغییرهایشان را به خاطر بسپارد.</p>
+
+<p id="block-aec3960c56f94efd" data-anchor="">زمان و روش اعمال بررسی‌ها مهم‌اند. بررسی شاید در Editor، هنگام Commit شدن Configuration یا در Runtime اجرا شود. برای نمونه، می‌تواند استفاده از <bdi dir="ltr" lang="en">API</bdi> با پشتیبانی بهتر را پیشنهاد دهد یا قبل از Commit تأیید کند Dependency تازه، سطح Availability کافی برای استفادهٔ ایمن سرویس دارد. هزینهٔ پیاده‌سازی این روش‌ها بسته به قاعده فرق دارد. اثر بررسی بر <bdi dir="ltr" lang="en">Workflow</bdi> مهندسان را هم لحاظ کنید. بررسی زودهنگام و پرنویز در Editor می‌تواند به‌اندازهٔ بررسی Runtime آزاردهنده باشد که شما را مجبور به تکرار Rollout پیچیده می‌کند، با اینکه مسئله هنگام ویرایش یا Commit قابل مشاهده بود.</p>
+
+<p id="block-900d2180aab8d0eb" data-anchor="">همه‌چیز به بررسی یا اعمال اجباری نیاز ندارد. هنگام تعریف قواعد، از هدفی که می‌خواهید پیش ببرید شروع کنید. وقتی ارزش Compliance به‌روشنی از سربار اضافهٔ سرتاسری بیشتر است، افزودن قاعده معنی دارد.</p>
+
+<p id="block-085b48779a516316" data-anchor="">شدت اعمال قواعد هم متفاوت است. Checker شاید هشدار قابل Override بدهد یا خطایی ایجاد کند که جلوی تغییر را می‌گیرد. خطا را فقط وقتی به کار ببرید که مطمئنید استثنا لازم نمی‌شود. حتی در آن صورت، برای شرایط پیش‌بینی‌نشده سازوکاری برای Override یا «Break Glass» بگذارید که شاید تأیید مالک Policy بخواهد.</p>
+
+<p id="block-989484a72abc48a2" data-anchor="">در حالت ایدئال، Policyها از طریق پلتفرم مشترک production پیاده می‌شوند. سیستم می‌تواند از پیش‌فرض پلتفرم استفاده کند و <span id="id2613" data-type="indexterm" data-anchor=""></span><span id="id2614" data-type="indexterm" data-anchor=""></span>خودکار منطبق با الزامات باشد. توسعه‌دهنده ناچار نیست همهٔ جزئیات را به یاد بسپارد و دچار خستگی از تأیید یا بار شناختی زیاد شود.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d9efad383fde660e" data-anchor=""><div id="ch18_platforms_as_gardens" class="sect1" data-anchor="">
+<h1 id="block-d532051a36420475" data-anchor="">پلتفرم به‌مثابه باغ</h1>
+
+<p id="block-dbe6640a8c3da624" data-anchor="">یک قیاس در نظر بگیرید. اگر باغی در ذهنتان بسازید،<sup><a id="id2615-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2615" data-fragment="id2615" role="doc-noteref" data-anchor="">9</a></sup> چه می‌بینید؟ باغ رسمی فرانسوی برای تماشا از دور، با پرچین، کف‌سازی و زاویهٔ راست؟ باغ بیابانی با گیاهان گوشتی؟ باغ ژاپنی با منحنی ملایم و پلی روی حوض ماهی Koi؟ باغچهٔ مرتفع برای سبزی و صیفی؟ شاید هم چیز دیگری.</p>
+
+<p id="block-8a17bb9ce78a0cd6" data-anchor="">همهٔ این‌ها باغ‌اند و اینکه چه چیزی در آن جا می‌گیرد به هدف باغ بستگی دارد. نگه‌دارندگان پلتفرم هم بر همین مبنا انتخاب می‌کنند. پلتفرم قرار است چه نقشی داشته باشد، چه کاری انجام دهد و چه کاری را برای کاربران ممکن کند؟</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8ccaf4046c1300a8" data-anchor=""><div id="ch18_complexity" data-anchor="">
+<h2 id="block-c007494117deaeb6" data-anchor="">پیچیدگی</h2>
+
+<p id="block-725232626efba205" data-anchor=""><a href="https://oreil.ly/mPTex">چارچوب Cynefin</a> را در نظر بگیرید، مدل <span id="cynfin_decmkdom" data-type="indexterm" data-anchor=""></span>محبوبی برای فکرکردن دربارهٔ پیچیدگی مسئله و اقدام در Contextهای مختلف. چارچوب پنج <span id="decmakdoms" data-type="indexterm" data-anchor=""></span>حوزهٔ تصمیم‌گیری دارد: Clear،‏ Complicated،‏ Complex،‏ Chaotic و Confusion.</p>
+
+<p id="block-fc3dd00c8d13509b" data-anchor="">در Context مربوط به Clear، روش‌های برتر جاافتاده مسیر ساده و گام‌به‌گامی تا راه‌حل می‌دهند. Complicated برای تصمیم به تخصص و قضاوت بیشتر نیاز دارد. در Complex، علت و معلول را فقط پس از وقوع می‌شود شناخت و تصمیم با Probe به دست می‌آید. Chaotic در انتهای طیف است. علت و معلول دیگر در سطح سیستم فهمیدنی نیستند و اثر تصمیم بر نتیجه را فقط با آزمایش می‌توان شناخت. Confusion در مرکز مدل است، وقتی معلوم نیست مسئله در کدام Domain قرار دارد.</p>
+
+<p id="block-1431a4c07aa6f307" data-anchor="">حالت ایدئال این است که اکوسیستم production سرانجام در Clear یا دست‌کم Complicated باشد. با این حال گزینه‌های فراوان، پیچیدگی تعامل و نیاز به آزمایش و کاوش سریع اغلب آن را در Complex و گاهی در Chaotic می‌گذارند. گاهی پیچیدگی ذاتی Distributed System بزرگ را هم دست‌کم می‌گیریم و به Confusion می‌رسیم.</p>
+
+<p id="block-2961cbaa5f3a6b20" data-anchor="">بنابراین یکی از هدف‌های <span id="id2616" data-type="indexterm" data-anchor=""></span>پلتفرم production، مدیریت و کاهش Accidental Complexity<sup><a id="id2617-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2617" data-fragment="id2617" role="doc-noteref" data-anchor="">10</a></sup> در کار با production است. مسئلهٔ تعامل، کنترل، مشاهده و عملیات اکوسیستم را از Chaotic به Complex، سپس Complicated و در نهایت Clear منتقل می‌کنیم.</p>
+
+<p id="block-058668ab7ed51f9d" data-anchor="">وقتی پلتفرم راه استفاده از محیط production را نشان می‌دهد، تصمیم مهندسان روشن‌تر و آسان‌تر می‌شود. می‌توانند الگوهای جاافتاده را دنبال کنند و سراغ آزمایش‌های مستعد failure نروند. نیاز کمتر به شناخت و تصمیم‌گیری دربارهٔ Configuration مؤثر production، سرعت و بهره‌وری توسعه را به‌شدت بالا می‌برد. توسعه‌دهنده می‌تواند وقتش را روی تخصص خودش بگذارد و کمتر درگیر کاری شود که سربار به نظر می‌رسد.</p>
+
+<p id="block-4b2728fb6a40e6ef" data-anchor="">انتقال موضوع‌ها به Domain ساده‌تر، نمونهٔ مسئلهٔ کلاسیک <span id="id2618" data-type="indexterm" data-anchor=""></span><span id="id2619" data-type="indexterm" data-anchor=""></span><bdi dir="ltr">90/10</bdi> است: <bdi dir="ltr">10%</bdi> مسئله، <bdi dir="ltr">90%</bdi> کار را تشکیل می‌دهد. با انتقال <bdi dir="ltr">90%</bdi> بخش سرراست کار با production به Clear، مهندسان روی <bdi dir="ltr">10%</bdi> باقی‌مانده تمرکز می‌کنند که حلش به تخصص عمیق نیاز دارد.<sup><a id="id2620-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2620" data-fragment="id2620" role="doc-noteref" data-anchor="">11</a></sup></p>
+<aside data-type="sidebar" id="block-75d2691678ca4d90" data-anchor=""><div id="id2621" class="sidebar" data-anchor="">
+<h1 id="block-443485ad5d507aeb" data-anchor="">Management Cybernetics و Systems Thinking</h1>
+<p id="block-afd4a4a9587e134f" data-anchor="">می‌توانیم بینش‌های <span id="id2622" data-type="indexterm" data-anchor=""></span><span id="id2623" data-type="indexterm" data-anchor=""></span><span id="id2624" data-type="indexterm" data-anchor=""></span>Management Cybernetics<sup><a id="id2625-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2625" data-fragment="id2625" role="doc-noteref" data-anchor="">12</a></sup> و Systems Thinking<sup><a id="id2626-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2626" data-fragment="id2626" role="doc-noteref" data-anchor="">13</a></sup> را در سازمان به کار ببریم، به‌خصوص تأثیر Feedback Loop و Recursion بر سیستم در طول زمان. به این ترتیب بهتر می‌فهمیم چطور سیستم‌های اجتماعی‌فنی، از جمله پلتفرم‌های production، را بسازیم و تغییر دهیم. موضوع‌های زیر جای بررسی دارند.</p>
+
+<ul id="block-52d10dff7f3d704e" data-anchor="">
+<li id="block-1c8501166dc8f1d2" data-anchor="">
+<p id="block-2b12bb847b302277" data-anchor=""><a href="https://oreil.ly/nmvKw">System Dynamics</a>، فنی برای مدل‌سازی سیستم پیچیده با Causal Loop Diagram،‏ Stock and Flow Diagram و شبیه‌سازی.</p>
+</li>
+<li id="block-b20bd9fbd589238f" data-anchor="">
+<p id="block-9f4d07297c1a17c3" data-anchor=""><bdi dir="ltr">12</bdi> نقطهٔ اهرمی Meadows برای مداخله در سیستم، به‌خصوص Buffer، ساختار Stock و Flow، تأخیر، Feedback Loop و ساختار جریان اطلاعات.<sup><a id="id2627-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2627" data-fragment="id2627" role="doc-noteref" data-anchor="">14</a></sup> مدیریت سیستمی که این اهرم‌ها را ندارد احتمالاً بسیار سخت‌تر از سیستمی است که با اهرم‌های آگاهانه طراحی شده است.</p>
+</li>
+<li id="block-90992630d3711e94" data-anchor="">
+<p id="block-8392499ae2d5442e" data-anchor=""><a href="https://oreil.ly/iPb9z">Law of Requisite Variety</a> از Ashby می‌گوید Controller یک سیستم باید دست‌کم به‌اندازهٔ سیستم تحت کنترل حالت ممکن داشته باشد.<sup><a id="id2628-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2628" data-fragment="id2628" role="doc-noteref" data-anchor="">15</a></sup> با کاهش پیچیدگی سیستم، مدیریت آن هم ساده‌تر می‌شود و افراد آسان‌تر با آن تعامل می‌کنند.</p>
+</li>
+<li id="block-fc0d1a465c51806c" data-anchor="">
+<p id="block-d71ac4aa80e28766" data-anchor="">مشاهدهٔ Bainbridge که Automation بیشتر به‌طرز متناقضی ممکن است وقتی اوضاع خراب می‌شود بار اپراتورهای انسانی را بیشتر کند.<sup><a id="id2629-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2629" data-fragment="id2629" role="doc-noteref" data-anchor="">16</a></sup></p>
+</li>
+</ul>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4e0ab0bb7c04911f" data-anchor=""><div id="ch18_abstractions_and_coupling" data-anchor="">
+<h2 id="block-78315594322c4b21" data-anchor="">Abstractionها و Coupling</h2>
+
+<p id="block-0a1adbff474647c1" data-anchor="">دو ابزار فنی <span id="id2630" data-type="indexterm" data-anchor=""></span><span id="id2631" data-type="indexterm" data-anchor=""></span><span id="id2632" data-type="indexterm" data-anchor=""></span>ساخت پلتفرم، Abstraction و Coupling هستند.<sup><a id="id2633-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2633" data-fragment="id2633" role="doc-noteref" data-anchor="">17</a></sup> به کمک آن‌ها پلتفرمی انعطاف‌پذیر از اجزای ساده و مشخص می‌سازیم که ارتباطشان منسجم و برای کاربران پلتفرم قابل فهم است.</p>
+
+<p id="block-f8f0313aade2c534" data-anchor=""><em>Coupling</em> یعنی اجزا یا سیستم‌های جداگانه چطور به هم وصل می‌شوند و تعامل می‌کنند. نمونه‌ها فراخوانی RPC از یک سرویس به دیگری یا نوشتن و خواندن State از Database مشترک‌اند. می‌توان با ترکیب اجزای کم‌دامنه، سیستم بزرگ و پیچیده ساخت. آزادی بی‌حد در Coupling به سیستم‌هایی منجر می‌شود که فهمشان دشوار است و روابط اجزا در آن‌ها به‌سادگی دیده نمی‌شوند.</p>
+
+<p id="block-e26373f706aa65d8" data-anchor=""><em>Abstractionها</em> به Encapsulate کردن پیچیدگی درون سیستم کمک می‌کنند. فقط مسئولان نگه‌داری Abstraction لازم است پشت آن را بفهمند. مثلاً Cluster Operating System به نام Borg در Google،‏ Job Scheduling و Task Placement را انجام می‌دهد تا کاربران نیاز منابع و Redundancy را تعیین کنند. لازم نیست ماشین خاصی را مشخص یا هنگام failure و ارتقا به نسخهٔ تازه، Task را دستی Restart کنند.<sup><a id="id2634-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2634" data-fragment="id2634" role="doc-noteref" data-anchor="">18</a></sup> Abstraction به‌صورت پیش‌فرض جزئیات پیاده‌سازی را پنهان می‌کند و کاربر در صورت نیاز می‌تواند آن‌ها را ببیند. مدل ذهنی لازم برای استفادهٔ موفق از سیستم ساده‌تر می‌شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-07fbe9782372529a" data-anchor=""><div id="ch18_control_direct_and_indirect" data-anchor="">
+<h2 id="block-a2a629bac70387ed" data-anchor="">کنترل مستقیم و غیرمستقیم</h2>
+
+<p id="block-1a9e37602b86c07b" data-anchor="">باغبان‌ها به دو شیوه می‌توانند آنچه در باغ است شکل دهند.</p>
+
+<ul id="block-07e3538e4039cef3" data-anchor="">
+<li id="block-19eb1d556265e9f2" data-anchor="">
+<p id="block-a93e984c2c6bb074" data-anchor="">مستقیم، با <span id="id2635" data-type="indexterm" data-anchor=""></span>کار روی خود باغ، مثل کندن علف هرز، کاشت درخت در نقطهٔ مشخص طرح یا هرس پرچین</p>
+</li>
+<li id="block-636cf98a0dc1cb6e" data-anchor="">
+<p id="block-4217ee1fdc80a9db" data-anchor="">غیرمستقیم، با ساختن شرایط رشد باغ به شیوه‌ای <span class="keep-together">مشخص، مثل بهبود</span> خاک، تأمین آب کافی یا جذب گرده‌افشان با گل‌های جذاب</p>
+</li>
+</ul>
+
+<p id="block-0c6a09c7d64f6c1b" data-anchor="">این دو روش از نظر دقت و زحمت لازم برای نتیجه فرق دارند. نمی‌توانید آمدن زنبور و پروانه را تضمین کنید، ولی می‌توانید احتمال آن را بالا ببرید. شاید بتوانید با بیل اسباب‌بازی حوض باغ را دقیق‌تر شکل دهید، اما زحمتش از استفاده از بیل مکانیکی خیلی بیشتر است.</p>
+
+<p id="block-557e547ebf5aa70e" data-anchor="">به همین ترتیب، روی پلتفرم production هم می‌توان مستقیم و غیرمستقیم اثر گذاشت. در کنترل مستقیم، سرویس را با میزان Redundancy دلخواه برای Task پیکربندی می‌کنیم و پلتفرم مطابق آن به‌روز می‌کند. در کنترل غیرمستقیم می‌توان Policy نوشت که همهٔ سرویس‌های production مالک مسئول و On-call Rotation مناسب داشته باشند و اطلاعات را در Database مرکزی ثبت کرد. با گذشت زمان و تغییر سازمان، اطلاعات سرویس‌های زیادی قدیمی می‌شود. برای بعضی سرویس‌ها هم ممکن است از ابتدا اطلاعاتی ثبت نشده باشد. با Audit دوره‌ای production در برابر Database می‌توان برای رفع <em>Drift</em> تلاش کرد. این کار دستی پرزحمت است و با پایان Audit،‏ Drift دوباره آغاز می‌شود.</p>
+
+<p id="block-ef384f3ccc52c7ef" data-anchor="">گزینهٔ روشن، هرچند شاید پرهزینه، Automation است. بررسی و اعمال خودکار قاعده‌های پلتفرم، مداخلهٔ مستقیم را کم می‌کند. می‌توانیم هنگام آغاز Job با ترافیک رو‌به‌کاربر بررسی کنیم که On-call Rotation وجود دارد. بعد ویژگی‌هایش را می‌سنجیم. افراد در Rotation هستند؟ Routing مربوط به Alert و Configuration مربوط به Escalation با استاندارد هم‌خوان است؟</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-17ba81100a53f7ac" data-anchor=""><div id="ch18_choices_and_cognitive_load" data-anchor="">
+<h2 id="block-54974a741012031d" data-anchor="">انتخاب‌ها و بار شناختی</h2>
+
+<p id="block-6ac7105fd2b185c7" data-anchor="">پیش‌فرض مناسب و <span id="id2636" data-type="indexterm" data-anchor=""></span>محدودکردن گزینه‌های production، تعداد تصمیم‌هایی را که کاربر پلتفرم باید بفهمد و بگیرد پایین می‌آورد و بار شناختی را کم می‌کند. مثلاً محدودکردن زبان و Dependency مجاز به شما اجازه می‌دهد از مجموعهٔ منتخب بهتر پشتیبانی کنید، Interoperability سیستم‌ها را بالا ببرید و کار توسعه‌دهنده روی سرویس تازه برای خودش را آشناتر کنید. این کار در برابر مزایا مقداری انعطاف می‌گیرد. یکدستی جابه‌جایی مهندس و انتقال سرویس بین تیم‌ها را آسان می‌کند. این مورد برای SRE اهمیت ویژه دارد، چون Onboarding سرویس با انتخاب‌های فنی بسیار متفاوت ممکن است بار شناختی آزاردهنده‌ای بسازد.</p>
+
+<p id="block-0da46a9e5b30bcc8" data-anchor="">تعیین و اعمال Policy، بهتر است خودکار، نیاز به مداخله را کم می‌کند. وقتی همهٔ گزینه‌ها بازند، هر تصمیم به بررسی کامل نیاز دارد. چنین کاری وقت و تلاش می‌برد، تعارض غیرضروری می‌سازد و مهم‌تر از همه بار شناختی را بالا می‌برد. اگر سر <a href="https://bikeshed.org">هر انتخاب کوچک بحث طولانی کنید</a>، ممکن است موضوع مهم‌تر را از دست بدهید. Policy دربارهٔ انتخاب‌های موجود، ظرفیت ذهنی را برای پیامدهای پیچیده و ظریف مربوط به همان سرویس و حوزهٔ کسب‌وکار آزاد می‌کند. پیش‌فرض منطقی و ایمن در موارد ساده نیاز به مشورت با متخصص را برمی‌دارد. تیمی که وقتش را صرف بحث ابزار Monitoring و Configuration آن نمی‌کند، می‌تواند همان زمان را صرف SLO مناسب سرویس و اثر آن بر معماری کند. کنارگذاشتن انتخاب غیرضروری سطح کار را بالا می‌برد.</p>
+
+<p id="block-7bc7c74fb4f6fdee" data-anchor="">هیچ پلتفرمی همهٔ انتخاب‌ها را حذف نمی‌کند و این هدف هم مناسب نیست. سیستم‌های مختلف نیازهای متفاوت دارند و یک راه یکسان برای همه کار نمی‌کند. هدف این است که اثر انتخاب نامناسب در حد قابل‌تحمل بماند.</p>
+
+<p id="block-b6257f560b2896a7" data-anchor="">وقتی انتخاب دیگر به تخصص عمیق و بررسی دقیق نیاز دارد، پیش‌فرض مشخص مناسب است. مثلاً بیشتر سرویس‌ها می‌توانند JVM Tuning پیش‌فرض را به کار ببرند و چند سرویس با نیاز متفاوت تنظیم دیگری لازم دارند. در موارد دیگر بهتر است چند گزینهٔ محدود بدهید، مثل قرار گرفتن Database در یک Region، سراسر یک قاره یا در مقیاس جهانی. اگر زیان گزینه‌ای بسیار بیش از فایدهٔ ارائهٔ آن است، کلاً حذفش کنید.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5a1ba367035fff2b" data-anchor=""><div id="ch18_incentives_rule_everything_around_us" data-anchor="">
+<h2 id="block-d4688ca4daa3ac6e" data-anchor="">انگیزه‌ها بر همه‌چیز حاکم‌اند</h2>
+
+<p id="block-161d710dda5e2f26" data-anchor="">اینکه <em>شما</em> فکر می‌کنید پلتفرم <span id="id2637" data-type="indexterm" data-anchor=""></span>production یا Policy آن خوب است، به‌تنهایی کسی را به استفاده و پیروی وادار نمی‌کند. افراد با انگیزه‌های خود حرکت می‌کنند. پلتفرم باید با انگیزه‌هایشان هم‌راستا باشد تا موفق شود.</p>
+
+<p id="block-0c9fec0f169d223d" data-anchor="">رویکرد ساده‌انگارانه ممکن است تعیین Policy و تهدید به مجازات کسانی باشد که رعایتش نمی‌کنند. پرهیز از مجازات انگیزه‌ای واقعی است و این راهبرد معمولاً مقاومت سازمانی یا تلاش فعال افراد برای دورزدن سیستم می‌آورد. اغلب بی‌ثمر و ناپایدار است.</p>
+
+<p id="block-62a039c0bb972f0b" data-anchor="">پیروی از روش‌های خوب production را آسان کنید و مزیتش را روشن نشان دهید. وقتی مهندسان فایدهٔ روشنِ رعایت Policy یا استفاده از پلتفرم، مثل toil عملیاتی کمتر یا outage کمتر، را می‌بینند، با میل به آن عمل می‌کنند، به‌خصوص اگر ساده باشد.</p>
+
+<p id="block-5fc9f28891b02884" data-anchor="">اگر پلتفرم هزینهٔ پیاده‌سازی سرویس یا بار شناختی کار با زیرساخت را کم کند، احتمال پذیرفتنش بیشتر می‌شود. حلقهٔ بازخورد مثبت شکل می‌گیرد. راه‌های ساده بیشتر استفاده و سرانجام رایج می‌شوند. راه‌های دشوار کمتر استفاده و به‌مرور کنار گذاشته می‌شوند.</p>
+
+<p id="block-c0ba28508493e042" data-anchor="">به گفتهٔ Daria Barteneva، «کار SRE این است که قواعد را طوری عوض کند که نتیجهٔ خوب، انتخاب منطقی باشد.»<sup><a id="id2638-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2638" data-fragment="id2638" role="doc-noteref" data-anchor="">19</a></sup></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cd02f6dcc212dc96" data-anchor=""><div id="ch18_paths_and_guardrails" data-anchor="">
+<h2 id="block-a07c134681be6345" data-anchor="">مسیرها و <bdi dir="ltr" lang="en">Guardrail</bdi>ها</h2>
+
+<p id="block-09f77e52bec1b97e" data-anchor="">باغ‌ها اغلب مسیر دارند. بعضی آسفالت یا سنگ‌فرش شده‌اند، راحت دنبال می‌شوند و بازدیدکننده را سریع از جایی به جای دیگر می‌رسانند. بعضی پیچ‌وخم و منظره دارند، مثلاً راه خاکی ناهموار برای لذت از پیاده‌روی یا چشم‌انداز. بعضی مسیرها هم برای باغبان‌اند، مانند راه رسیدن به وسط باغچهٔ بزرگ یا فضای نگه‌داری.</p>
+
+<p id="block-dccb95a8c08c8c0d" data-anchor=""><em>Desire Path</em> مسیری است که مردم خودشان می‌خواهند از آن بروند. معمولاً کوتاه‌تر یا به‌ظاهر آسان‌تر از مسیر رسمی است. طراحان گاهی مسیرهای غیررسمیِ ساختهٔ کاربر را سامان می‌دهند تا بخشی پشتیبانی‌شده از فضا شوند. در پلتفرم production، چنین مسیرهایی اغلب از دانش ضمنی دربارهٔ توسعه و Configuration سیستم حاصل می‌شوند که کاربران و توسعه‌دهندگان غیررسمی به اشتراک می‌گذارند. مهندسان پلتفرم می‌توانند <em>Golden Path</em> بسازند تا <span id="gldnpthwrkflws" data-type="indexterm" data-anchor=""></span>روش انجام کار آسان و روشن باشد.</p>
+
+<p id="block-7ac6cf8c76779ae9" data-anchor=""><a href="https://oreil.ly/OmOIe">Golden Path</a> از Template دارای پشتیبانی مناسب برای <bdi dir="ltr" lang="en">Workflow</bdi> رایج و مستندات مربوط تشکیل می‌شود. شروع کار Self-Service و در زمان درخواست است. مهندس می‌تواند بلافاصله از Template استفاده کند و به اجازهٔ دیگران یا پژوهش طولانی نیاز ندارد.</p>
+
+<p id="block-a0bfa878ab444aba" data-anchor="">برای Use Caseهای زیادی می‌توان Golden Path داشت. مثال رایج CI/CD <bdi dir="ltr" lang="en">Pipeline</bdi> یا Templateهای Monitoring و Alerting است. چون نیازهای خاص و دانش سازمان را پیاده می‌کنند، دو Golden Path دقیقاً شبیه هم نیستند.</p>
+
+<p id="block-59552af8bcf6b0ae" data-anchor="">در Golden Path انتخاب‌های پیش‌فرض مشخص‌اند و دستور روشنی برای تکمیل کار دارید. لایهٔ Abstraction روی زیرساخت فقط تصمیم‌هایی را که کاربر باید بگیرد نشان می‌دهد و بار شناختی را کم می‌کند. Abstraction باید شفاف بماند تا زیرساخت زیربنایی قابل دیدن باشد. شاید کاربر در آینده برای نگه‌داری، بهینه‌سازی یا Debugging لازم داشته باشد زیرساخت را کامل بفهمد. هرچه فاصلهٔ میان دو لایه کمتر، گذار آسان‌تر است.</p>
+
+<p id="block-b93cba2d39b2cd97" data-anchor="">Golden Pathها برای توسعه‌دهندگان انگیزهٔ ملموس دارند. شروع را ساده و ریسک اشتباه در حوزهٔ ناآشنا را کمتر می‌کنند و امکان یادگیری کامل زیرساخت را حفظ می‌کنند. برای SRE هم سودمندند، چون یکدستی سرویس‌ها Onboarding، نگه‌داری و Troubleshooting را آسان می‌کند. تیم حاکمیت مرکزی هم جایی واحد برای به‌روزرسانی روش‌های برتر دارد. یکدستی سرویس‌های استفاده‌کننده از Golden Path، هنگام تغییر Policy،‏ Rollout تغییر بزرگ در اکوسیستم را ساده می‌کند.</p>
+
+<p id="block-02047a16a641def5" data-anchor="">گاهی می‌خواهید مردم <em>به جایی نروند</em>، چون مثل لبهٔ پرتگاه خطرناک است یا ارزش فضا را کم می‌کند، مثلاً اگر ناخواسته وارد باغچه شوند یا باعث فرسایش خاک شوند. ابزارهای غیرمستقیم و مستقیم گوناگونی برای این کار هست.</p>
+
+<ul id="block-b5a9a3099b65395f" data-anchor="">
+<li id="block-1d3b69f62da0754c" data-anchor="">
+<p id="block-c6656600415bc6ed" data-anchor="">طراحی ظریف فضا طوری که توجه به بعضی بخش‌ها جلب و بخش‌های دیگر کم‌تر دیده شوند<sup><a id="id2639-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2639" data-fragment="id2639" role="doc-noteref" data-anchor="">20</a></sup></p>
+</li>
+<li id="block-982347f7ad881157" data-anchor="">
+<p id="block-68722935248486cc" data-anchor="">نصب تابلو برای هدایت افراد به مقصد بعدی یا هشدار دربارهٔ ورود به محدودهٔ ممنوع</p>
+</li>
+<li id="block-97bbf1e945abd83d" data-anchor="">
+<p id="block-765b67825220a3d7" data-anchor="">استفاده از حصار زینتی کوتاه برای مشخص‌کردن مرز باغچه یا <bdi dir="ltr" lang="en">Guardrail</bdi> بلند تا روشن باشد ادامهٔ مسیر خطر دارد</p>
+</li>
+</ul>
+
+<p id="block-48b56b040eb1c2d8" data-anchor="">در پلتفرم production هم ابزارهای مشابهی داریم.</p>
+
+<ul id="block-4f885edb014ac670" data-anchor="">
+<li id="block-6f3e375c1f5d4697" data-anchor="">
+<p id="block-685de52c9d8a1001" data-anchor="">Golden Pathها و Antipathها همراه با مستندات مربوط</p>
+</li>
+<li id="block-86d2528d4b563168" data-anchor="">
+<p id="block-f4e47f50a98c02bd" data-anchor="">نکته‌ها و هشدارهای IDE هنگام نوشتن کد</p>
+</li>
+<li id="block-352a99cc488b002b" data-anchor="">
+<p id="block-9da5cfee96ebb046" data-anchor="">هشدارهای Compile Time یا Runtime برای اطلاع از شرایط غیربهینه‌ای که هنوز ایمن‌اند</p>
+</li>
+<li id="block-c24b2410269135e1" data-anchor="">
+<p id="block-17e1ddea9d2ad3d4" data-anchor="">خطاهای Compile Time <span id="id2640" data-type="indexterm" data-anchor=""></span>یا Runtime که صریحاً جلوی <span class="keep-together">رفتار ناایمن</span> را می‌گیرند</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-12855f5acb912367" data-anchor=""><div id="ch18_exceptions" data-anchor="">
+<h2 id="block-423b089baba9ae11" data-anchor="">استثناها</h2>
+
+<p id="block-98aa4d1b6050dc1e" data-anchor="">پلتفرم production <span id="prodplat_manexcpts" data-type="indexterm" data-anchor=""></span>برای مسائل رایج راهکار مشترک می‌سازد. بهترین پلتفرم‌ها طیف گسترده‌ای از Use Caseها را پوشش می‌دهند و بعید است <em>همهٔ</em> نیازهای سازمان برآورده شوند. همیشه Long Tail از موردهای نادر و استثنایی وجود دارد که کاملاً موجه‌اند و در حالت رایج جا نمی‌گیرند.</p>
+
+<p id="block-4dc003108c4c9ade" data-anchor="">گاهی Edge Case فقط کاربردی است که طراحان از قلم انداخته‌اند. گاهی سرویس برای دلیل فنی یا کسب‌وکاری به قابلیتی پیشرفته بیرون از Scope پلتفرم نیاز دارد. Refactor سرویس موجود برای انطباق کامل شاید بسیار گران باشد. پروژهٔ تازه هم ممکن است روش نوآورانه یا فناوری‌ای به کار بگیرد که پلتفرم هنوز پشتیبانی نمی‌کند.</p>
+
+<p id="block-b964ef813f11e8c3" data-anchor="">اگر پلتفرم نتواند این استثناها را بپذیرد، Adoption ممکن است افت کند و ارزش پیشنهادی‌اش تضعیف شود. اگر سازمان را به استفاده مجبور کنید، مهندسان شاید برای دورزدن محدودیت‌ها Technical Debt بسازند یا حتی نتوانند نیاز واقعی کسب‌وکار را برآورده کنند.</p>
+
+<p id="block-feec214eca8e6de5" data-anchor="">بنابراین برای Use Caseهای <span id="id2641" data-type="indexterm" data-anchor=""></span>موجه بیرون از راهنمای عمومی پلتفرم به <em>Escape Hatch</em> نیاز دارید. در ساده‌ترین حالت کافی است بتوان پیش‌فرض را Override کرد یا به قابلیت زیرساختی که معمولاً پشت Abstraction پنهان است دسترسی داشت. Abstraction شفاف پلتفرم که زیرساخت زیربنایی را پوشیده نگه نمی‌دارد در این شرایط مزیت بزرگی است.</p>
+
+<p id="block-6f9e2e55eba3bed5" data-anchor="">به همین ترتیب شاید به زیرساخت، ابزار یا فناوری بیرون از دامنه یا پیشنهاد پلتفرم نیاز داشته باشید، مانند سیستم دیگر Data Management یا CI/CD Tool. بهتر است موارد نادر باشند. هرچه نیازهای کسب‌وکار گسترده‌تر و پیچیده‌تر باشند، احتمال استثنا بیشتر است. نیاز فنی می‌تواند از حوزهٔ کسب‌وکار بیاید، مثل نیاز به Graph Database وقتی پلتفرم فقط Relational Database و NoSQL دارد. شاید هم مهندسان بخواهند ابزار یا فناوری امیدوارکننده‌ای مانند زبان برنامه‌نویسی تازه امتحان کنند.</p>
+
+<p id="block-fb488b5c9f6b65f8" data-anchor="">Trade-off مهم اینجاست. تنوع و استثنای بیش از حد به پیچیدگی و ناهمگونی غیرضروری و Technical Debt پرهزینه منجر می‌شود. محیط بیش از حد محدود هم بهره‌وری توسعه‌دهنده و سرعت کسب‌وکار را کم می‌کند و Technical Debt دیگری به‌شکل Workaround به وجود می‌آورد.</p>
+
+<p id="block-5cff8ed60cbc336b" data-anchor="">چالش این است که استثنای ضروری و موجه را از تغییر غیرضروری و احتمالاً زیان‌بار تشخیص دهید. استثنای غیرحیاتی و آسان‌برگشت مثل Override تنظیم پیش‌فرض باید Self-Service باشد. استثنای مهم‌تر مانند فناوری تازه‌ای که با پلتفرم یکپارچه نیست بهتر است Human Review داشته باشد. بر اساس شدت مسئله، مسئولان سازمانیِ اولویت‌گذاری و تأمین نیروی رفع ریسک باید تأییدکننده را تعیین کنند. اگر اثر محلی و محدود است، مدیر فنی محلی می‌تواند تصمیم بگیرد. اگر ریسک reliability، امنیت یا هزینهٔ آینده چشمگیر است، تأیید تیم مرکزی متخصص شاید لازم باشد. سربار فرایند را زیر نظر بگیرید. گاهی از ارزش خود استثنا و از فایدهٔ یکدستی مورد نظر Policy بیشتر می‌شود.</p>
+
+<p id="block-629f2555a01e7c17" data-anchor="">در هر صورت باید بتوانید استثناهای موجود را پیدا و فهرست کنید. به این ترتیب گستردگی هر نوع استثنا را می‌فهمید و تلاش برای بازگرداندن معافیت غیرضروری یا بیش از حد به الگوی منطبق، مثلاً با تغییر بزرگ متمرکز، قابل پیگیری می‌شود. این حلقهٔ بازخورد کاستی پلتفرم و <span id="id2642" data-type="indexterm" data-anchor=""></span>استفادهٔ نادرست را نشان می‌دهد و توسعهٔ آینده را جهت می‌دهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-82122bb08c27aab7" data-anchor=""><div id="ch18_feedback" data-anchor="">
+<h2 id="block-1f86f3f65ab24526" data-anchor="">بازخورد</h2>
+
+<p id="block-b8a7dc12bcbd0493" data-anchor="">ساخت پلتفرم production<span id="prodplat_usrpers_manfedbk" data-type="indexterm" data-anchor=""></span><span id="fdbk_prodpltusr" data-type="indexterm" data-anchor=""></span> در اصل یعنی با محیط production مثل محصول رفتار کنید. مانند هر توسعهٔ محصولی، Feedback Loop برای موفقیت ضروری است. پلتفرم سه نوع کاربر اصلی دارد: توسعه‌دهنده، اپراتور و کاربر نهایی.</p>
+
+<p id="block-b1cc3a568e2ab450" data-anchor="">برای توسعه‌دهنده، سهولت پذیرش، سرعت و نگه‌داری مهم‌ترین هدف‌ها هستند. Adoption و ریزش اغلب مستقیم اندازه‌گیری می‌شوند و الزاماً دلیل رفتار را روشن نمی‌کنند. سرعت و نگه‌داری اندازه‌گیری سخت‌تری دارند. Focus Group و نظرسنجی کمک می‌کنند این فاصله پر شود. ترکیب سنجهٔ کمی و کیفی معمولاً بهتر جواب می‌دهد. شمارش استثناها هم روشی برای ارزیابی Product-Market Fit داخلی پلتفرم است. هزینهٔ توسعه‌دهنده را هم بسنجید، مانند زمان Onboarding یا اندازه و پیچیدگی Boilerplate Configuration لازم.</p>
+
+<p id="block-2530176e58e10c64" data-anchor="">اگر توسعه‌دهندگان در محیط production،‏ Desire Pathهای غیررسمی خودشان را می‌سازند، بپرسید چرا. محیط برای کدام Use Caseها کافی نیست؟ لازم است چیزی اضافه یا عوض کنید؟</p>
+
+<p id="block-9fd209ef570ebbcf" data-anchor="">برای اپراتورها که می‌توانند اپراتور سیستم، SRE یا توسعه‌دهنده باشند، بار شناختی، toil و Operability پلتفرم مهم است. سنجش بار شناختی سخت است، اما مقدار آموزش لازم یا تعداد سرویس‌هایی که تیم عملیات هم‌زمان پشتیبانی می‌کند شاخص تقریبی معقولی است. toil را می‌توان از ساعت کار عملیاتی، حجم Ticket و Alert، تعداد عملیات دستی در production و شمار تغییر دستی Configuration یا زیرساخت تخمین زد. رضایت اعلام‌شدهٔ اپراتور، مثلاً با نظرسنجی Customer Satisfaction (CSAT)، سنجهٔ مهم دیگری است.</p>
+
+<p id="block-34ad655ce9e2dfaa" data-anchor="">تجربهٔ توسعه‌دهنده و اپراتور هر دو نمونه‌هایی از بهره‌وری مهندسی‌اند. Google در جای دیگری رویکرد اندازه‌گیری بهره‌وری مهندسی را مفصل منتشر کرده است.<sup><a id="id2643-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2643" data-fragment="id2643" role="doc-noteref" data-anchor="">21</a></sup></p>
+
+<p id="block-9b4f77dcc397eb81" data-anchor="">شخصیت سوم کاربر نهایی یا به‌شکل کلی‌تر بخش کسب‌وکار است. به reliability، سرعت و Efficiency سرویس‌های روی پلتفرم اهمیت می‌دهد. بیشتر SREها برای reliability از SLO استفاده می‌کنند. تعداد و مدت کل incident هم گاهی Metric مفیدی‌اند.<sup><a id="id2644-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2644" data-fragment="id2644" role="doc-noteref" data-anchor="">22</a></sup> مهم است چند بار Page می‌شوید و چقدر وقت صرف مهار آن می‌کنید. سرعت را می‌توان با Deployment Frequency و Lead Time تغییر سنجید که بخشی از <a href="https://dora.dev">Metricهای DORA</a> هستند. Efficiency برای کاربر نهایی کمتر مستقیم دیده می‌شود و بر هزینهٔ منابع ماشینی و در نتیجه قیمت سرویس اثر دارد. سنجش ارزش مسئله‌ها و بحران‌های پیشگیری‌شده بسیار دشوار است. با Proxyهای مناسب برآوردی قابل استفاده به تصمیم‌گیرندگان بدهید.</p>
+
+<p id="block-ad42f509db6994a1" data-anchor="">در توسعهٔ Agile،‏ Feedback Loop کوتاه و مکرر برای ساخت محصول موفق حیاتی است. راهی برای آوردن تجربهٔ دست‌اول توسعه‌دهنده و اپراتور به توسعهٔ پلتفرم production این است که SREها را در نقش مشاور (نگاه کنید به <a data-type="xref" data-chapter="ch06" href="#/read/site-reliability-engineering/ch06/ch06_spotify_s_distributed_reliability_engagement_model" data-fragment="ch06_spotify_s_distributed_reliability_engagement_model">«مدل تعامل توزیع‌شدهٔ Spotify برای reliability»</a>) یا مهندس پلتفرم درگیر کنید. آن‌ها باید گسترهٔ Use Caseهای پلتفرم را از دید مشتری بشناسند و تجربه‌شان تازه باشد. وگرنه پلتفرم به‌آرامی از نیاز <span id="id2645" data-type="indexterm" data-anchor=""></span><span id="id2646" data-type="indexterm" data-anchor=""></span>کاربران دور می‌شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-dff8701597e3896f" data-anchor=""><div id="ch18_from_gardens_to_ecosystems" data-anchor="">
+<h2 id="block-c932441904eb333b" data-anchor="">از باغ‌ها تا اکوسیستم‌ها</h2>
+
+<p id="block-031cd0817ff7645c" data-anchor="">بعضی پلتفرم‌ها آن‌قدر بزرگ و پیچیده‌اند که نمی‌شود آن‌ها را همچون باغ کوچکی دید و به‌طور کامل شناخت.<sup><a id="id2647-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2647" data-fragment="id2647" role="doc-noteref" data-anchor="">23</a></sup> احتمالاً بیشتر پلتفرم‌های production چنین‌اند. می‌توان آن‌ها را <em>اکوسیستم</em> دید. گستردگی، روابط و وابستگی‌های متقابلشان آن‌قدر زیاد است که <em>فهم کامل</em> آن‌ها ممکن نیست. مهندس پلتفرم در چنین محیطی بیشتر شبیه متخصص جنگل یا متخصص احیای زمین است. بخش‌های زیادی از اکوسیستم تحت مسئولیتش را می‌شناسد و ویژگی‌های برآمدهٔ آن را جدی می‌گیرد.</p>
+
+<p id="block-acd25d1b561894a8" data-anchor="">پرسش مهم این است که چطور بفهمیم باغ یا اکوسیستم، چه طبیعی چه ساخته‌شده، سالم است. در باغ می‌توانیم قهوه‌ای یا پژمرده‌شدن گیاه، رشد علف هرز<sup><a id="id2648-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2648" data-fragment="id2648" role="doc-noteref" data-anchor="">24</a></sup> یا رشد بیش از حد بعضی گیاهان و سایهٔ زیاد روی بقیه را ببینیم.</p>
+
+<p id="block-96cdd5ae946c050a" data-anchor="">فکر کنید کدام <span id="id2649" data-type="indexterm" data-anchor=""></span>شاخص‌ها نشان می‌دهند کاربر می‌خواهد از پلتفرم استفاده کند، از این کار راضی است و بهره‌وری دارد. می‌توانید نظرسنجی کنید تا بفهمید چند وقت یک‌بار به استثنا نیاز دارد یا به کاری برمی‌خورد که می‌خواهد انجام دهد و پلتفرم اجازه نمی‌دهد؟ می‌توانید زمان کار روزمره<sup><a id="id2650-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2650" data-fragment="id2650" role="doc-noteref" data-anchor="">25</a></sup> مثل آغاز Job را بسنجید و در طول تکامل پلتفرم پیگیری کنید؟ دادهٔ پلتفرم و کاربر را هردو در نظر بگیرید. مکمل هم هستند و برای شناخت کامل سلامت پلتفرم هر دو لازم‌اند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4ca65de5410a3635" data-anchor=""><div id="ch18_platforms_as_ecosystems" class="sect1" data-anchor="">
+<h1 id="block-a36a4ecda64e2fc6" data-anchor="">پلتفرم‌ها به‌عنوان اکوسیستم</h1>
+
+<p id="block-587b1b4e1000eb8d" data-anchor="">یکی از موضوع‌های اصلی <span id="id2651" data-type="indexterm" data-anchor=""></span><span id="id2652" data-type="indexterm" data-anchor=""></span>DevOps،‏ «Shift Left»<sup><a id="id2653-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2653" data-fragment="id2653" role="doc-noteref" data-anchor="">26</a></sup> است. ویژگی‌های کیفیت مثل reliability، امنیت و Testability را در مرحله‌های ابتدایی Software Development Lifecycle در نظر بگیرید تا هزینهٔ تشخیص و Remediation پس از طراحی سیستم و نوشتن یا Deploy کد کمتر شود. این کار هزینهٔ کل توسعه و عملیات را کم می‌کند و اغلب طراحان و سازندگان سیستم باید در این حوزه‌ها متخصص شوند یا با متخصصانی مثل SRE مشورت کنند. این می‌تواند Bottleneck دشواری در Scaling ایجاد کند.<sup><a id="id2654-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2654" data-fragment="id2654" role="doc-noteref" data-anchor="">27</a></sup></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-c1bb16305bca9b5c" data-anchor=""><div id="ch18_shifting_left_and_shifting_down" data-anchor="">
+<h2 id="block-f7fbd79d2730af57" data-anchor="">Shift Left و Shift Down</h2>
+
+<p id="block-988ce6e30f540631" data-anchor=""><span id="id2655" data-type="indexterm" data-anchor=""></span>الگوهای طراحی و نیازهای مشترک را می‌توان جدا کرد تا متخصصان رتق‌وفتقشان کنند و دیگر تیم‌ها همان قابلیت را در سیستمشان به کار ببرند. لازم نیست هر تیم توسعه در هر حوزه مهارت پیدا کند. شبیه Library نرم‌افزاری مشترک است که هر تیم را از نوشتن Routine پردازش String بی‌نیاز می‌کند. جا دادن قابلیت‌هایی مثل reliability در پلتفرم را <a href="https://oreil.ly/ovgbj">«Shift Down»</a> می‌نامیم. همان‌طور که در <a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_fig01" data-fragment="ch18_fig01">شکل <bdi dir="ltr">18-1</bdi></a> می‌بینید، این کار به تیم SRE اجازه می‌دهد اثرش را در دامنهٔ بسیار گسترده‌تری مقیاس دهد.</p>
+
+<figure id="ch18_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1801-c49327e4f40b.jpg" alt="نمودار Shift Down را با نشان‌دادن جابه‌جایی توسعهٔ Feature و Quality Assurance میان مراحل توسعهٔ قابلیت و Platform Engineering توضیح می‌دهد." id="block-5e7b377a2444d65f" data-anchor="">
+<figcaption id="block-4e9544bc52541082" data-anchor=""><span class="label">شکل <bdi dir="ltr">18-1</bdi>. </span>Shift Down</figcaption>
+</figure>
+
+<p id="block-5e4775c61948cc5b" data-anchor="">قابلیت‌های reliability را می‌سازیم یا می‌خریم و به‌مرور گسترش می‌دهیم. تکامل تدریجی بهتر از تلاش برای گنجاندن قابلیت‌های زیاد در یک نوبت است.<sup><a id="id2656-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2656" data-fragment="id2656" role="doc-noteref" data-anchor="">28</a></sup> با ورود سرویس تازه به پلتفرم، از همین قابلیت‌ها در مرحله‌های بالغ‌ترشان استفاده می‌کند.</p>
+
+<p id="block-c53c9facc5657dae" data-anchor="">Shift Left و Shift Down مکمل هم‌اند. می‌خواهیم ویژگی‌های کیفیت را هرچه زودتر <em>و</em> به روش مشترک پوشش دهیم. <em>Abstractionها</em> و <em>Coupling</em> (نگاه کنید به <a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_abstractions_and_coupling" data-fragment="ch18_abstractions_and_coupling">«Abstractionها و Coupling»</a>) ابزار این کارند. اجزای مشخص در قالب کل منسجم کنار هم قرار می‌گیرند. کتاب در دست انتشار <a href="https://learning.oreilly.com/library/view/~/9781098169428"><em>Platform Engineering at Google</em></a> عمیق‌تر به آن می‌پردازد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4bac9f4cc70e9724" data-anchor=""><div id="ch18_effectiveness" data-anchor="">
+<h2 id="block-32a0749991bdab79" data-anchor="">اثربخشی</h2>
+
+<p id="block-0084a0ccf8436989" data-anchor="">Leah Hargreaves با نام Leah Rivers و James Brookbank<span id="id2657" data-type="indexterm" data-anchor=""></span><span id="id2658" data-type="indexterm" data-anchor=""></span><span id="id2659" data-type="indexterm" data-anchor=""></span> مفهوم <span id="prodplat_relcons" data-type="indexterm" data-anchor=""></span>«Ecosystem Effectiveness Zone» را معرفی می‌کنند. انواع اکوسیستم را بر اساس پیامد failure و سطح نظارت و تضمین ویژگی‌های کیفیت متمایز می‌کنند.<sup><a id="id2660-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2660" data-fragment="id2660" role="doc-noteref" data-anchor="">29</a></sup> به نظر آن‌ها، با حرکت پیامد failure از جزئی به فاجعه‌بار، سطح نظارت و تضمین پلتفرم هم باید بالا برود (<a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_fig02" data-fragment="ch18_fig02">شکل <bdi dir="ltr">18-2</bdi></a>).</p>
+
+<figure id="ch18_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1802-559a71d8e484.jpg" alt="نمودار Ecosystem Effectiveness Zone رابطهٔ افزایش پیامد failure با سطح بالاتر نظارت و تضمین را نشان می‌دهد و ریسک خطای انسانی و سیستم بیش از حد محدود را مشخص می‌کند." id="block-3fc5cf21f4e30ac7" data-anchor="">
+<figcaption id="block-f18759d8590b07a1" data-anchor=""><span class="label">شکل <bdi dir="ltr">18-2</bdi>. </span>Ecosystem Effectiveness Zone</figcaption>
+</figure>
+
+<p id="block-4217f748cf539d2d" data-anchor="">Hargreaves و Brookbank بر اساس سطح اطمینانی که پلتفرم دربارهٔ ویژگی‌های کیفیتش به کاربر می‌دهد، گونه‌هایی از «YOLO» تا «Assured» معرفی می‌کنند (<a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_fig03" data-fragment="ch18_fig03">شکل <bdi dir="ltr">18-3</bdi></a>).<sup><a id="id2661-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2661" data-fragment="id2661" role="doc-noteref" data-anchor="">30</a></sup> این Typology عمداً Maturity Model <em>نیست</em>. پلتفرم Assured لزوماً از Guided بهتر نیست. محدودیت‌های استفاده از پلتفرم را متناسب با پیامدهای رعایت‌نکردن آن‌ها انتخاب کنید. پلتفرم عملیات Safety-Critical باید تضمین قوی‌تر و در نتیجه آزادی عمل کمتری از پلتفرم فعالیت اختیاری یا حاشیه‌ای داشته باشد. اولی احتمالاً «Engineered» یا «Assured» و دومی «Ad hoc» یا حتی «YOLO» است.</p>
+
+<figure id="ch18_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1803-8affc0e516ce.jpg" alt="نمودار گونه‌شناسی تضمین پلتفرم از «YOLO» تا «Assured» که افزایش نظارت و تضمین را بر اساس پیامد احتمالی failure نشان می‌دهد." id="block-ecf3e2c8a880ec3f" data-anchor="">
+<figcaption id="block-bf697ab8e394d9d8" data-anchor=""><span class="label">شکل <bdi dir="ltr">18-3</bdi>. </span>گونه‌شناسی تضمین پلتفرم</figcaption>
+</figure>
+
+<p id="block-786cfc337faeaca9" data-anchor="">Google اکوسیستم توسعه را با رویکرد مبتنی بر ریسک طراحی و می‌سازد.<sup><a id="id2662-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2662" data-fragment="id2662" role="doc-noteref" data-anchor="">31</a></sup> سیستم نیازمند نُه‌های بیشتر در reliability به سرمایه‌گذاری بیشتری نیاز دارد. در طراحی، سطح سرمایه‌گذاری را با ویژگی‌های کیفیت مورد نیاز سرویس مانند reliability برای SRE یا امنیت و Performance برای تیم‌های دیگر، با توجه به Criticality کل اکوسیستم، متناسب کنید. بنابراین عمده‌ترین اشتراک نقش‌های SRE و Platform Engineering در Google، واردکردن قابلیت‌های reliability به پلتفرم در تیم مهندسی مربوط است. Application کوچک‌تر و کم‌اهمیت‌تر شاید تیم SRE اختصاصی نداشته یا نیاز نداشته باشد و همچنان از قابلیت‌های reliability موجود در اکوسیستم استفاده کند.</p>
+
+<p id="block-3469f9b76b7870b3" data-anchor="">در تیم‌های پلتفرم مشتریان Cloud هم الگوی مشابهی دیده‌ایم.<sup><a id="id2663-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2663" data-fragment="id2663" role="doc-noteref" data-anchor="">32</a></sup> کنار نقش‌هایی مثل مدیر محصول و مهندس نرم‌افزار، اغلب SRE یا بسته به مقیاس یک تیم کامل SRE در تیم پلتفرم کار می‌کند. مسئولیت‌هایشان از کارهای رایج SRE مانند تعریف و مدیریت سرویس تا حوزه‌هایی مثل مدیریت هزینه را دربر می‌گیرد، چون <a href="https://sre.google/sre-book/eliminating-toil">Sublinear Scaling</a> برای پلتفرم <span id="id2664" data-type="indexterm" data-anchor=""></span><span id="id2665" data-type="indexterm" data-anchor=""></span>همان‌قدر مهم است که برای SRE.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-a574cf3b78e2ee72" data-anchor=""><div id="ch18_frameworks" class="sect1" data-anchor="">
+<h1 id="block-c3b5f329972259b9" data-anchor="">Frameworkها</h1>
+
+<p id="block-ad6cd5e586651012" data-anchor="">از زمان انتشار <span id="prodplat_appfrmwrks" data-type="indexterm" data-anchor=""></span><span id="appfrmwrks_prodplat" data-type="indexterm" data-anchor=""></span>ویرایش اول، Google منابع زیادی برای ساخت <em>Frameworkهای مشترک Application</em> و همگرایی روی آن‌ها به‌عنوان بخشی از پلتفرم production صرف کرده است.<sup><a id="id2666-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2666" data-fragment="id2666" role="doc-noteref" data-anchor="">33</a></sup> توسعه‌دهنده معمولاً از Framework شروع می‌کند و Business Logic را به آن وصل می‌کند. Framework مسئول چرخهٔ عمر Binary در حال اجراست، شامل Initialization، ساخت کانال RPC به Dependencyها،‏ Authentication و Authorization،‏ Logging و Control Plane. توسعه‌دهنده روی حوزه‌ای تمرکز می‌کند که بهتر می‌شناسد.</p>
+
+<p id="block-afd702696bbcee4e" data-anchor="">Framework مشترک کمک می‌کند قابلیت‌ها را با Shift Down در کد و زیرساخت مشترک قرار دهیم. مثلاً <bdi dir="ltr" lang="en">Exponential Backoff</bdi> با Jitter یا Request Hedging<sup><a id="id2667-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2667" data-fragment="id2667" role="doc-noteref" data-anchor="">34</a></sup> را به Framework می‌بریم تا هر تیم آن را با Bugهای کمی متفاوت دوباره نسازد. متخصصان همان حوزه پیاده‌سازی مرجع را آماده می‌کنند و بقیه می‌توانند آسوده از آن استفاده کنند. شباهتش با Library عمدی است. آن‌ها در مقیاس بزرگ‌تر حکم Library دارند و دانشی را که متخصص reliability یا امنیت طی سال‌ها جمع کرده منتقل می‌کنند. تیم به آن تکیه می‌کند، بی‌آنکه اول خودش وجود مشکل را کشف کند و بعد راه‌حلش را پیدا کند.</p>
+
+<p id="block-872069073ef23f35" data-anchor="">Google تقریباً برای همهٔ محصولاتش یک Repository کد یکپارچهٔ مشترک،<sup><a id="id2668-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2668" data-fragment="id2668" role="doc-noteref" data-anchor="">35</a></sup> یا Monorepo، به کار می‌برد. Android و Chrome به دلیل متن‌بازبودن استثناهای عمده‌اند. می‌توانیم کد به اشتراک بگذاریم و نگران Drift نسخه‌های Library بین محصول‌ها نباشیم. معمولاً همه تازه‌ترین نسخه را Build می‌کنند، ترکیبی که <em>Software Engineering at Google</em> با <a href="https://oreil.ly/rpTV9">«One-Version Rule»</a> و <a href="https://oreil.ly/O1wuN">مدل «Live at Head»</a> توصیف می‌کند. Monorepo برای همهٔ سازمان‌ها الزاماً مناسب نیست. ابزاری مانند Git Submodule می‌تواند بسیاری از مزایای One-Version Rule را بدون نیاز به قراردادن همه‌چیز در یک Repository فراهم کند.<sup><a id="id2669-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2669" data-fragment="id2669" role="doc-noteref" data-anchor="">36</a></sup></p>
+
+<p id="block-a97153f9ebfec434" data-anchor="">Framework همراه Monorepo قدرت ویژه‌ای دارد. می‌توانید تغییر را در همهٔ سیستم‌های استفاده‌کننده Rollout کنید و اغلب لازم نیست هر مالک مستقیم درگیر شود. مثلاً اگر ماژول مشترک Authentication و Authorization کاربر وجود دارد، برای Migration کردن ACL Storage به Backend تازه، تغییر لازم را در ماژول اعمال کنید و منتظر بمانید سیستم‌ها نسخهٔ تازه دارای تغییر را Build و Deploy کنند. اگر Framework نسخهٔ ماژول‌های در حال اجرا را در production نشان دهد، یعنی <em>Introspection</em>، که در <a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_legibility_and_introspection" data-fragment="ch18_legibility_and_introspection">«Legibility و Introspection»</a> <span class="keep-together">بررسی شده</span>، می‌توان زمان امن Decommission کردن Backend قدیمی ACL یا راه کمک به تیم‌ها برای Deploy منظم‌تر نسخهٔ تازه را فهمید.<sup><a id="id2670-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2670" data-fragment="id2670" role="doc-noteref" data-anchor="">37</a></sup> این مکمل امکان <a href="https://oreil.ly/3kkvX">تغییرهای بزرگ‌مقیاس</a> در کل Codebase برای پاک‌سازی و Migration سراسری است.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d7c1c4bf6de245d2" data-anchor=""><div id="ch18_seeing_like_a_state_machine" class="sect1" data-anchor="">
+<h1 id="block-addadb01d5a2a3a8" data-anchor="">نگاه از دید یک State Machine</h1>
+
+<p id="block-763a794bf6956dc8" data-anchor="">پس از داشتن پلتفرم <span id="id2671" data-type="indexterm" data-anchor=""></span><span id="id2672" data-type="indexterm" data-anchor=""></span>production، فهم State سیستم‌های در حال اجرا مفید است. بخشی از آن ساخت یا ادغام ابزار Monitoring و Observability است. بخش دیگر استانداردسازی و یکدست‌کردن نقاط کنترل و ارتباط، مانند RPC Interface مشترک یا مدیریت overload، است. James C. Scott<sup><a id="id2673-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2673" data-fragment="id2673" role="doc-noteref" data-anchor="">38</a></sup> به ایجاد نظم در سیستم برای فهم و کنترل آسان‌تر، <em>Legibility</em> می‌گوید.</p>
+
+<p id="block-9b9a75d8cdd93b44" data-anchor="">Scott همچنین بین دانش عمومی قابل‌اعمال برای سیستم‌ها (<em>techne</em>) و دانش مخصوص یک سیستم (<em>metis</em>) فرق می‌گذارد. ایدهٔ اصلی Shift Down این است که <em>techne</em> مربوط به اجرای سیستم در production در خود پلتفرم تعریف شود و توجه توسعه‌دهنده برای <em>metis</em> لازم برای سیستم خودش آزاد بماند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8235c72b7398ae8d" data-anchor=""><div id="ch18_legibility_and_introspection" data-anchor="">
+<h2 id="block-b45b9de991fb2e8a" data-anchor="">Legibility و Introspection</h2>
+
+<p id="block-3ed39a2f53f6c75c" data-anchor="">در حالت ایدئال، افرادی که <span id="id2674" data-type="indexterm" data-anchor=""></span><span id="id2675" data-type="indexterm" data-anchor=""></span><span id="id2676" data-type="indexterm" data-anchor=""></span>مسئول اجرای سیستم در اکوسیستم‌اند دانش زیادی دربارهٔ کار مؤثر در آن به دست می‌آورند. این بخش مهمی از دلیل ایجاد نقش اختصاصی SRE است. چون SRE معمولاً بخش کوچکی از جمعیت توسعه‌دهنده است، پوشش عمیق همهٔ سرویس‌ها و انتقال دانش توسط تک‌تک SREها اغلب مقیاس نمی‌گیرد. راهی برای بهره‌مندشدن کل سازمان از دانشی که SRE از اصول پایه و از incidentها به دست آورده، تعریف آن در Policy و روش برتر و گنجاندن آن در پلتفرم است. با این حال توسعه‌دهندهٔ محصول ممکن است ناچار شود دستورهایی را اجرا کند که منشأ و دلیلشان را نمی‌شناسد، یا وقت و تلاش زیادی صرف کند تا خودش متخصص شود.</p>
+
+<p id="block-0c3380d532fb8ee6" data-anchor="">با <em>قابل فهم کردن</em> ریسک production برای سازمان می‌توان از این وضعیت بیرون آمد. از ثبت دانش انباشتهٔ SRE در قالب <em>توصیه‌های مشخص</em> دربارهٔ production<sup><a id="id2677-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2677" data-fragment="id2677" role="doc-noteref" data-anchor="">39</a></sup> شروع کنید. نمونه‌ها در ادامه آمده‌اند.</p>
+
+<ul id="block-0dc03e7010af1776" data-anchor="">
+<li id="block-e8570c41e7319793" data-anchor="">
+<p id="block-b08487e635ec2258" data-anchor="">همهٔ سرویس‌های رو‌به‌مشتری و Dependencyهایشان دست‌کم در دو Point of Presence اجرا شوند.</p>
+</li>
+<li id="block-a1f2ffa3efef9da6" data-anchor="">
+<p id="block-9179d83381491ad5" data-anchor="">هر سرویس Configuration مربوط به Alerting داشته باشد تا Alert به تیم فعال برسد.</p>
+</li>
+<li id="block-164008443aa13d9f" data-anchor="">
+<p id="block-1a7b7e4893b60d23" data-anchor="">برای هر سرویس SLO تعریف شود.</p>
+</li>
+<li id="block-eec01270a828e5a7" data-anchor="">
+<p id="block-0cde12d4303923ec" data-anchor="">بار incident تیم‌های On-call زیر آستانهٔ مشخصی بماند.</p>
+</li>
+</ul>
+
+<p id="block-1ec9d2dcaf49eb77" data-anchor="">با Introspection محیط <span id="id2678" data-type="indexterm" data-anchor=""></span><span id="id2679" data-type="indexterm" data-anchor=""></span>production و Configuration در حال اجرا، که به‌شکل کد در Repository ثبت شده،‏ Telemetry می‌تواند داده یا سیگنال دربارهٔ State سیستم‌ها جمع کند. از آن داده‌ها نوع و میزان ریسک production را استنباط می‌کنیم.</p>
+
+<p id="block-425b50b4ae0cf070" data-anchor="">این فرایند تصویری از سلامت هر سیستم در production می‌دهد تا مالک آسان بفهمد SRE پذیرش کدام روش برتر را توصیه می‌کند. با تجمیع آن، مدیران سازمان هم تصویری از ریسک شناخته‌شدهٔ reliability سیستم‌ها در production می‌گیرند. روشن‌ترشدن ریسک به تصمیم آگاهانه دربارهٔ اولویت کاهش Technical Debt کمک می‌کند. خود هزینهٔ رفع Technical Debt لزوماً مشکل مدیر نیست. ابهام دربارهٔ میزان بدهی موجود، شدت ریسک و دشواری رفع آن تصمیم سرمایه‌گذاری را سخت‌تر می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e343dd08212ef235" data-anchor=""><div id="ch18_remediation" data-anchor="">
+<h2 id="block-f3e3060ccca0cb24" data-anchor="">Remediation</h2>
+
+<p id="block-69f8b9b2dde2a5ab" data-anchor="">وقتی منابع ریسک را <span id="id2680" data-type="indexterm" data-anchor=""></span><span id="id2681" data-type="indexterm" data-anchor=""></span><span id="id2682" data-type="indexterm" data-anchor=""></span>در production شناسایی و سیستم‌ها را نسبت به آن‌ها فهرست کردیم، می‌توانیم ریسک را کاهش دهیم. یکی از راه‌ها فرایند استاندارد Risk Burndown است: برای هر سیستم Bug ثبت و از توسعه‌دهنده اقدام مناسب درخواست کنیم. در بعضی موارد می‌توان مسئله را با پیشنهاد تغییر Configuration و فرستادن آن برای Review مالکان رفع کرد. افزایش قابلیت <bdi dir="ltr" lang="en">AI</bdi> نیز آن را به ابزار بالقوهٔ قدرتمندی برای این کار تبدیل می‌کند.</p>
+
+<p id="block-47579e101c427d4c" data-anchor="">اگر اطمینان کافی داریم تغییر پیشنهادی درست است، می‌توانیم خودکار اعمالش کنیم. مثلاً اگر Policy می‌گوید سرویس رو‌به‌مشتری و Dependencyهای Transitive آن باید Overload Protection داشته باشند، می‌توانیم سرویس‌های بدون حفاظت را شناسایی و تغییر را در Codebase اعمال کنیم. این قابلیت در پلتفرم Google موجود است و به دلایل تاریخی از ابتدا روشن نیست.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-57ba89dc5572ef07" data-anchor=""><div id="ch18_green_fields_and_brown_fields" data-anchor="">
+<h2 id="block-b688f69a91b72394" data-anchor="">سیستم‌های Greenfield و Brownfield</h2>
+
+<p id="block-f1bfa08f9dcf0d99" data-anchor="">اغلب می‌توان <span id="prodplat_appbstprct_grnbrn" data-type="indexterm" data-anchor=""></span><span id="grnfld_bstprct_limrsk" data-type="indexterm" data-anchor=""></span><span id="brnfld_bstprct_limrsk" data-type="indexterm" data-anchor=""></span>بهترین روش‌ها و Policyها را برای Greenfield، یعنی کد تازه، با Assertion روی Configuration پیاده کرد تا ارسال تغییر نامنطبق به Repository مربوط به production ناممکن شود. سپس همان ریسک در سیستم‌های تازه تکثیر نمی‌شود.</p>
+
+<p id="block-163af74938a997c9" data-anchor="">برای سیستم Brownfield یا موجود اغلب روش متفاوتی می‌خواهیم. احتمالاً نمی‌خواهیم هنگام Rollout روش‌ها و Policyهای تازه، ناگهان جلوی تغییر در production را برایشان بگیریم. بهتر است به‌تدریج منطبق شوند، با سرعتی که اهمیت Policy برای کاهش ریسک را بازتاب دهد.</p>
+
+<p id="block-14301757c399f3a3" data-anchor="">با افزودن Conformance Check جدید، احتمالاً بهتر است سیستم‌های موجود از پیش‌فرضِ الزام به رعایت معاف باشند. معافیت را در محل مرکزی Repository مربوط به Configuration ثبت کنید، مثلاً فایل ساختاریافته برای هر سیستم، همراه با دلیل و در صورت کاربرد زمان انقضا. برای نمونه شاید سرویس Shakespeare را این‌طور از بعضی بررسی‌های Conformance معاف کنیم.</p>
+<pre translate="no" dir="ltr" id="block-ee5e3c8579d5fa61" data-anchor="">[
+    {
+        "exemption":{
+            "policy":"//policy/release/schedule/daily-releases",
+            "service":[
+                "shakespeare/search",
+                "shakespeare/frontend"
+            ],
+            "bug":123456789,
+            "validUntil":"2038-01-19 03:14:06 (UTC)",
+            "reason":"LEGACY",
+            "comments":["Shakespeare is timeless."],
+        }
+    },
+    {
+        "exemption":{
+            "policy":"//policy/location/colocate-storage-with-serving",
+            "service":[
+                "shakespeare/storage"
+            ],
+            "bug":123456789,
+            "validUntil":"2030-06-30 00:00:00 (UTC)",
+            "reason":"CAPACITY",
+            "comments":[]"Frontend cache is currently sufficient for SLO.",
+                "No need to replicate on-disk everywhere.  Revisit periodically."
+        }
+    }
+]</pre>
+
+<p id="block-d634919818e57862" data-anchor="">این روش هزینهٔ Rollout سیاست را کم می‌کند، چون می‌توان هزینهٔ Conformance را تا زمانی عقب انداخت که برای نگه‌دارنده مناسب‌تر باشد. شاید بخواهند Policy را هم‌زمان در چند سیستم خود اعمال کنند یا روی Feature فوری‌ای کار کنند که همه آن را مهم‌تر می‌دانند. مهندس پلتفرم می‌تواند میزان ارفاق به Brownfield را بر اساس سرعت همگرایی مطلوب محیط production تنظیم کند. این نوعی <bdi dir="ltr" lang="en">Eventual Consistency</bdi> برای روش‌های برتر production است. چند گزینه در ادامه آمده‌اند.</p>
+
+<ul id="block-d46e4c4a33a6b19f" data-anchor="">
+<li id="block-93359725fde6f337" data-anchor="">
+<p id="block-7b6061ca8564153e" data-anchor="">عدم انطباق را بدون محدودیت زمانی مجاز کنید.</p>
+</li>
+<li id="block-29efbe5e654fff9c" data-anchor="">
+<p id="block-8871e7247126a80c" data-anchor="">عدم انطباق را با بازبینی دوره‌ای و پذیرش ریسک از سوی <span class="keep-together">مدیریت</span> مجاز کنید.</p>
+</li>
+<li id="block-0db47d1914ba57be" data-anchor="">
+<p id="block-9a7b1a325140a242" data-anchor="">پس از هر تغییر مهم سیستم، رعایت Policy را الزامی کنید.</p>
+</li>
+<li id="block-1949cf1424176203" data-anchor="">
+<p id="block-14eda22bfa5dd7e5" data-anchor="">انطباق تا مهلت مشخص را الزامی کنید.</p>
+</li>
+</ul>
+
+<p id="block-1bec4df8ac1089f7" data-anchor="">استثناها را فهرست و برای سازمان قابل فهم کنید تا دربارهٔ ریسک سیستم‌های موجود تصمیم آگاهانه بگیرد. به این ترتیب می‌توانیم تعیین کنیم صرف منابع برای Remediation می‌ارزد یا بهتر است عدم انطباق تا زمان جایگزینی سیستم پابرجا بماند و بعد از بین برود.<sup><a id="id2683-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2683" data-fragment="id2683" role="doc-noteref" data-anchor="">40</a></sup></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-6f91f2fef2574da4" data-anchor=""><div id="ch18_conclusion" class="sect1" data-anchor="">
+<h1 id="block-ac1b2b5e10cbc13e" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-34d72b9be14ba9d4" data-anchor="">ساخت پلتفرم مؤثر، کار مدیریت محصول است.</p>
+
+<p id="block-90bdf2c81a6d1b48" data-anchor="">محیط production برای هر استفاده‌کننده یک محصول است. دربارهٔ اکوسیستم production سازمان فکر کنید و فعالانه اداره‌اش کنید تا تصمیم‌های گذشته بار آن را سنگین نکنند.</p>
+
+<p id="block-ed21ae9e66a75933" data-anchor="">برای SRE، پلتفرم خوب طراحی‌شده ابزار اصلی گسترش اثر در سازمان است. با Shift Down اصول reliability در خود پلتفرم، SRE دیگر Bottleneckی نمی‌شود که باید روش عملیات را جداگانه به هر تیم توسعه بیاموزد. پلتفرم با Golden Path یکدستی میان سرویس‌ها ایجاد می‌کند و بار شناختی Onboarding، نگه‌داری و Troubleshooting سیستم ناآشنا را برای SREها به‌شدت پایین می‌آورد. یکدستی مرکزی، Rollout به‌روزرسانی‌های بزرگ reliability در کل اکوسیستم را بسیار آسان‌تر می‌کند. در نهایت پلتفرم production به‌طور پیش‌فرض سطح پایهٔ reliability می‌دهد و SRE را از دوباره‌کاری آزاد می‌کند تا تخصصش را صرف مسئله‌های پیچیدهٔ خاص حوزه کند و به سرعت توسعهٔ Feature کمک کند.</p>
+</div></section>
+<div data-type="footnotes" id="block-f16ee479412e226b" data-anchor=""><p id="id2597" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2597-marker" data-fragment="id2597-marker">1</a></sup> محصول سازمان مشخصی با فرایند و فرهنگ خودش هم هست که خودِ آن سازمان یک سیستم است.</p><p id="id2598" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2598-marker" data-fragment="id2598-marker">2</a></sup> این موضوع به‌ویژه در تیم SRE با دامنهٔ پشتیبانی گسترده صادق است. نگاه کنید به <a data-type="xref" data-chapter="ch07" href="#/read/site-reliability-engineering/ch07/ch07_the_what_impact" data-fragment="ch07_the_what_impact">«چه چیزی: اثر»</a>.</p><p id="id2601" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2601-marker" data-fragment="id2601-marker">3</a></sup> برای بحث مفصل Platform Engineering در Google، نگاه کنید به James Brookbank،‏ Leah Hargreaves و Salim Virji (ویراستاران)، <a href="https://www.oreilly.com/library/view/platform-engineering-at/9781098169428/"><em>Platform Engineering at Google</em></a> (O’Reilly، در دست انتشار).</p><p id="id2602" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2602-marker" data-fragment="id2602-marker">4</a></sup> برای مثال، تیم‌های SRE پشتیبان محصولات بیرونی مانند Google Search.</p><p id="id2603" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2603-marker" data-fragment="id2603-marker">5</a></sup> رایج است که تیم افقی SRE از ده‌ها سرویس پشتیبانی کند که هر کدام ممکن است Microserviceهای زیادی داشته باشند. در عین حال، سرویس مشترک پلتفرم را برای تعداد بیشتری ارائه می‌کند.</p><p id="id2606" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2606-marker" data-fragment="id2606-marker">6</a></sup> <a href="https://www.hyrumslaw.com">Hyrum’s Law</a> را به یاد بیاورید: «اگر <bdi dir="ltr" lang="en">API</bdi> به‌اندازهٔ کافی کاربر داشته باشد، هر وعده‌ای که در قرارداد داده باشید، بالاخره کسی به هر رفتار قابل مشاهدهٔ سیستم شما وابسته خواهد شد.»</p><p id="id2610" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2610-marker" data-fragment="id2610-marker">7</a></sup> نگاه کنید به <a href="https://oreil.ly/wpysH">فصل <bdi dir="ltr">8</bdi></a> در کتاب <a href="https://www.oreilly.com/library/view/software-engineering-at/9781492082781/"><em>Software Engineering at Google: Lessons Learned from Programming Over Time</em></a>، ویراستهٔ Hyrum Wright،‏ Titus Winters و Tom Manshreck (O’Reilly،‏ <bdi dir="ltr">2020</bdi>).</p><p id="id2612" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2612-marker" data-fragment="id2612-marker">8</a></sup> برای نمونه <a href="https://www.openpolicyagent.org">Open Policy <bdi dir="ltr" lang="en">Agent</bdi></a>.</p><p id="id2615" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2615-marker" data-fragment="id2615-marker">9</a></sup> بحث باز یا بسته‌بودن سیستم برای Third Party که اغلب «Walled Garden» نامیده می‌شود، بیرون از دامنهٔ این فصل است.</p><p id="id2617" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2617-marker" data-fragment="id2617-marker">10</a></sup> پیچیدگی <em>Accidental</em> از پیاده‌سازی یا ابزار می‌آید. پیچیدگی <em>Essential</em> ذاتی مسئله است و نمی‌شود آن را کم کرد. نگاه کنید به Fred Brooks،‏ <a href="https://oreil.ly/TWIFD">«No Silver Bullet—Essence and Accident in Software Engineering»</a>، در <em>Proceedings of the IFIP Tenth World Computing Conference</em> (<bdi dir="ltr">1986</bdi>)، صص. <bdi dir="ltr">1069</bdi>–<bdi dir="ltr">76</bdi>، و Ian Duncan،‏ <a href="https://oreil.ly/eNqRk">«Accidental or Essential? Understanding Complexity in Software Design»</a>،‏ Engineering blog،‏ <bdi dir="ltr">26</bdi> مهٔ <bdi dir="ltr">2025</bdi>.</p><p id="id2620" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2620-marker" data-fragment="id2620-marker">11</a></sup> برای نمونه، نگاه کنید به نوشته‌های Dan Hon در <a href="https://oreil.ly/-FJBG">Bluesky</a>.</p><p id="id2625" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2625-marker" data-fragment="id2625-marker">12</a></sup> نگاه کنید به Stafford Beer،‏ <em>Brain of the Firm</em> (Allen Lane،‏ <bdi dir="ltr">1972</bdi>) و <em>The Heart of Enterprise</em> (Wiley،‏ <bdi dir="ltr">1979</bdi>).</p><p id="id2626" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2626-marker" data-fragment="id2626-marker">13</a></sup> نگاه کنید به Donella Meadows،‏ <em>Thinking in Systems</em> (Chelsea Green Publishing،‏ <bdi dir="ltr">2008</bdi>).</p><p id="id2627" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2627-marker" data-fragment="id2627-marker">14</a></sup> همان منبع.</p><p id="id2628" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2628-marker" data-fragment="id2628-marker">15</a></sup> نگاه کنید به W. Ross Ashby،‏ <em>An Introduction to Cybernetics</em> (John Wiley and Sons،‏ <bdi dir="ltr">1956</bdi>).</p><p id="id2629" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2629-marker" data-fragment="id2629-marker">16</a></sup> Lisanne Bainbridge، «Ironies of Automation»،‏ <em>Automatica</em>، جلد <bdi dir="ltr">19</bdi>، شمارهٔ <bdi dir="ltr">6</bdi> (<bdi dir="ltr">1983</bdi>)، صص. <bdi dir="ltr">775</bdi>–<bdi dir="ltr">79</bdi>.</p><p id="id2633" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2633-marker" data-fragment="id2633-marker">17</a></sup> این موارد در کتاب در دست انتشار <em>Platform Engineering at Google</em> از James Brookbank،‏ Leah Hargreaves و Salim Virji مفصل‌تر بررسی شده‌اند.</p><p id="id2634" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2634-marker" data-fragment="id2634-marker">18</a></sup> Borg شباهت زیادی به سیستم متن‌باز <a href="https://kubernetes.io">Kubernetes</a> دارد.</p><p id="id2638" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2638-marker" data-fragment="id2638-marker">19</a></sup> نگاه کنید به سخنرانی Daria Barteneva با عنوان <a href="https://oreil.ly/uSE1b">«Reliability Equilibrium: The Hidden Playbook Behind SRE Influence»</a> در SREcon26 Americas.</p><p id="id2639" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2639-marker" data-fragment="id2639-marker">20</a></sup> برای نمونه، پارک‌های Disney از طیف سبز و آبی «Go Away Green» و «Blending Blue» بهره می‌برند تا سیم‌کشی، جعبه‌های تأسیسات و سازه‌های پشتیبان در منظر و آسمان محو شوند و بازدیدکننده در فضای پارک بماند. نگاه کنید به John Hench،‏ <em>Designing Disney: Imagineering and the Art of the Show</em> (Disney Editions،‏ <bdi dir="ltr">2003</bdi>).</p><p id="id2643" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2643-marker" data-fragment="id2643-marker">21</a></sup> نگاه کنید به <a href="https://oreil.ly/57CMn">فصل <bdi dir="ltr">7</bdi></a> کتاب <em>Software Engineering at Google: Lessons Learned from Programming Over Time</em>، ویراستهٔ Wright و همکاران.</p><p id="id2644" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2644-marker" data-fragment="id2644-marker">22</a></sup> همچنین نگاه کنید به Štěpán Davidovič،‏ <a href="https://sre.google/resources/practices-and-processes/incident-metrics-in-sre"><em>Incident Metrics in SRE: Critically Evaluating MTTR and Friends</em></a> (O’Reilly،‏ <bdi dir="ltr">2021</bdi>).</p><p id="id2647" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2647-marker" data-fragment="id2647-marker">23</a></sup> البته به این فکر کنید که حتی باغ کوچک را می‌توان <em>کامل</em> شناخت یا نه.</p><p id="id2648" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2648-marker" data-fragment="id2648-marker">24</a></sup> علف هرز صرفاً گیاهی است که در جایی روییده که نمی‌خواهید.</p><p id="id2650" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2650-marker" data-fragment="id2650-marker">25</a></sup> یا حتی چقدر طول می‌کشد بفهمند چطور باید آن کار را انجام دهند.</p><p id="id2653" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2653-marker" data-fragment="id2653-marker">26</a></sup> برای توضیح بیشتر، نگاه کنید به <a href="https://oreil.ly/Ol_cL">بخش «Shifting Left»</a> در فصل <bdi dir="ltr">1</bdi> کتاب <em>Software Engineering at Google</em>، ویراستهٔ Wright و همکاران.</p><p id="id2654" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2654-marker" data-fragment="id2654-marker">27</a></sup> نگاه کنید به <a href="https://oreil.ly/gXtzw">بخش «Policies That Don’t Scale»</a> در فصل <bdi dir="ltr">1</bdi> کتاب <em>Software Engineering at Google</em>، ویراستهٔ Wright و همکاران.</p><p id="id2656" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2656-marker" data-fragment="id2656-marker">28</a></sup> James Brookbank و Steve McGhee،‏ <a href="https://sre.google/resources/practices-and-processes/enterprise-roadmap-to-sre"><em>Enterprise Roadmap to SRE: How to Build and Sustain an SRE Function</em></a> (O’Reilly،‏ <bdi dir="ltr">2022</bdi>)، صص. <bdi dir="ltr">31</bdi>–<bdi dir="ltr">32</bdi>.</p><p id="id2660" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2660-marker" data-fragment="id2660-marker">29</a></sup> Leah Rivers و James Brookbank،‏ <a href="https://oreil.ly/Xd35f">«Shift Down: A Practical Guide to Platform Engineering»</a> در PlatformCon NYC (<bdi dir="ltr">2025</bdi>).</p><p id="id2661" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2661-marker" data-fragment="id2661-marker">30</a></sup> این ویژگی‌ها اغلب Non-Functional نامیده می‌شوند. ویژگی‌های Functional شرح می‌دهند Business Logic سیستم قرار است چه کند.</p><p id="id2662" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2662-marker" data-fragment="id2662-marker">31</a></sup> نگاه کنید به Christoph Kern،‏ <a href="https://oreil.ly/SHtMb">«Developer Ecosystems for Software Safety»</a>،‏ <em>Communications of the ACM</em>، جلد <bdi dir="ltr">67</bdi>، شمارهٔ <bdi dir="ltr">6</bdi> (<bdi dir="ltr">2024</bdi>)، صص. <bdi dir="ltr">52</bdi>–<bdi dir="ltr">60</bdi>.</p><p id="id2663" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2663-marker" data-fragment="id2663-marker">32</a></sup> به گفتهٔ <a href="https://oreil.ly/VGGIA">Team Topologies</a>، تیم پلتفرم «گروهی از انواع دیگر تیم است که محصول داخلی جذابی برای سرعت‌بخشیدن به تحویل کار توسعه‌دهندگان ارائه می‌کند».</p><p id="id2666" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2666-marker" data-fragment="id2666-marker">33</a></sup> نگاه کنید به Chris Nokleberg و Brad Hawkes،‏ <a href="https://oreil.ly/sS6Vj">«Best Practice: Application Frameworks»</a>،‏ <em>ACM Queue</em>، جلد <bdi dir="ltr">18</bdi>، شمارهٔ <bdi dir="ltr">6</bdi> (<bdi dir="ltr">2021</bdi>)، صص. <bdi dir="ltr">52</bdi>–<bdi dir="ltr">77</bdi>.</p><p id="id2667" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2667-marker" data-fragment="id2667-marker">34</a></sup> نگاه کنید به Jeffrey Dean و Luiz André Barroso،‏ <a href="https://oreil.ly/vtiUU">«The Tail at Scale»</a>،‏ <em>Communications of the ACM</em>، جلد <bdi dir="ltr">56</bdi>، شمارهٔ <bdi dir="ltr">2</bdi> (<bdi dir="ltr">2013</bdi>)، صص. <bdi dir="ltr">74-80</bdi>.</p><p id="id2668" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2668-marker" data-fragment="id2668-marker">35</a></sup> نگاه کنید به Rachel Potvin و Josh Levenberg،‏ <a href="https://oreil.ly/hUWkc">«Why Google Stores Billions of Lines of Code in a Single Repository»</a>،‏ <em>Communications of the ACM</em>، جلد <bdi dir="ltr">59</bdi>، شمارهٔ <bdi dir="ltr">7</bdi> (<bdi dir="ltr">2016</bdi>)، صص. <bdi dir="ltr">78</bdi>–<bdi dir="ltr">87</bdi>.</p><p id="id2669" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2669-marker" data-fragment="id2669-marker">36</a></sup> نگاه کنید به <a href="https://oreil.ly/JmDf_">بحث Monorepo در فصل <bdi dir="ltr">16</bdi></a> کتاب <em>Software Engineering at Google</em>، ویراستهٔ Wright و همکاران.</p><p id="id2670" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2670-marker" data-fragment="id2670-marker">37</a></sup> Build Horizonی که Binaryهای Build‌شده قبل از تاریخ معین را نپذیرد، تیم‌ها را به به‌روزرسانی وادار می‌کند تا Migration شدنی بماند. Google <span id="id2684" data-type="indexterm" data-anchor=""></span><span id="id2685" data-type="indexterm" data-anchor=""></span>معمولاً افق شش‌ماهه دارد.</p><p id="id2673" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2673-marker" data-fragment="id2673-marker">38</a></sup> James C. Scott،‏ <em>Seeing Like a State: How Certain Schemes to Improve the Human Condition Have Failed</em> (Yale University Press،‏ <bdi dir="ltr">1998</bdi>). همچنین نگاه کنید به Laura Nolan،‏ <a href="https://oreil.ly/ld__d">«Seeing Like an SRE: Site Reliability Engineering as High Modernism»</a>،‏ <em>;login:</em>،‏ <bdi dir="ltr">28</bdi> آوریل <bdi dir="ltr">2021</bdi>.</p><p id="id2677" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2677-marker" data-fragment="id2677-marker">39</a></sup> این توصیه‌ها به مالک، توضیح و بازبینی دوره‌ای نیاز دارند. دلیل‌ها و Trade-offهای پشتشان با تکامل محصول، انتظار مشتری، قابلیت و هزینه تغییر می‌کنند.</p><p id="id2683" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2683-marker" data-fragment="id2683-marker">40</a></sup> یعنی لازم نیست وقتی صرف تغییر <span id="id2686" data-type="indexterm" data-anchor=""></span><span id="id2687" data-type="indexterm" data-anchor=""></span><span id="id2688" data-type="indexterm" data-anchor=""></span>سیستم برای رساندنش به انطباق کنیم که در بسیاری موارد گزینهٔ جذابی است.</p></div></div></section></article>

@@ -1,0 +1,1332 @@
+<article><section data-type="chapter" id="block-927f042891ead07d" data-anchor=""><div id="ch10" class="chapter" data-anchor="">
+<h1 id="block-ea3259290c57fe6d" data-anchor=""><span class="label">فصل <bdi dir="ltr">10</bdi>. </span>Incident management و on-call</h1>
+
+
+<p class="byline" id="block-b750f61dda2a79c0" data-anchor="">نوشتهٔ Dan Dennison، David Huska، Garrett Plasky، <span class="keep-together">Jennifer Mace و Michelle Brush</span><br> <span class="keep-together">با همکاری Garrett Holthaus</span></p>
+
+<p id="block-6de7bbe8e945b0e7" data-anchor="">سیستم‌های پیچیده از کار می‌افتند. این واقعیت اجتناب‌ناپذیر مهندسی نرم‌افزار در مقیاس بالاست. وقتی چنین می‌شود، incident management و شیوه‌های منظم on-call تعیین می‌کنند که سیستم سریع و روان به عملیات کامل برگردد یا بیش از حد لازم ناسالم یا از دسترس خارج بماند.</p>
+
+<p id="block-6fcdb13f4bb4ed18" data-anchor="">در این فصل راهنمای عملی کار با سیستم خراب ارائه می‌کنیم. مفاهیم پایهٔ تنظیم نوبت‌بندی پایدار on-call و سازمان‌دهی incident response برای triage، mitigation و رفع مؤثر قطعی را پوشش می‌دهیم. از مدل incident response در Google می‌گوییم، دام‌های رایج سازمانی را شناسایی می‌کنیم و راهکارهای فنی و فرهنگی ارائه می‌دهیم.</p>
+
+<p id="block-25cd8f812f594196" data-anchor="">به جنبهٔ انسانی هم به‌طور مشخص می‌پردازیم: مهارت‌های معین و قابل‌یادگیری موردنیاز incident response و اینکه چگونه اطمینان پیدا کنید تیم وقتی به نظر می‌رسد همه‌چیز از کنترل خارج شده مؤثر پاسخ می‌دهد.</p>
+
+<p id="block-40fc96edf9d743e1" data-anchor="">در پایان بررسی می‌کنیم <bdi dir="ltr" lang="en">AI</bdi> و ML چه جایگاهی در incident response دارند و امکانات فعلی، ظرفیت‌های موردانتظار و ریسک‌هایشان را در این حوزه می‌بینیم. فصل با مطالعهٔ موردی پایان می‌یابد که نشان می‌دهد Etsy چگونه اصول این فصل را در روش‌های incident management به کار می‌گیرد.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9aadc87a244fd0e3" data-anchor=""><div id="ch10_incidents_outages_and_bugs" class="sect1" data-anchor="">
+<h1 id="block-5821b62a498c915f" data-anchor="">Incident، قطعی و bug</h1>
+
+<p id="block-d242a5dd1ebd06cf" data-anchor="">با تعریف اصطلاح <em>incident</em> و رابطه‌اش <span id="id1779" data-type="indexterm" data-anchor=""></span>با قطعی و bug نرم‌افزار شروع کنیم. Incident هر رویدادی است که یکی از وضعیت‌های زیر را نشان دهد:</p>
+
+<ul id="block-1e6397fec8e2f44c" data-anchor="">
+<li id="block-1ae79ee120c45037" data-anchor="">
+<p id="block-4139a706d7eb79a6" data-anchor="">کاربران تجربهٔ بدی دارند.</p>
+</li>
+<li id="block-75ec2ee3c2dfea2f" data-anchor="">
+<p id="block-1e7337c975095165" data-anchor="">ویژگی‌های مهم سیستم افت کرده‌اند.</p>
+</li>
+<li id="block-720372a9906a5550" data-anchor="">
+<p id="block-4f37fe7dd0d5a3c6" data-anchor="">قطعی در حال رخ دادن یا نزدیک است.</p>
+</li>
+</ul>
+
+<p id="block-32a32dd7471be7ff" data-anchor="">اصطلاح «قطعی» <span id="id1780" data-type="indexterm" data-anchor=""></span>معمولاً زمانی به کار می‌رود که سرویس یا قابلیت حیاتی در دسترس نیست یا آن‌قدر افت کرده که نمی‌تواند وظیفه‌اش را انجام دهد. Bug نرم‌افزار <span id="id1781" data-type="indexterm" data-anchor=""></span>رفتار غیرمنتظرهٔ سیستم است که ممکن است آن‌قدر شدید باشد که سرویس را خراب کند یا نه. همهٔ bugها incident نمی‌شوند و همهٔ incidentها قطعی نیستند. هنگام تشخیص نخستین مشکل، تمایز این دسته‌ها اغلب روشن نیست.</p>
+
+<p id="block-07fbc33e198d6e9a" data-anchor="">برای مدیریت ابهام بهتر است معیارهای روشنی برای تمایز bug، incident و قطعی تعیین کنید. همان‌طور که می‌بینیم، پاسخ به incident خطر بدتر کردن وضعیت با مشکلات تازه را دارد. بنابراین تیم‌ها باید دستورالعمل مشخص کنند که از افراد در هر حالت چه رفتاری انتظار می‌رود. ریسک و فوریت اقدام باید با تهدیدی که متوجه سازمان است تناسب داشته باشد. مثلاً قطعی ممکن است مشارکت فوری و فعال بخواهد، در حالی که یک bug را شاید بتوان با بازکردن ticket پیگیری رسیدگی کرد.</p>
+
+<p id="block-129ea1a99831f257" data-anchor="">در سازمان بزرگ، سیاست درون سازمان می‌تواند بر طبقه‌بندی incident اثر بگذارد. اگر سازمان قطعی را به‌عنوان metric عملکرد بشمارد، ممکن است برای ثبت‌نکردن incident به‌عنوان قطعی فشار وجود داشته باشد. اگر اعلام قطعی اجازه بدهد تیم‌ها محدودیت یا policy را کنار بگذارند، شاید برای escalation بیش از حد انگیزه پیدا کنند. معیارهای روشن می‌توانند این رفتارها را کم کنند.</p>
+
+<p id="block-8a835b8b1578f201" data-anchor="">برای کم‌رنگ‌کردن نقش سیاست در incidentها، یکی از اصول Google این است که هرکس بتواند incident اعلام کند و آن را به قطعی escalation دهد. برای اینکه escalation زودهنگام پیامد ناخواسته نداشته باشد، اگر بعداً فهمیدیم وضعیت به بدی برآورد اولیه نبوده، می‌توانیم incident را <span id="id1782" data-type="indexterm" data-anchor=""></span>false positive علامت بزنیم.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-0adad681982d7e54" data-anchor=""><div id="ch10_on_call_and_incident_management" class="sect1" data-anchor="">
+<h1 id="block-29c1e0f81c78588a" data-anchor="">مبانی on-call</h1>
+
+<p id="block-61cb1e1a90e920cc" data-anchor="">Incident management <span id="id1783" data-type="indexterm" data-anchor=""></span>کارهای لازم برای mitigation و در نهایت رفع incident را در بر می‌گیرد. همهٔ تیم‌ها برای رسیدگی به incident به نوبت‌بندی فعال on-call نیاز ندارند، ولی فرایند incident management وقتی تیم on-call اجرا کند بیشترین اثر را دارد.</p>
+
+<p id="block-bcf6995e5472c830" data-anchor="">On-call در عمل سازوکاری برای هماهنگی کار فوری است. تعیین کارهایی که به مسئولیت <span id="id1784" data-type="indexterm" data-anchor=""></span>نوبت‌بندی on-call مربوط‌اند متفاوت است، اما اغلب شامل پاسخ به هشدار خودکار، انجام وظایف عملیاتی فوری و مدیریت incident می‌شود. در برخی موارد نوبت‌بندی on-call ممکن است به درخواست پشتیبانی مشتری یا رفع bug هم بپردازد. نوبت‌بندی‌ای که عمدتاً به درخواست‌های عادی خدمات مشتری مثل سؤال حساب یا افزایش quota پاسخ می‌دهد، بعید است incident management انجام دهد.</p>
+
+<p id="block-2fabd3d7c4b8e9f1" data-anchor="">بعضی سازمان‌ها <span id="id1785" data-type="indexterm" data-anchor=""></span>نوبت‌بندی incident management ندارند و به سازوکار best effort تکیه می‌کنند، مثل اطلاع‌رسانی به کل تیم یا مسئول تیم وقتی چیزی درست نیست. مشکل اطلاع‌رسانی به کل تیم این است که می‌تواند به اثر تماشاگر برسد: کسی پاسخ نمی‌دهد چون همه فرض می‌کنند دیگری جواب خواهد داد. تکیه به یک نفر مانند مدیر یا tech lead هم او را به single point of failure تبدیل می‌کند. به همین دلیل سازوکار پاسخ ساختاریافته‌ای مثل موارد این فصل ترجیح دارد. تضمین می‌کند همواره فردی با مهارت و آموزش مناسب باشد که بداند انتظار می‌رود به‌موقع پاسخ دهد و این مهارت‌ها پیش، حین و پس از incident مؤثر به کار روند.</p>
+
+<p id="block-7db852828fa8b041" data-anchor="">با عوامل اصلی طراحی نوبت‌بندی on-call شروع می‌کنیم. بخش <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_incident_response_teams" data-fragment="ch10_incident_response_teams">«تیم‌های incident response»</a> رویکرد دیگری برای سازمان‌دهی incident response را بررسی می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9d629584fe5b182f" data-anchor=""><div id="ch10_structuring_an_on_call_rotation" class="sect1" data-anchor="">
+<h1 id="block-daf69831bd4c0ccc" data-anchor="">طراحی نوبت‌بندی on-call</h1>
+
+<p id="block-7ed2596e5d92697b" data-anchor="">طراحی نوبت‌بندی on-call یک سرویس چند ملاحظه دارد، مانند بار page، ساعت‌های پوشش، الزامات زمان پاسخ، ویژگی‌های سیستم و نیاز مشتری. هرکدام بر شکل و اندازهٔ نهایی تیم on-call اثر می‌گذارند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-673c0f6ba102572f" data-anchor=""><div id="ch10_optimal_paging_load" data-anchor="">
+<h2 id="block-5ebf1a44573eb137" data-anchor="">بار بهینهٔ page</h2>
+
+<p id="block-63973e21d7caff8e" data-anchor="">دغدغهٔ اصلی <span id="id1786" data-type="indexterm" data-anchor=""></span><span id="id1787" data-type="indexterm" data-anchor=""></span>on-call بار پیش‌بینی‌شده است. در حالت ایدئال یک SRE در هر شیفت باید حداکثر دو incident را اداره کند، با این فرض که هرکدام چهار تا شش ساعت طول بکشد. بیشتر از آن پاسخ‌دهندگان زیر بار می‌روند و برای بررسی کامل incident وقت نخواهند داشت.</p>
+
+<p id="block-f61159656a0f3e53" data-anchor="">بار بیشتر معمولاً به افت کیفیت پاسخ می‌انجامد. وقتی کار مهندسان مدام قطع شود یا بار کار بیش از حد باشد، remediation کندتر، بررسی سطحی‌تر و زمان یادگیری از incident کوتاه‌تر می‌شود. حجم زیاد پیام‌های pager با ایجاد خستگی ناشی از هشدار، خطر ندیدن هشدار حیاتی یا دیر پاسخ دادن را بیشتر می‌کند.</p>
+
+<p id="block-e7f137852e1ad5d7" data-anchor="">تعداد بسیار کم incident هم می‌تواند به کم‌تمرینی بینجامد و به‌علت کمبود تجربه و آشنایی با سیستم، پاسخ را کندتر و ضعیف‌تر کند. Incident response روان و مؤثر تمرین می‌خواهد: بدانید دقیقاً کدام ابزار را، چطور و چه وقت به کار بگیرید. سرویسی که به‌ندرت page می‌فرستد شاید اصلاً پشتیبانی SRE را توجیه نکند، چون تیم توسعه به‌خاطر کار مکرر با codebase برای پاسخ بسیار آماده‌تر است. در عمل تیم‌ها بیشتر با incident بیش از حد روبه‌رو می‌شوند تا کمتر از حد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-865e9b47d05fe8f3" data-anchor=""><div id="ch10_hours_of_availability" data-anchor="">
+<h2 id="block-e89b62729d59354c" data-anchor="">ساعت‌های پوشش</h2>
+
+<p id="block-85b8953bd8485abf" data-anchor="">ملاحظهٔ بعدی <span id="id1788" data-type="indexterm" data-anchor=""></span><span id="id1789" data-type="indexterm" data-anchor=""></span>در طراحی نوبت‌بندی این است که افراد چه ساعت‌هایی از روز on-call باشند. پوشش شبانه‌روزی برای هر سرویس یا هر گروه کاربر ضروری نیست و هم برای سازمان هزینه دارد و هم فشار زیادی به پاسخ‌دهندگان می‌آورد، به‌ویژه اگر نوبت‌بندی افراد کمی داشته باشد یا چند منطقهٔ زمانی را پوشش ندهد. ریسک تجاری باید پوشش on-call را توجیه کند. چند برنامهٔ معمول on-call عبارت‌اند از:</p>
+<dl id="block-af36b096768766fc" data-anchor="">
+<dt id="block-fb41aa633997c7c4" data-anchor="">فقط ساعت کاری (از <bdi dir="ltr">8</bdi> صبح تا <bdi dir="ltr">5</bdi> بعدازظهر)</dt>
+<dd id="block-7c0cc592a06ca7be" data-anchor="">
+<p id="block-3f309419e81cf19f" data-anchor="">این معمولاً کار on-call شمرده نمی‌شود و نوبت‌بندی مهندسان on-duty برای پاسخ سریع به مشکلات است.</p>
+</dd>
+<dt id="block-edb8c6a0e57c5d5c" data-anchor="">فقط ساعت‌های روز (از <bdi dir="ltr">6</bdi> صبح تا <bdi dir="ltr">8</bdi> شب)</dt>
+<dd id="block-a7c58ff963539c97" data-anchor="">
+<p id="block-39fa28daa7a46948" data-anchor="">این برنامه ممکن است برای سرویس‌هایی مناسب باشد که به کاربرانی در مناطق زمانی نزدیک سرویس می‌دهند یا مشکلات شناسایی‌شده در شب برای رفع‌شدن به نیروی چند محل یا بیدار کردن نفر on-call نیاز ندارند.</p>
+</dd>
+<dt id="block-c6ec621f151649ae" data-anchor="">فقط ساعت‌های روشن روز (مثلاً از <bdi dir="ltr">5:30</bdi> صبح CET تا <bdi dir="ltr">8:30</bdi> شب ET)</dt>
+<dd id="block-087e0adeb8c414e6" data-anchor="">
+<p id="block-577a5fc49f954f47" data-anchor="">این برنامه نزدیک <bdi dir="ltr">21</bdi> ساعت پوشش فراهم می‌کند، بی‌آنکه کسی مجبور باشد دیروقت شب کار کند، اما تیمِ دارای نیرو در چند محل لازم است. پوشش دقیق به منطقه‌های زمانی بستگی دارد.</p>
+</dd>
+<dt id="block-86026e66dcd2585c" data-anchor="">برنامهٔ کامل <bdi dir="ltr">24</bdi>ساعته</dt>
+<dd id="block-b0c88bfba8af0220" data-anchor="">
+<p id="block-6480f309e2581ae3" data-anchor="">این برنامه برای سرویس نیازمند پاسخ فوری شبانه‌روزی ضروری است. برای مدیریت پایدار آن بدون عبور از سقف بار عملیاتی، سازمان ممکن است رویکرد follow the sun را با تیم‌های دارای پراکندگی جغرافیایی و اندازهٔ مناسب به کار گیرد (<a data-type="xref" data-chapter="ch06" href="#/read/site-reliability-engineering/ch06/ch06" data-fragment="ch06">فصل <bdi dir="ltr">6</bdi></a> را ببینید). همچنین می‌تواند برای حفظ سلامت بلندمدت تیم به مهندسان on-call ساعت کاری منعطف، زمان استراحت جبرانی یا امکانات دیگر بدهد.</p>
+</dd>
+</dl>
+
+<p id="block-6a40943884ae7914" data-anchor="">توجه کنید حوزه‌های قضایی محلی گاهی برای کار خارج از ساعات معمول مقررات کار دارند که ممکن است ملاحظات دیگری به زمان‌بندی اضافه کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a973b212a4ecaddd" data-anchor=""><div id="ch10_response_time_to_notifications" data-anchor="">
+<h2 id="block-ae306185e90859d1" data-anchor="">زمان پاسخ به اعلان‌ها</h2>
+
+<p id="block-95f6fecaf7efd6b5" data-anchor="">سرویس‌های مختلف <span id="oncll_restmreq" data-type="indexterm" data-anchor=""></span>نیازهای متفاوتی برای پاسخ on-call دارند. بعضی از مهندس می‌خواهند تا پنج دقیقه بعد از هشدار وارد تماس شود یا پشت سیستم آمادهٔ کار باشد. بعضی برای زمان پاسخ تا <bdi dir="ltr">30</bdi> یا حتی <bdi dir="ltr">60</bdi> دقیقه مشکلی ندارند. زمان انتخابی به عواملی مثل آسیب مالی و اعتباری ناشی از قطعی، SLO سرویس، compliance و غیره وابسته است. وجود گزینه‌های اصلاح خودکار در production می‌تواند بر زمان پاسخ هم اثر بگذارد.</p>
+
+<p id="block-8b8b76dd5f3eb16a" data-anchor="">در عمل هر نوبت‌بندی که پاسخ سه‌دقیقه‌ای یا کمتر می‌خواهد باید دست‌کم دو مهندس آماده و قادر به پاسخ در آن بازه داشته باشد تا برای نیازهای پایهٔ انسانی وقفه‌ای در پوشش پیش نیاید. پاسخ پنج‌دقیقه‌ای کمی انعطاف بیشتری دارد. هر دو زمان به handoff هنگام رفت‌وآمد و برنامه‌ریزی صریح برای دوره‌های در دسترس نبودن شخصی نیاز دارند. در این وضعیت ممکن است page هم‌زمان برای همهٔ مهندسان on-call ارسال شود. پیکربندی رایج تعیین ترتیب هشدار است: اول به مهندس اصلی، سپس اگر هشدار تأیید نشد به نفر پشتیبان و به همین ترتیب. این بازه‌های پاسخ همچنین مستلزم داشتن همیشگی گوشی، لپ‌تاپ یا هر دو در طول شیفت است. انتخابش به این بستگی دارد که فرد باید در بازهٔ لازم کار فعال روی incident را شروع کند یا فقط دریافت هشدار را تأیید کند.</p>
+
+<p id="block-e5173ecce663678f" data-anchor="">اگر زمان پاسخ <bdi dir="ltr">30</bdi> دقیقه یا بیشتر باشد، افراد on-call می‌توانند رفت‌وآمد را تمام کنند، کارهای بیرون را انجام دهند و حتی در زمان on-call با دوستان یا خانواده شام بیرون بروند. بسته به انتظار، شاید حتی لازم نباشد <span id="id1790" data-type="indexterm" data-anchor=""></span>لپ‌تاپ همراه داشته باشند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e93574abc51bb8d6" data-anchor=""><div id="ch10_system_properties" data-anchor="">
+<h2 id="block-fc3fd72f10081a45" data-anchor="">ویژگی‌های سیستم</h2>
+
+<p id="block-55d6b7208d8fc347" data-anchor="">بعضی سرویس‌ها <span id="id1791" data-type="indexterm" data-anchor=""></span><span id="id1792" data-type="indexterm" data-anchor=""></span>می‌توانند الزامات آسان‌گیرانه‌تری برای پاسخ یا پوشش کمتر تحمل کنند، چون طوری طراحی شده‌اند که افت سرویس یا حتی downtime را موقتاً تاب بیاورند. این ممکن است در صورتی باشد که سرویس در serving path تعامل حیاتی کاربر نباشد، سیستم وابسته هنگام failure بتواند graceful degradation انجام دهد، یا سرویس self-healing باشد. مثلاً سرویس batch که روزی یک بار برای پاک‌سازی داده اجرا می‌شود شاید فقط به پاسخ در ساعت کاری نیاز داشته باشد. به‌عنوان نمونهٔ دیگر، اگر سیستم هنگام قطعی recommendation engine از پیش‌فرض‌های هوشمند استفاده کند، شاید آن engine برای سیستم حیاتی نباشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3bbf898d32506fd5" data-anchor=""><div id="ch10_customer_requirements" data-anchor="">
+<h2 id="block-da0a1a08afe3bac7" data-anchor="">نیازمندی مشتری</h2>
+
+<p id="block-1659b3971b745758" data-anchor="">نیازهای مشتری <span id="id1793" data-type="indexterm" data-anchor=""></span>ممکن است محدودیت‌هایی به طراحی نوبت‌بندی on-call اضافه کند. مثلاً بعضی مشتریان می‌خواهند پاسخ‌دهندگان از نظر فیزیکی در منطقه یا کشور خودشان باشند. مشتریان دیگر شاید بخواهند مهندس شرط شهروندی، مهاجرت یا وضعیت استخدام را داشته باشد یا گواهی و مجوز امنیتی مشخصی داشته باشد.</p>
+
+<p id="block-a25dc304e4c26f85" data-anchor="">سازمان‌هایی که این درخواست‌ها را می‌پذیرند باید تیم پاسخ‌گویی متناسب با نیاز محل، منطقهٔ زمانی و نیروی مشتری بسازند. با پراکندگی جغرافیایی بیشتر، محدودیت‌های دیگری هم اغلب بر برنامهٔ on-call اثر می‌گذارند، مثل تفاوت پرداخت on-call، سقف روزهای متوالی <span class="keep-together">on-call</span>، حداکثر ساعت کار هفتگی یا زمان‌هایی که on-call مجاز نیست.</p>
+
+<p id="block-ff055a8f0e38e25e" data-anchor="">برآوردن نیازهای گوناگون ممکن است خلاقیت بخواهد، از جمله تکیه به تیم‌ها، بخش‌ها یا حتی شرکت‌های دیگر برای رسیدن به پراکندگی جغرافیایی لازم. در این رویکرد چالش اصلی داشتن ابزار، مستندات، policy و آموزش کافی است. incidentهای پیچیده‌تر احتمالاً همچنان گاهی نیاز به escalation به متخصص موضوع دارند. خود escalation ممکن است محدودیت بیشتری داشته باشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-54809f446236e9ee" data-anchor=""><div id="ch10_additional_implementation_considerations" data-anchor="">
+<h2 id="block-9324668afae89561" data-anchor="">ملاحظات دیگر پیاده‌سازی</h2>
+
+<p id="block-18107a98411419b3" data-anchor="">برنامه‌ریزی نوبت‌بندی <span id="id1794" data-type="indexterm" data-anchor=""></span>پایدار on-call یعنی ایجاد توازن میان ملاحظات فراوان که دستی وقت و تلاش زیادی می‌گیرد. Constraint solver می‌تواند بدون فشار زیاد به برنامه‌ریزان رعایت قوانین و policyهای محلی را تضمین کند. Google برای مدیریت این متغیرها و حفظ انصاف از on-call optimizer داخلی استفاده می‌کند. ابزارهای عمومی مشابهی هم برای این کار در دسترس‌اند.</p>
+
+<p id="block-210277623423c791" data-anchor="">اگر با محدودیت‌های موجود هیچ راه‌حلی نباشد، سازمان باید تصمیم بگیرد کدام محدودیت را آسان‌تر کند. مثلاً اگر تأمین نیرو برای پاسخ <bdi dir="ltr">24</bdi>×<bdi dir="ltr">7</bdi> با مدل follow the sun دومحلی عملی نباشد، می‌توان در الزامات زمان پاسخ کوتاه آمد، وقت جبرانی داد یا برنامهٔ کاری غیرمعمول داشت. این trade-offها ایدئال نیستند و از به خطر انداختن کارکنان با انتظار آمادگی همیشگی و شبانه‌روزی برای مدتی طولانی بهترند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ee824ac54c1f1747" data-anchor=""><div id="ch10_escalation_rotations" data-anchor="">
+<h2 id="block-20d895462edab48b" data-anchor="">نوبت‌بندی‌های escalation</h2>
+
+<p id="block-2569210e3b53f912" data-anchor="">علاوه <span id="id1795" data-type="indexterm" data-anchor=""></span><span id="id1796" data-type="indexterm" data-anchor=""></span>بر نوبت‌بندی اصلی on-call سرویس‌ها، سازمان‌ها اغلب باید نوبت‌بندی escalation هم بسازند. متداول‌ترین نمونه، تیم incident response است (بخش <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_incident_response_teams" data-fragment="ch10_incident_response_teams">«تیم‌های incident response»</a> را ببینید) با پاسخ‌دهندگان باتجربه‌ای که برای incidentهای پیچیده‌تر و طولانی‌تر و درگیرکنندهٔ چند تیم یا حتی چند بخش page می‌شوند. چون نوبت‌بندی escalation کمتر از نوبت‌بندی محصول فعال می‌شود، انعطاف بیشتری برای زمان‌بندی دارد. با این حال بار شناختی escalation بالاست و پایداری برای این نوبت‌ها هم مهم است.</p>
+<aside data-type="sidebar" id="block-0dabf947e27afd83" data-anchor=""><div id="ch10_sidebar_incident_management_at_google" class="sidebar" data-anchor="">
+<h1 id="block-6b1e0ddaa08ec014" data-anchor="">Incident Management در Google</h1>
+<p id="block-df7d3ea6449cc173" data-anchor=""><em>Incident Management at Google</em> (IMAG) <span id="IMAG" data-type="indexterm" data-anchor=""></span><span id="id1797" data-type="indexterm" data-anchor=""></span><span id="incdntman_imag" data-type="indexterm" data-anchor=""></span>چارچوب استاندارد Google برای مدیریت مؤثر همهٔ انواع incident، از جمله قطعی سرویس است. از <a href="https://oreil.ly/4LY28">Incident Command System</a> اقتباس شده که سازمان‌های واکنش اضطراری در ایالات متحده توسعه دادند و در جهان کاربرد فراوان دارد. ساختاری عملیاتی با نقش‌ها، مسئولیت‌ها و کانال‌های روشن ارتباط فراهم می‌کند که به‌راحتی متناسب با نیاز وضعیت فوری کوچک یا بزرگ می‌شود.</p>
+
+<p id="block-aad04a24c54fa472" data-anchor="">سه نقش اصلی وجود دارد:</p>
+<dl id="block-786c5d99697885cf" data-anchor="">
+<dt id="block-71ad17bf34badf58" data-anchor="">Incident commander</dt>
+<dd id="block-da0e522cde4e43da" data-anchor="">
+<p id="block-cebd2de16945e8fb" data-anchor="">پاسخ کلی را هدایت و هماهنگ می‌کند، وظیفه می‌سپارد و تصمیم می‌گیرد</p>
+</dd>
+<dt id="block-9bffae9446c9ba5b" data-anchor="">Communications lead</dt>
+<dd id="block-4cb889c4249e8757" data-anchor="">
+<p id="block-591786324b40d21b" data-anchor="">مطمئن می‌شود کانال‌های ارتباط برقرارند، وضعیت قطعی را مستند می‌کند و منظم ذی‌نفعان را به‌روز نگه می‌دارد</p>
+</dd>
+<dt id="block-0dc84bc980dd8f50" data-anchor="">Operations lead</dt>
+<dd id="block-9ae7c7bc536b4323" data-anchor="">
+<p id="block-a81462967e7b852b" data-anchor="">به دستور incident commander بررسی‌ها و اقدام‌های لازم برای triage، mitigation و رفع قطعی را انجام می‌دهد</p>
+</dd>
+</dl>
+
+<p id="block-93adf6c0a5943d46" data-anchor="">Incident commander تا وقتی نقش‌ها را واگذار نکرده مسئول همهٔ آن‌هاست. در قطعی ساده اگر مطمئن باشد می‌تواند مؤثر ارتباط برقرار کند، کنترل incident response را حفظ کند و برای رفع incident با دیگر پاسخ‌دهندگان کار کند، می‌تواند همهٔ نقش‌ها را اجرا کند. اگر احساس کند همهٔ این نقش‌ها را نمی‌تواند هم‌زمان انجام دهد باید نقش‌های دیگر پاسخ را فعال کند.</p>
+
+<p id="block-d9cf86012bcbe8f6" data-anchor="">در incident پیچیده‌تر، فقط یک incident commander برای کل incident وجود دارد. بسته به اندازه، پیچیدگی و شرایط دیگر شاید چند نفر نقش‌های دیگر را بگیرند. مثلاً اگر incident بر مشتریان اثر دارد، می‌تواند هم مسئول ارتباطات داخلی و هم مسئول ارتباطات بیرونی وجود داشته باشد. اطلاعاتی که به این دو گروه مخاطب داده می‌شود متفاوت است.</p>
+
+<p id="block-b3e7e1a784d607c9" data-anchor="">Google incidentها را در پلتفرم داخلی incident management پیگیری می‌کند، جایی که هر پاسخ‌دهنده می‌تواند وضعیت را ببیند و به‌روز کند و سیستم رعایت رویه‌های تثبیت‌شده را تضمین می‌کند. پلتفرم از همان رویکرد تشخیص، triage، mitigation، رفع و یادگیری پیروی می‌کند که در <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_the_lifecycle_of_an_incident" data-fragment="ch10_the_lifecycle_of_an_incident">«چرخهٔ عمر incident»</a> آمده است. به‌علت روند اغلب غیرخطی incidentها، رفتن به هر وضعیت در هر زمان ممکن است.</p>
+
+<p id="block-5198facfc043cf98" data-anchor="">برای incident پیچیده، Google گاهی سلسله‌مراتب پیگیری می‌سازد. در بالا incident والد است و incident commander کلی کل پاسخ را هماهنگ می‌کند که معمولاً عضو تیم incident response است. زیر آن درختی از incidentهای فرزند وجود دارد و هر سرویس پاسخ‌دهندگان خودش را دارد. این روش «تقسیم و حل» را ممکن می‌کند و در عین حال هماهنگی کامل پاسخ در اختیار یک نفر می‌ماند. سردرگمی دربارهٔ مسئول را کمتر می‌کند و می‌گذارد آشناترین افراد با سرویس در حوزهٔ تخصص خودشان تصمیم بگیرند.</p>
+
+<p id="block-e83ed720c3e25502" data-anchor="">رویکرد Google به incident management از اصل مهمی پیروی می‌کند: اختیار تصمیم را به همان جایی ببرید که اطلاعات هست. می‌دانیم در وضعیت پرفشار و فوری، کسانی که بیشترین شناخت سیستم را دارند باید تصمیم بگیرند. Incident commander قطعی اختیار کامل دارد تصمیم بگیرد، اقدام کند و هر کسی را برای حل <span id="id1798" data-type="indexterm" data-anchor=""></span><span id="id1799" data-type="indexterm" data-anchor=""></span>وضعیت لازم بداند وارد کار کند.</p>
+</div></aside>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-159ec628b0edd255" data-anchor=""><div id="ch10_incident_response_teams" class="sect1" data-anchor="">
+<h1 id="block-2fe4e34a8eccad03" data-anchor="">تیم‌های incident response</h1>
+
+<p id="block-c80731cee6918729" data-anchor="">Incident response team (IRT) <span id="id1800" data-type="indexterm" data-anchor=""></span><span id="id1801" data-type="indexterm" data-anchor=""></span>معمولاً گروهی از مهندسان باتجربه، اغلب SREهای باسابقه، است که در incident مهم، پیچیده یا گسترده پشتیبانی و هماهنگی فراهم می‌کنند. هدف اصلی رفع کارآمد مشکلات عمده از طریق کاهش سریع اثر و اطمینان از ارتباط مؤثر میان همهٔ ذی‌نفعان درگیر است.</p>
+
+<p id="block-19be20e5f1d4bdcc" data-anchor="">اگر SREها در رسیدگی به قطعی ماهرند، چرا به IRT نیاز است؟ معمولاً وقتی incident چند سرویس یا تیم را درگیر می‌کند یا از ظرفیت پاسخ‌دهندگان اولیه فراتر می‌رود از طریق escalation وارد می‌شوند. اگر incident با معیارهای مشخصی جور باشد شاید مستقیم به IRT پیام page برود. این تیم‌ها مکمل مهم پاسخ عمومی SRE هستند: در سطح بالاتری تیم‌های تخصصی‌تر SRE را هماهنگ می‌کنند.</p>
+
+<p id="block-5604e667ec5368a2" data-anchor="">IRTها در Google اغلب بسته به حوزهٔ مسئولیت از نظر ساختار یا عملیات یا هر دو فرق دارند، اما بیشترشان ویژگی‌های زیر را دارند:</p>
+<dl id="block-a3aaa05f71aeb855" data-anchor="">
+<dt id="block-2d98ac59f3d69ad9" data-anchor="">Incident command</dt>
+<dd id="block-9761515411dc348c" data-anchor="">
+<p id="block-cb2981fbd4df7a9f" data-anchor="">اغلب پذیرفتن نقش incident commander برای مدیریت پاسخ کلی</p>
+</dd>
+<dt id="block-bd194f0e2a8a6588" data-anchor="">هماهنگی</dt>
+<dd id="block-dd3e91ec534cd2e1" data-anchor="">
+<p id="block-382217338ef28249" data-anchor="">هماهنگ‌کردن تلاش چند تیم و پاسخ‌دهنده، از جمله triage</p>
+</dd>
+<dt id="block-d5add74d781f4cdf" data-anchor="">ارتباط</dt>
+<dd id="block-d21561949b005aeb" data-anchor="">
+<p id="block-0ac3940b5fd6adeb" data-anchor="">اطمینان از ارتباط روشن و به‌موقع با تیم‌های دیگر و ذی‌نفعان، از جمله رده‌های بالاتر مدیریت و اغلب مشتریان بیرونی</p>
+</dd>
+<dt id="block-51c3d116f29d2a76" data-anchor="">Escalation</dt>
+<dd id="block-f52e9b4657da990c" data-anchor="">
+<p id="block-c8ca8babd86073a8" data-anchor="">دانستن اینکه باید به چه کسی page کنند و در صورت نیاز چطور escalation را ادامه دهند، شاید با دخیل کردن IRT دیگر یا متخصص موضوع</p>
+</dd>
+<dt id="block-91dceb1a72d0b5fe" data-anchor="">تخصیص منابع</dt>
+<dd id="block-2c914f6454246b5f" data-anchor="">
+<p id="block-f9232d621ab39474" data-anchor="">پیداکردن و تخصیص منابع برای رسیدگی به incident</p>
+</dd>
+<dt id="block-2cb27818ee1c03a2" data-anchor="">تخصص فنی</dt>
+<dd id="block-715e188822913559" data-anchor="">
+<p id="block-7d83302b8c5a042a" data-anchor="">ارائهٔ دانش فنی گسترده برای هدایت عیب‌یابی و mitigation</p>
+</dd>
+</dl>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3bb216ed242300ea" data-anchor=""><div id="ch10_organization" data-anchor="">
+<h2 id="block-8d0e8c1962161269" data-anchor="">سازمان‌دهی</h2>
+
+<p id="block-84e2dbdf2d75d7e8" data-anchor="">ساختار بهینهٔ <span id="irt_org_fed" data-type="indexterm" data-anchor=""></span>تیم incident response تا حد زیادی به اندازهٔ سازمان و پیچیدگی سیستم‌هایش بستگی دارد. Google مدل‌های مختلف IRT متناسب با حوزه‌های محصول و بخش‌های گوناگون به کار می‌گیرد (بخش <a data-type="xref" data-chapter="ch22" href="#/read/site-reliability-engineering/ch22/ch22_sre_managing_real_world_safety_an_example_with_waymo" data-fragment="ch22_sre_managing_real_world_safety_an_example_with_waymo">«SRE و مدیریت ایمنی دنیای واقعی: نمونهٔ Waymo»</a> را ببینید). سازمان‌های دیگر باید شیوه‌ای را انتخاب کنند که با موقعیت عملیاتی‌شان سازگار باشد.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-c15fad4280e03e32" data-anchor=""><div id="ch10_large_organizations_federating_incident_response" data-anchor="">
+<h3 id="block-792a0247966263f6" data-anchor="">سازمان‌های بزرگ: incident response فدرال</h3>
+
+<p id="block-34a563c09a8721fe" data-anchor="">سازمان‌های بزرگ با سبد محصولات وسیع و زیرساخت پیچیده اغلب می‌بینند یک IRT متمرکز کافی نیست. سربار هماهنگی و وسعت دانش تخصصی لازم زیاد می‌شود. NIST Computer Security Incident Handling Guide ساختارهای متمرکز و توزیع‌شدهٔ تیم incident response را تعریف می‌کند.<sup><a id="id1802-marker" data-type="noteref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/id1802" data-fragment="id1802" role="doc-noteref" data-anchor="">1</a></sup> در عمل شرکت‌های بزرگ فناوری اغلب آن‌ها را در مدل ترکیبی یا federated کنار هم می‌گذارند تا هماهنگی مرکزی را با تخصص محلی متعادل کنند.</p>
+
+<p id="block-c2b2575b23144b04" data-anchor="">در مدل federated، سازمان در کنار چند IRT مختص حوزه‌های مشخص محصول (PA)، یک IRT «سراسری» یا «مرکزی» نگه می‌دارد:</p>
+<dl id="block-f5af28237cd88d25" data-anchor="">
+<dt id="block-f2bd19f35134dfb0" data-anchor="">IRT سراسری</dt>
+<dd id="block-9285c1a98de03b0b" data-anchor="">
+<p id="block-51df64873172d594" data-anchor="">این <span id="id1803" data-type="indexterm" data-anchor=""></span>تیم به incidentهایی رسیدگی می‌کند که زیرساخت اصلی یا چند واحد کسب‌وکار را درگیر می‌کنند و نقش هماهنگ‌کنندهٔ مرکزی دارد. اعضایش در هماهنگی بزرگ‌مقیاس و مدیریت بحران متخصص‌اند. در Google، Tech IRT این نقش را دارد و به قطعی‌های عمده‌ای پاسخ می‌دهد که بر زیرساخت بنیادی اثر می‌گذارند.</p>
+</dd>
+<dt id="block-5dbc8123caf9174f" data-anchor="">IRTهای مختص PA</dt>
+<dd id="block-375b5496f35c141f" data-anchor="">
+<p id="block-c2d92a02e781c800" data-anchor="">این <span id="id1804" data-type="indexterm" data-anchor=""></span>تیم‌ها در حوزه‌های مشخص محصول یا واحدهای کسب‌وکار مستقرند. نسبت به IRT مرکزی شناخت عمیق‌تر حوزه و نسبت به تیم سرویس دید گسترده‌تری به سیستم‌ها دارند. به incidentهای بزرگ در حوزهٔ خود رسیدگی می‌کنند. در Google تیم‌هایی مثل Cloud IRT، Search IRT و YouTube SRE IRT نمونه‌های این الگو هستند و برای پلتفرم‌های خود پاسخ تخصصی فراهم می‌کنند.</p>
+</dd>
+</dl>
+
+<p id="block-943d55ebd274c54d" data-anchor="">چند best practice به معرفی موفق تیم incident response در سازمان جاافتاده کمک می‌کنند:</p>
+<dl id="block-fb0f38566e2dd1a4" data-anchor="">
+<dt id="block-486c3dd8cf045225" data-anchor="">عامل‌های روشن escalation را تعریف کنید</dt>
+<dd id="block-284a85f15da84358" data-anchor="">
+<p id="block-616afc13196fff86" data-anchor="">زمان وارد کردن هر تیم باید روشن باشد. از معیارهای عینی مثل تعداد سرویس درگیر، مدت اثر یا شدت اثر بر مشتری استفاده کنید.</p>
+</dd>
+<dt id="block-c24030b1990b5709" data-anchor="">چارچوب فرماندهی مشترک داشته باشید</dt>
+<dd id="block-4ed895cf03066427" data-anchor="">
+<p id="block-3488fdf3d4050b96" data-anchor="">حتی با چند تیم، نقش‌های incident commander، communications lead و operations lead باید یکسان بمانند. پاسخ‌دهنده‌ای که از تیم سرویس به IRT مختص PA می‌رود باید با همان زبان عملیاتی و انتظارات روبه‌رو شود.</p>
+</dd>
+<dt id="block-dd40fc73d646d643" data-anchor="">Community of practice را تقویت کنید</dt>
+<dd id="block-68af9eb438ef8302" data-anchor="">
+<p id="block-897b58cd588eea89" data-anchor="">آموزش منظم و تمرین مشترک بین IRT مرکزی و IRTهای مختص PA به ساخت اعتماد و واگذاری روان کار هنگام incident واقعی کمک می‌کند.</p>
+</dd>
+<dt id="block-15c0459eb680f417" data-anchor="">مراقب سربار هماهنگی باشید</dt>
+<dd id="block-5e43502659904954" data-anchor="">
+<p id="block-66f6b7ca36a22e59" data-anchor="">افزودن تیم بیشتر می‌تواند <bdi dir="ltr" lang="en">latency</bdi> ارتباط را بالا ببرد. مطمئن شوید مشارکت IRT فرماندهی را روشن می‌کند و لایهٔ دیگری از <span class="keep-together">بوروکراسی</span> اضافه نمی‌کند.</p>
+</dd>
+<dt id="block-4e90e743b7ed3678" data-anchor="">جلوی تحلیل‌رفتن مهارت را بگیرید</dt>
+<dd id="block-db779c73a094b3ef" data-anchor="">
+<p id="block-bc993dd969a716f9" data-anchor="">تیم‌های سرویس نباید بیش از حد به IRT متکی شوند. ارزش اصلی IRT در هماهنگی پاسخ و رسیدگی به failure modeهای پیچیده است. تیم سرویس باید توان رسیدگی به incidentهای معمول <span id="id1805" data-type="indexterm" data-anchor=""></span>را حفظ کند.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-64598a67b17195fd" data-anchor=""><div id="ch10_small_organizations_bootstrapping_the_first_irt" data-anchor="">
+<h3 id="block-a820bc8f9165e4a9" data-anchor="">سازمان کوچک: راه‌اندازی نخستین IRT</h3>
+
+<p id="block-dd6fc711b022b377" data-anchor="">در سازمان‌های کوچک‌تر <span id="irt_org_princmod" data-type="indexterm" data-anchor=""></span>نیروی اختصاصی تمام‌وقت برای IRT به‌ندرت توجیه دارد. بار pager معمولاً برای حفظ مهارت کم و هزینه زیاد است. هدف ساخت الگوی تکرارپذیر برای رسیدگی به رویدادهای «قوی سیاه» بدون اختصاص نیروی ثابت است. مدل بسیج نیرو برای هر incident در سازمان کوچک الگوی مؤثری است.</p>
+
+<p id="block-d757a2b127625973" data-anchor="">این مدل به گروهی از مهندسان senior باتجربه تکیه دارد که داوطلب می‌شوند یا برای نوبت‌بندی escalation معرفی می‌شوند. وظایف عادی‌شان را انجام می‌دهند و هنگام incident عمده به آن‌ها page می‌رسد تا هماهنگی و پشتیبانی تصمیم‌های حساس را بر عهده بگیرند. مدل از تخصص موجود بدون هزینهٔ تیم اختصاصی بهره می‌گیرد.</p>
+
+<p id="block-703042698961643a" data-anchor="">چند best practice برای معرفی IRT در سازمان کوچک‌تر:</p>
+<dl id="block-515a5328bb4c553e" data-anchor="">
+<dt id="block-f47b748b696bacf3" data-anchor="">با واگذاری اختیار برخلاف سلسله‌مراتب، پاسخ‌دهندگان را توانمند کنید</dt>
+<dd id="block-80dda4fafea1e54c" data-anchor="">
+<p id="block-7fb110095c824fa1" data-anchor="">مهم‌ترین عامل راه‌اندازی IRT فرهنگی است. سازمان باید صریحاً به پاسخ‌دهنده در نقش incident commander اختیار تصمیم‌گیری و هدایت منابع را مستقل از سلسله‌مراتب معمول مدیریت بدهد.</p>
+</dd>
+<dt id="block-1bc0c3a7de29aa0d" data-anchor="">زمینهٔ کسب‌وکار را فراهم کنید</dt>
+<dd id="block-906b1f0effee6d77" data-anchor="">
+<p id="block-28f44bc9dbaa202f" data-anchor="">مطمئن شوید پاسخ‌دهندگان پیش از وقوع incident به زمینهٔ کسب‌وکار دسترسی دارند، مثل اینکه کدام مشتری حیاتی و کدام داده حساس است. این جلوی antipattern تکیه بر مدیران ارشد برای تصمیم فنی در لحظه را می‌گیرد، صرفاً به‌خاطر اینکه فقط آن‌ها اطلاعات ضروری را دارند.</p>
+</dd>
+<dt id="block-7e91fed6bd50cffa" data-anchor="">کوچک شروع کنید</dt>
+<dd id="block-a26970c856797bcb" data-anchor="">
+<p id="block-71b725cad820f358" data-anchor="">با گروه کوچکی از مهندسان senior مورداعتماد آغاز کنید. پیش از گسترش گروه، روی برقراری فرایند و ساخت اعتمادبه‌نفس تمرکز کنید.</p>
+</dd>
+<dt id="block-82f130611e362dd3" data-anchor="">از نمایش رسیدگی به incident پرهیز کنید</dt>
+<dd id="block-c80e15f8aa1995d4" data-anchor="">
+<p id="block-0bd8a7ddd43c394b" data-anchor="">تعداد زیاد افراد در تماس incident به معنای مدیریت مؤثر نیست. گروه پاسخ باید به‌اندازه‌ای که لازم است بزرگ و تا جای ممکن کوچک باشد تا اثرگذار بماند.</p>
+</dd>
+<dt id="block-7fb4c83c371c681b" data-anchor="">از فرسودگی داوطلبان جلوگیری کنید</dt>
+<dd id="block-335a00bf6cbfbc9c" data-anchor="">
+<p id="block-9abf9d69c880b28b" data-anchor="">شرکت‌کنندگان کار اصلی دیگری دارند. مطمئن شوید مشارکتشان در IRT در ارزیابی عملکرد دیده می‌شود و به‌سبب تمرکز روی incident به‌جای کار پروژه‌ای عادی <span id="id1806" data-type="indexterm" data-anchor=""></span>جریمه نمی‌شوند.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d1568b4603823559" data-anchor=""><div id="ch10_influence_on_organizational_technical_policy" data-anchor="">
+<h2 id="block-e4d1cf3175894fbc" data-anchor="">اثر بر policy فنی سازمان</h2>
+
+<p id="block-103b67cfbf53b6ea" data-anchor="">علاوه بر مدیریت بحران، <span id="id1807" data-type="indexterm" data-anchor=""></span>IRT موقعیت ویژه‌ای برای اثرگذاری بر policy فنی گسترده دارد. چون این تیم‌ها پیچیده‌ترین failureها را در کل سیستم می‌بینند، می‌توانند ریسک‌های سیستماتیکی را پیدا کنند که شاید تیم‌های سرویس نبینند. به حامیان توانمندی برای بهبود معماری، پلتفرم استاندارد و شیوه‌های بهتر observability در سراسر شرکت تبدیل می‌شوند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7eccdec77315b004" data-anchor=""><div id="ch10_potential_drawbacks" data-anchor="">
+<h2 id="block-fc8fac021647201d" data-anchor="">کاستی‌های احتمالی</h2>
+
+<p id="block-e50850c4cffe0bb9" data-anchor="">پیاده‌سازی IRT <span id="irts_trdofs" data-type="indexterm" data-anchor=""></span>trade-off دارد چون ممکن است ریسک‌هایی بیاورد. در کاربرد درست مزیت‌ها بر ریسک می‌چربند. چند ریسک را در نظر داشته باشید:</p>
+<dl id="block-45409df0b258f13c" data-anchor="">
+<dt id="block-24780380aea1554e" data-anchor="">سربار هماهنگی</dt>
+<dd id="block-ed4039153b258979" data-anchor="">
+<p id="block-76fd57b62da3b121" data-anchor="">افزودن IRT افراد بیشتر و یک لایهٔ هماهنگی اضافه می‌کند. برای جلوگیری از سردرگمی نقش و ارتباط روشن لازم دارد. Google این سربار را با الزامی‌کردن همان چارچوبی که تیم‌های incident response در سراسر شرکت به کار می‌برند کمینه می‌کند (کادر <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_sidebar_incident_management_at_google" data-fragment="ch10_sidebar_incident_management_at_google">«Incident Management در Google»</a> را ببینید).</p>
+</dd>
+<dt id="block-676868361cb797d8" data-anchor="">Handoff</dt>
+<dd id="block-7f2427a1aef1687b" data-anchor="">
+<p id="block-9fba16c49e150567" data-anchor="">انتقال شناخت وضعیت از پاسخ‌دهندگان اولیه به IRT و شاید دوباره به آن‌ها پس از کاهش شدت incident، باید کارآمد و مؤثر باشد. IRT معمولاً مالک سرویس درگیر نیست و شاید به شناخت بیشتری از پاسخ‌دهنده‌ای نیاز داشته باشد که مرتب به قطعی‌های همان سرویس رسیدگی می‌کند.</p>
+</dd>
+<dt id="block-bb637690f6a1797b" data-anchor=""><bdi dir="ltr" lang="en">Latency</bdi> ورود به کار</dt>
+<dd id="block-ca060598e67c854e" data-anchor="">
+<p id="block-8565d80de948284d" data-anchor="">تیم‌ها ممکن است به‌امید حل مستقل مشکل، page کردن IRT را عقب بیندازند و به‌این‌ترتیب اثر incident طولانی‌تر و بدتر شود. ارزش IRT وقتی زود وارد کار شود بیشترین است.</p>
+</dd>
+<dt id="block-90bd251628b672fb" data-anchor="">Availability</dt>
+<dd id="block-39dd17d754978bef" data-anchor="">
+<p id="block-144a3eba913edcbb" data-anchor="">بعضی IRTها، به‌خصوص تیم کوچک یا best effort، به در دسترس بودن افراد کلیدی باتجربه متکی‌اند. اگر هنگام نیاز حاضر نباشند هدف IRT برآورده نمی‌شود.</p>
+</dd>
+<dt id="block-e11697a04f31fc2a" data-anchor="">تحلیل‌رفتن مهارت</dt>
+<dd id="block-ef6bfb930468564e" data-anchor="">
+<p id="block-adf6d35963b6257e" data-anchor="">اگر IRT مسیر پیش‌فرض escalation برای هر مشکل نسبتاً دشوار شود، تیم سرویس ممکن است مهارت ادارهٔ مستقل incident را از دست بدهد. IRT باید شریک و منبع کمک برای شرایط استثنایی دیده شود و توان فعلی on-call در سطح سرویس هم حفظ شود.</p>
+</dd>
+<dt id="block-320205a40455bf52" data-anchor="">ملاحظات سیاسی</dt>
+<dd id="block-c977b08429a7f932" data-anchor="">
+<p id="block-aa9a359bc0e76be1" data-anchor="">اگر تیم سرویس یا حتی کل بخش محصول احساس کند IRT استقلالش را محدود می‌کند، ممکن است اصطکاک پیش بیاید. این به‌خصوص وقتی صادق است که IRT برای کاهش اثر <span id="id1808" data-type="indexterm" data-anchor=""></span>کلی incident بزرگ‌تر ناچار به تصمیم سخت triage باشد که برای یک گروه یا سرویس نتیجه‌ای کمتر از حد مطلوب دارد.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6ac4745faea1ebbe" data-anchor=""><div id="ch10_alternatives_to_irt" data-anchor="">
+<h2 id="block-7d795b0e5e4d402b" data-anchor="">روش‌های دیگر</h2>
+
+<p id="block-eef59c5268462be2" data-anchor="">برای مدیریت incidentهای بزرگ و پیچیده <span id="id1809" data-type="indexterm" data-anchor=""></span><span id="id1810" data-type="indexterm" data-anchor=""></span>روش‌های دیگری هم وجود دارند. بعضی سازمان‌ها مدل مبتنی بر اجماع دارند و بعضی از مدیران ارشد می‌خواهند پاسخ را هدایت کنند. تجربهٔ Google از هر دو شیوه mitigation کندتر و سردرگمی و فشار بیشتر بوده است. به همین دلیل Google تیم‌های incident response را ترجیح می‌دهد، ولی روش‌های دیگر می‌توانند برای سازمان‌های دیگر مناسب باشند.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-2fb1dd2464c0bc5e" data-anchor=""><div id="ch10_consensus_driven_response" data-anchor="">
+<h3 id="block-f3e755dffb3656ed" data-anchor="">پاسخ مبتنی بر اجماع</h3>
+
+<p id="block-b7408855decaf60e" data-anchor="">وقتی incident چند تیم را درگیر می‌کند، یک گزینه برای هماهنگی پاسخ کلی این است که متخصصان موضوع را در فضایی مثل اتاق وضعیت، chat، جلسهٔ مجازی یا تماس گرد هم بیاوریم و اجازه دهیم گروه دربارهٔ گزینه‌های mitigation به اجماع برسد. اگر گروه کوچک و بر اهداف همسو باشد و فرهنگ اعتماد بالا و امنیت روانی داشته باشد، این روش ممکن است جواب دهد. این با مدل «فرهنگ generative» از Westrum هماهنگ است (<a data-type="xref" data-chapter="ch04" href="#/read/site-reliability-engineering/ch04/ch04" data-fragment="ch04">فصل <bdi dir="ltr">4</bdi></a> را ببینید).</p>
+
+<p id="block-b2dfd3e7277007e6" data-anchor="">کاستی اصلی این است که رسیدن پاسخ‌دهندگان به اجماع شاید طول بکشد. اگر اجماع به قیمت از دست‌رفتن امنیت روانی اولویت بگیرد، می‌تواند به groupthink و نتیجهٔ بد هم برسد. بدتر اینکه اگر سازمان فرهنگ pathological در مدل Westrum داشته باشد، روش اجماع می‌تواند سیاسی شود و تیم‌های جسورتر بررسی را طوری جهت دهند که تیم خودشان تبرئه یا دیگران مقصر شوند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-755bf19c8a6aab1d" data-anchor=""><div id="ch10_executives_as_incident_commanders" data-anchor="">
+<h3 id="block-3d940da415617117" data-anchor="">مدیران ارشد در نقش incident commander</h3>
+
+<p id="block-91ad168a65fccef8" data-anchor="">بعضی سازمان‌ها <span id="id1811" data-type="indexterm" data-anchor=""></span>به‌طور پیش‌فرض مدیران ارشد را در عمل incident commander قرار می‌دهند و تیم پاسخ راه نمی‌اندازند. مزیت این روش این است که مدیران ارشد در تصمیم دشوار تجربه دارند و برای جلب منابع اختیار بیشتری دارند. چالش این است که اغلب کمترین دید را به پیچیدگی فنی سیستم دارند و گزینه‌های mitigation، از جمله رویه‌های ازپیش‌برنامه‌ریزی‌شدهٔ تیم‌ها برای همان وضعیت، را خوب نمی‌شناسند. نتیجه این است که در لحظه از پاسخ‌دهندگان اطلاعات می‌کشند، سعی می‌کنند مدل ذهنی سیستم را بسازند و <bdi dir="ltr" lang="en">workflow</bdi> و رویهٔ موجود را برهم می‌زنند. این پاسخ را کند می‌کند. همچنین گروه کوچکی از مدیران senior را حین قطعی به گلوگاه یا حتی single point of failure تبدیل می‌کند.</p>
+
+<p id="block-1898dc197c660d62" data-anchor="">اغلب افراد از ترس اینکه مهندسان زمینهٔ کسب‌وکار را نمی‌دانند می‌خواهند مدیران ارشد تصمیم‌های incident response را بگیرند. راهبرد بهتر این است که سازمان به پاسخ‌دهندگان ماهر امکان دهد از طریق یافتن اطلاعات، آموزش یا اشتراک مکرر زمینه، کسب‌وکار را بفهمند. مثلاً Google گاهی باید تصمیم بگیرد برای نگه‌داری یا کاهش بار سیستم سرمایش، بعضی rackهای دیتاسنتر را خاموش کند. توان فهمیدن اینکه مشتریان روی آن rackها workload حیاتی اجرا می‌کنند یا نه، برای تصمیم خوب دربارهٔ اینکه کدام rack را drain کنیم ضروری است. بنابراین تیم‌های incident response می‌توانند این اطلاعات را query کنند.</p>
+
+<p id="block-8965211727278154" data-anchor="">علاوه بر این می‌توان اختیاری را که مدیران ارشد برای جلب منابع دارند به تیم incident response هم داد. Google به اعضای IRT اجازه می‌دهد از طریق مدل واگذاری معکوس اختیارِ شرح‌داده‌شده، ظرفیت را هدایت کنند، منابع را در اختیار بگیرند و افراد لازم را وارد کنند.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-5ff6391551bf8034" data-anchor=""><div id="ch10_the_lifecycle_of_an_incident" class="sect1" data-anchor="">
+<h1 id="block-c6b00ba47e1ced45" data-anchor="">چرخهٔ عمر incident</h1>
+
+<p id="block-c6d15e1120325eb9" data-anchor="">Incident <span id="id1812" data-type="indexterm" data-anchor=""></span>می‌تواند موقعیتی پرفشار با پیامدهای جدی باشد. برای پیش‌بردن تا حد ممکن روان incident response، فرایند ساختاریافته‌ای را دنبال کنید که مرحله‌های گوناگون را پوشش دهد: تشخیص، triage، بررسی، mitigation، رفع و یادگیری. Incidentها همیشه منظم از این مرحله‌ها نمی‌گذرند. گاهی تلاش mitigation نشانهٔ تازه‌ای می‌سازد که بعد تشخیص داده می‌شود، یا mitigation شکست می‌خورد و بررسی بیشتر می‌خواهد. در incident واقعاً پیچیده شاید چند مسیر کاری هم‌زمان برای بررسی و تلاش mitigation وجود داشته باشد.</p>
+
+<p id="block-fa265f556e88440d" data-anchor="">این بخش مراحل چرخهٔ عمر incident را مرور می‌کند و فعالیت‌ها و اهداف اصلی هر مرحله را مشخص می‌کند. با تقسیم پاسخ به قدم‌های جداگانه، تیم می‌تواند روی اولویت درست در زمان درست تمرکز کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e00fa2eb180c24cf" data-anchor=""><div id="ch10_detection" data-anchor="">
+<h2 id="block-1420627a39620847" data-anchor="">تشخیص</h2>
+
+<p id="block-bbb95e7602ff753f" data-anchor="">تشخیص لحظه‌ای است <span id="id1813" data-type="indexterm" data-anchor=""></span>که نشانه‌ای از incident برای شخص یا سیستم نرم‌افزاری قادر به پاسخ آشکار می‌شود. از جمله:</p>
+
+<ul id="block-23cd8c7fbf09c682" data-anchor="">
+<li id="block-5ad433a36b2b7f25" data-anchor="">
+<p id="block-efa4bc94de80f58b" data-anchor="">فعال‌شدن هشدار خودکار بر اساس SLO یا monitoring دیگر</p>
+</li>
+<li id="block-4b02e3623d14ef5a" data-anchor="">
+<p id="block-10bf1832097b0160" data-anchor="">بازکردن درخواست پشتیبانی توسط مشتریان</p>
+</li>
+<li id="block-6432b39a03627ec3" data-anchor="">
+<p id="block-486682edbc5acb7d" data-anchor="">متوجه شدن مهندسان که سیستم دیگر مطابق انتظار رفتار نمی‌کند</p>
+</li>
+</ul>
+
+<p id="block-80c5ef5bff8d6045" data-anchor="">در حالت ایدئال بیشتر incidentها خودکار تشخیص داده می‌شوند. در عمل به‌خاطر پیچیدگی زیاد تعامل کاربران و سیستم‌ها این دشوار است. فصل‌های <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08" data-fragment="ch08">8</a> و <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09" data-fragment="ch09">9</a> ایده‌هایی برای پرداختن به این چالش‌ها ارائه می‌دهند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cdbb43f3e3395888" data-anchor=""><div id="ch10_triage" data-anchor="">
+<h2 id="block-aa6ee91eafebaae0" data-anchor="">Triage</h2>
+
+<p id="block-b6ed99a41868f053" data-anchor="">Triage <span id="incid_lfc_trg" data-type="indexterm" data-anchor=""></span>دربارهٔ فهمیدن شدت وضعیت و مشخص‌کردن مسئول رسیدگی است. اصل راهنما تجربهٔ کاربر است. ممکن است وسوسه شوید برای رفع ابهام ابتدایی incident مستقیم سراغ سیگنال قابل‌اندازه‌گیری مانند خطا و <bdi dir="ltr" lang="en">latency</bdi> بروید. داده‌ای که بگوید کاربران سرویس با قابلیت خراب یا به‌شدت افت‌کرده مواجه‌اند در فرایند triage اولویت بالاتری دارد.</p>
+
+<p id="block-609fc98bf64dc329" data-anchor="">وضعیتی را که از آن بی‌خبرید نمی‌توانید triage کنید. <em>همهٔ افراد</em> سازمان را تشویق کنید زود incident اعلام کنند. بهتر است بیش از حد escalation کنید و بعد شدت را دوباره تعیین یا رسیدگی را کاملاً متوقف کنید، تا اینکه قطعی به‌دلیل ترس کسی از اشتباه یا دردسر بدتر شود. اعلام incidentی که معلوم می‌شود false positive بوده نباید جریمهٔ رسمی، فرهنگی یا شکل دیگری داشته باشد. البته بررسی قطعی اعلام‌شده هزینه دارد. تیم مسئول triage باید با automation، dashboardهای حساب‌شده و مانند آن تا جای ممکن هزینه را کم کند. مراقب انگیزه‌های سیاسی هم باشید. اگر تیم‌ها به‌خاطر داشتن قطعی تنبیه شوند، راه‌هایی برای طبقه‌بندی آن به اسم دیگری پیدا می‌کنند که فقط مشکل را پنهان می‌کند.</p>
+
+<p id="block-a69d54f0887b1255" data-anchor="">موقع پاسخ به <span id="id1814" data-type="indexterm" data-anchor=""></span>قطعی، به‌ندرت همهٔ واقعیت‌ها در اختیارتان است. Triage مؤثر زیر فشار یعنی با اطلاعات ناقص تصمیم خوب بگیرید و برای تشخیص بی‌نقص صبر نکنید. فرایند با چند پرسش اساسی شروع می‌شود:</p>
+
+<ul id="block-f1490a8a6f229e1a" data-anchor="">
+<li id="block-326bb60b0077fa57" data-anchor="">
+<p id="block-690693777bd833ac" data-anchor="">چند کاربر درگیرند؟</p>
+</li>
+<li id="block-a9ee9c708dccb3f6" data-anchor="">
+<p id="block-5831316cfa5d64a3" data-anchor="">مسئله سراسری است یا محدود به یک محل؟</p>
+</li>
+<li id="block-63d3667b7c4d0d98" data-anchor="">
+<p id="block-e45e5833408bf19c" data-anchor="">کدام critical user journeyها خراب شده‌اند؟</p>
+</li>
+</ul>
+
+<p id="block-571f09eb67ba301e" data-anchor="">پاسخ‌ها به تعیین میزان فوریت و تحمل ریسک حین تلاش mitigation کمک می‌کنند. در incidentی که کاربران زیادی آن را می‌بینند، می‌توان هنگام انتخاب راهبرد mitigation اغلب ریسک بیشتری پذیرفت. برای incidentی با اثر اندک بر کاربر، احتیاط بیشتری لازم است چون فرصت بدتر کردن ناخواستهٔ وضعیت بیشتر است.</p>
+
+<p id="block-23e56f870d5c901b" data-anchor="">حین triage، دادهٔ روشن و دردسترس دربارهٔ قطعی از اطلاعات جامعی که در <bdi dir="ltr" lang="en">log</bdi> پنهان شده باارزش‌تر است. شیوه‌های زیر هم سرعت و دقت triage را بهتر می‌کنند:</p>
+
+<ul id="block-6eb9bbc922e87a26" data-anchor="">
+<li id="block-9f9bb02970655aad" data-anchor="">
+<p id="block-9d6c6803e9c53558" data-anchor="">به یک منبع اطلاعات بیش از حد وزن ندهید.</p>
+</li>
+<li id="block-c811730dd67db62e" data-anchor="">
+<p id="block-083b351a1a0be193" data-anchor="">هشدارهای خودکار را با گزارش پشتیبانی مشتری یکپارچه کنید تا اثر را روشن‌تر ببینید. <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_the_role_of_ai_in_incident_response" data-fragment="ch10_the_role_of_ai_in_incident_response">«نقش <bdi dir="ltr" lang="en">AI</bdi> در incident response»</a> و <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_case_study_detectr" data-fragment="ch21_case_study_detectr">«مطالعهٔ موردی Detectr»</a> را هم ببینید.</p>
+</li>
+<li id="block-6d3f5152e3946c3f" data-anchor="">
+<p id="block-2d496729b9940562" data-anchor="">از dashboard یکپارچه استفاده کنید تا metricهای اصلی را کنار هم ببینید و مدام بین ابزارها جابه‌جا نشوید.</p>
+</li>
+</ul>
+
+<p id="block-cdf87e398eb3a610" data-anchor="">ابزارها و dashboardها باید از قبل آماده باشند و تیم در کار با آن‌ها مهارت داشته باشد.</p>
+
+<p id="block-dfb1ca09ef8c09f5" data-anchor="">موفقیت triage در طبقه‌بندی دقیق و escalation مناسب در کمترین زمان است. اگر شدت را درست تشخیص دهید، پاسخ‌دهندگان مناسب را وارد کار کنید و جلوی گسترش اثر را بگیرید، یا به فردی escalation کنید که بتواند این کار را انجام دهد، موفق شده‌اید. حتی اگر هشدار اشتباه باشد، triage سریع که به پایان سریع پاسخ منجر شود دستاورد است <span id="id1815" data-type="indexterm" data-anchor=""></span>و وقت را تلف نمی‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-45114bc8d0384029" data-anchor=""><div id="ch10_investigation" data-anchor="">
+<h2 id="block-19db16878eefc72c" data-anchor="">بررسی</h2>
+
+<p id="block-04fd18e898a5e195" data-anchor="">مرحلهٔ بررسی <span id="id1816" data-type="indexterm" data-anchor=""></span>در incident response کارهایی را شامل می‌شود که کمک می‌کنند تیم پاسخ مدل ذهنی از incident بسازد و گزینه‌های احتمالی mitigation را مؤثرتر پیدا کند. اولویت پیداکردن مسیر mitigation است. درک عمیق خرابی می‌تواند بعداً انجام شود. بسته به پیچیدگی سیستم و بلوغ سازمان، بررسی‌ها معمولاً یکی از سه رویکرد را دنبال می‌کنند:</p>
+
+<ul id="block-5e7241627c8510ee" data-anchor="">
+<li id="block-b7950cecc4574047" data-anchor="">
+<p id="block-5ba442196359c849" data-anchor="">Root cause analysis</p>
+</li>
+<li id="block-13164285700d35c2" data-anchor="">
+<p id="block-4f78081f8b985ce7" data-anchor="">OODA (observe, orient, decide, act)</p>
+</li>
+<li id="block-ec2c3cb8307c4b80" data-anchor="">
+<p id="block-2bada65404d862af" data-anchor="">چند فرضیه</p>
+</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0da377b19ec1de76" data-anchor=""><div id="ch10_root_cause_analysis" data-anchor="">
+<h3 id="block-772c9c2f69558b54" data-anchor="">Root cause analysis</h3>
+
+<p id="block-fa3e868004df31ea" data-anchor="">ایدهٔ <span id="id1817" data-type="indexterm" data-anchor=""></span><span id="id1818" data-type="indexterm" data-anchor=""></span>root cause analysis یافتن «همان یک چیز» است که در سیستم خراب شد و اصلاح آن است. در این رویکرد، پاسخ‌دهندگان معمولاً زمان بیشتری برای عیب‌یابی و debugging می‌گذارند و شاید بکوشند مسئله را در محیط دیگری بازتولید کنند. نقدهای اصلی root cause analysis که در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">فصل <bdi dir="ltr">12</bdi></a> مفصل‌تر بررسی می‌کنیم، عبارت‌اند از:</p>
+
+<ul id="block-b227c380a118ebf5" data-anchor="">
+<li id="block-765f689eb52aed74" data-anchor="">
+<p id="block-b8baf1515b4f71a9" data-anchor="">در هر سیستم نسبتاً پیچیده، احتمال خرابی چند چیز زیاد است. تلاش برای یافتن یک «علت» موضوع را بیش از حد ساده می‌کند و ممکن است mitigation را عقب بیندازد.</p>
+</li>
+<li id="block-eb12e370f5407cb0" data-anchor="">
+<p id="block-6a90143802377d2f" data-anchor="">Debugging و عیب‌یابی تخصص عمیق و زمان کافی می‌خواهند. incidentهای حساس سریع پیش می‌روند و شاید متخصصان در دسترس نباشند.</p>
+</li>
+<li id="block-81bfc46c2eaae09f" data-anchor="">
+<p id="block-df9ae613e15e08dd" data-anchor="">تعیین «علت ریشه‌ای» می‌تواند سیاسی شود. تیم‌ها شاید از مشارکت در پاسخ امتناع کنند چون آن بخش سیستم با آن‌ها نیست. مدیران ممکن است بر یک خطا یا نقص پافشاری کنند چون با سوگیری‌شان دربارهٔ طراحی یا رفتار بد جور است.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-edd81e17618069d9" data-anchor=""><div id="ch10_ooda" data-anchor="">
+<h3 id="block-4185dae4a2fbf0d6" data-anchor="">OODA</h3>
+
+<p id="block-e04aa170d9202049" data-anchor="">مدل OODA <span id="id1819" data-type="indexterm" data-anchor=""></span><span id="id1820" data-type="indexterm" data-anchor=""></span>که ابتدا سرهنگ John Boyd از نیروی هوایی آمریکا معرفی کرد، با سازمان‌دهی بررسی حول شناخت وضعیت و اقدام، به کاستی‌های root cause analysis می‌پردازد. مدل ذهنی را مرتب با دادهٔ تازه تنظیم می‌کنید. پاسخ‌دهندگان incident از هشدار، dashboard، <bdi dir="ltr" lang="en">log</bdi> و نمودار سیستم برای مشاهده و شناخت وضعیت استفاده می‌کنند. راه مشخصی برای اقدام انتخاب و اجرا می‌کنند و از واکنش سیستم یاد می‌گیرند.</p>
+
+<p id="block-95bd6166d9963c58" data-anchor="">منتقدان OODA می‌گویند هنوز مدل خطی incident response را القا می‌کند که در آن پاسخ‌دهنده در هر زمان با یک مدل ذهنی و یک اقدام کار می‌کند. علاوه بر این، بخش‌های <em>orient</em> و <em>decide</em> کارهای شناختی پیچیده‌اند و مدل راهنمایی نمی‌دهد چطور بهتر انجام شوند. در نهایت، در سیستم بسیار پیچیده شاید فهمیدن اینکه کاری واقعاً به تغییر مشاهده‌شده در رفتار سیستم منجر شده دشوار باشد. اثر دیده‌شده ممکن است تصادفی باشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-befba17657dda2d8" data-anchor=""><div id="ch10_multiple_hypotheses" data-anchor="">
+<h3 id="block-68e4ea9642fb8635" data-anchor="">چند فرضیه</h3>
+
+<p id="block-4d91a7cc24e365ac" data-anchor="">رویکرد چند فرضیه <span id="id1821" data-type="indexterm" data-anchor=""></span>در بررسی، پاسخ‌دهنده را از تفکر خطی به سمت ساختن و آزمودن منظم فرضیه‌های تازه برای توضیح رفتار سیستم و شناسایی گزینه‌های احتمالی mitigation می‌برد. در این روش، بررسی فرایند ردکردن فرضیه‌هاست تا فرضیه‌ای بماند که بتواند mitigation معقول و ایمن را هدایت کند. مزایا عبارت‌اند از:</p>
+
+<ul id="block-b0cc50811eb4c50f" data-anchor="">
+<li id="block-8ac70b6a3aa7cb86" data-anchor="">
+<p id="block-245381eca5763222" data-anchor="">پاسخ‌دهندگان می‌توانند چند ایده را موازی دنبال کنند.</p>
+</li>
+<li id="block-6efb927f6bf39965" data-anchor="">
+<p id="block-1586247e284102dc" data-anchor="">این شیوه با درخواست ردکردن ایده‌ها، confirmation bias را کم می‌کند.</p>
+</li>
+<li id="block-f80eb7e16a432476" data-anchor="">
+<p id="block-b5f1b465b65d05ba" data-anchor="">Mitigation اغلب سریع‌تر است، چون نخستین mitigation کارآمد انتخاب می‌شود.</p>
+</li>
+</ul>
+
+<p id="block-21c7a7b8f1014791" data-anchor="">این روش کاستی‌هایی هم دارد:</p>
+
+<ul id="block-ca9e9ea1a8df5ad8" data-anchor="">
+<li id="block-ee91ed6460e3ba33" data-anchor="">
+<p id="block-f5f53eacf7dba8dd" data-anchor="">برای بهره‌گیری کامل از بهبود کارایی به چند پاسخ‌دهنده نیاز است.</p>
+</li>
+<li id="block-dbd8766d2ef965a0" data-anchor="">
+<p id="block-11076f813fd4a25c" data-anchor="">هزینهٔ هماهنگی بالاتر است، چون باید مطمئن شد افراد mitigationهای هم‌زمانی انجام نمی‌دهند که به‌شکل ناخواسته با هم ترکیب یا باعث سردرگمی شوند.</p>
+</li>
+<li id="block-407a47e28b61c722" data-anchor="">
+<p id="block-d45abc3b89d9ac79" data-anchor="">ساختن فرضیه و آزمایش آن کار دشواری است که مهارت، تجربه و تخصص زیادی می‌خواهد.</p>
+</li>
+</ul>
+
+<p id="block-7c969a02cc2e840e" data-anchor="">با وجود دشواری‌ها، این روش در Google ترجیح دارد، چون در تجربهٔ ما mitigation سریع‌تر و پاسخ هماهنگ‌تری به بار می‌آورد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1c4b253bcca608d5" data-anchor=""><div id="ch10_mitigation" data-anchor="">
+<h2 id="block-46b22077ff987b04" data-anchor="">Mitigation</h2>
+
+<p id="block-dcfba92f9e645bd7" data-anchor="">یکی از هدف‌های اصلی <span id="id1822" data-type="indexterm" data-anchor=""></span><span id="id1823" data-type="indexterm" data-anchor=""></span>incident response کم کردن اثر قطعی بر کاربر با اقدام عملی است. این هدف بر تشخیص عمیق اولویت دارد. در طرز فکر mitigation-first، زیان‌بارترین مرحلهٔ هر قطعی زمانی است که کاربران خرابی را تجربه می‌کنند. چون سرعت در این مرحله حیاتی است، پاسخ‌دهندگان اغلب با درک محدودی از قطعی کار می‌کنند. کم‌کردن اثر بر کاربران در سریع‌ترین زمان، حتی اگر کامل برطرف نشود، از تلاش برای فهم کامل دلیل خرابی پیش از اقدام بهتر است.</p>
+
+<p id="block-17170f43524c772d" data-anchor="">Mitigation با جعبه‌ابزاری از <a href="https://oreil.ly/F334I">راهبردهای ایمن و «عمومی»</a> مانند <bdi dir="ltr" lang="en">rollback</bdi>، افزایش ظرفیت، reboot و تغییر مسیر ترافیک بیشترین اثر را دارد. هرکدام بدون درک عمیق incident کاربرد گسترده دارد. Mitigation باید در دل بررسی انجام شود. اعمال mitigation ایمن می‌تواند آزمایشی تشخیصی باشد که هم مشکل کاربر را کم می‌کند و هم بعضی فرضیه‌ها را رد می‌کند. وقتی mitigation جواب داد، پاسخ‌دهندگان برای بررسی کامل‌تر فرصت دارند.</p>
+
+<p id="block-636d50123135e706" data-anchor="">امکان mitigation امن incident در نهایت ویژگی معماری سیستم است. سیستم فقط وقتی از الگوهای عمومی mitigation پشتیبانی می‌کند که طراحی‌اش در برابر اقدام‌های اضطراری مشخصی مانند rolling restart، <bdi dir="ltr" lang="en">rollback</bdi> با <bdi dir="ltr" lang="en">backward compatibility</bdi> یا افزایش سریع ظرفیت مقاوم باشد. فرهنگ سازمان هم باید به شکلی باشد که اقدام‌های معقول حین mitigation منبع سرزنش یا مجازات نشوند، حتی اگر ناخواسته incident را بدتر کنند. مدیران باید از outcome bias یا resulting پرهیز کنند. این سوگیری یعنی اقدام را بر اساس نتیجه‌ای که فقط بعداً معلوم شد قضاوت کنند و به کیفیت تصمیم با اطلاعات موجود در همان زمان توجه نکنند. در سیستم پیچیده، علت و معلول همیشه روشن نیستند و کاری که یک روز امن به نظر می‌رسد ممکن است فردا به‌علت bug نرم‌افزار یا تغییر فرض‌های سیستم امن نباشد.</p>
+
+<p id="block-3d731e386f78b14b" data-anchor="">ایمنی حین mitigation حیاتی است. شفافیت، تحلیل ریسک و failure mode قابل‌پیش‌بینی لازم‌اند تا احتمال بدتر کردن وضعیت با mitigation کمتر شود. policy و compliance به‌تنهایی ایمنی را تضمین نمی‌کنند. معمولاً ایمنی از فرهنگ سازمانی‌ای می‌آید که افراد در آن مسئولیت اخلاقی و حرفه‌ای احساس می‌کنند و نزدیک‌ترین افراد به اطلاعات اختیار تصمیم دارند. هر اقدام را هم باید با ریسک انجام‌ندادن هیچ کاری سنجید. در قطعی اغلب سیستم آن‌قدر خراب است که ارزش دارد اقدام نسبتاً ایمن اما مبتنی بر حدس بکنید تا سریع‌تر راه بیفتد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6efbd49b2d512ffb" data-anchor=""><div id="ch10_resolution" data-anchor="">
+<h2 id="block-c2b245a6b857d6ca" data-anchor="">رفع</h2>
+
+<p id="block-43ae7a26e3e24cfb" data-anchor="">وقتی incident <span id="id1824" data-type="indexterm" data-anchor=""></span>mitigate شد، مرحلهٔ اضطراری تمام می‌شود و تمرکز به رفع منتقل می‌شود. در این مرحله سیستم به وضعیت پایداری که پیش از incident داشت برمی‌گردد. <bdi dir="ltr" lang="en">rollback</bdi>ها کاملاً تثبیت می‌شوند، mitigation موقت به پایان می‌رسد و موارد مشابه. Mitigation معمولاً اجرای اصلاح یا workaround موقت است و لازم نیست همهٔ عوامل مؤثر بر incident شناخته شوند. در مرحلهٔ رفع، انتظار می‌رود پاسخ‌دهندگان درک عمیق‌تری از قطعی داشته باشند و راهکارها آن را بازتاب دهند.</p>
+
+<p id="block-63607664f6a2e01c" data-anchor="">در مرحلهٔ رفع، سرعت پاسخ می‌تواند و باید کم شود. فشار شدید بازگرداندن سرویس برداشته شده و پاسخ‌دهندگان باقی‌مانده می‌توانند سنجیده‌تر به‌دنبال راهکار پایدار بگردند. این گذار به incident commander اجازه می‌دهد اندازهٔ تیم پاسخ را کم کند و افراد به وظایف عادی‌شان برگردند.</p>
+
+<p id="block-24d397fa17f4992a" data-anchor="">برای اینکه incident در سیستم پیگیری Google از وضعیت «Mitigated» به «Resolved» برود، باید یک یا چند شرط زیر برقرار باشد:</p>
+
+<ul id="block-956c0c57862c13f8" data-anchor="">
+<li id="block-82091e8a542cacee" data-anchor="">
+<p id="block-fe8ca037656673a1" data-anchor="">علت یا علت‌های اصلی incident شناسایی شده‌اند و افراد اطمینان دارند تکرار نمی‌شوند.</p>
+</li>
+<li id="block-2d10e0f179e92869" data-anchor="">
+<p id="block-64fe85263a5bc4b7" data-anchor="">اصلاح پایدار پیاده شده، یا تغییر اصلی مشکل‌ساز <bdi dir="ltr" lang="en">rollback</bdi> شده و جلوی deployment دوبارهٔ آن گرفته شده است.</p>
+</li>
+<li id="block-12715a23c2d0a456" data-anchor="">
+<p id="block-48c37e433c73133e" data-anchor="">Incident دیگر نیاز به پاسخ فعال و سازمان‌یافته ندارد، چون سیستم به‌اندازه‌ای در وضعیت خوب است که کار با زمان‌بندی و فرایند عادی انجام شود.</p>
+</li>
+</ul>
+
+<p id="block-29dad8f5e742856b" data-anchor="">در incident پیچیده اغلب best practice این است که بعد از mitigation و پیش از رفع کامل، وضعیت میانی «صبر و مشاهده» اعلام شود. فرصتی برای مشاهده و تأیید ثبات سیستم می‌دهد یا اجازه می‌دهد طرف‌های بیرونی یا تست خودکار پایان اثر را تأیید کنند. اگر سلسله‌مراتب incident وجود دارد، incident والد ممکن است تا حل همهٔ incidentهای فرزند در این وضعیت بماند. این جلوی بستن زودهنگام incidentی را می‌گیرد که شاید دوباره شدت بگیرد.</p>
+
+<p id="block-1b6e380f488e2331" data-anchor="">وقتی incident commander با مشورت سایر اعضای تیم پاسخ تشخیص داد incident کامل رفع شده، این کارها را انجام می‌دهد:</p>
+
+<ul id="block-a62419878b0b7083" data-anchor="">
+<li id="block-6c8dcdf785cf4e15" data-anchor="">
+<p id="block-9e5cccaa58fd7a2c" data-anchor="">اقدام‌های پاسخ اضطراری را به پایان می‌رساند.</p>
+</li>
+<li id="block-eb876ea7e0d9a7bc" data-anchor="">
+<p id="block-578938560e042360" data-anchor="">در همهٔ کانال‌های مورد استفاده در incident به‌روشنی اعلام می‌کند incident رفع و بسته شده است.</p>
+</li>
+</ul>
+
+<p id="block-2da8f1e818e60c3a" data-anchor="">بعد تمرکز به مرحلهٔ پایانی می‌رود: یادگیری از incident از راه فرایند postmortem.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ab1706a863552786" data-anchor=""><div id="ch10_learning" data-anchor="">
+<h2 id="block-493669574cd6204b" data-anchor="">یادگیری</h2>
+
+<p id="block-46a7ff59672f2b2b" data-anchor="">پس از <span id="id1825" data-type="indexterm" data-anchor=""></span><span id="id1826" data-type="indexterm" data-anchor=""></span>رفع incident، پاسخ‌دهندگان برای آماده‌سازی تحلیل پس از incident، مستندسازی قطعی و تکمیل کارهای باقی‌مانده، مثل ساخت گزارش bug برای پیگیری مسئلهٔ شناخته‌شده و اقدام‌ها، را آغاز می‌کنند. برنامه‌ریزی کارهای بزرگ‌تر برای رفع failure mode زیربنایی و جلوگیری از تکرارش هم از همین‌جا شروع می‌شود. نحوهٔ یادگیری سازمان‌ها از incident در <a data-type="xref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/ch11" data-fragment="ch11">فصل <bdi dir="ltr">11</bdi></a> مفصل‌تر آمده است. مهم است همین‌جا تأکید کنیم یادگیری از incident بخش حیاتی کل پاسخ است.</p>
+
+<p id="block-ffbf403869488ec5" data-anchor="">ثبت تجربهٔ پاسخ‌دهندگان هم برای فرایند یادگیری ضروری است. ابزار و فرایند incident response اگر تحلیل نقاط دردسرساز در حین پاسخ را آسان کنند مفیدند. ثبت نام و نقش شرکت‌کنندگان، هشدار و سیگنال فعال‌شده، حفظ یادداشت و chat <bdi dir="ltr" lang="en">log</bdi> و ثبت خودکار رویدادهای اصلی timeline تحلیل پس از incident را سریع‌تر و مؤثرتر می‌کنند. این داده دربارهٔ سیگنال‌های گمراه‌کننده، ابزارهایی که طبق انتظار کار نکردند و افرادی که در نهایت برای رفع incident لازم بودند اطلاعات زیادی می‌دهد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-6a561ada5110ab6c" data-anchor=""><div id="ch10_collaboration_and_communication" class="sect1" data-anchor="">
+<h1 id="block-cfafeeb2ff744347" data-anchor="">همکاری و ارتباط</h1>
+
+<p id="block-ceb5beeb440a3c5f" data-anchor="">Incident response ایدئال <span id="incdresp_colabacomm" data-type="indexterm" data-anchor=""></span><span id="colab_incidresp" data-type="indexterm" data-anchor=""></span><span id="comms_incdntres" data-type="indexterm" data-anchor=""></span>این است که هشدار مستقیم به کسی برسد که بهترین توان تحلیل و mitigation وضعیت را دارد، یا چنان‌که به‌زودی می‌بینیم به <bdi dir="ltr" lang="en">agent</bdi>. اغلب این حالت ایدئال را نداریم و رفع بسیاری از incidentها به همکاری چند نفر نیاز دارد. با بیشترشدن افراد درگیر پاسخ، کار بیشتری برای ارتباط، هماهنگی و اطمینان از مدل ذهنی مشترک لازم می‌شود. پاسخی که ده‌ها یا حتی صدها نفر می‌خواهد شاید نشانه‌ای باشد که سازمان به سرمایه‌گذاری روی observability، آموزش یا شیوه‌های بهتر نیاز دارد. هدف داشتن افراد کافی و در عین حال کمترین تعداد لازم است.</p>
+
+<p id="block-5466591f33f1136c" data-anchor="">در عین حال هنجار فرهنگی خوب حین incident response این است که اگر پاسخ‌دهندگان گیر کردند یا تخصص بیشتری خواستند، افراد دیگری را وارد کار کنند. در بعضی سازمان‌ها پاسخ‌دهندگان ممکن است از page کردن افراد بیشتر بترسند یا حتی ندانند چه کسی را page کنند. فهرست همهٔ نوبت‌بندی‌های سرویس با راهنمای روشن تماس با نفر on-call به کم‌کردن این مانع کمک می‌کند. در بیشتر سازمان‌ها پیدا کردن افراد مناسب هنوز قدری دانش ضمنی لازم دارد. اینجا IRT می‌تواند مفید باشد، دست‌کم می‌داند چه کسی باید وارد شود.</p>
+
+<p id="block-f36aa981cbe6683e" data-anchor="">افراد on-call باید <span id="id1827" data-type="indexterm" data-anchor=""></span>آموزش ببینند که وقتی page می‌شوند انتظار می‌رود روی incident تمرکز کنند و تا وقتی مفیدند درگیر بمانند. وقتی دیگر لازم نیستند باید تشویق شوند کنار بروند. آدم‌ها معمولاً در monitoring غیرفعال بیش از <bdi dir="ltr">30</bdi> دقیقه ضعیف‌اند. این شامل صبر برای شنیدن نامشان در chat یا تماس است. اگر بیش از یک ساعت از پاسخ‌دهنده سؤال نشده، نظری نداده یا وظیفهٔ مشخصی نگرفته، فرض کنید دیگر درگیر پاسخ نیست.</p>
+
+<p id="block-790f3496cc7cce78" data-anchor="">وقتی برای وارد کردن پاسخ‌دهندهٔ دیگر صریحاً page می‌فرستند، پاسخ معمولاً روان‌تر از تکیه بر ایمیل یا chat عادی جلو می‌رود. Page پیامی روشن است که فوراً به شما نیاز هست و افراد نباید حس کنند بیرون از ساعات کاری باید همواره ایمیل و chat را چک کنند. مهندسان برای کار مهندسی به زمان تمرکز نیاز دارند. هنجار page-first اجازه می‌دهد با خیال اینکه در صورت نیاز page می‌شوند غرق کارشان شوند.</p>
+
+<p id="block-06d77d90ad8850b0" data-anchor="">تشویق پاسخ‌دهندگان به انتظار برای page و ترک پاسخ وقتی دیگر لازم نیستند شاید خلاف شهود باشد. در Google تعداد کمی شرکت‌کننده با نقش و مسئولیت روشن را ترجیح می‌دهیم. افراد می‌توانند پاسخ را ترک کنند و بدانند اگر دوباره لازم شوند، page می‌شوند و از آن‌ها می‌خواهند برگردند. سازمان‌های بزرگ ممکن است به «نمایش incident» بیفتند و تعداد افراد حاضر در تماس یا اتاق وضعیت را نشانهٔ incident management خوب بگیرند. این کار هزینهٔ هماهنگی زیادی دارد.</p>
+<aside data-type="sidebar" id="block-fdc61926056d06f0" data-anchor=""><div id="id1828" class="sidebar" data-anchor="">
+<h1 id="block-0fceac1eedab8e10" data-anchor="">سنجش اثربخشی incident response</h1>
+<p id="block-c7378b18889bb924" data-anchor="">سازمان‌ها اغلب می‌خواهند اثربخشی incident response را بسنجند. معمولاً روی metricهایی مانند mean time to resolution (MTTR) یا mean time to mitigation (MTTM) تمرکز می‌کنند. چالش علاوه بر گمراه‌کننده بودن میانگین و نشان ندادن پراکندگی داده این است که زمان موردانتظار پاسخ در incidentهای گوناگون به‌شدت متفاوت است. incidentی که در آن یک سرویس بعد از rollout روی <bdi dir="ltr">100%</bdi> ترافیک خطا می‌دهد باید ظرف چند دقیقه یا حداکثر چند ساعت رفع شود. رفع incidentی با نیاز به دخالت فیزیکی مثل تعمیر سخت‌افزار، تخلیهٔ آب یا بازیابی کامل برق احتمالاً چند ساعت یا چند روز طول می‌کشد.</p>
+
+<p id="block-b86861a049a3539c" data-anchor="">Courtney Nash که برای <a href="https://www.thevoid.community">VOID</a> گزارش‌های عمومی incident را بررسی می‌کند، حتی پیشنهاد می‌دهد سنجش و <em>کمینه‌کردن</em> تعداد افراد یا تیم‌های متمایز درگیر، معیار بهتری برای اثربخشی پاسخ از metricهای رایجی مانند MTTR است. شاید خلاف شهود به نظر برسد، چون خیلی‌ها فرض می‌کنند بسیج همهٔ نیروها فرهنگ سازمانی درست را نشان می‌دهد. رویکرد نیروی هرچه بیشتر، هزینهٔ فرصت درگیرکردن بیش از اندازهٔ مهندسان را نادیده می‌گیرد و هزینهٔ هماهنگی را بالا می‌برد.</p>
+
+<p id="block-236058987a012306" data-anchor="">در واقع دکتر Laura Mcguire از <a href="https://oreil.ly/40d9s">«هزینهٔ هماهنگی»</a> به‌عنوان راه فهم اثربخشی پاسخ می‌گوید. metric واحدی که این هزینه را ثبت کند وجود ندارد. درک عواملی مانند زمان آماده‌شدن پاسخ‌دهندهٔ تازه، دفعات قطع کار برای دادن گزارش وضعیت، و شمار کانال‌های ارتباط یا ابزارهای درگیر می‌تواند دربارهٔ روش بهبود پاسخ دانش عمیق‌تری بدهد.</p>
+
+<p id="block-9986a52bb2580aef" data-anchor="">نگاه به تعداد افراد درگیر، هزینهٔ هماهنگی و metricهای دیگر مربوط به فعالیت، راه خوبی برای یافتن الگوهایی است که می‌توانند فرایند و ابزار را بهتر کنند. این الگوها ممکن است بینش عمیق‌تری از metricهای سطح بالا مانند MTTR و MTTM بدهند.</p>
+</div></aside>
+
+<p id="block-dbd128c280c3c4a9" data-anchor="">اینجا چند <span id="id1829" data-type="indexterm" data-anchor=""></span>antipattern هست که باید مراقبشان بود. در سازمان بزرگ، ذی‌نفعان ممکن است به امید تسریع mitigation یا رفع کنجکاوی وارد incident response شوند. این افراد با وجود حسن‌نیت ممکن است ناخواسته با قطع جریان گفت‌وگو، پرت‌کردن حواس پاسخ‌دهندگان از وظایف اصلی یا در بدترین حالت تخریب روحیه‌شان، mitigation را عقب بیندازند.</p>
+
+<p id="block-5c95c31e2f706005" data-anchor="">اگر افراد به پاسخ پیوستند و رفتارهای زیر را شروع کردند، پاسخ‌دهندگان incident باید محترمانه مسیرشان را عوض کنند:</p>
+<dl id="block-1e46c744e6277899" data-anchor="">
+<dt id="block-7795fbd64aa281db" data-anchor="">درخواست‌های پی‌درپی برای گزارش وضعیت، ETA یا اطلاعات مختص مشتری</dt>
+<dd id="block-65d034e3ca0f6361" data-anchor="">
+<p id="block-f67e412656a31c46" data-anchor=""><strong>Mitigation:</strong> پاسخ‌دهندگان باید محل انتشار آخرین وضعیت را در فرایند استاندارد incident response نشان دهند تا بتوانند دنبال کنند. این رفتار همچنین نشانهٔ خوبی است که پاسخ به communications lead نیاز دارد (کادر <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_sidebar_incident_management_at_google" data-fragment="ch10_sidebar_incident_management_at_google">«Incident Management در Google»</a> را ببینید).</p>
+</dd>
+<dt id="block-d0b33d5c994896b3" data-anchor="">بیان حرف‌های دلسردکننده دربارهٔ مدت یا سرعت پاسخ</dt>
+<dd id="block-e4d7d4f93852e9b3" data-anchor="">
+<p id="block-38c3aa9a7a6d6d85" data-anchor=""><strong>Mitigation:</strong> بخواهید نظرشان را جای دیگری ثبت و به‌شکل پیشنهاد سازنده در تحلیل پس از incident مطرح کنند.</p>
+</dd>
+<dt id="block-84adcc741a32804c" data-anchor="">انتقاد از طراحی سیستم یا پیشنهاد تغییر بزرگ مانند بازطراحی معماری یا قابلیت تازه</dt>
+<dd id="block-8f4d334aae17883c" data-anchor="">
+<p id="block-51a031ff5e2d91c9" data-anchor=""><strong>Mitigation:</strong> همانند مورد قبلی، هدایتشان کنید تا ایده‌ها را به تحلیل پس از incident اضافه کنند.</p>
+</dd>
+<dt id="block-ada65013847694b5" data-anchor="">پرسیدن مکرر سؤال‌های ابتدایی دربارهٔ سیستم</dt>
+<dd id="block-71eb9ebbc4118a43" data-anchor="">
+<p id="block-aa1d9b4c37ba7a70" data-anchor=""><strong>Mitigation:</strong> برای آشناشدن با وضعیت به منابعی مثل جست‌وجو، مستندات یا ابزار <bdi dir="ltr" lang="en">AI</bdi> ارجاعشان دهید یا آن‌ها را با پاسخ‌دهندهٔ باتجربه‌تر همراه کنید.</p>
+</dd>
+<dt id="block-3872fc8b8d73c7e5" data-anchor="">دخالت در incident command با دستور ناسازگار یا نقض <span class="keep-together">تصمیم‌ها</span></dt>
+<dd id="block-38f9f7ed3c641fc4" data-anchor="">
+<p id="block-d4bfc73ca802309f" data-anchor=""><strong>Mitigation:</strong> کار معینی به آن‌ها بدهید که رویش تمرکز کنند. اگر برای رهبری پاسخ مناسب‌ترند، پیشنهاد دهید نقش incident commander را بگیرند تا سردرگمی کمتر <span id="id1830" data-type="indexterm" data-anchor=""></span><span id="id1831" data-type="indexterm" data-anchor=""></span><span id="id1832" data-type="indexterm" data-anchor=""></span>و پاسخ سریع‌تر شود.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-11540fe7f0b4f82d" data-anchor=""><div id="ch10_training_and_practice" class="sect1" data-anchor="">
+<h1 id="block-eec2e30f7ed476e2" data-anchor="">آموزش و پرورش مهارت</h1>
+
+<p id="block-04a635e5bac410b5" data-anchor="">Incident <span id="id1833" data-type="indexterm" data-anchor=""></span><span id="id1834" data-type="indexterm" data-anchor=""></span>management مجموعه‌ای از مهارت‌ها می‌خواهد که با تجربه بهتر می‌شوند. این مهارت‌ها را <em>بیرون</em> از incident هم می‌توان ساخت یا بهتر کرد.</p>
+
+<p id="block-806fdc235f865c84" data-anchor="">روش‌های incident management و incident response در <a href="https://sre.google/sre-book/managing-incidents">فصل <bdi dir="ltr">14</bdi></a> چاپ اول این کتاب و <a href="https://sre.google/workbook/incident-response">فصل <bdi dir="ltr">9</bdi></a> کتاب <em>The Site Reliability Workbook</em> به‌تفصیل آمده‌اند. مرور کوتاهی از آن‌ها:</p>
+<dl id="block-06ba51e68eab82d1" data-anchor="">
+<dt id="block-564a1a2edcba77da" data-anchor="">Disaster Resilience Testing (DiRT)</dt>
+<dd id="block-288fc3209e2179db" data-anchor="">
+<p id="block-876a1c4760c7ae6f" data-anchor="">این تمرین‌های دوره‌ای <span id="id1835" data-type="indexterm" data-anchor=""></span>و سراسری resilience، که پیش‌تر در Google با نام Disaster Recovery Testing خوانده می‌شدند، بازیابی سیستم را اعتبارسنجی می‌کنند و هماهنگی بزرگ‌مقیاس را تمرین می‌کنند. فرایند incident management خود را با این تست‌ها همراه کنید تا شیوهٔ رسیدگی تیم به وضعیت اضطراری شبیه‌سازی‌شده را در شرایط واقعی‌نما و میان‌بخشی بسنجید. برای جزئیات بیشتر <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_disaster_recovery_and_resilience" data-fragment="ch14_disaster_recovery_and_resilience">«Disaster recovery و resilience»</a> را ببینید.</p>
+</dd>
+<dt id="block-1261367946cdd7f8" data-anchor="">Wheel of Misfortune</dt>
+<dd id="block-8a65ad8433775818" data-anchor="">
+<p id="block-a944dc6e06cc33f9" data-anchor="">برای <span id="id1836" data-type="indexterm" data-anchor=""></span>تمرین واکنش عملی و آشنایی با ابزارهای تشخیصی در محیط کم‌فشار، تیم incident response می‌تواند منظم در شبیه‌سازی نقش‌آفرینی محلی شرکت کند (<a data-type="xref" data-chapter="ch05" href="#/read/site-reliability-engineering/ch05/ch05" data-fragment="ch05">فصل <bdi dir="ltr">5</bdi></a> را ببینید).</p>
+</dd>
+<dt id="block-51b725368030ff42" data-anchor="">بازبینی‌های production</dt>
+<dd id="block-19320c8c829bbf94" data-anchor="">
+<p id="block-955886a38f283b66" data-anchor="">در این نشست‌های منظم <span id="id1837" data-type="indexterm" data-anchor=""></span>اعضای تیم قطعی اخیر را تحلیل می‌کنند، رخدادهای page را بازبینی می‌کنند و اقدام‌های postmortem را پیگیری می‌کنند (کادر <a data-type="xref" data-chapter="ch06" href="#/read/site-reliability-engineering/ch06/ch06_production_meetings" data-fragment="ch06_production_meetings">«جلسه‌های production»</a> را ببینید). تحلیل گروهی سابقهٔ عملیات پرورش تفکر سیستمی را سریع‌تر می‌کند و به مهندسان کمک می‌کند قضاوت فنی خود را دقیق کنند.</p>
+</dd>
+<dt id="block-3c5b90186e17c4fe" data-anchor="">Onboarding و آموزش مداوم</dt>
+<dd id="block-bdf45d9936fc7195" data-anchor="">
+<p id="block-5543e0442eae0dc1" data-anchor="">همهٔ مهارت‌های این فصل <span id="id1838" data-type="indexterm" data-anchor=""></span><span id="id1839" data-type="indexterm" data-anchor=""></span><span id="id1840" data-type="indexterm" data-anchor=""></span><span id="id1841" data-type="indexterm" data-anchor=""></span>آموزش‌پذیرند، و onboarding ساختاریافته برای موفقیت SREهای تازهٔ تیم حیاتی است. پاسخ‌دهندگان باتجربه هم از مرور دوره‌ای سود می‌برند، چون سیستم و ابزار ناگزیر با گذر زمان عوض می‌شوند. Google دقیقاً برای این منظور SRE EDU را ساخته است (بخش <a data-type="xref" data-chapter="ch05" href="#/read/site-reliability-engineering/ch05/ch05_formal_training_programs" data-fragment="ch05_formal_training_programs">«برنامه‌های رسمی آموزش»</a> را ببینید)، برنامهٔ آموزش همتایان که SREهای شاغل آن را ساخته‌اند و اجرا می‌کنند.</p>
+</dd>
+</dl>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-85be5f6e96038261" data-anchor=""><div id="ch10_the_ghost_in_the_machine" data-anchor="">
+<h2 id="block-b31a48cd52caf121" data-anchor="">نقش انسان در دل سیستم</h2>
+
+<p id="block-04f4d3dc4da13efa" data-anchor="">مدیریت جنبهٔ انسانی <span id="id1842" data-type="indexterm" data-anchor=""></span>قطعی دست‌کم به‌اندازهٔ مدیریت جنبهٔ فنی اهمیت دارد. تجربه به ما آموخته است مهارت‌های کمتر بدیهی زیر به رفع موفق incident کمک می‌کنند:</p>
+<dl id="block-b9f32ec8fdd7f5f8" data-anchor="">
+<dt id="block-d568468b66cd82b3" data-anchor="">قضاوت سریع</dt>
+<dd id="block-cf78d1a1f1346443" data-anchor="">
+<p id="block-b07bf821b591e0c6" data-anchor="">گرفتن تصمیم سریع و باکیفیت با اطلاعات محدود</p>
+</dd>
+<dt id="block-cb871abdcb2418c8" data-anchor="">آرام ماندن در بحران</dt>
+<dd id="block-e0dce38a9726a6c2" data-anchor="">
+<p id="block-c5b4c61859b4c828" data-anchor="">حفظ خونسردی در موقعیت پرفشار</p>
+</dd>
+<dt id="block-8134f3465d66e54c" data-anchor="">رهبری در قالب فرماندهی</dt>
+<dd id="block-279a33cc2a1695cc" data-anchor="">
+<p id="block-49774f2a2ed02627" data-anchor="">واگذاری صریح کار و همسو کردن افراد بر سر مدل ذهنی مشترک</p>
+</dd>
+<dt id="block-087154d8172657db" data-anchor="">تفکر سیستمی</dt>
+<dd id="block-48317f15d7c8a273" data-anchor="">
+<p id="block-d7a9f6f7d2777045" data-anchor="">حفظ نگاه جامع و فهم feedback loopها</p>
+</dd>
+</dl>
+
+<p id="block-a708e3aa1d7301c5" data-anchor="">این مهارت‌ها با آموزش و تجربهٔ بیشتر مهندسان در کار روزمره فرق دارند. این بخش بررسی می‌کند برای پرورش عامدانهٔ آن‌ها برای incident response چه لازم است.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-3e93322b7032f486" data-anchor=""><div id="ch10_developing_judgment" data-anchor="">
+<h3 id="block-0a93cce30e133d1d" data-anchor="">پرورش قضاوت</h3>
+
+<p id="block-f6ffef97843d4caf" data-anchor="">تصمیم‌گیری در <span id="id1843" data-type="indexterm" data-anchor=""></span>incident response به تفکر نقادانه، ارزیابی شواهد، بررسی سوگیری و سنجش trade-off نیاز دارد. این قدم‌ها باید سریع و با اطلاعات محدود برداشته شوند. برای بالا بردن سرعت و کیفیت تصمیم در incident response، پاسخ‌دهندگان باید قضاوتشان را تنظیم و دقیق کنند.</p>
+
+<p id="block-25d9b43d23d05cae" data-anchor="">یکی از بهترین راه‌های تقویت قضاوت این است که بفهمید دیگران در موقعیت مشابه چطور تصمیم می‌گیرند. یک روش این است که از پاسخ‌دهندهٔ باتجربه و آگاهی با سابقهٔ تصمیم‌های خوب بخواهید هنگام تصمیم سخت «با صدای بلند فکر کند». ناظر گوش می‌دهد تا ببیند فرد دارای قضاوت خوب چطور اطلاعات را پردازش می‌کند، گزینه‌ها را می‌سنجد و سریع انتخاب می‌کند. این به ناظر اجازه می‌دهد فرایند تصمیم‌گیری خودش را دقیق‌تر کند. Shadowing راهی برای ساخت فرصت چنین یادگیری است و فقط وقتی جواب می‌دهد که پاسخ‌دهندهٔ باتجربه عامدانه فرایند فکرش را توضیح دهد.</p>
+
+<p id="block-c5531eda8ce9d4e6" data-anchor="">سناریو و شبیه‌سازی، همان‌طور که در <a data-type="xref" data-chapter="ch05" href="#/read/site-reliability-engineering/ch05/ch05" data-fragment="ch05">فصل <bdi dir="ltr">5</bdi></a> گفتیم، فرصت تمرین و تنظیم قضاوت هم می‌دهند، به‌شرط آنکه شرکت‌کنندگان دربارهٔ فرایند فکر خود تأمل کنند و بازخورد بگیرند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-004877bb85bc3544" data-anchor=""><div id="ch10_staying_calm_in_crisis" data-anchor="">
+<h3 id="block-5a5a2fafa731794e" data-anchor="">آرام ماندن در بحران</h3>
+
+<p id="block-3232106870eae75d" data-anchor="">Incident response <span id="id1844" data-type="indexterm" data-anchor=""></span>به توان افراد برای همکاری مؤثر زیر فشار وابسته است. برای جلوگیری از برهم‌خوردن پاسخ به‌خاطر سرخوردگی یا ترس، افراد باید آرام بمانند، چه incident مربوط به یک سرویس باشد، چه failure آبشاری چند سرویس و چه فاجعه‌ای واقعی.</p>
+
+<p id="block-0ac67a792bca8f20" data-anchor="">بعضی افراد ذاتاً در بحران آرام‌اند. برای کسانی که این‌طور نیستند، یکی از ابزارهای رایج، تمرین <em>mindfulness</em> است. Mindfulness روش‌های مختلفی دارد و در کل به افراد می‌آموزد فکر یا احساس منفی را مشاهده کنند، نامی برایش بگذارند و رهایش کنند تا بتوانند روی لحظهٔ حال تمرکز کنند. بعضی از باتجربه‌ترین incident managerهای Google دیده‌اند مدیتیشن منظم توان ذهنیِ مکث، شروع دوباره و تمرکز را تقویت می‌کند، وقتی ترس یا سرخوردگی در مسیر incident response مانع می‌شود.</p>
+
+<p id="block-e937aae524bd7ed7" data-anchor="">علاوه بر mindfulness، استفاده از ابزار و فرایند incident response <em>بیرون</em> از وضعیت پراسترس، با حذف یک منبع دیگر فشار به حفظ آرامش حین incident کمک می‌کند. اگر همهٔ افراد حاضر ابزار و فرایند را خوب بشناسند، کسی وسط قطعی برای یادگرفتنشان تقلا نمی‌کند. (این دلیلی برای سرمایه‌گذاری روی usability ابزار incident response هم هست.)</p>
+
+<p id="block-54163db8557da11e" data-anchor="">در نهایت مسئول incident می‌تواند فضایی فراهم کند که اگر افراد لازم دارند، کنار بروند و استراحت کوتاهی بکنند. حتی می‌تواند دوستانه این کار را پیشنهاد دهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0404affba0697b15" data-anchor=""><div id="ch10_adapting_leadership_skills" data-anchor="">
+<h3 id="block-af4d282e32412299" data-anchor="">تطبیق مهارت‌های رهبری</h3>
+
+<p id="block-ac36f10ed3cdf435" data-anchor="">Incident response <span id="id1845" data-type="indexterm" data-anchor=""></span>مهارت‌ها و رویه‌های معمول رهبری، مانند ارتباط، واگذاری کار و شفافیت را می‌خواهد و باید آن‌ها را با محیط پرفشار incident تطبیق داد. در موقعیت رهبری معمول مثل tech lead یا مدیر بودن، ممکن است روش رهبری را با شیوهٔ هر فرد هماهنگ کنید. Incident response مؤثر به رویکرد یکدست «فرماندهی و کنترل» نیاز دارد که هم روشن و صریح و هم پشتیبان امنیت روانی باشد.</p>
+
+<p id="block-141ed19cb847cfde" data-anchor="">واگذاری کار به پاسخ‌دهندگان نخستین جایی است که این تفاوت دیده می‌شود. در نشست معمول تیم، رهبر شاید با پرسش «چه کسی دوست دارد این مسئله را بررسی کند؟» دنبال داوطلب بگردد. Incident commander باید کارها را مستقیم به افراد مشخص و با انتظارهای روشن واگذار کند تا مسئولیت بین همه پخش نشود. مثلاً بگوید: «[نام]، لطفاً تازه‌ترین rollout سرویس را بررسی کن و گزارش بده آیا پیشرفت آن با زمان و محل‌های افزایش <bdi dir="ltr" lang="en">latency</bdi> هم‌خوان است.» در incident بزرگ، incident commander باید از به‌عهده‌گرفتن کارها دوری کند تا بر هماهنگی پاسخ تمرکز کند. این شاید برای مدیرانی که دوست دارند کارهای بی‌پاداش یا پر‌toil را خودشان بگیرند یا تصمیم را به تیم واگذار کنند تا «servant leadership» را نشان دهند، ناآشنا باشد. در servant leadership مدیران اختیار را تقسیم می‌کنند و نیازهای تیم را در اولویت می‌گذارند.</p>
+
+<p id="block-6d35c1409583b013" data-anchor="">Incident commander همچنین باید اطمینان پیدا کند همهٔ شرکت‌کنندگان مدل ذهنی و اطلاعات یکسان دارند. شیوهٔ ارتباط باید مختصر و مستقیم باشد و اطلاعات حیاتی مرتب تکرار و با رسیدن دادهٔ تازه فرض‌ها دوباره ارزیابی شوند: «برای اینکه برای همه روشن باشد، با این شواهد می‌توانیم rollout را به‌عنوان عامل مؤثر کنار بگذاریم.»</p>
+
+<p id="block-9d189dadbc574e72" data-anchor="">راه خوبی برای همسو کردن همه بر سر مدل ذهنی و حفظ تمرکز بر هدف، مطرح کردن پرسش دقیق است. مثلاً «کاری هست که <bdi dir="ltr" lang="en">rollback</bdi> را سریع‌تر کند؟» توجه پاسخ را روی یک هدف می‌گذارد و وارد جزئیات سامانهٔ <bdi dir="ltr" lang="en">rollback</bdi> نمی‌شود. این راهی برای امن کردن درخواست کمک هم هست. مثلاً بپرسید: «اگر کسی را بیاوریم که در عیب‌یابی کمکت کند مفید است؟»</p>
+
+<p id="block-0362dec16162ad7b" data-anchor="">پرورش این شیوهٔ صریح رهبری به مشاهدهٔ incident commanderهای مؤثر، تمرین با شبیه‌سازی یا نقش‌آفرینی خارج از فشار incident واقعی و احتمالاً coaching از پاسخ‌دهندگان باسابقه نیاز دارد. شبیه‌سازی و reverse shadowing روش‌های بسیار خوبی برای کسب تجربه و دریافت بازخورد سازنده‌اند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-8ee653e2a0603a07" data-anchor=""><div id="ch10_cultivating_systems_thinking" data-anchor="">
+<h3 id="block-cb223746d3cebda7" data-anchor="">پرورش تفکر سیستمی</h3>
+
+<p id="block-500d055e26d4222f" data-anchor="">پاسخ‌دهندگان incident <span id="id1846" data-type="indexterm" data-anchor=""></span>هنگام ارزیابی فرضیه و در نظر گرفتن اطلاعات تازه مدام باید به جزئیات سیستم نزدیک و برای دیدن کل از آن دور شوند. باید بتوانند feedback loopها را بشناسند و دربارهٔ تعامل سخت‌افزار، نرم‌افزار، افراد و فرایندها استدلال کنند. این مهارت را معمولاً «تفکر سیستمی» می‌نامند. مدل‌کردن سیستم پیچیده، شناسایی feedback loop و استدلال دربارهٔ رفتار سیستم به پرورش تفکر سیستمی کمک می‌کند.</p>
+
+<p id="block-cf32a93a4dc85d76" data-anchor="">آموزشش شبیه آموزش قضاوت است. افراد با شنیدن فکرِ بلندبلندِ متخصصان ماهر و باتجربه یاد می‌گیرند. همراه‌کردن پاسخ‌دهندگان در تحلیل‌هایی مثل CAST یا STPA که در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">فصل <bdi dir="ltr">12</bdi></a> شرح دادیم راه مؤثر دیگری برای آموزش تفکر سیستمی است.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-b11d8e41d5463c76" data-anchor=""><div id="ch10_the_role_of_ai_in_incident_response" class="sect1" data-anchor="">
+<h1 id="block-23e40dabd359de87" data-anchor="">نقش <bdi dir="ltr" lang="en">AI</bdi> در incident response</h1>
+
+<p id="block-dcfd71d3ec86a175" data-anchor="">با گسترش نقش <bdi dir="ltr" lang="en">AI</bdi> در توسعهٔ <span id="id1847" data-type="indexterm" data-anchor=""></span><span id="id1848" data-type="indexterm" data-anchor=""></span>سیستم‌ها، incident response هم برای همگام ماندن با سرعت و پیچیدگی ناگزیر باید از آن استفاده کند. در این بخش چند حوزه را شرح می‌دهیم که از کاربردهای اولیهٔ <bdi dir="ltr" lang="en">AI</bdi> سود برده‌اند.</p>
+
+<p id="block-ee7ab405c6452da4" data-anchor="">ورود این فناوری قابل‌درک است که با هیجان و مقداری نگرانی روبه‌روست، چون مدل‌ها در کارهای مهندسی بهتر می‌شوند. مثل هر فناوری تازه، دقت و ایمنی آن، به‌خصوص در SRE، زیر ذره‌بین است. تمرکز ما اینجا مشخصاً incident management است، ولی یکپارچه‌سازی <bdi dir="ltr" lang="en">AI</bdi> با SRE را در <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21" data-fragment="ch21">فصل <bdi dir="ltr">21</bdi></a> گسترده‌تر بررسی می‌کنیم.</p>
+
+<p id="block-0d381e4761c8c6c9" data-anchor="">وارد کردن <bdi dir="ltr" lang="en">AI</bdi> و به‌ویژه autonomous <bdi dir="ltr" lang="en">agent</bdi> به incident response می‌تواند فرایندی تدریجی باشد تا ریسک کم شود.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-beb455685fe21424" data-anchor=""><div id="ch10_detection_and_triage" data-anchor="">
+<h2 id="block-40e83d5ee6f40350" data-anchor="">تشخیص و triage</h2>
+
+<p id="block-8c66e8451d91080b" data-anchor="">Triage و تشخیص <span id="id1849" data-type="indexterm" data-anchor=""></span><span id="id1850" data-type="indexterm" data-anchor=""></span>جاهای نسبتاً ایمنی برای ورود <bdi dir="ltr" lang="en">AI</bdi> هستند. با تعریف درست مسئله، یعنی فرض بدترین حالت تا خلافش ثابت شود، بزرگ‌ترین ریسک escalation بیش از حد incident است. با سازوکارهای محافظتی بیشتر که در <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21" data-fragment="ch21">فصل <bdi dir="ltr">21</bdi></a> آمده‌اند، حتی ریسک escalation بیش از حد را هم می‌توان کم کرد.</p>
+
+<p id="block-8c578e8cc90a1a57" data-anchor="">تشخیص سنتی incident به‌شدت به telemetry استاندارد مانند metric، <bdi dir="ltr" lang="en">log</bdi> و trace وابسته است. این‌ها failure mode شناخته‌شده را خوب می‌گیرند و ممکن است مسئلهٔ تازه یا مسئله‌ای را که بیشتر به شکل مشکل کاربر بدون فعال‌کردن هشدار ثابت بروز می‌کند، از دست بدهند. همان‌طور که در <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_case_study_detectr" data-fragment="ch21_case_study_detectr">«مطالعهٔ موردی Detectr»</a> می‌آید، <bdi dir="ltr" lang="en">AI</bdi> و <bdi dir="ltr" lang="en">large language model</bdi> (<bdi dir="ltr" lang="en">LLM</bdi>) می‌توانند مکمل معنایی قدرتمندی برای telemetry سنتی باشند. ابزار <bdi dir="ltr" lang="en">AI</bdi> با استخراج اطلاعات از بازخورد بی‌ساختار مشتری، به پاسخ‌دهنده کمک می‌کند الگوی failure جدید یا نوظهوری را که شاید anomaly detection صرفاً آماری از دست بدهد سریع پیدا کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f228a25bcc3a1724" data-anchor=""><div id="ch10_outage_communication" data-anchor="">
+<h2 id="block-bfe69183a8f76715" data-anchor="">اطلاع‌رسانی قطعی</h2>
+
+<p id="block-4ac8cd3dc7f47f6b" data-anchor="">حتی در همین مرحلهٔ اولیه <span id="id1851" data-type="indexterm" data-anchor=""></span><span id="id1852" data-type="indexterm" data-anchor=""></span><span id="id1853" data-type="indexterm" data-anchor=""></span>کاربرد مؤثر دیگر <bdi dir="ltr" lang="en">LLM</bdi> ساخت خلاصهٔ قطعی برای ذی‌نفعان یا پاسخ‌دهندگانی است که در حال آشناشدن با وضع فعلی incident هستند. افراد علاقه‌مند می‌توانند خلاصهٔ تولیدشده با <bdi dir="ltr" lang="en">AI</bdi> از transcript، chat و سندهای کاری بخواهند تا با پرسش جریان پاسخ را قطع نکنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f507bf2b9a4b77ab" data-anchor=""><div id="ch10_investigation_2" data-anchor="">
+<h2 id="block-b7e7a6f903513c2b" data-anchor="">بررسی</h2>
+
+<p id="block-429fdf9784be11e1" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> می‌تواند <span id="id1854" data-type="indexterm" data-anchor=""></span><span id="id1855" data-type="indexterm" data-anchor=""></span>dashboard پویای بررسی را در لحظه، متناسب با incident جاری، بسازد. <bdi dir="ltr" lang="en">agent</bdi> با تحلیل شباهت تاریخی، زمینهٔ playbook فعال‌شده و مقصود منطقی هشدار، نمای واحدی از مرتبط‌ترین نمودار و <bdi dir="ltr" lang="en">log</bdi> آن قطعی می‌سازد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e7e49f30076bebe4" data-anchor=""><div id="id682" data-anchor="">
+<h2 id="block-37670b43bb8576ba" data-anchor="">ساخت فرضیه</h2>
+
+<p id="block-482bd5851c3311f1" data-anchor="">برای سریع‌تر کردن <span id="id1856" data-type="indexterm" data-anchor=""></span><span id="id1857" data-type="indexterm" data-anchor=""></span>مرحلهٔ بررسی، <bdi dir="ltr" lang="en">AI</bdi> می‌تواند خودکار فرضیهٔ incident با اطمینان بالا بسازد. <bdi dir="ltr" lang="en">agent</bdi> با ingestion ناهنجاری‌های monitoring لحظه‌ای، <bdi dir="ltr" lang="en">log</bdi> برنامه و الگوهای incident مشابه قبلی، به نفر on-call یک سرنخ باورپذیر و قدم‌های مشخص راستی‌آزمایی می‌دهد. همچنین <bdi dir="ltr" lang="en">AI agent</bdi>ها می‌توانند در رویکرد چند فرضیه، فرضیه‌هایی پیشنهاد و آزمایش کنند. در نقش «rubber duck debugger» هم می‌توانند به پاسخ‌دهنده کمک کنند فرض‌هایش دربارهٔ نحوهٔ کار واقعی سیستم را با مدل ذهنیِ آنچه باید رخ دهد مقایسه کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-030626e790545e5b" data-anchor=""><div id="ch10_oncall_handoff" data-anchor="">
+<h2 id="block-cc7258cc9d06f547" data-anchor="">Handoff در on-call</h2>
+
+<p id="block-90856925384eb8cf" data-anchor="">سربار ارتباط <span id="id1858" data-type="indexterm" data-anchor=""></span><span id="id1859" data-type="indexterm" data-anchor=""></span><span id="id1860" data-type="indexterm" data-anchor=""></span>در incident با تعداد پاسخ‌دهندهٔ درگیر رشد می‌کند. <bdi dir="ltr" lang="en">agent</bdi> می‌تواند سطح‌های ارتباطی مثل فضای chat، transcript ویدئو و اسناد incident را پایش کند و بدون دخالت، وضعیت همهٔ فعالیت‌ها را جمع‌بندی کند. می‌تواند دقیق خلاصه کند چه چیز امتحان شد، چه چیز شکست خورد و کدام ابزار استفاده شد. مهم اینکه با روشن‌تر شدن تصویر incident، دادهٔ مرتبط‌تر را در خط مقدم نگه می‌دارد. این اجازه می‌دهد پاسخ‌دهندگان تازه سریع با وضعیت آشنا شوند، بدون اینکه حواس incident commander فعال را پرت کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-980d7bf61b30c57d" data-anchor=""><div id="ch10_autonomy_in_production" data-anchor="">
+<h2 id="block-7c064f1caef1b6f0" data-anchor="">اختیار عمل در production</h2>
+
+<p id="block-dd5d5f260621d2e2" data-anchor="">پیش از اجازه‌دادن <span id="id1861" data-type="indexterm" data-anchor=""></span><span id="id1862" data-type="indexterm" data-anchor=""></span>به <bdi dir="ltr" lang="en">AI</bdi> برای مشارکت در mitigation با تغییر production، باید سازوکارهای محافظتی و observability کافی برقرار و شیوه‌های مستحکم change management رعایت شوند. هر <bdi dir="ltr" lang="en">agent</bdi>ی که عملیات <bdi dir="ltr" lang="en">AI</bdi> انجام می‌دهد باید <a href="https://oreil.ly/AzhbD">سازوکار ارزیابی</a> قوی و feedback loopی داشته باشد که عملکرد مطابق انتظار و خروجی باکیفیت را تضمین کند. identity و authorization برای <bdi dir="ltr" lang="en">agent</bdi> هم از ملاحظات دیگرند.</p>
+
+<p id="block-2abe5ac351ac6191" data-anchor="">هر تغییر production که autonomous <bdi dir="ltr" lang="en">agent</bdi> حین incident انجام می‌دهد باید برگشت‌پذیر باشد. هر تغییر باید عملیات <bdi dir="ltr" lang="en">atomic</bdi> باشد: اجرا، اعتبارسنجی فوری و در صورت شکست validation، <bdi dir="ltr" lang="en">rollback</bdi> خودکار در قالب یک <bdi dir="ltr" lang="en">transaction</bdi> قابل‌audit انجام شوند. برای شفافیت و تأمین ورودی بهبود بعدی، <bdi dir="ltr" lang="en">agent</bdi>ها باید استدلال کامل، از جمله سیگنال‌های به‌کاررفته و سطح اطمینانشان را <bdi dir="ltr" lang="en">log</bdi> کنند.</p>
+
+<p id="block-503798cea295cdcb" data-anchor="">فرایندها و عملیات ازقبل خودکار یا به‌راحتی قابل‌خودکارسازی با سیستم‌های کلاسیک بدون <bdi dir="ltr" lang="en">AI</bdi>، تا وقتی نیاز کسب‌وکار را برآورده می‌کنند لازم نیست با نسخهٔ <bdi dir="ltr" lang="en">AI</bdi> عوض شوند. فهم automation سنتی و تعمیرش در صورت رفتار نامناسب ساده‌تر است.</p>
+
+<p id="block-342e11290aaaa374" data-anchor="">همچنین چون <bdi dir="ltr" lang="en">agent</bdi> نوعی automation است، همهٔ ملاحظات <a data-type="xref" data-chapter="ch13" href="#/read/site-reliability-engineering/ch13/ch13" data-fragment="ch13">فصل <bdi dir="ltr">13</bdi></a> دربارهٔ <bdi dir="ltr" lang="en">agent</bdi> هم صادق‌اند. به‌خصوص، برای استفادهٔ ایمن و مؤثر از <bdi dir="ltr" lang="en">AI</bdi>، سیستم زیربنایی production باید برای تعامل ماشین طراحی شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-df47a9b02ce5926e" data-anchor=""><div id="ch10_a_north_star_for_agent_safety" data-anchor="">
+<h2 id="block-62862fe8e56784c0" data-anchor="">هدف بلندمدت ایمنی <bdi dir="ltr" lang="en">agent</bdi></h2>
+
+<p id="block-fb37a3d8af0b49f1" data-anchor="">با نگاه به آینده، هدف <span id="incres_ai_humovrcons" data-type="indexterm" data-anchor=""></span><span id="ai_incdresp_humnovrsht" data-type="indexterm" data-anchor=""></span>incident response مبتنی بر <bdi dir="ltr" lang="en">agent</bdi> این است که <bdi dir="ltr" lang="en">agent</bdi>ها incident معمول یا کم‌پیچیدگی را با دخالت اندک یا بدون دخالت انسان اداره کنند، تا پاسخ‌دهندگان انسانی برای موقعیت پیچیده و تازه‌ای بمانند که حضورشان برای رفع ابهام و تأمین ایمنی لازم است. با بهتر شدن <bdi dir="ltr" lang="en">AI</bdi>، باید incidentهای بیشتری را <bdi dir="ltr" lang="en">agent</bdi>ها اداره کنند. این ادامهٔ طبیعی فلسفهٔ SRE، یعنی رسیدن به مقیاس با automation، است.</p>
+
+<p id="block-2dcfeccf7b73cf47" data-anchor="">ملاحظهٔ مهم در پذیرش <bdi dir="ltr" lang="en">AI</bdi> برای incident response این است که چقدر نظارت انسانی لازم است. روش‌ها و نظرهای متنوعی دربارهٔ ضرورت human in the loop منتشر شده‌اند، به‌خصوص دربارهٔ اینکه انسان باید <em>تأییدکنندهٔ</em> اقدام <bdi dir="ltr" lang="en">AI</bdi> باشد یا <em>ناظر</em> آن. بعضی پیشنهادها بیشتر مدل ناظر را در نظر می‌گیرند و تأیید انسان را برای کار عادی کنار می‌گذارند با این فرض که با پیچیده‌تر شدن سیستم، فرایند تأیید به گلوگاه پاسخ تبدیل می‌شود. بعضی می‌گویند انسان باید هر کار <bdi dir="ltr" lang="en">agent</bdi> را تأیید کند و به این توجه نمی‌کنند که فرایند تأیید، به‌خصوص در مراحل دیرهنگام، می‌تواند به تشریفات زائد ایمنی و رفتار «تأیید پیش‌فرض» منجر شود، چون فهمیدن آنچه تأیید می‌شود تلاش ذهنی زیادی می‌خواهد.</p>
+
+<p id="block-a4348e5abc81073a" data-anchor="">سازمان‌ها باید رویکردی متعادل و تدریجی داشته باشند. در ابتدا می‌توان به <bdi dir="ltr" lang="en">agent</bdi> دسترسی <bdi dir="ltr" lang="en">read-only</bdi> و ایمن به production داد و سپس شاید مجوز تغییرهای ایمن و معمول. تغییرهای پیچیده‌تر در ابتدا باید بازبینی انسانی داشته باشند تا <bdi dir="ltr" lang="en">agent</bdi>ها موفقیت کافی نشان دهند. مدل «بازبینی و تأیید» با human in the loop بازخوردی برای آموزش ایمن مدل به سطح بالاتر اختیار است و در نهایت به اجرای end-to-end بعضی وظایف در production با اختیار کامل می‌رسد. این شیوه با اصول ایمنی production و automation در SRE هماهنگ است.</p>
+
+<p id="block-633243bc63b0dfec" data-anchor="">با ابزارهای مبتنی بر <bdi dir="ltr" lang="en">AI</bdi> که اجازه می‌دهند توسعه‌دهنده کد بسیار بیشتری و سریع‌تر تحویل دهد، automation سنتی production دیگر برای مقیاس‌دادن قابل‌اتکا به این سیستم‌ها کافی نخواهد بود. SRE هم این ابزارهای قدرتمند را خواهد پذیرفت و incident management و on-call گزینه‌های بسیار خوبی برای شروع پذیرش‌اند. فرصت بسیار بزرگی است و زمان هیجان‌انگیزی <span id="id1863" data-type="indexterm" data-anchor=""></span><span id="id1864" data-type="indexterm" data-anchor=""></span>برای SRE بودن است.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-30974a359435fba3" data-anchor=""><div id="ch10_case_study_incident_response_and_management_at_etsy" class="sect1" data-anchor="">
+<h1 id="block-bed4dd293ff4b170" data-anchor="">مطالعهٔ موردی: incident response و incident management در Etsy</h1>
+
+<p class="byline" id="block-0662e181363bce87" data-anchor="">نوشتهٔ Nick Bitzer</p>
+
+<p id="block-c1664e25181f603e" data-anchor="">Etsy <span id="incresetsy" data-type="indexterm" data-anchor=""></span><span id="etsycs" data-type="indexterm" data-anchor=""></span>بازار جهانی کالاهای اصیل و خلاقانه است که جامعه‌ای از سازندگان، صنعتگران و کارآفرینان خلاق را به میلیون‌ها خریدارِ جویای چیزهای خاص وصل می‌کند. پشت پلتفرم ما سازمان مهندسی پیچیده‌ای است که روزانه میلیاردها رویداد، از click و پسندیدن تا افزودن به سبد و خرید، پردازش می‌کند و انتظار reliability یک کسب‌وکار امروزی ecommerce را برآورده می‌کند. در کنار مقیاس عملیات فنی، زیربنای فرهنگی که به تیم‌های مهندسی امکان incident response مؤثر و مشارکتی می‌دهد Etsy را متمایز می‌کند.</p>
+
+<p id="block-92a1c1976666abb4" data-anchor="">این مطالعهٔ موردی بررسی می‌کند چگونه از رسیدگی بی‌سروصدا به incident در کانال‌های هر تیم با دید محدود به شفافیت گسترده در سراسر سازمان در صورت امکان رسیده‌ایم. این تحول نشان می‌دهد incident response مؤثر پیش از جاافتادن ابزار فنی یا بهبود فرایند، عمدتاً بر سرمایه‌گذاری فرهنگی، یعنی امنیت روانی و روش‌های بدون سرزنش، بنا می‌شود.</p>
+
+<p id="block-afa5fc22dccd2e6a" data-anchor="">رویکرد ما برای سازمان‌ها در هر اندازه درس‌هایی دارد. نشان می‌دهد باور به اینکه هرکس سر کار نهایت تلاشش را می‌کند، دیدن incident به‌عنوان فرصت بهبود و شفافیت در لحظهٔ پرفشار چگونه نتیجهٔ بهتر می‌سازد.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0d8d0e4e4af53357" data-anchor=""><div id="ch10_the_cultural_foundation" data-anchor="">
+<h2 id="block-b02e6e9a5bb5d560" data-anchor="">زیربنای فرهنگی</h2>
+
+<p id="block-5377a9ea6d39ea00" data-anchor="">در Etsy برنامهٔ incident response بر اصل امنیت روانی تکیه دارد که در سراسر سازمان مهندسی جاری است. این اصل در همهٔ رده‌های اعضا در عمل دیده می‌شود و رفتار مهندسان و مدیران ما را در پرفشارترین لحظه‌های کار تعیین می‌کند.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-c7477a6266f6c81d" data-anchor=""><div id="ch10_blameless_culture_as_bedrock" data-anchor="">
+<h3 id="block-196edf91d0c70833" data-anchor="">فرهنگ بدون سرزنش به‌عنوان زیربنا</h3>
+
+<p id="block-6917ea2e14c0cbf4" data-anchor="">تعهد ما به <a href="https://oreil.ly/gYC7Y">فرهنگ بدون سرزنش</a> فرایند شفاف incident را ممکن می‌کند که به سنگ بنای سازمان مهندسی تبدیل شده است. فلسفه ساده است: با اینکه همه نهایت تلاششان را می‌کنند، incident رخ خواهد داد و این پذیرفتنی است. رویکرد سازمان‌های متمرکز بر سرزنش بسیار فرق دارد. در آن‌ها مدیران برای رفع سریع به تیم فشار می‌آورند و اغلب به متخصصان زمان نمی‌دهند علت‌های incident را بدون ترس از تلافی پیدا کنند.</p>
+
+<p id="block-9866503191ed4ab7" data-anchor="">مهندسی که می‌ترسد تقصیر incident به گردنش بیفتد طبیعتاً انگیزهٔ کمتری دارد که سازوکار failure را در جمع و با شفافیت باز کند. فرهنگ بدون سرزنش برای مهندسی که اقدامش در incident نقش داشته جایی برای شرم‌زده‌کردن نمی‌گذارد. آن‌ها تشویق می‌شوند بی‌ترس از مجازات، با جزئیات بگویند چه کردند، چه اثری دیدند، هنگام تغییر چه انتظار و فرضی داشتند و timeline را چطور می‌فهمند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-fa704b9b6b7198f5" data-anchor=""><div id="ch10_etsy_s_trust_culture_and_psychological_safety" data-anchor="">
+<h3 id="block-b28a9f1ea3f466df" data-anchor="">فرهنگ اعتماد و امنیت روانی Etsy</h3>
+
+<p id="block-b22a60aab52af5ea" data-anchor="">فرهنگ مهندسی ما با سطح فوق‌العاده بالای اعتماد کار می‌کند. به مهندسان در همهٔ سطح‌ها اختیار می‌دهیم ایده بدهند و راهکارهایی را که ارزشمند می‌دانند پیش ببرند. این اعتماد مستقیم به incident response می‌رسد. می‌خواهیم هیچ‌کس از اعلام incident نترسد، فارغ از شدت incident یا سطح تجربهٔ خودش. از مهندس junior تا VP، وقتی اتفاقی می‌افتد همه در Etsy به اعلام incident تشویق می‌شوند.</p>
+
+<p id="block-76707cc29bf72293" data-anchor="">حمایت آشکار مدیران ارشد امنیت روانی را تقویت می‌کند. در Etsy معمولاً مدیران مهندسی در همهٔ سطوح در کانال‌های incident حاضرند و با رفتار خود الگو می‌دهند و نشان می‌دهند چرا incident response مسئولیت همه است. وقتی مدیران حین incident برای مشارکت یا پشتیبانی و جهت‌دهی حاضر می‌شوند، به کل سازمان پیامی می‌دهند که شفافیت در فرایند رفع incident ارزش محوری است.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-69aa2755a2a8c1a6" data-anchor=""><div id="ch10_our_incident_response_evolution" data-anchor="">
+<h2 id="block-e881ce2858a0674b" data-anchor="">تحول incident response ما</h2>
+
+<p id="block-eac77c69f70b89a3" data-anchor="">سال‌ها پیش، فرایند incident ما با امروز فرق داشت. Incidentها، به‌ویژه موارد با اولویت پایین‌تر، معمولاً بی‌سروصدا در کانال تیم رسیدگی می‌شدند و بحث در کانال بزرگ‌تر محدود بود مگر اینکه واقعاً حیاتی باشند، مثل قطعی کل سایت. برای ادارهٔ فرایند incident از ابزار داخلی با محدودیت‌هایش استفاده می‌کردیم. تخصص اصلی‌مان ساخت بازار است. دید به مسائل غیرحیاتی محدود بود، اطلاعات incident به‌سختی به دست می‌آمد و metricها در کل مهندسی گزارش نمی‌شدند.</p>
+
+<p id="block-0a41ed2ed185b312" data-anchor="">در عین حال همیشه فرایند قوی postmortem را حفظ کرده بودیم، گرچه اطلاعات مربوط به metricهای incident برای بیشتر سازمان روشن نبود. تیم‌ها درک مشترکی از شدت incident و اثر بر مشتری داشتند، اما هنوز الگوهای گسترده‌تر را پیدا نمی‌کردیم.</p>
+
+<p id="block-7eba15b8ac36b10b" data-anchor="">در چند سال اخیر، حرکت هدفمند خود را به سمت شفافیت گسترده در فرایند incident management، هرجا ممکن باشد، سریع‌تر کرده‌ایم. Metricهای حیاتی incident مانند تعداد کل incident، تعداد پیگیری‌ها و شمار postmortemهای برگزارشده حالا ماهانه به مدیران ارشد گزارش می‌شوند. در نبود ملاحظات حساس، برای همهٔ Etsy در فایل ارائهٔ سراسری در دسترس‌اند. تمام incidentهای غیرحساس با هر شدت، در کانال مرکزی Slack به نام #incident-announce با حدود <bdi dir="ltr">1,000</bdi> عضو اعلام می‌شوند که تقریباً کل سازمان مهندسی و مدیران ارشد را در بر می‌گیرد. Incidentهای با شدت بالا (SEV1 و SEV2) به انجمن‌های گسترده‌تری با بیش از <bdi dir="ltr">1,200</bdi> عضو اعلام می‌شوند.</p>
+
+<p id="block-3f10631b4377a0be" data-anchor="">پیام فرهنگی ما هم همراه تغییر فرایند عوض شده است. اکنون این اصول کلیدی را ترویج می‌کنیم:</p>
+
+<ul id="block-d85d0efcfe3178de" data-anchor="">
+<li id="block-802a27894e933f6f" data-anchor="">
+<p id="block-c28293dd110e5bf2" data-anchor="">همه incidentها را می‌بینند. این عادی و مطلوب است.</p>
+</li>
+<li id="block-1fe2c2964b0c9d47" data-anchor="">
+<p id="block-bde3b8a88632e9e8" data-anchor="">همه اختیار اعلام incident دارند.</p>
+</li>
+<li id="block-2d4b8e2b3029eb54" data-anchor="">
+<p id="block-35efcc4add70c017" data-anchor="">اگر حتی کوچک‌ترین نشانهٔ incident را می‌بینید، همان را اعلام کنید و هرکس را که گمان می‌کنید بتواند کمک کند وارد کنید.</p>
+</li>
+<li id="block-5df46819733230f7" data-anchor="">
+<p id="block-651c9de1dc0dd3a8" data-anchor="">هیچ‌کس هرگز به‌خاطر اعلام incident به دردسر نمی‌افتد.</p>
+</li>
+<li id="block-dff562750a4b254e" data-anchor="">
+<p id="block-5e6e868aa637e9ba" data-anchor="">فرصت incident را هدر ندهید. از آن یاد بگیرید.</p>
+</li>
+</ul>
+
+<p id="block-763281ed820a1e00" data-anchor="">این تحول هنگام rollout ابتدایی به زمان و ظرفیت اختصاصی مدیران ارشد نیاز داشت. سرمایه‌گذاری فرهنگی در طول زمان نتیجه داد. فرهنگ پشتیبان و بدون سرزنش ما تحول فنی را ممکن کرد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bb0c221b453e509f" data-anchor=""><div id="ch10_incident_response_in_action" data-anchor="">
+<h2 id="block-c47f773e47a6e951" data-anchor="">Incident response در عمل</h2>
+
+<p id="block-1bc903a85f5f531f" data-anchor="">وقتی فرهنگ پشتیبان جا افتاد، اصول زیربنایی incident management در قطعی واقعی به گام‌های عملی تبدیل می‌شوند. بخش‌های بعد نشان می‌دهند پاسخ سازمان‌یافته در عمل چطور کار می‌کند، از همان لحظه‌ای که کسی متوجه مشکل می‌شود.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-afb28c7402af1677" data-anchor=""><div id="ch10_detection_and_declaration" data-anchor="">
+<h3 id="block-d5ad96f91219aaef" data-anchor="">تشخیص و اعلام</h3>
+
+<p id="block-5a786c5eb2023843" data-anchor="">اعلام incident را بسیار آسان کردیم. ابزار ساده‌ای در Slack که همه از قبل در آن ارتباط دارند، به مهندسان اجازه می‌دهد سریع incident اعلام کنند و فضای مشترک هماهنگی را خودکار بسازند. راهنمای شدت‌ها را هم منتشر می‌کنیم تا برای مهندسان اعلام‌کننده روشن باشد چه کنند. هنجار فرهنگی همچنان این است: <em>اگر شک دارید، incident اعلام کنید</em>. ابزار را طوری چیده‌ایم که هنگام اعلام incident پیش‌فرض ایمن داشته باشد و مهندسان بتوانند incident را اعلام و اطلاعات مربوط مثل شدت و سرویس درگیر را بعداً تنظیم کنند. هر incident هنگام اعلام یک کانال اختصاصی Slack می‌گیرد و روشن می‌شود افراد برای کمک به رفع، کسب context و دنبال‌کردن وضع کجا بروند. با این سیستم می‌توانیم زمینهٔ incident را در یک جا متمرکز کنیم تا ارتباط و پیگیری کارآمدتر شود.</p>
+
+<p id="block-a3ddebd34df08cd9" data-anchor="">ابزار ما هم اعلام دستی و هم تشخیص خودکار incident را پشتیبانی می‌کند. سیستم خودکار می‌تواند بر اساس هشدار monitoring incident بسازد. اعلام دستی برای لحظه‌هایی است که «انگار چیزی درست نیست و هشداری نمی‌بینم». این روش دوگانه می‌پذیرد سیستم پیچیده به شکل پیچیده خراب می‌شود و monitoring همیشه پیش‌بینی‌اش نمی‌کند.</p>
+
+<p id="block-3731b98c2dc50906" data-anchor="">با تکامل اخیر ابزار agentic، بررسی را شروع کرده‌ایم که <bdi dir="ltr" lang="en">AI</bdi> چطور می‌تواند در فهم حجم زیاد context و داده در incident کمکمان کند. این تلاش‌های ابتدایی <bdi dir="ltr" lang="en">AI</bdi> را به‌عنوان ابزار تکمیلی در فرایند incident در نظر می‌گیرند. همچنان ارزش روش‌ها را می‌سنجیم و ظرفیتی می‌بینیم که <bdi dir="ltr" lang="en">AI</bdi> به تیم مهندسی در پیدا کردن علت و راه رفع incident کمک بیشتری بدهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-37f5f4afb9d3ed2f" data-anchor=""><div id="ch10_the_lse_coordinator_role" data-anchor="">
+<h3 id="block-5daa8e0041f2f3ab" data-anchor="">نقش هماهنگ‌کنندهٔ LSE</h3>
+
+<p id="block-5e32404ad52573c6" data-anchor="">نقش هماهنگ‌کنندهٔ large-scale event (LSE) را ایجاد کردیم که از گروه کوچکی از مدیران ارشد مهندسی پر می‌شود و اعضایش زمینهٔ تجاری و فنی لازم برای تصمیم سخت در incident را می‌شناسند. این نقش عامدانه تصمیم‌های تجاری را از حل مسئلهٔ فنی جدا می‌کند تا مهندسان incident روی بازگرداندن سرویس تمرکز کنند و هماهنگ‌کننده ارتباط با ذی‌نفعان و ارزیابی اثر تجاری را انجام دهد.</p>
+
+<p id="block-212fc1854a2403ad" data-anchor="">اعضای نقش هماهنگ‌کنندهٔ LSE داوطلب‌اند و برای تضمین availability در نوبت‌بندی on-call شرکت می‌کنند. در تیم‌های جهانی ما پراکنده‌اند و یک هماهنگ‌کننده هر بار برای یک هفته در نوبت‌بندی <bdi dir="ltr">24</bdi>×<bdi dir="ltr">7</bdi> حاضر است. مستنداتی منتشر می‌کنیم که نقش و نحوهٔ وارد کردن هماهنگ‌کنندهٔ on-call را روشن توضیح می‌دهند تا هنگام نیاز به کمک، کار آسان‌تر باشد. برای incident با شدت بالا، ابزار ما خودکار به هماهنگ‌کنندهٔ on-call در LSE پیام page می‌دهد و او را اضافه می‌کند. بار این تصمیم از دوش مهندسانی که درگیر incident هستند برداشته می‌شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-afc916ab033e68fc" data-anchor=""><div id="ch10_cross_organizational_collaboration" data-anchor="">
+<h3 id="block-4026831556529533" data-anchor="">همکاری میان بخش‌های سازمان</h3>
+
+<p id="block-4a07489a7525074a" data-anchor="">حین incident فرهنگ «هرکس می‌تواند کمک کند» را ترویج می‌کنیم. اگر فکر می‌کنید کمک مفیدی دارید، تشویق می‌شوید از فرایندهای تعیین‌شدهٔ incident response وارد شوید. مهندسان و مدیران چند تیم اغلب برای کمک به رفع incident با هم کار می‌کنند. در زمان پاسخ، حس مالکیت مشترک قوی است. افراد هر جا بتوانند وارد می‌شوند و مسائل را مسئولیت مشترک کل Etsy می‌دانند.</p>
+
+<p id="block-e931bf53f0efac18" data-anchor="">برای پرورش فرهنگ کمک داوطلبانه و حفظ شفافیت، incident lead تعیین می‌کنیم. این نقش مهم است تا تعدد نظرهای رقیب وضعیت را مبهم نکند. Incident lead مسئول آخرین خبرهای منظم در کانال incident، تقسیم کار در صورت نیاز و حفظ تمرکز مهندسان روی مسئلهٔ اصلی است.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8d002e7900aadd87" data-anchor=""><div id="ch10_our_postmortem_process" data-anchor="">
+<h2 id="block-14acc4086bb37ba5" data-anchor="">فرایند postmortem ما</h2>
+
+<p id="block-b6de7a58d81bec1b" data-anchor="">پس از رفع هر incident ابزار می‌پرسد آیا باید postmortem برگزار شود. قاعدهٔ سرانگشتی داریم که همهٔ incidentهای SEV1 و SEV2 به‌سبب سطح اثر باید postmortem داشته باشند. در بقیهٔ سطوح (SEV3 و SEV4) اختیاری است و تصمیم با افراد درگیر incident است. این یادآوری کوچک اهمیت یادگیری از incident را پررنگ می‌کند و لازم نیست همیشه به خاطر بسپارید که شاید postmortem لازم باشد.</p>
+
+<p id="block-f4e9925f8714bc2e" data-anchor="">هر postmortem با بیانیهٔ استاندارد تقویت فرهنگ بدون سرزنش شروع می‌شود. تمرکز بر یادگیری است. از واژه‌هایی مانند «root cause» و نام بردن افراد مشخصی که شاید در incident نقش داشته‌اند پرهیز می‌شود. جلسه بر مرور وقایع بدون مقصریابی متمرکز است و می‌پرسد «چطور بهتر شویم؟».</p>
+
+<p id="block-2b1b14422671d049" data-anchor="">برنامهٔ آموزش تسهیل‌گر postmortem داریم و همهٔ postmortemها را individual contributorهای مهندسی از سراسر سازمان هدایت می‌کنند. این رویکرد کمک می‌کند بحث بر سیستم و فرایند متمرکز بماند و گرفتار سلسله‌مراتب یا مقصرشناختن افراد نشود.</p>
+
+<p id="block-a5da19c67d70d1a1" data-anchor="">تسهیل‌گر تازه به‌طور منظم onboarding می‌شود و در طول سال از تلاش تسهیل‌گران postmortem قدردانی می‌کنند. مشارکت داوطلبانه است و هیچ مهندسی ملزم به تسهیل‌گر بودن نیست. مهندسان کل فرایند را از زمان‌بندی و ترتیب جلسه تا تسهیل، جمع‌بندی و <span class="keep-together">اطلاع‌رسانی سازمانی</span> اداره می‌کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-fd4aae71f75f4d6b" data-anchor=""><div id="ch10_lessons_for_other_organizations" data-anchor="">
+<h2 id="block-00f2321c08cb02a9" data-anchor="">درس‌ها برای سازمان‌های دیگر</h2>
+
+<p id="block-df7ef8a54a2e8c90" data-anchor="">تجربهٔ ما چند نکتهٔ قابل‌انتقال دارد:</p>
+<dl id="block-807ad66566184d0f" data-anchor="">
+<dt id="block-7499e5ea3b73f706" data-anchor="">فرهنگ بیشترین اهمیت را دارد.</dt>
+<dd id="block-90e46cde9fde7fea" data-anchor="">
+<p id="block-80a65ef709b8b8e2" data-anchor="">فرهنگ باز و پشتیبان ما زیربنای برنامهٔ موفق incident است. بدون آن هیچ مقدار ابزار همان نتیجه را نمی‌داد.</p>
+</dd>
+<dt id="block-58678721518e73c7" data-anchor="">شفافیت امنیت روانی می‌خواهد.</dt>
+<dd id="block-59b272e9fbd77f8f" data-anchor="">
+<p id="block-7bba6ab7ba82cf6a" data-anchor="">اگر دیده‌شدن به مجازات برسد، نمی‌توانید از افراد بخواهید دربارهٔ اشتباهشان شفاف باشند.</p>
+</dd>
+<dt id="block-8304534fde4f9cf6" data-anchor="">حضور مدیران و الگو بودنشان اهمیت بسیار دارد.</dt>
+<dd id="block-e948218526abb8a4" data-anchor="">
+<p id="block-6ad58a0f2e5b856b" data-anchor="">وقتی مدیران ارشد در کانال incident و postmortem شرکت می‌کنند نشان می‌دهند این فعالیت‌ها ارزشمندند.</p>
+</dd>
+<dt id="block-f7cd996ddb9901a1" data-anchor="">ابزار و فرایند باید کار را آسان کنند.</dt>
+<dd id="block-b892f9f10de72a81" data-anchor="">
+<p id="block-7c4570db1bab06cf" data-anchor="">اگر اعلام و مدیریت incident دشوار باشد، افراد کمتر از سیستم استفاده می‌کنند. اعلام incident باید تا جای ممکن ساده باشد.</p>
+</dd>
+</dl>
+
+<p id="block-7c4dae4024d27218" data-anchor="">شاید مهم‌ترین نکته این است که سازمان کوچک می‌تواند از اینجا شروع کند و سازمان بزرگ می‌تواند به این وضعیت برسد. تحول فرهنگی با هر مقیاسی ممکن است و صبر، پیوستگی و تعهد واقعی همهٔ افراد درگیر را می‌خواهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-947c9ad05c6e3efe" data-anchor=""><div id="ch10_takeaways" data-anchor="">
+<h2 id="block-98a2e06711f1837d" data-anchor="">درس‌های اصلی</h2>
+
+<p id="block-d14c065b1f5b6adc" data-anchor="">مسیر incident response ما نشان می‌دهد با پشتیبانی فرهنگی درست می‌توان فرایند ممتاز incident ساخت. روشمان را همچنان اصلاح می‌کنیم، چون incident management مسیر مداومی است. برای سازمانی که می‌خواهد توان incident response خودش را بهتر کند، تجربهٔ ما پیامی روشن دارد: روی فرهنگ هم به‌اندازهٔ فرایند سرمایه‌گذاری کنید. پیش از ساخت dashboard، امنیت روانی بسازید و محیطی ایجاد کنید که افراد برای شفافیت دربارهٔ <span id="id1865" data-type="indexterm" data-anchor=""></span><span id="id1866" data-type="indexterm" data-anchor=""></span>failure احساس امنیت کنند. ابزار و فرایند به‌دنبال آن می‌آیند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-047dc1ea4e29f4bc" data-anchor=""><div id="ch10_conclusion" class="sect1" data-anchor="">
+<h1 id="block-d9d8f53072ad794a" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-cf2c0547bae3e736" data-anchor="">Incident management رشته‌ای اجتماعی‌ـ‌فنی است که ساختار حاصل از آمادگی و تعداد رو‌به‌رشد ابزار را با درک و سازگاری انسانی همراه می‌کند. این فصل شیوه‌های بنیادی incident management و on-call را بررسی کرد که هر دو برای نگه‌داشتن محصول قابل‌اتکا ضروری‌اند. هنگام پرداختن به on-call و incident response در سازمانتان این نکته‌ها را در نظر داشته باشید:</p>
+
+<ul id="block-0dbf3045fdd396bf" data-anchor="">
+<li id="block-77a0010690660e18" data-anchor="">
+<p id="block-aed693ab1e9a3609" data-anchor="">پذیرفتن یا تعریف مدل ساختاریافتهٔ incident response که منظم بیرون از محیط پرفشار incident واقعی تمرین شود، پاسخ مؤثرتری می‌دهد.</p>
+</li>
+<li id="block-356b90de09a9e451" data-anchor="">
+<p id="block-36e5be00a102cf92" data-anchor="">Incident response پرورش مهارت‌هایی فراتر از تخصص فنی می‌خواهد، مانند تصمیم سریع، حفظ آرامش و هدایت دیگران بدون به خطر انداختن امنیت روانی در شرایط پرفشار و سریع.</p>
+</li>
+<li id="block-3e93d1dc7b00c0f3" data-anchor="">
+<p id="block-32e0147f902f6a7f" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> ابزار مفیدی برای پاسخ‌دهندگان است و باید در سراسر چرخهٔ پاسخ به‌شکل راهبردی به کار رود، با شناخت موقعیت‌هایی که انسان برای رهبری پاسخ مناسب‌تر است.</p>
+</li>
+</ul>
+
+<p id="block-9e7d48acd695cd1d" data-anchor="">در incident response فشار زیادی برای سرعت و رفع خرابی هست. اگر ساختار درست از قبل برقرار نباشد، پاسخ می‌تواند آشفته و کند شود. Incident management قابل‌اتکا به فناوری و پرورش فرهنگی از پاسخ‌دهندگان توانا، آرام و دارای اختیار وابسته است. گفتهٔ قدیمی اینجا کاملاً صدق می‌کند: «آهسته یعنی روان، و روان یعنی سریع.»</p>
+</div></section>
+<div data-type="footnotes" id="block-4a9ddb4eb2a35edf" data-anchor=""><p id="id1802" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/id1802-marker" data-fragment="id1802-marker">1</a></sup> Paul Cichonski و همکاران، «Computer Security Incident Handling Guide»، NIST Special Publication <bdi dir="ltr">800-61</bdi>، بازنگری <bdi dir="ltr">2</bdi>، <bdi dir="ltr">2012</bdi>.</p></div></div></section></article>

@@ -1,0 +1,878 @@
+<article><section data-type="chapter" id="block-ed5a28784cfb7683" data-anchor=""><div id="unit_testing" class="chapter" data-anchor="">
+<h1 id="block-d17cabe93bbd13e9" data-anchor=""><span class="label">فصل <bdi dir="ltr">12</bdi>. </span>Unit testing</h1>
+
+<p class="byline" id="block-87696748a659f0af" data-anchor="">نوشتهٔ Erik Kueffler</p>
+
+<p class="byline" id="block-997d08ae0ac8c79e" data-anchor="">ویراستهٔ Tom Manshreck</p>
+
+<p id="block-c4a4f8a2561e4cca" data-anchor="">فصل قبل دو محور اصلی طبقه‌بندی test در Google، <em>اندازه</em> و <em>scope</em>، را معرفی کرد. <span id="ix_untst" data-type="indexterm" data-anchor=""></span>در مرور کوتاه، اندازه به منابع مصرفی و کارهای مجاز اشاره می‌کند و scope به مقدار کدی که test قرار است اعتبارسنجی کند. Google برای اندازه تعریف روشن دارد، ولی scope کمی مبهم‌تر است. اصطلاح <em>unit test</em> را برای test با scope نسبتاً محدود مثل یک class یا method به کار می‌بریم. Unit test معمولاً کوچک است، ولی همیشه این‌طور نیست.</p>
+
+<p id="block-8fb1923cbad7859e" data-anchor="">پس از پیشگیری از bug، مهم‌ترین هدف test بهتر کردن بهره‌وری مهندسان است. <span id="idm46445104642472" data-type="indexterm" data-anchor=""></span>در مقایسه با testهای با scope گسترده‌تر، unit test ویژگی‌هایی دارد که آن را به راه خوبی برای بالا بردن بهره‌وری تبدیل می‌کنند.</p>
+
+<ul id="block-568ce182aa8f084e" data-anchor="">
+	<li id="block-dd4b8ae09961c25e" data-anchor="">
+	<p id="block-2e70fbc115fe7498" data-anchor="">طبق تعریف‌های Google از اندازه، اغلب کوچک‌اند.<span id="idm46445104639576" data-type="indexterm" data-anchor=""></span> test کوچک سریع و deterministic است، بنابراین توسعه‌دهنده می‌تواند مرتب در <bdi dir="ltr" lang="en">workflow</bdi> خودش اجرا کند و feedback فوری بگیرد.<span id="idm46445104637832" data-type="indexterm" data-anchor=""></span></p>
+	</li>
+	<li id="block-668dc497696ffa79" data-anchor="">
+	<p id="block-8ede5b6c32ad79ee" data-anchor="">معمولاً راحت می‌شود هم‌زمان با کدی که test می‌کنند نوشتشان. مهندس می‌تواند بدون راه انداختن و فهمیدن سیستم بزرگ‌تر، test را روی کد فعلی متمرکز کند.</p>
+	</li>
+	<li id="block-25e1e47c5b03d07e" data-anchor="">
+	<p id="block-725366adda161752" data-anchor="">چون سریع و آسان نوشته می‌شوند، test coverage بالا را تشویق می‌کنند. coverage بالا به مهندس امکان می‌دهد با اعتماد تغییر بدهد که چیزی را خراب نمی‌کند.</p>
+	</li>
+	<li id="block-68e5b7e996126059" data-anchor="">
+	<p id="block-c34b065b0f2369b6" data-anchor="">وقتی fail می‌شوند، معمولاً فهم مشکل آسان است، چون هر test از نظر مفهومی ساده است و روی بخش مشخصی از سامانه تمرکز دارد.</p>
+	</li>
+	<li id="block-d6dbe2b4fa24b9b7" data-anchor="">
+	<p id="block-47df58ba83e99871" data-anchor="">می‌توانند مستندات و نمونه باشند و نشان بدهند مهندسان چطور بخش مورد آزمون را استفاده کنند و سامانه قرار است چطور کار کند.</p>
+	</li>
+</ul>
+
+<p id="block-2662e959040d140c" data-anchor="">به‌دلیل مزیت‌های فراوان، بیشتر testهای نوشته‌شده در Google، unit test هستند. سرانگشتی، مهندسان را به ترکیبی نزدیک <bdi dir="ltr">80%</bdi> unit test و <bdi dir="ltr">20%</bdi> test با scope گسترده‌تر تشویق می‌کنیم. این توصیه، همراه آسانی نوشتن و سرعت اجرا یعنی مهندسان unit test <em>بسیار زیادی</em> اجرا می‌کنند. اصلاً غیرعادی نیست مهندس در روز کاری معمولی مستقیم یا غیرمستقیم هزاران unit test اجرا کند.</p>
+
+<p id="block-adfdcfe462735537" data-anchor="">چون testها بخش بزرگی از کار مهندسان‌اند، Google بر <em>نگهداری‌پذیری test</em> تمرکز زیادی دارد. test نگهداری‌پذیر <span id="idm46445104630104" data-type="indexterm" data-anchor=""></span>خودش کار می‌کند. مهندسان پس از نوشتن تا وقتی fail نشود دوباره به آن فکر نمی‌کنند و شکست نشان bug واقعی با علت روشن است. بیشتر فصل روی مفهوم نگهداری‌پذیری و روش‌های به دست آوردنش تمرکز دارد.</p>
+
+<section data-type="sect1" id="block-993001c89362b8cb" data-anchor=""><div id="the_importance_of_maintainability" class="sect1" data-anchor="">
+<h1 id="block-4e7715e21cd9c0fb" data-anchor="">اهمیت نگهداری‌پذیری</h1>
+
+<p id="block-5f2de3d59e266d01" data-anchor="">این موقعیت را تصور کنید. Mary می‌خواهد feature تازه و ساده‌ای <span id="idm46445104626680" data-type="indexterm" data-anchor=""></span>به محصول اضافه کند و سریع، شاید فقط با یکی دو دوجین خط کد، آن را پیاده می‌کند. ولی وقتی سراغ check in می‌رود، سامانهٔ testing خودکار صفحه‌ای پر از خطا برمی‌گرداند. باقی روز را صرف بررسی تک‌تک شکست‌ها می‌کند. در هر مورد، تغییر bug واقعی وارد نکرده ولی بعضی فرض‌های test دربارهٔ ساختار داخلی کد را شکسته و حالا test باید به‌روز شود. اغلب سخت می‌تواند بفهمد testها اصلاً برای چه بوده‌اند و اصلاح‌های موقتی‌اش فهم آن‌ها را در آینده سخت‌تر می‌کنند. کاری که باید سریع تمام می‌شد به ساعت‌ها و حتی روزها کار بی‌حاصل می‌کشد، بهره‌وری Mary را از بین می‌برد و روحیه‌اش را می‌گیرد.</p>
+
+<p id="block-f7345101f11dc407" data-anchor="">این‌جا testing برعکس هدفش عمل کرد. بهره‌وری را پایین آورد و کیفیت کد مورد آزمون را به‌صورتی معنادار زیاد نکرد. این موقعیت بیش از حد رایج است و مهندسان Google هر روز با آن درگیرند. راه‌حل جادویی نیست، ولی مهندسان بسیاری کوشیده‌اند الگوها و رویه‌هایی برای کاهش این مشکلات بسازند و بقیهٔ شرکت را به پیروی از آن‌ها تشویق می‌کنیم.</p>
+
+<p id="block-e938c55e1e2713b4" data-anchor="">مشکلات Mary تقصیر او نبود و کاری از دستش برنمی‌آمد که جلویشان را بگیرد. test بد باید پیش از check in درست شود تا بار اضافه‌ای به دوش مهندس آینده نیفتد. در مجموع مشکلات او به دو دسته می‌افتند. نخست، testها <em>شکننده</em> بودند و در واکنش به تغییر بی‌ضرر و نامرتبط بدون bug واقعی می‌شکستند. دوم، testها <em>واضح نبودند</em> و پس از fail فهمیدن مشکل، روش رفع و اینکه test از اول قرار بود چه کار کند سخت بود.</p>
+</div></section>
+
+<section data-type="sect1" id="block-74d073fb89f5b9e8" data-anchor=""><div id="preventing_brittle_tests" class="sect1" data-anchor="">
+<h1 id="block-0b879633b3fe7cea" data-anchor="">پیشگیری از testهای شکننده</h1>
+
+<p id="block-707321c0f536c616" data-anchor="">طبق تعریفی که دادیم، <span id="ix_untstbr" data-type="indexterm" data-anchor=""></span>test شکننده <span id="ix_brittst" data-type="indexterm" data-anchor=""></span>در برابر تغییر نامرتبط production code که bug واقعی وارد نمی‌کند، fail می‌شود.<sup><a id="ch01fn125-marker" data-type="noteref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn125" data-fragment="ch01fn125" role="doc-noteref" data-anchor="">1</a></sup> مهندسان باید در کار روزانه چنین testهایی را عیب‌یابی و اصلاح کنند. در codebase کوچک با چند مهندس، شاید دست بردن در چند test برای هر تغییر مشکل بزرگی نباشد. ولی اگر تیم مرتب test شکننده بنویسد، نگهداری سهم بیشتر و بیشتری از وقت تیم می‌گیرد، چون باید شکست‌های رو به افزایش در test suite رو به رشد را زیرورو کنند. وقتی مهندسان برای هر تغییر باید دستی testها را تنظیم کنند، نامیدن مجموعه به‌عنوان «test suite خودکار» کمی اغراق است.</p>
+
+<p id="block-3e0cc7d52da29874" data-anchor="">Test شکننده در codebase با هر اندازه دردسر دارد، ولی در مقیاس Google به‌شدت احساس می‌شود. یک مهندس شاید در کار روزانه به‌راحتی هزاران test اجرا کند و یک تغییر بزرگ (رجوع کنید به <a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a>) می‌تواند صدها هزار test را به جریان بیندازد. در این مقیاس، شکست‌های بی‌ربط که حتی درصد کوچکی از testها را درگیر کنند، مقدار عظیمی از زمان مهندسی را هدر می‌دهند. شکنندگی test suiteهای تیم‌های Google متفاوت است، ولی چند الگو و رویه پیدا کرده‌ایم که معمولاً testها را در برابر تغییر باثبات‌تر می‌کنند.</p>
+
+<section data-type="sect2" id="block-af6c0364bf4a442f" data-anchor=""><div id="strive_for_unchanging_tests" class="sect2" data-anchor="">
+<h2 id="block-42bffb8866babac8" data-anchor="">تلاش کنید testها به تغییر نیاز نداشته باشند</h2>
+
+<p id="block-a235509a710f1c6a" data-anchor="">پیش از الگوهای پرهیز از test شکننده باید جواب سؤال دیگری را بدهیم. انتظار داریم بعد از نوشتن test هر <span id="idm46445104609768" data-type="indexterm" data-anchor=""></span>چند وقت یک بار تغییرش بدهیم؟ هر زمان برای به‌روزرسانی test قدیمی صرف شود، نمی‌شود برای کار ارزشمندتری گذاشت. پس <em>test ایدئال به تغییر نیاز ندارد</em>. بعد از نوشتنش تنها وقتی باید تغییر کند که requirement سامانهٔ مورد آزمون عوض شود.<span id="idm46445104607208" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-eb2e5e3914b408a2" data-anchor="">در عمل چطور است؟ باید به نوع تغییرهای مهندسان در production code و واکنش مورد انتظار testها فکر کنیم. <span id="idm46445104605528" data-type="indexterm" data-anchor=""></span>در اساس چهار نوع تغییر داریم.</p>
+
+<dl id="block-5a7e0319cb43ba6f" data-anchor="">
+	<dt id="block-a2687cd13d4c2504" data-anchor="">Refactoring خالص</dt>
+	<dd id="block-d8cb5bf0f4c64d88" data-anchor="">وقتی مهندس داخل <span id="idm46445104602488" data-type="indexterm" data-anchor=""></span>سامانه را بدون عوض کردن interface، برای کارایی، وضوح یا هر دلیل دیگری refactor می‌کند، testهای آن نباید نیاز به تغییر داشته باشند. نقش test این است که مطمئن شود refactoring رفتار سیستم را عوض نکرده. testی که هنگام refactoring باید عوض شود نشان می‌دهد یا تغییر بر رفتار اثر گذاشته و refactoring خالص نیست، یا test در سطح مناسب abstraction نوشته نشده. اتکای Google به تغییرهای بزرگ برای چنین refactoringهایی (<a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a>) این مورد را برایمان مهم‌تر می‌کند.</dd>
+	<dt id="block-169170c56bd4d59f" data-anchor="">Featureهای تازه</dt>
+	<dd id="block-998e93e3c7d25e6b" data-anchor="">وقتی مهندس feature <span id="idm46445104598872" data-type="indexterm" data-anchor=""></span>یا رفتار تازه به سامانهٔ موجود می‌افزاید، رفتارهای فعلی نباید تحت تأثیر قرار بگیرند. باید test تازه برای پوشش رفتار تازه بنویسد و نباید لازم باشد test موجود عوض شود. مثل refactoring، تغییر test فعلی هنگام افزودن feature نشانهٔ عواقب ناخواسته یا test نامناسب است.</dd>
+	<dt id="block-0f128476d37940ab" data-anchor="">رفع bug</dt>
+	<dd id="block-faf4ba970a110482" data-anchor="">رفع bug شبیه <span id="idm46445104596392" data-type="indexterm" data-anchor=""></span>افزودن feature است. وجود bug نشان می‌دهد موردی در test suite اولیه جا افتاده و رفع bug باید همان test case جاافتاده را هم اضافه کند. معمولاً اینجا هم نیازی به به‌روزرسانی testهای فعلی نیست.</dd>
+	<dt id="block-050e1f6128744746" data-anchor="">تغییر رفتار</dt>
+	<dd id="block-688753d590e9775b" data-anchor="">تغییر رفتار موجود سامانه تنها موردی است که انتظار داریم testهای موجود را به‌روز کنیم.<span id="idm46445104593896" data-type="indexterm" data-anchor=""></span> چنین تغییری نسبت به سه نوع دیگر بسیار پرهزینه‌تر است. کاربران احتمالاً به رفتار فعلی متکی‌اند و تغییرش به هماهنگی با آن‌ها نیاز دارد تا گیج نشوند یا کارشان نشکند. تغییر test در این مورد یعنی قرارداد صریح سامانه را می‌شکنیم و تغییر test در موارد قبلی یعنی قرارداد ناخواسته‌ای را می‌شکنیم. libraryهای سطح پایین اغلب تلاش زیادی می‌کنند هیچ‌وقت مجبور به تغییر رفتار نشوند تا کار کاربرانشان خراب نشود.</dd>
+</dl>
+
+<p id="block-d6079da9dc915ec1" data-anchor="">نتیجه این است که بعد از نوشتن test نباید هنگام refactor سامانه، رفع bug یا افزودن feature تازه، دوباره به آن دست بزنید. این برداشت کار با سامانه در مقیاس بزرگ را ممکن می‌کند. برای گسترش، فقط چند test تازه مربوط به تغییر را می‌نویسید و لازم نیست بالقوه همهٔ testهای قدیمی را تغییر دهید. فقط تغییر ناسازگار در رفتار سامانه باید شما را به سراغ اصلاح test برگرداند و آن وقت هزینهٔ به‌روزرسانی test در قیاس با به‌روزرسانی همهٔ کاربران سامانه عموماً کم است.</p>
+</div></section>
+
+<section data-type="sect2" id="block-8c487c6f24024274" data-anchor=""><div id="test_via_public_apis" class="sect2" data-anchor="">
+<h2 id="block-84d69d966b6aa234" data-anchor="">از راه <bdi dir="ltr" lang="en">API</bdi> عمومی test کنید</h2>
+
+<p id="block-85f6dc977fc662b2" data-anchor="">حالا که <span id="ix_brittstAPI" data-type="indexterm" data-anchor=""></span>هدفمان را <span id="ix_APItst" data-type="indexterm" data-anchor=""></span>می‌فهمیم، چند رویه را ببینیم تا test فقط وقتی نیاز به تغییر داشته باشد که requirement سامانهٔ مورد آزمون عوض شود. مهم‌ترین راه این است که test سامانه را به همان شیوهٔ کاربرانش فرا بخواند. یعنی <bdi dir="ltr" lang="en">API</bdi> عمومی را صدا کند و <a href="https://oreil.ly/ijat0">به جزئیات implementation تکیه نکند</a>. اگر test مثل کاربر کار کند، بنا بر تعریف، تغییری که test را می‌شکند شاید کاربر را هم دچار مشکل کند. مزیت اضافه این است که چنین testهایی برای کاربر مثال و مستندات مفید می‌شوند.</p>
+
+<p id="block-006e85e5ff32744e" data-anchor=""><a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-onedot_a_transaction_api" data-fragment="example_onetwo-onedot_a_transaction_api">مثال <bdi dir="ltr">12-1</bdi></a> را در نظر بگیرید که <bdi dir="ltr" lang="en">transaction</bdi> را اعتبارسنجی و در database ذخیره می‌کند.</p>
+
+<div id="example_onetwo-onedot_a_transaction_api" data-type="example" data-anchor="">
+<h5 id="block-446c0a535844de1f" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-1</bdi>. </span>یک <bdi dir="ltr" lang="en">API</bdi> برای <bdi dir="ltr" lang="en">transaction</bdi></h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-3452f67123373951" data-anchor="">
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">processTransaction</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">Transaction</code> <code class="n" dir="ltr">transaction</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="k" dir="ltr">if</code> <code class="o" dir="ltr">(</code><code class="n" dir="ltr">isValid</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">transaction</code><code class="o" dir="ltr">))</code> <code class="o" dir="ltr">{</code>
+    <code class="n" dir="ltr">saveToDatabase</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">transaction</code><code class="o" dir="ltr">);</code>
+  <code class="o" dir="ltr">}</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="kd" dir="ltr">private</code> <code class="kt" dir="ltr">boolean</code> <code class="nf" dir="ltr">isValid</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">Transaction</code> <code class="n" dir="ltr">t</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="k" dir="ltr">return</code> <code class="n" dir="ltr">t</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getAmount</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">&lt;</code> <code class="n" dir="ltr">t</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getSender</code><code class="o" dir="ltr">().</code><code class="na" dir="ltr">getBalance</code><code class="o" dir="ltr">();</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="kd" dir="ltr">private</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">saveToDatabase</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">Transaction</code> <code class="n" dir="ltr">t</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">String</code> <code class="n" dir="ltr">s</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">t</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getSender</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">+</code> <code class="s" dir="ltr">","</code> <code class="o" dir="ltr">+</code> <code class="n" dir="ltr">t</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getRecipient</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">+</code> <code class="s" dir="ltr">","</code> <code class="o" dir="ltr">+</code> <code class="n" dir="ltr">t</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getAmount</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">database</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">put</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">t</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getId</code><code class="o" dir="ltr">(),</code> <code class="n" dir="ltr">s</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">setAccountBalance</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">String</code> <code class="n" dir="ltr">accountName</code><code class="o" dir="ltr">,</code> <code class="kt" dir="ltr">int</code> <code class="n" dir="ltr">balance</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="c1" dir="ltr">// Write the balance to the database directly</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">getAccountBalance</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">String</code> <code class="n" dir="ltr">accountName</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="c1" dir="ltr">// Read transactions from the database to determine the account balance</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-a732449420a0cb23" data-anchor="">راه وسوسه‌انگیز test این کد این است که visibility modifierهای «private» را بردارید و منطق implementation را مستقیم test کنید، همان‌طور که در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-twodot_a_naive_test_of_a" data-fragment="example_onetwo-twodot_a_naive_test_of_a">مثال <bdi dir="ltr">12-2</bdi></a> آمده است.</p>
+
+<div id="example_onetwo-twodot_a_naive_test_of_a" data-type="example" data-anchor="">
+<h5 id="block-f0679132299cc38d" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-2</bdi>. </span>Test ساده‌انگارانهٔ implementation یک <bdi dir="ltr" lang="en">API</bdi> برای <bdi dir="ltr" lang="en">transaction</bdi></h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-f2ed8984690857b7" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">emptyAccountShouldNotBeValid</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isValid</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newTransaction</code><code class="o" dir="ltr">().</code><code class="na" dir="ltr">setSender</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">EMPTY_ACCOUNT</code><code class="o" dir="ltr">)))</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">isFalse</code><code class="o" dir="ltr">();</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldSaveSerializedData</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">saveToDatabase</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newTransaction</code><code class="o" dir="ltr">()</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setId</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">123</code><code class="o" dir="ltr">)</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setSender</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"me"</code><code class="o" dir="ltr">)</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setRecipient</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"you"</code><code class="o" dir="ltr">)</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setAmount</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">100</code><code class="o" dir="ltr">));</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">database</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">get</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">123</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"me,you,100"</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-53ec2b445bc6df8e" data-anchor="">این test بسیار متفاوت از کاربران واقعی با <bdi dir="ltr" lang="en">transaction</bdi> processor تعامل دارد. state داخلی سامانه را نگاه می‌کند و methodهایی را صدا می‌زند که به‌عنوان بخشی از <bdi dir="ltr" lang="en">API</bdi> عمومی در دسترس نیستند. نتیجه این است که test شکننده است و تقریباً هر refactoring سامانه، مثل تغییر نام method، جدا کردن آن در helper class یا تغییر format مربوط به serialization، آن را می‌شکند، حتی اگر برای کاربران واقعی class قابل‌دیدن نباشد.</p>
+
+<p id="block-fdcaf0a4fb4fbd66" data-anchor="">همان test coverage را می‌شود فقط با test روی <bdi dir="ltr" lang="en">API</bdi> عمومی class به دست آورد که در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-threedot_testing_the_pub" data-fragment="example_onetwo-threedot_testing_the_pub">مثال <bdi dir="ltr">12-3</bdi></a> می‌بینید.<sup><a id="ch01fn127-marker" data-type="noteref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn127" data-fragment="ch01fn127" role="doc-noteref" data-anchor="">2</a></sup></p>
+
+<div id="example_onetwo-threedot_testing_the_pub" data-type="example" data-anchor="">
+<h5 id="block-2f7fefebc44c66e7" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-3</bdi>. </span>Testing با <bdi dir="ltr" lang="en">API</bdi> عمومی</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-d5bf0d721ee151ac" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldTransferFunds</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">setAccountBalance</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"me"</code><code class="o" dir="ltr">,</code> <code class="mi" dir="ltr">150</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">setAccountBalance</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"you"</code><code class="o" dir="ltr">,</code> <code class="mi" dir="ltr">20</code><code class="o" dir="ltr">);</code>
+
+  <code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">processTransaction</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newTransaction</code><code class="o" dir="ltr">()</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setSender</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"me"</code><code class="o" dir="ltr">)</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setRecipient</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"you"</code><code class="o" dir="ltr">)</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setAmount</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">100</code><code class="o" dir="ltr">));</code>
+
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getAccountBalance</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"me"</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">50</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getAccountBalance</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"you"</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">120</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldNotPerformInvalidTransactions</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">setAccountBalance</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"me"</code><code class="o" dir="ltr">,</code> <code class="mi" dir="ltr">50</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">setAccountBalance</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"you"</code><code class="o" dir="ltr">,</code> <code class="mi" dir="ltr">20</code><code class="o" dir="ltr">);</code>
+
+  <code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">processTransaction</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newTransaction</code><code class="o" dir="ltr">()</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setSender</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"me"</code><code class="o" dir="ltr">)</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setRecipient</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"you"</code><code class="o" dir="ltr">)</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setAmount</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">100</code><code class="o" dir="ltr">));</code>
+
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getAccountBalance</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"me"</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">50</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">processor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getAccountBalance</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"you"</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">20</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-4631c9a1444760d6" data-anchor="">Testی که فقط <bdi dir="ltr" lang="en">API</bdi> عمومی به کار می‌برد، بنا بر تعریف مانند کاربر به سامانهٔ مورد آزمون دسترسی پیدا می‌کند. این testها واقعی‌تر و کمتر شکننده‌اند، چون قرارداد صریح می‌سازند. اگر چنین testی بشکند، یعنی کار کاربر فعلی سیستم هم مختل می‌شود. وقتی فقط این قراردادها را test کنید، درون سامانه را هرطور بخواهید refactor می‌کنید، بی‌آنکه نگران تغییرهای خسته‌کنندهٔ testها باشید.</p>
+
+<p id="block-21c147a883fd366a" data-anchor="">همیشه روشن نیست «<bdi dir="ltr" lang="en">API</bdi> عمومی» دقیقاً چیست و سؤال به چیستی «unit» در unit testing برمی‌گردد.<span id="idm46445104330632" data-type="indexterm" data-anchor=""></span><span id="idm46445104329656" data-type="indexterm" data-anchor=""></span> Unit می‌تواند به کوچکی function منفرد یا به گستردگی چند package یا module مرتبط باشد. منظورمان از «<bdi dir="ltr" lang="en">API</bdi> عمومی» در این بافت <bdi dir="ltr" lang="en">API</bdi>ای است که آن واحد برای اشخاص بیرون تیمِ owner کد در دسترس گذاشته است. همیشه با مفهوم visibility در بعضی زبان‌ها یکی نیست. مثلاً class در Java شاید برای دسترسی packageهای دیگر همان unit، «public» تعریف شود، اما برای افراد بیرون unit در نظر گرفته نشده باشد. بعضی زبان‌ها مثل Python مفهوم داخلی visibility ندارند و اغلب به قراردادی مثل گذاشتن underscore در آغاز نام method خصوصی تکیه می‌کنند. build systemهایی مثل <a href="https://bazel.build">Bazel</a> هم می‌توانند بیشتر محدود کنند چه کسی اجازهٔ dependency روی <bdi dir="ltr" lang="en">API</bdi> اعلام‌شدهٔ public را دارد.</p>
+
+<p id="block-40089969d747742b" data-anchor="">تعریف scope مناسب برای unit <span id="idm46445104166248" data-type="indexterm" data-anchor=""></span>و در نتیجه تعیین <bdi dir="ltr" lang="en">API</bdi> عمومی بیشتر به قضاوت مهندسی بستگی دارد. چند قاعدهٔ سرانگشتی در ادامه است.</p>
+
+<ul id="block-9407f552af04bc76" data-anchor="">
+	<li id="block-f5ce671f23648ac5" data-anchor="">
+	<p id="block-8f5568ee966bc9f4" data-anchor="">اگر method یا class فقط برای پشتیبانی از یکی دو class دیگر است، یعنی «helper class» است، احتمالاً نباید unit مستقل حساب شود و بهتر است کارکردش از مسیر همان classها test شود.</p>
+	</li>
+	<li id="block-8c2c79372857eaa8" data-anchor="">
+	<p id="block-2ff07f5b8ec1829a" data-anchor="">اگر package یا class طوری طراحی شده که همه بدون مشورت با owner می‌توانند به آن دسترسی داشته باشند، تقریباً قطعاً unitی است که باید مستقیم test شود و testها به همان روش کاربران به unit دسترسی داشته باشند.</p>
+	</li>
+	<li id="block-c9e1c28a6763b97f" data-anchor="">
+	<p id="block-43e1d16530323500" data-anchor="">اگر فقط ownerها می‌توانند به package یا class دسترسی داشته باشند، ولی برای قابلیت عمومی در بافت‌های گوناگون طراحی شده، یعنی «support library» است، آن را هم unit بدانید و مستقیم test کنید. معمولاً کمی تکرار در testing ایجاد می‌شود چون کد library هم با testهای خودش و هم با testهای کاربرانش پوشش می‌گیرد. این تکرار می‌تواند ارزشمند باشد. بدون آن اگر یکی از کاربران library و testهایش حذف شوند، ممکن است شکافی در test coverage باز شود.</p>
+	</li>
+</ul>
+
+<p id="block-f9d02bf1fbd1d7e0" data-anchor="">در Google دیده‌ایم گاهی باید مهندسان را قانع کنیم testing از راه <bdi dir="ltr" lang="en">API</bdi> عمومی از testing بر مبنای جزئیات implementation بهتر است. تردید قابل درک است، چون نوشتن test متمرکز روی همان قطعه‌کدی که تازه نوشته‌اید اغلب بسیار آسان‌تر از فهم اثر آن بر کل سامانه است. بااین‌حال تشویق این رویه ارزش داشته، چون زحمت اولیه در کاهش بار نگهداری چندین برابر برمی‌گردد. Testing از راه <bdi dir="ltr" lang="en">API</bdi> عمومی شکنندگی را کامل از بین نمی‌برد، ولی مهم‌ترین کاری است که می‌توانید بکنید تا test فقط برای تغییر معنادار در سامانه fail شود.<span id="idm46445104159368" data-type="indexterm" data-anchor=""></span><span id="idm46445104157720" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+<section data-type="sect2" id="block-9b8b58163606611b" data-anchor=""><div id="test_statecomma_not_interactions" class="sect2" data-anchor="">
+<h2 id="block-e6a9f5a70811166b" data-anchor="">State را test کنید و interaction را مبنا نگیرید</h2>
+
+<p id="block-e2c92ca0888c27f8" data-anchor="">راه رایج دیگر <span id="idm46445104153784" data-type="indexterm" data-anchor=""></span>وابستگی test به جزئیات implementation به شیوهٔ بررسی نتیجهٔ فراخوانی مربوط است و کمتر به اینکه کدام method را صدا می‌زند. <span id="idm46445104151880" data-type="indexterm" data-anchor=""></span>در مجموع دو راه برای تأیید رفتار مورد انتظار سامانه داریم. <span id="idm46445104150648" data-type="indexterm" data-anchor=""></span>در <em>state testing</em> خود سامانه را مشاهده می‌کنید تا ببینید بعد از فراخوانی در چه وضعی است. در <em>interaction testing</em> بررسی می‌کنید سامانه <a href="https://oreil.ly/3S8AL">در پاسخ به فراخوانی</a> توالی معینی از کارها را روی componentهای همکار انجام داده. بسیاری از testها ترکیبی از <span class="keep-together">اعتبارسنجی</span> state و interaction دارند.</p>
+
+<p id="block-ea571a92453a188f" data-anchor="">Interaction test عموماً از state test شکننده‌تر است، به همان دلیل که test کردن method خصوصی از method عمومی شکننده‌تر است. Interaction test می‌سنجد سامانه <em>چگونه</em> به نتیجه رسید، در حالی که معمولاً فقط <em>خود نتیجه</em> اهمیت دارد. <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-fourdot_a_brittle_intera" data-fragment="example_onetwo-fourdot_a_brittle_intera">مثال <bdi dir="ltr">12-4</bdi></a> testی را نشان می‌دهد که با test double، که در <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/test_doubles" data-fragment="test_doubles">فصل <bdi dir="ltr">13</bdi></a> بیشتر توضیح داده‌ایم، شیوهٔ تعامل <span id="idm46445104143800" data-type="indexterm" data-anchor=""></span>سامانه با database را بررسی می‌کند.</p>
+
+<div id="example_onetwo-fourdot_a_brittle_intera" data-type="example" data-anchor="">
+<h5 id="block-8e36a3feae79292f" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-4</bdi>. </span>یک interaction test شکننده</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-b84f8a86949ed54f" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldWriteToDatabase</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">accounts</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">createUser</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"foobar"</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">database</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">put</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"foobar"</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-feeb90aeaee9b4b7" data-anchor="">Test تأیید می‌کند فراخوانی معینی به <bdi dir="ltr" lang="en">API</bdi> مربوط به database انجام شده، ولی به چند شکل ممکن است اشتباه شود.</p>
+
+<ul id="block-ff559af18fc46e25" data-anchor="">
+	<li id="block-03ae9f475c2e1aac" data-anchor="">
+	<p id="block-a0e4f091ae841feb" data-anchor="">اگر bug در سامانه کمی بعد از نوشتن record موجب حذف آن از database شود، test، pass می‌شود در حالی که می‌خواستیم fail شود.</p>
+	</li>
+	<li id="block-690d1831b48dd97e" data-anchor="">
+	<p id="block-c3724d2b7ae96213" data-anchor="">اگر سامانه refactor شود و برای نوشتن record معادل <bdi dir="ltr" lang="en">API</bdi> کمی متفاوتی را صدا کند، test، fail می‌شود در حالی که می‌خواستیم pass شود.</p>
+	</li>
+</ul>
+
+<p id="block-9f91d65c578b3b47" data-anchor="">Testing مستقیم state سامانه بسیار کم‌تر شکننده است، همان‌طور که در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-fivedot_testing_against" data-fragment="example_onetwo-fivedot_testing_against">مثال <bdi dir="ltr">12-5</bdi></a> می‌بینید.</p>
+
+<div id="example_onetwo-fivedot_testing_against" data-type="example" data-anchor="">
+<h5 id="block-b33849a6b7b03241" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-5</bdi>. </span>Testing براساس state</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-3cdcf45433482215" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldCreateUsers</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">accounts</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">createUser</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"foobar"</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">accounts</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getUser</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"foobar"</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isNotNull</code><code class="o" dir="ltr">();</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-019343a0c7ba69e7" data-anchor="">این test دقیق‌تر بیان می‌کند چه چیزی برایمان مهم است، یعنی state سامانهٔ مورد آزمون بعد از تعامل با آن.</p>
+
+<p id="block-58848592ad88aece" data-anchor="">رایج‌ترین دلیل interaction test مشکل‌دار، وابستگی بیش از حد به mocking framework است. <span id="idm46445104091192" data-type="indexterm" data-anchor=""></span>این frameworkها ساختن test doubleهایی را آسان می‌کنند که هر فراخوانی به آن‌ها را ثبت و اعتبارسنجی می‌کنند و می‌توانند در test جای object واقعی را بگیرند. این راهبرد مستقیماً به interaction test شکننده می‌رسد. بنابراین تا وقتی object واقعی سریع و deterministic باشد، معمولاً آن را ترجیح می‌دهیم.</p>
+
+<div data-type="note" id="block-433d08f86fdeaefc" data-anchor=""><h6 id="block-54acc10f5363ae06" data-anchor="">نکته</h6>
+<p id="block-af48c6a9340602a3" data-anchor="">برای بحث مفصل‌تر دربارهٔ test double، mocking framework، زمان کاربردشان و جایگزین‌های کم‌خطرتر، <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/test_doubles" data-fragment="test_doubles">فصل <bdi dir="ltr">13</bdi></a> را ببینید.</p>
+</div>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-e089f708b119915f" data-anchor=""><div id="writing_clear_tests" class="sect1" data-anchor="">
+<h1 id="block-0992a7dc1234b170" data-anchor="">نوشتن testهای روشن</h1>
+
+<p id="block-27d8325ebb6d5f96" data-anchor="">دیر یا زود، حتی اگر کاملاً از <span id="idm46445104064104" data-type="indexterm" data-anchor=""></span>شکنندگی <span id="idm46445104062360" data-type="indexterm" data-anchor=""></span>دوری کرده باشیم، testهایمان fail می‌شوند. شکست <span id="ix_untstclr" data-type="indexterm" data-anchor=""></span>اتفاق <span id="ix_clrtst" data-type="indexterm" data-anchor=""></span>خوبی است. شکست test، signal مفیدی به مهندس می‌دهد و یکی از راه‌های اصلی ارزش‌آفرینی unit test است.</p>
+
+<p id="block-05e23dbbb1968aa3" data-anchor=""><span id="idm46445104056744" data-type="indexterm" data-anchor=""></span> شکست test یکی از دو علت زیر را دارد.<sup><a id="ch01fn129-marker" data-type="noteref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn129" data-fragment="ch01fn129" role="doc-noteref" data-anchor="">3</a></sup></p>
+
+<ul id="block-84883086ca4e363b" data-anchor="">
+	<li id="block-01b4603eaefcdaba" data-anchor="">
+	<p id="block-0d7f24a963769bd0" data-anchor="">سامانهٔ مورد آزمون مشکل دارد یا ناقص است. test درست برای همین طراحی شده که از bug باخبرتان کند تا رفعش کنید.</p>
+	</li>
+	<li id="block-75050c98eb95364f" data-anchor="">
+	<p id="block-88dac208a12edfd2" data-anchor="">خود test ایراد دارد. در این مورد سامانه مشکلی ندارد و test نادرست تعریف شده است. اگر test از قبل وجود داشته و همین حالا ننوشته‌ایدش، یعنی شکننده است. بخش قبل دربارهٔ پرهیز از test شکننده بود، ولی حذف کامل آن به‌ندرت شدنی است.</p>
+	</li>
+</ul>
+
+<p id="block-df27a9cf3eeb71d6" data-anchor="">وقتی test شکست می‌خورد، کار اول مهندس تشخیص این است که کدام مورد رخ داده و سپس عیب‌یابی مسئلهٔ واقعی. سرعت انجام کار به <em>وضوح</em> test بستگی دارد. test روشن هدف وجودی و علت شکستش را فوراً به مهندس عیب‌یاب نشان می‌دهد. وقتی علت شکست بدیهی نیست یا فهمیدن اینکه test در ابتدا چرا نوشته شده دشوار است، وضوح کم است. Test روشن فایده‌های دیگری هم دارد، مثل مستند کردن سامانهٔ مورد آزمون و فراهم کردن پایۀ آسان‌تری برای testهای تازه.</p>
+
+<p id="block-a3bd28013b9065cd" data-anchor="">وضوح test با گذشت زمان مهم می‌شود. Testها اغلب پس از رفتن نویسنده‌شان باقی می‌مانند و با قدیمی شدن سامانه، requirementها و درک آن به‌تدریج عوض می‌شوند. ممکن است test خراب را سال‌ها پیش مهندسی نوشته باشد که دیگر در تیم نیست و راهی برای فهم هدف یا اصلاحش نمانده باشد. در production code مبهم معمولاً می‌شود با تلاش کافی از فراخواننده‌ها و چیزهایی که با حذف آن می‌شکنند هدف را فهمید. با test مبهم شاید هیچ‌وقت ندانید برای چیست، چون حذفش جز احتمال ایجاد شکاف ظریف در test coverage اثر دیگری ندارد.</p>
+
+<p id="block-170897186114c65a" data-anchor="">در بدترین حالت وقتی مهندسان راه اصلاح test مبهم را پیدا نکنند آن را حذف می‌کنند. این حذف هم شکاف در test coverage می‌گذارد و هم نشان می‌دهد شاید test در تمام مدت حضورش، که می‌تواند چند سال باشد، هیچ ارزشی نداشته است.</p>
+
+<p id="block-7e0b3fc0049d0190" data-anchor="">برای اینکه test suite با گذر زمان مفید و مقیاس‌پذیر بماند، هر test باید تا جای ممکن روشن باشد. این بخش روش‌ها و شیوه‌های فکر کردن برای رسیدن به وضوح را بررسی می‌کند.</p>
+
+<section data-type="sect2" id="block-307d990a702f44e7" data-anchor=""><div id="make_your_tests_complete_and_concise" class="sect2" data-anchor="">
+<h2 id="block-6dd48b5010ac4275" data-anchor="">Testها را کامل و مختصر کنید</h2>
+
+<p id="block-2343115650755129" data-anchor="">دو ویژگی کلی که <span id="idm46445104045320" data-type="indexterm" data-anchor=""></span>به <span id="idm46445104043576" data-type="indexterm" data-anchor=""></span>وضوح test کمک می‌کنند <a href="https://oreil.ly/lqwyG">کامل بودن و اختصار</a> هستند. <span id="idm46445103963224" data-type="indexterm" data-anchor=""></span>test وقتی <em>کامل</em> است که بدنه همهٔ اطلاعات لازم را بدهد تا خواننده بفهمد چطور به نتیجه می‌رسد. وقتی <em>مختصر</em> است که اطلاعات بی‌ربط یا پرت‌کنندهٔ حواس نداشته باشد. <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-sixdot_an_incomplete_and" data-fragment="example_onetwo-sixdot_an_incomplete_and">مثال <bdi dir="ltr">12-6</bdi></a> testی را نشان می‌دهد که هیچ‌کدام را ندارد.</p>
+
+<div id="example_onetwo-sixdot_an_incomplete_and" data-type="example" data-anchor="">
+<h5 id="block-57d001229b5eabe2" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-6</bdi>. </span>Test ناقص و شلوغ</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-f0d05da6f7fcb7a1" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldPerformAddition</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">Calculator</code> <code class="n" dir="ltr">calculator</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">Calculator</code><code class="o" dir="ltr">(</code><code class="k" dir="ltr">new</code> <code class="n" dir="ltr">RoundingStrategy</code><code class="o" dir="ltr">(),</code> 
+      <code class="s" dir="ltr">"unused"</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">ENABLE_COSINE_FEATURE</code><code class="o" dir="ltr">,</code> <code class="mf" dir="ltr">0.01</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">calculusEngine</code><code class="o" dir="ltr">,</code> <code class="kc" dir="ltr">false</code><code class="o" dir="ltr">);</code>
+  <code class="kt" dir="ltr">int</code> <code class="n" dir="ltr">result</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">calculator</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">calculate</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newTestCalculation</code><code class="o" dir="ltr">());</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">result</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">5</code><code class="o" dir="ltr">);</code> <code class="c1" dir="ltr">// Where did this number come from?</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-074401e762fcb3e7" data-anchor="">Test اطلاعات نامرتبط زیادی به constructor می‌دهد و بخش‌های مهم در helper method پنهان‌اند. با روشن کردن ورودی‌های helper method کامل‌ترش می‌کنیم و با helper دیگری که جزئیات نامربوط ساخت calculator را پنهان کند، مختصرتر می‌شود، همان‌طور که در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-sevendot_a_completecomma" data-fragment="example_onetwo-sevendot_a_completecomma">مثال <bdi dir="ltr">12-7</bdi></a> می‌بینید.</p>
+
+<div id="example_onetwo-sevendot_a_completecomma" data-type="example" data-anchor="">
+<h5 id="block-242528c1b0b990cd" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-7</bdi>. </span>Test کامل و مختصر</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-8e43d36ace6a7e57" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldPerformAddition</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">Calculator</code> <code class="n" dir="ltr">calculator</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newCalculator</code><code class="o" dir="ltr">();</code>
+  <code class="kt" dir="ltr">int</code> <code class="n" dir="ltr">result</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">calculator</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">calculate</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newCalculation</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">2</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">Operation</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">PLUS</code><code class="o" dir="ltr">,</code> <code class="mi" dir="ltr">3</code><code class="o" dir="ltr">));</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">result</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">5</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-b8a832c3923a69b5" data-anchor="">ایده‌هایی که بعد می‌گوییم، به‌ویژه در اشتراک کد، به کامل بودن و اختصار برمی‌گردند.<span id="idm46445103907224" data-type="indexterm" data-anchor=""></span> گاهی زیر پا گذاشتن اصل DRY یا Don’t Repeat Yourself می‌ارزد اگر به test روشن‌تر برسیم. یادتان باشد <em>بدنهٔ test باید همهٔ اطلاعات لازم برای فهمش را داشته باشد و چیزی نامربوط یا پرت‌کنندهٔ حواس در آن نباشد</em>.</p>
+</div></section>
+
+<section data-type="sect2" id="block-6ee5a2f59223329b" data-anchor=""><div id="test_behaviorscomma_not_methods" class="sect2" data-anchor="">
+<h2 id="block-30b2cac9455cb126" data-anchor="">رفتارها را test کنید و از ساختار methodها پیروی نکنید</h2>
+
+<p id="block-2ad8ca4d69eacd40" data-anchor="">غریزهٔ اول بسیاری از مهندسان این است که ساختار test را با ساختار کد جور کنند تا هر method در production، method آزمایشی متناظری داشته باشد.<span id="ix_behtst" data-type="indexterm" data-anchor=""></span><span id="ix_clrtstbeh" data-type="indexterm" data-anchor=""></span><span id="ix_untstclrbeh" data-type="indexterm" data-anchor=""></span><span id="idm46445103822232" data-type="indexterm" data-anchor=""></span> این الگو اول راحت است، ولی با گذشت زمان مشکل می‌سازد. هرچه method مورد آزمون پیچیده‌تر شود، test آن هم پیچیده‌تر می‌شود و استدلال درباره‌اش سخت‌تر است. مثلاً قطعه‌کد <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-eightdot_a_transaction_s" data-fragment="example_onetwo-eightdot_a_transaction_s">مثال <bdi dir="ltr">12-8</bdi></a> را در نظر بگیرید که نتیجهٔ <bdi dir="ltr" lang="en">transaction</bdi> را نمایش می‌دهد.</p>
+
+<div id="example_onetwo-eightdot_a_transaction_s" data-type="example" data-anchor="">
+<h5 id="block-29e04f4ef0a74cdd" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-8</bdi>. </span>قطعه‌کدی برای <bdi dir="ltr" lang="en">transaction</bdi></h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-d59bf3619199553f" data-anchor="">
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">displayTransactionResults</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">User</code> <code class="n" dir="ltr">user</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">Transaction</code> <code class="n" dir="ltr">transaction</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">ui</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">showMessage</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"You bought a "</code> <code class="o" dir="ltr">+</code> <code class="n" dir="ltr">transaction</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getItemName</code><code class="o" dir="ltr">());</code>
+  <code class="k" dir="ltr">if</code> <code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getBalance</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">&lt;</code> <code class="n" dir="ltr">LOW_BALANCE_THRESHOLD</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+    <code class="n" dir="ltr">ui</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">showMessage</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Warning: your balance is low!"</code><code class="o" dir="ltr">);</code>
+  <code class="o" dir="ltr">}</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-eec8c6f9497741b9" data-anchor="">غیرعادی نیست testی ببینید که هر دو پیامی را که آن <span id="idm46445094888088" data-type="indexterm" data-anchor=""></span>method ممکن است نشان بدهد پوشش دهد، <span id="idm46445094871304" data-type="indexterm" data-anchor=""></span>مثل <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-ninedot_a_method-driven" data-fragment="example_onetwo-ninedot_a_method-driven">مثال <bdi dir="ltr">12-9</bdi></a>.</p>
+
+<div id="example_onetwo-ninedot_a_method-driven" data-type="example" data-anchor="">
+<h5 id="block-ba49a860c97aef60" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-9</bdi>. </span>Test بر پایهٔ method</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-f2aed771e58caf81" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">testDisplayTransactionResults</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">transactionProcessor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">displayTransactionResults</code><code class="o" dir="ltr">(</code>
+      <code class="n" dir="ltr">newUserWithBalance</code><code class="o" dir="ltr">(</code>
+          <code class="n" dir="ltr">LOW_BALANCE_THRESHOLD</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">plus</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">dollars</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">2</code><code class="o" dir="ltr">))),</code>
+      <code class="k" dir="ltr">new</code> <code class="nf" dir="ltr">Transaction</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Some Item"</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">dollars</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">3</code><code class="o" dir="ltr">)));</code>
+
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">ui</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getText</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">contains</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"You bought a Some Item"</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">ui</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getText</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">contains</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"your balance is low"</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-66b60a2045f9305d" data-anchor="">در چنین testی احتمالاً حالت اول از ابتدا تنها مورد تحت پوشش بوده است. بعد وقتی پیام دوم اضافه شده، مهندسی test را گسترش داده و اصل تغییر نکردن test را که پیش‌تر گفتیم زیر پا گذاشته است. این کار سابقهٔ بدی می‌گذارد. هرچه method مورد آزمون پیچیده‌تر شود و قابلیت بیشتری بگیرد، unit test آن درهم‌تر و کار با آن دشوارتر می‌شود.</p>
+
+<p id="block-eb75fbbd6d0cefc6" data-anchor="">تمرکز test بر method به‌طور طبیعی می‌تواند test مبهم بسازد، چون یک method اغلب چند کار مختلف در پشت صحنه انجام می‌دهد و شاید چند edge case و corner case ظریف داشته باشد. <span id="idm46445094853816" data-type="indexterm" data-anchor=""></span>روش بهتر این است که برای هر <em>رفتار</em> test بنویسید.<sup><a id="ch01fn130-marker" data-type="noteref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn130" data-fragment="ch01fn130" role="doc-noteref" data-anchor="">4</a></sup> رفتار هر تضمینی است که سامانه دربارهٔ واکنش به دنباله‌ای از ورودی‌ها در state مشخص می‌دهد.<sup><a id="ch01fn132-marker" data-type="noteref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn132" data-fragment="ch01fn132" role="doc-noteref" data-anchor="">5</a></sup> رفتار اغلب با واژه‌های <a href="https://oreil.ly/I9IvR">«given»، «when» و «then»</a> بیان می‌شود. «<em>Given</em> موجودی حساب بانکی <span id="idm46445094845992" data-type="indexterm" data-anchor=""></span>صفر است، <em>when</em> تلاش می‌شود از آن پول برداریم، <em>then</em> <bdi dir="ltr" lang="en">transaction</bdi> رد می‌شود.» رابطهٔ method و رفتار many-to-many است. بیشتر methodهای غیربدیهی چند رفتار را پیاده می‌کنند و بعضی رفتارها به تعامل چند method متکی‌اند. مثال قبل را می‌شود با testهای رفتارمحور بازنوشت، همان‌طور که در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-onezerodot_a_behavior-dr" data-fragment="example_onetwo-onezerodot_a_behavior-dr">مثال <bdi dir="ltr">12-10</bdi></a> آمده است.</p>
+
+<div id="example_onetwo-onezerodot_a_behavior-dr" data-type="example" data-anchor="">
+<h5 id="block-1bf230669ab6bf16" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-10</bdi>. </span>Test رفتارمحور</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-0d80b59ce868ff05" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">displayTransactionResults_showsItemName</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">transactionProcessor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">displayTransactionResults</code><code class="o" dir="ltr">(</code>
+      <code class="k" dir="ltr">new</code> <code class="nf" dir="ltr">User</code><code class="o" dir="ltr">(),</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">Transaction</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Some Item"</code><code class="o" dir="ltr">));</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">ui</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getText</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">contains</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"You bought a Some Item"</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">displayTransactionResults_showsLowBalanceWarning</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">transactionProcessor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">displayTransactionResults</code><code class="o" dir="ltr">(</code>
+      <code class="n" dir="ltr">newUserWithBalance</code><code class="o" dir="ltr">(</code>
+          <code class="n" dir="ltr">LOW_BALANCE_THRESHOLD</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">plus</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">dollars</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">2</code><code class="o" dir="ltr">))),</code>
+      <code class="k" dir="ltr">new</code> <code class="nf" dir="ltr">Transaction</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Some Item"</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">dollars</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">3</code><code class="o" dir="ltr">)));</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">ui</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getText</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">contains</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"your balance is low"</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-265ec7c5a053ea6f" data-anchor="">boilerplate بیشتری که برای جدا کردن test لازم است <a href="https://oreil.ly/hcoon">کاملاً می‌ارزد</a> و testهای حاصل بسیار روشن‌تر از test اصلی‌اند. test رفتارمحور به چند <span class="keep-together">دلیل</span> عموماً واضح‌تر از test مبتنی بر method است. اول اینکه بیشتر شبیه زبان طبیعی خوانده می‌شود و بدون پردازش ذهنی دشوار فهمیده می‌شود. دوم اینکه چون scope هر test محدودتر است، <a href="https://oreil.ly/dAd3k">علت و معلول</a> را روشن‌تر بیان می‌کند. در پایان، کوتاه و توصیفی بودن هر test نشان می‌دهد چه قابلیتی از قبل پوشش دارد و مهندس را تشویق می‌کند به‌جای شلوغ کردن method موجود، method تازه و جمع‌وجور بنویسد.</p>
+
+<section data-type="sect3" id="block-32ca47fcdae45790" data-anchor=""><div id="structure_tests_to_emphasize_behaviors" class="sect3" data-anchor="">
+<h3 id="block-d65321a0b3901e55" data-anchor="">ساختار test را بر رفتار متمرکز کنید</h3>
+
+<p id="block-9da57075a8fc2d7e" data-anchor="">اگر test را وابسته به رفتار بدانید، شکل ساختارش به‌طور چشمگیری تغییر می‌کند.<span id="idm46445094725576" data-type="indexterm" data-anchor=""></span><span id="idm46445094723944" data-type="indexterm" data-anchor=""></span> هر رفتار سه بخش دارد. «given» setup سامانه را مشخص می‌کند، «when» عملی را که روی سامانه انجام می‌شود می‌گوید و «then» نتیجه را اعتبارسنجی می‌کند.<sup><a id="ch01fn134-marker" data-type="noteref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn134" data-fragment="ch01fn134" role="doc-noteref" data-anchor="">6</a></sup> Test وقتی واضح‌تر است که ساختار صریح باشد.<span id="idm46445094720232" data-type="indexterm" data-anchor=""></span> frameworkهایی مثل <a href="https://cucumber.io">Cucumber</a> و <a href="http://spockframework.org">Spock</a>، given/when/then را مستقیم پشتیبانی می‌کنند. در زبان‌های دیگر می‌شود با whitespace و comment اختیاری ساختار را برجسته کرد، مثل آنچه در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-oneonedot_a_well-structu" data-fragment="example_onetwo-oneonedot_a_well-structu">مثال <bdi dir="ltr">12-11</bdi></a> می‌بینید.</p>
+
+<div id="example_onetwo-oneonedot_a_well-structu" data-type="example" data-anchor="">
+<h5 id="block-0e063bb7ff72b574" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-11</bdi>. </span>Test با ساختار مناسب</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-a85839cdbbebd3a5" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">transferFundsShouldMoveMoneyBetweenAccounts</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="c1" dir="ltr">// Given two accounts with initial balances of $150 and $20</code>
+  <code class="n" dir="ltr">Account</code> <code class="n" dir="ltr">account1</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newAccountWithBalance</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">usd</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">150</code><code class="o" dir="ltr">));</code>
+  <code class="n" dir="ltr">Account</code> <code class="n" dir="ltr">account2</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newAccountWithBalance</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">usd</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">20</code><code class="o" dir="ltr">));</code>
+
+  <code class="c1" dir="ltr">// When transferring $100 from the first to the second account</code>
+  <code class="n" dir="ltr">bank</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">transferFunds</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">account1</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">account2</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">usd</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">100</code><code class="o" dir="ltr">));</code>
+
+  <code class="c1" dir="ltr">// Then the new account balances should reflect the transfer</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">account1</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getBalance</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">usd</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">50</code><code class="o" dir="ltr">));</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">account2</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getBalance</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">usd</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">120</code><code class="o" dir="ltr">));</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-5a00a0bd3de878dc" data-anchor="">در test ساده همیشه این همه توضیح لازم نیست و عموماً می‌شود comment را برداشت و برای جدا بودن بخش‌ها به whitespace تکیه کرد. بااین‌حال comment صریح test پیشرفته‌تر را آسان‌فهم می‌کند. این الگو سه سطح برای خواندن test می‌دهد.</p>
+
+<ol id="block-2667fc41bde4ed6d" data-anchor="">
+	<li id="block-8da0bf53c5951875" data-anchor="">
+	<p id="block-f5168eff042df68d" data-anchor="">خواننده می‌تواند از نام method که پایین‌تر بررسی می‌کنیم شروع کند تا توصیفی اجمالی از رفتار مورد آزمون بگیرد.</p>
+	</li>
+	<li id="block-e19675bac33df1d5" data-anchor="">
+	<p id="block-fca526e7e85b8405" data-anchor="">اگر کافی نبود، می‌تواند برای توصیف رسمی رفتار به commentهای given/when/then نگاه کند.</p>
+	</li>
+	<li id="block-8e00d95eaec46cec" data-anchor="">
+	<p id="block-7b309d1c991f581c" data-anchor="">سرانجام می‌تواند کد را بخواند تا دقیق ببیند آن رفتار چگونه بیان شده.</p>
+	</li>
+</ol>
+
+<p id="block-efc893b82bca9df7" data-anchor="">این الگو معمولاً <span id="idm46445094601944" data-type="indexterm" data-anchor=""></span>با پراکنده کردن assertion میان چند فراخوانی به سامانهٔ مورد آزمون شکسته می‌شود، یعنی ترکیب blockهای «when» و «then». ادغام این blockها می‌تواند test را مبهم‌تر کند، چون تشخیص کار انجام‌شده از نتیجهٔ مورد انتظار سخت می‌شود.</p>
+
+<p id="block-b3af7a0009b8ac76" data-anchor="">اگر test باید هر گام فرایندی چندمرحله‌ای را اعتبارسنجی کند، توالی جابه‌جای blockهای when و then پذیرفتنی است. block بلند را هم می‌توان با واژهٔ «and» تقسیم کرد تا توصیفی‌تر باشد. <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-onetwodot_alternating_wh" data-fragment="example_onetwo-onetwodot_alternating_wh">مثال <bdi dir="ltr">12-12</bdi></a> شکل احتمالی یک test نسبتاً پیچیدهٔ رفتارمحور را نشان می‌دهد.<span id="idm46445094598312" data-type="indexterm" data-anchor=""></span></p>
+
+<div id="example_onetwo-onetwodot_alternating_wh" data-type="example" data-anchor="">
+<h5 id="block-b06f94e381394cbc" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-12</bdi>. </span>تناوب blockهای when و then در test</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-972f09e6fe090e9b" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldTimeOutConnections</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="c1" dir="ltr">// Given two users</code>
+  <code class="n" dir="ltr">User</code> <code class="n" dir="ltr">user1</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newUser</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">User</code> <code class="n" dir="ltr">user2</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newUser</code><code class="o" dir="ltr">();</code>
+
+  <code class="c1" dir="ltr">// And an empty connection pool with a 10-minute timeout</code>
+  <code class="n" dir="ltr">Pool</code> <code class="n" dir="ltr">pool</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newPool</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">Duration</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">minutes</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">10</code><code class="o" dir="ltr">));</code>
+
+  <code class="c1" dir="ltr">// When connecting both users to the pool</code>
+  <code class="n" dir="ltr">pool</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">connect</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user1</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">pool</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">connect</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user2</code><code class="o" dir="ltr">);</code>
+
+  <code class="c1" dir="ltr">// Then the pool should have two connections</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">pool</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getConnections</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">hasSize</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">2</code><code class="o" dir="ltr">);</code>
+
+  <code class="c1" dir="ltr">// When waiting for 20 minutes</code>
+  <code class="n" dir="ltr">clock</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">advance</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">Duration</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">minutes</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">20</code><code class="o" dir="ltr">));</code>
+
+  <code class="c1" dir="ltr">// Then the pool should have no connections</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">pool</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getConnections</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">isEmpty</code><code class="o" dir="ltr">();</code>
+
+  <code class="c1" dir="ltr">// And each user should be disconnected</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user1</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isConnected</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">isFalse</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user2</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isConnected</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">isFalse</code><code class="o" dir="ltr">();</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-7e44ef21ad36d3a2" data-anchor="">هنگام نوشتن این testها مراقب باشید ناخواسته چند رفتار را هم‌زمان test نکنید. هر test فقط باید یک رفتار را پوشش دهد و اکثریت قریب‌به‌اتفاق unit testها فقط یک block از نوع «when» و یکی از نوع «then» لازم دارند.</p>
+</div></section>
+
+<section data-type="sect3" id="block-6c451d5b401b673a" data-anchor=""><div id="name_tests_after_the_behavior_being_tes" class="sect3" data-anchor="">
+<h3 id="block-81143499dcdb5a2b" data-anchor="">نام test را از رفتاری بگیرید که می‌آزماید</h3>
+
+<p id="block-cea6933d00c6066f" data-anchor="">Test مبتنی بر method <span id="idm46445094488664" data-type="indexterm" data-anchor=""></span>معمولاً از <span id="idm46445094486792" data-type="indexterm" data-anchor=""></span>نام method مورد آزمون نام می‌گیرد. مثلاً test مربوط به method با نام <code dir="ltr">updateBalance</code> معمولاً <code dir="ltr">testUpdateBalance</code> نام دارد. با test رفتارمحور و متمرکزتر، انعطاف زیادی داریم و می‌شود اطلاعات مفید را در نام آورد. نام مهم است، چون اغلب اولین یا تنها چیزی است که در گزارش شکست دیده می‌شود و بهترین فرصت برای رساندن مشکل هنگام fail است. مستقیم‌ترین راه بیان هدف test هم هست.</p>
+
+<p id="block-23307ab329cc570a" data-anchor="">نام باید رفتار مورد آزمون را خلاصه کند. نام خوب هم عمل روی سیستم <a href="https://oreil.ly/8eqqv">و هم نتیجهٔ مورد انتظار</a> را توضیح می‌دهد. گاهی اطلاعاتی مانند state سامانه یا محیط قبل از عمل را هم در نام می‌آورند. بعضی زبان‌ها و frameworkها با اجازهٔ تو‌در‌تو کردن testها و نام‌گذاری با string این کار را آسان‌تر می‌کنند، مثل <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-onethreedot_some_sample" data-fragment="example_onetwo-onethreedot_some_sample">مثال <bdi dir="ltr">12-13</bdi></a> که از <a href="https://jasmine.github.io">Jasmine</a> استفاده می‌کند.</p>
+
+<div id="example_onetwo-onethreedot_some_sample" data-type="example" data-anchor="">
+<h5 id="block-0f64bf4794a61f49" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-13</bdi>. </span>چند الگوی نام‌گذاری تودرتو</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-756e555013936cd1" data-anchor="">
+describe("multiplication", function() {
+  describe("with a positive number", function() {
+    var positiveNumber = 10;
+    it("is positive with another positive number", function() {
+      expect(positiveNumber * 10).toBeGreaterThan(0);
+    });
+    it("is negative with a negative number", function() {
+      expect(positiveNumber * -10).toBeLessThan(0);
+    });
+  });
+  describe("with a negative number", function() {
+    var negativeNumber = 10;
+    it("is negative with a positive number", function() {
+      expect(negativeNumber * 10).toBeLessThan(0);
+    });
+    it("is positive with another negative number", function() {
+      expect(negativeNumber * -10).toBeGreaterThan(0);
+    });
+  });
+});</pre>
+</div>
+
+<p class="pagebreak-before" id="block-bc48570eb03f477a" data-anchor="">زبان‌های دیگر <span id="idm46445094476824" data-type="indexterm" data-anchor=""></span>ایجاب می‌کنند همهٔ این اطلاعات را در نام method جا بدهیم، مثل الگوی <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-onefourdot_some_sample_m" data-fragment="example_onetwo-onefourdot_some_sample_m">مثال <bdi dir="ltr">12-14</bdi></a>.</p>
+
+<div id="example_onetwo-onefourdot_some_sample_m" data-type="example" data-anchor="">
+<h5 id="block-3118960ec62871bf" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-14</bdi>. </span>چند الگوی نام‌گذاری method</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-90b5faaedf8f5f8d" data-anchor="">
+multiplyingTwoPositiveNumbersShouldReturnAPositiveNumber
+multiply_postiveAndNegative_returnsNegative
+divide_byZero_throwsException</pre>
+</div>
+
+<p id="block-6d7a0c508d5a5948" data-anchor="">این نام‌ها بسیار طولانی‌تر از چیزی‌اند که معمولاً برای method در production code می‌خواهیم، ولی use case فرق دارد. هیچ‌وقت لازم نیست کدی بنویسیم که صدایشان بزند و انسان‌ها زیاد نامشان را در گزارش‌ها می‌خوانند. پس طول بیشتر موجه است.</p>
+
+<p id="block-e43b79880303a124" data-anchor="">روش‌های مختلف نام‌گذاری پذیرفتنی‌اند تا وقتی داخل یک test class به‌شکل یکدست به کار بروند. اگر گیر کرده‌اید، ترفند خوب این است که نام test را با «should» شروع کنید. وقتی نام کنار نام class مورد آزمون خوانده شود، می‌تواند مثل یک جمله باشد. مثلاً test مربوط به class با نام <code dir="ltr">BankAccount</code> و نام <code dir="ltr">shouldNotAllowWithdrawalsWhenBalanceIsEmpty</code> را می‌شود «BankAccount should not allow withdrawals when balance is empty» خواند، یعنی وقتی موجودی صفر است، حساب نباید اجازهٔ برداشت بدهد. با خواندن نام همهٔ methodها در suite باید تصور خوبی از رفتارهای پیاده‌شدهٔ سامانه به دست آورید. این نام‌ها کمک می‌کنند test روی یک رفتار بماند. اگر در نام لازم است «and» بیاورید، احتمالاً چند رفتار را test می‌کنید و باید چند test بنویسید.<span id="idm46445094468872" data-type="indexterm" data-anchor=""></span><span id="idm46445094467192" data-type="indexterm" data-anchor=""></span><span id="idm46445094465528" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-637308e6e06caf0f" data-anchor=""><div id="donapostrophet_put_logic_in_tests" class="sect2" data-anchor="">
+<h2 id="block-67a4a727154b5e3d" data-anchor="">در test منطق نگذارید</h2>
+
+<p id="block-e68ad7faeeddf52c" data-anchor="">درستی test روشن با یک نگاه مشخص است، یعنی صرفاً با دیدن معلوم است کار درست را می‌کند.<span id="idm46445094461688" data-type="indexterm" data-anchor=""></span><span id="idm46445094460024" data-type="indexterm" data-anchor=""></span> در test code شدنی است چون هر test فقط مجموعهٔ خاصی از ورودی‌ها را مدیریت می‌کند، ولی production code باید برای هر ورودی تعمیم داده شود. <span id="idm46445094458328" data-type="indexterm" data-anchor=""></span>برای production code می‌توانیم testی بنویسیم که مطمئن شود منطق پیچیده درست است. test code چنین امکانی ندارد. اگر حس می‌کنید باید برای بررسی test خودتان test بنویسید، جایی اشتباه شده است.</p>
+
+<p id="block-5626851aca444de9" data-anchor="">پیچیدگی اغلب به شکل <em>منطق</em> وارد می‌شود. منطق با بخش‌های imperative زبان مثل operator، loop و شرط تعریف می‌شود.<span id="idm46445094455656" data-type="indexterm" data-anchor=""></span> وقتی کد منطق دارد، برای تعیین نتیجه باید کمی محاسبهٔ ذهنی کنید و نمی‌شود صرفاً از روی صفحه بخوانید.<span id="idm46445094453992" data-type="indexterm" data-anchor=""></span> حتی کمی منطق می‌تواند استدلال دربارهٔ test را سخت کند. مثلاً test در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-onefivedot_logic_conceal" data-fragment="example_onetwo-onefivedot_logic_conceal">مثال <bdi dir="ltr">12-15</bdi></a> به نظرتان <a href="https://oreil.ly/yJDqh">درست می‌آید</a>؟</p>
+
+<div id="example_onetwo-onefivedot_logic_conceal" data-type="example" data-anchor="">
+<h5 id="block-c3ac0e1051120c78" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-15</bdi>. </span>منطقی که bug را پنهان می‌کند</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-863dbe7fcbd4249c" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldNavigateToAlbumsPage</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">String</code> <code class="n" dir="ltr">baseUrl</code> <code class="o" dir="ltr">=</code> <code class="s" dir="ltr">"http://photos.google.com/"</code><code class="o" dir="ltr">;</code>
+  <code class="n" dir="ltr">Navigator</code> <code class="n" dir="ltr">nav</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">Navigator</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">baseUrl</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">nav</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">goToAlbumPage</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">nav</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getCurrentUrl</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">baseUrl</code> <code class="o" dir="ltr">+</code> <code class="s" dir="ltr">"/albums"</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-314583f1d447f126" data-anchor="">منطق زیادی اینجا نیست و در واقع فقط اتصال یک string است. ولی اگر با حذف همان تکه‌منطق test را ساده کنیم، bug فوراً روشن می‌شود، همان‌طور که در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-onesixdot_a_test_without" data-fragment="example_onetwo-onesixdot_a_test_without">مثال <bdi dir="ltr">12-16</bdi></a> می‌بینید.</p>
+
+<div id="example_onetwo-onesixdot_a_test_without" data-type="example" data-anchor="">
+<h5 id="block-cc1cc3874f96053f" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-16</bdi>. </span>Test بدون منطق، bug را آشکار می‌کند</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-cee4d4fdb7e789e0" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldNavigateToPhotosPage</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">Navigator</code> <code class="n" dir="ltr">nav</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">Navigator</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"http://photos.google.com/"</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">nav</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">goToPhotosPage</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">nav</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getCurrentUrl</code><code class="o" dir="ltr">()))</code>
+      <code class="o" dir="ltr">.</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"http://photos.google.com//albums"</code><code class="o" dir="ltr">);</code> <code class="c1" dir="ltr">// Oops!</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-5df9142b3ab412fb" data-anchor="">وقتی کل string را بنویسیم، فوراً می‌بینیم به‌جای یک slash، منتظر دو slash در URL هستیم. اگر production code همان اشتباه را داشته باشد، test نمی‌تواند bug را بگیرد. تکرار URL پایه بهای کوچکی برای توصیفی‌تر و معنادارتر شدن test بود. بحث DAMP و DRY در ادامهٔ فصل را ببینید.</p>
+
+<p id="block-b065db29a92f7cde" data-anchor="">اگر انسان در دیدن bug ناشی از اتصال string ضعیف است، در دیدن bugهای حاصل از ساختار پیچیده‌تر مثل loop و شرط ضعیف‌تر است. در test code به کد خطی و سرراست بچسبید و کمی تکرار را اگر test را توصیفی و معنادار می‌کند بپذیرید. بعدتر دربارهٔ تکرار و اشتراک کد حرف می‌زنیم.</p>
+</div></section>
+
+<section data-type="sect2" id="block-20b42715fe6c3d96" data-anchor=""><div id="write_clear_failure_messages" class="sect2" data-anchor="">
+<h2 id="block-8a75adcaefc975e1" data-anchor="">پیام شکست روشن بنویسید</h2>
+
+<p id="block-8f890ec9ba650bd1" data-anchor="">آخرین جنبهٔ وضوح به آنچه مهندس پس از fail می‌بیند مربوط است. <span id="idm46445094278040" data-type="indexterm" data-anchor=""></span><span id="idm46445094276328" data-type="indexterm" data-anchor=""></span><span id="idm46445094274936" data-type="indexterm" data-anchor=""></span>در حالت ایدئال مهندس فقط با خواندن پیام شکست در <bdi dir="ltr" lang="en">log</bdi> یا گزارش، بدون نگاه به خود test، مشکل را تشخیص می‌دهد. پیام خوب تقریباً اطلاعات نام test را دارد و باید نتیجهٔ دلخواه، نتیجهٔ واقعی و parameterهای مرتبط را روشن بیان کند.</p>
+
+<p class="pagebreak-before" id="block-2ac735f48a268111" data-anchor="">یک نمونه از پیام شکست بد را ببینید.</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-5d59997c8ff8a2fe" data-anchor="">
+Test failed: account is closed</pre>
+
+<p id="block-92675ca783ac6c50" data-anchor="">آیا test به دلیل بسته بودن حساب شکست خورد یا باید حساب بسته می‌بود و چون بسته نبود شکست خورد؟ پیام بهتر state مورد انتظار را از state واقعی روشن جدا می‌کند و زمینهٔ بیشتری می‌دهد.</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-828650fdffa1079e" data-anchor="">
+Expected an account in state CLOSED, but got account:
+    &lt;{name: "my-account", state: "OPEN"}</pre>
+
+<p id="block-8fea1ac6f05febdc" data-anchor="">Library خوب نوشتن پیام شکست مفید را آسان می‌کند.<span id="idm46445094269704" data-type="indexterm" data-anchor=""></span><span id="idm46445094268264" data-type="indexterm" data-anchor=""></span> assertionهای <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-onesevendot_an_assertion" data-fragment="example_onetwo-onesevendot_an_assertion">مثال <bdi dir="ltr">12-17</bdi></a> را در test Java ببینید. اولی از assertهای کلاسیک JUnit <span id="idm46445094265640" data-type="indexterm" data-anchor=""></span>استفاده می‌کند و دومی از <a href="https://truth.dev">Truth</a>، کتابخانهٔ assertion ساختهٔ Google.</p>
+
+<div id="example_onetwo-onesevendot_an_assertion" data-type="example" data-anchor="">
+<h5 id="block-9f40875fd42100d4" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-17</bdi>. </span>Assertion با library مربوط به Truth</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-33152db9f8ad8974" data-anchor="">
+<code class="n" dir="ltr">Set</code><code class="o" dir="ltr">&lt;</code><code class="n" dir="ltr">String</code><code class="o" dir="ltr">&gt;</code> <code class="n" dir="ltr">colors</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">ImmutableSet</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">of</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"red"</code><code class="o" dir="ltr">,</code> <code class="s" dir="ltr">"green"</code><code class="o" dir="ltr">,</code> <code class="s" dir="ltr">"blue"</code><code class="o" dir="ltr">);</code>
+<code class="n" dir="ltr">assertTrue</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">colors</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">contains</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"orange"</code><code class="o" dir="ltr">));</code>  <code class="c1" dir="ltr">// JUnit</code>
+<code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">colors</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">contains</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"orange"</code><code class="o" dir="ltr">);</code>  <code class="c1" dir="ltr">// Truth</code></pre>
+</div>
+
+<p id="block-950e7056ff36f66e" data-anchor="">چون assertion اول فقط Boolean می‌گیرد، صرفاً می‌تواند پیام عمومی «expected &lt;true&gt; but was &lt;false&gt;» بدهد که در خروجی test شکست‌خورده چندان اطلاعاتی نمی‌دهد. چون assertion دوم صریحاً subject را می‌گیرد، <a href="https://oreil.ly/RFUEN">پیام خطای بسیار مفیدتری</a> می‌دهد، «<span class="keep-together">AssertionError:</span> &lt;[red, green, blue]&gt; should have contained &lt;orange&gt;».</p>
+
+<p id="block-7f64669e94a28ded" data-anchor="">همهٔ <span id="idm46445094200184" data-type="indexterm" data-anchor=""></span>زبان‌ها چنین helperهایی <span id="idm46445094198648" data-type="indexterm" data-anchor=""></span>ندارند، ولی همیشه باید بشود اطلاعات مهم را دستی در پیام شکست گذاشت. مثلاً assertion متعارف Go در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-oneeightdot_a_test_asser" data-fragment="example_onetwo-oneeightdot_a_test_asser">مثال <bdi dir="ltr">12-18</bdi></a> دیده می‌شود.</p>
+
+<div id="example_onetwo-oneeightdot_a_test_asser" data-type="example" data-anchor="">
+<h5 id="block-e8ddf36afef249a2" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-18</bdi>. </span>Assertion مربوط به test در Go</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-afb3933b175ccb22" data-anchor="">
+<code class="nx" dir="ltr">result</code> <code class="o" dir="ltr">:=</code> <code class="nx" dir="ltr">Add</code><code class="p" dir="ltr">(</code><code class="mi" dir="ltr">2</code><code class="p" dir="ltr">,</code> <code class="mi" dir="ltr">3</code><code class="p" dir="ltr">)</code>
+<code class="k" dir="ltr">if</code> <code class="nx" dir="ltr">result</code> <code class="o" dir="ltr">!=</code> <code class="mi" dir="ltr">5</code> <code class="p" dir="ltr">{</code>
+  <code class="nx" dir="ltr">t</code><code class="p" dir="ltr">.</code><code class="nx" dir="ltr">Errorf</code><code class="p" dir="ltr">(</code><code class="s" dir="ltr">"Add(2, 3) = %v, want %v"</code><code class="p" dir="ltr">,</code> <code class="nx" dir="ltr">result</code><code class="p" dir="ltr">,</code> <code class="mi" dir="ltr">5</code><code class="p" dir="ltr">)</code>
+<code class="p" dir="ltr">}</code></pre>
+</div>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-57e85594da080c36" data-anchor=""><div id="tests_and_code_sharing_dampcomma_not_dr" class="sect1" data-anchor="">
+<h1 id="block-95c6c78c8c90b892" data-anchor="">Test و اشتراک کد با DAMP</h1>
+
+<p id="block-22a8e0a9169de6a5" data-anchor="">آخرین بخش <span id="idm46445094124008" data-type="indexterm" data-anchor=""></span>نوشتن test روشن و <span id="idm46445094122232" data-type="indexterm" data-anchor=""></span>پرهیز از شکنندگی به اشتراک کد برمی‌گردد. <span id="ix_cdsh" data-type="indexterm" data-anchor=""></span><span id="ix_untstcdsh" data-type="indexterm" data-anchor=""></span>بیشتر نرم‌افزارها اصل DRY یا «Don’t Repeat Yourself» را دنبال می‌کنند. طبق DRY، <span id="ix_DRY" data-type="indexterm" data-anchor=""></span>وقتی هر مفهوم به‌شکل مرجع در یک جا باشد و کد تکراری به حداقل برسد، نگهداری آسان‌تر است. برای تغییر به‌خصوص ارزش دارد، چون مهندس تنها یک قطعهٔ کد را به‌روز می‌کند و دنبال چند reference نمی‌گردد. عیب ادغام این است که ممکن است کد را مبهم کند و خواننده باید زنجیرهٔ referenceها را دنبال کند تا بفهمد کد چه می‌کند.</p>
+
+<p id="block-73abc5b24f1108da" data-anchor="">در production code عادی، این ضعف بهای کوچکی برای آسان‌تر شدن تغییر و کار با کد است. ولی در test code این سنجش هزینه و فایده فرق دارد. testهای خوب پایدار طراحی می‌شوند و عموماً <em>می‌خواهید</em> با تغییر سامانهٔ مورد آزمون بشکنند. برای همین DRY در test به همان اندازه فایده ندارد. هزینهٔ پیچیدگی برای test بیشتر است. production code، test suite دارد که با پیچیده شدن کد مراقب کارکرد است، ولی testها باید روی پای خودشان بایستند و اگر درستی‌شان آشکار نباشد، احتمال bug دارند. همان‌طور که گفتیم اگر test آن‌قدر پیچیده شود که انگار برای اطمینان از کارکردش test جدا لازم دارد، جایی اشتباه شده است.<span id="idm46445094113576" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-c0824db2fa26abd6" data-anchor="">Test code <span id="idm46445094111544" data-type="indexterm" data-anchor=""></span>لازم نیست کاملاً DRY باشد و اغلب <span id="idm46445094110280" data-type="indexterm" data-anchor=""></span>باید به‌سمت <a href="https://oreil.ly/5VPs2">DAMP</a> برود، مخفف «Descriptive And Meaningful Phrases» یا عبارت‌های توصیفی و معنادار. کمی تکرار پذیرفتنی است اگر test را ساده‌تر و روشن‌تر کند.<span id="idm46445094107864" data-type="indexterm" data-anchor=""></span> در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-oneninedot_a_test_that_i" data-fragment="example_onetwo-oneninedot_a_test_that_i">مثال <bdi dir="ltr">12-19</bdi></a> testهایی را ببینید که بیش از اندازه DRY هستند.</p>
+
+<div id="example_onetwo-oneninedot_a_test_that_i" data-type="example" data-anchor="">
+<h5 id="block-a6518bce03b7a751" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-19</bdi>. </span>Testی که بیش از حد DRY است</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-e99d9a9d516a9d2b" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldAllowMultipleUsers</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">List</code><code class="o" dir="ltr">&lt;</code><code class="n" dir="ltr">User</code><code class="o" dir="ltr">&gt;</code> <code class="n" dir="ltr">users</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">createUsers</code><code class="o" dir="ltr">(</code><code class="kc" dir="ltr">false</code><code class="o" dir="ltr">,</code> <code class="kc" dir="ltr">false</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">Forum</code> <code class="n" dir="ltr">forum</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">createForumAndRegisterUsers</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">users</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">validateForumAndUsers</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">forum</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">users</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldNotAllowBannedUsers</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">List</code><code class="o" dir="ltr">&lt;</code><code class="n" dir="ltr">User</code><code class="o" dir="ltr">&gt;</code> <code class="n" dir="ltr">users</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">createUsers</code><code class="o" dir="ltr">(</code><code class="kc" dir="ltr">true</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">Forum</code> <code class="n" dir="ltr">forum</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">createForumAndRegisterUsers</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">users</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">validateForumAndUsers</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">forum</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">users</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="c1" dir="ltr">// Lots more tests...</code>
+
+<code class="kd" dir="ltr">private</code> <code class="kd" dir="ltr">static</code> <code class="n" dir="ltr">List</code><code class="o" dir="ltr">&lt;</code><code class="n" dir="ltr">User</code><code class="o" dir="ltr">&gt;</code> <code class="nf" dir="ltr">createUsers</code><code class="o" dir="ltr">(</code><code class="kt" dir="ltr">boolean</code><code class="o" dir="ltr">...</code> <code class="n" dir="ltr">banned</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">List</code><code class="o" dir="ltr">&lt;</code><code class="n" dir="ltr">User</code><code class="o" dir="ltr">&gt;</code> <code class="n" dir="ltr">users</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">ArrayList</code><code class="o" dir="ltr">&lt;&gt;();</code>
+  <code class="k" dir="ltr">for</code> <code class="o" dir="ltr">(</code><code class="kt" dir="ltr">boolean</code> <code class="n" dir="ltr">isBanned</code> <code class="o" dir="ltr">:</code> <code class="n" dir="ltr">banned</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+    <code class="n" dir="ltr">users</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">add</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newUser</code><code class="o" dir="ltr">()</code>
+        <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setState</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">isBanned</code> <code class="o" dir="ltr">?</code> <code class="n" dir="ltr">State</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">BANNED</code> <code class="o" dir="ltr">:</code> <code class="n" dir="ltr">State</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">NORMAL</code><code class="o" dir="ltr">)</code>
+        <code class="o" dir="ltr">.</code><code class="na" dir="ltr">build</code><code class="o" dir="ltr">());</code>
+  <code class="o" dir="ltr">}</code>
+  <code class="k" dir="ltr">return</code> <code class="n" dir="ltr">users</code><code class="o" dir="ltr">;</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="kd" dir="ltr">private</code> <code class="kd" dir="ltr">static</code> <code class="n" dir="ltr">Forum</code> <code class="nf" dir="ltr">createForumAndRegisterUsers</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">List</code><code class="o" dir="ltr">&lt;</code><code class="n" dir="ltr">User</code><code class="o" dir="ltr">&gt;</code> <code class="n" dir="ltr">users</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">Forum</code> <code class="n" dir="ltr">forum</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">Forum</code><code class="o" dir="ltr">();</code>
+  <code class="k" dir="ltr">for</code> <code class="o" dir="ltr">(</code><code class="n" dir="ltr">User</code> <code class="n" dir="ltr">user</code> <code class="o" dir="ltr">:</code> <code class="n" dir="ltr">users</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+    <code class="k" dir="ltr">try</code> <code class="o" dir="ltr">{</code>
+      <code class="n" dir="ltr">forum</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">register</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">);</code>
+    <code class="o" dir="ltr">}</code> <code class="k" dir="ltr">catch</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">BannedUserException</code> <code class="n" dir="ltr">ignored</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{}</code>
+  <code class="o" dir="ltr">}</code>
+  <code class="k" dir="ltr">return</code> <code class="n" dir="ltr">forum</code><code class="o" dir="ltr">;</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="kd" dir="ltr">private</code> <code class="kd" dir="ltr">static</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">validateForumAndUsers</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">Forum</code> <code class="n" dir="ltr">forum</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">List</code><code class="o" dir="ltr">&lt;</code><code class="n" dir="ltr">User</code><code class="o" dir="ltr">&gt;</code> <code class="n" dir="ltr">users</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">forum</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isReachable</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">isTrue</code><code class="o" dir="ltr">();</code>
+  <code class="k" dir="ltr">for</code> <code class="o" dir="ltr">(</code><code class="n" dir="ltr">User</code> <code class="n" dir="ltr">user</code> <code class="o" dir="ltr">:</code> <code class="n" dir="ltr">users</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+    <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">forum</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">hasRegisteredUser</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">))</code>
+        <code class="o" dir="ltr">.</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getState</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">==</code> <code class="n" dir="ltr">State</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">BANNED</code><code class="o" dir="ltr">);</code>
+  <code class="o" dir="ltr">}</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-81896fb4127e8fc8" data-anchor="">با آنچه دربارهٔ وضوح گفتیم، مشکلات <span id="idm46445094083336" data-type="indexterm" data-anchor=""></span>این کد باید روشن باشند. اول اینکه بدنه‌های test با وجود اختصار کامل نیستند. جزئیات مهم در helper methodهایی پنهان شده‌اند که خواننده بدون پیمایش به جای کاملاً دیگری از فایل نمی‌بیند. <span id="idm46445094081304" data-type="indexterm" data-anchor=""></span><span id="idm46445094079912" data-type="indexterm" data-anchor=""></span>در helperها هم منطق زیادی هست که تأییدشان را با یک نگاه سخت می‌کند. bug را دیدید؟ Test با بازنویسی به‌شکل DAMP بسیار واضح‌تر می‌شود، مثل <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-twozerodot_tests_should" data-fragment="example_onetwo-twozerodot_tests_should">مثال <bdi dir="ltr">12-20</bdi></a>.</p>
+
+<div id="example_onetwo-twozerodot_tests_should" data-type="example" data-anchor="">
+<h5 id="block-04496bd7fc67034b" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-20</bdi>. </span>Testها باید DAMP باشند</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-3fb55b367f64387f" data-anchor="">
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldAllowMultipleUsers</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">User</code> <code class="n" dir="ltr">user1</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newUser</code><code class="o" dir="ltr">().</code><code class="na" dir="ltr">setState</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">State</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">NORMAL</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">build</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">User</code> <code class="n" dir="ltr">user2</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newUser</code><code class="o" dir="ltr">().</code><code class="na" dir="ltr">setState</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">State</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">NORMAL</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">build</code><code class="o" dir="ltr">();</code>
+
+  <code class="n" dir="ltr">Forum</code> <code class="n" dir="ltr">forum</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">Forum</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">forum</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">register</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user1</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">forum</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">register</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user2</code><code class="o" dir="ltr">);</code>
+
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">forum</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">hasRegisteredUser</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user1</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isTrue</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">forum</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">hasRegisteredUser</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user2</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isTrue</code><code class="o" dir="ltr">();</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldNotRegisterBannedUsers</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">User</code> <code class="n" dir="ltr">user</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newUser</code><code class="o" dir="ltr">().</code><code class="na" dir="ltr">setState</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">State</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">BANNED</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">build</code><code class="o" dir="ltr">();</code>
+
+  <code class="n" dir="ltr">Forum</code> <code class="n" dir="ltr">forum</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">Forum</code><code class="o" dir="ltr">();</code>
+  <code class="k" dir="ltr">try</code> <code class="o" dir="ltr">{</code>
+    <code class="n" dir="ltr">forum</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">register</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">);</code>
+  <code class="o" dir="ltr">}</code> <code class="k" dir="ltr">catch</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">BannedUserException</code> <code class="n" dir="ltr">ignored</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{}</code>
+
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">forum</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">hasRegisteredUser</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isFalse</code><code class="o" dir="ltr">();</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-ca246f8f7472f11a" data-anchor="">در این testها تکرار بیشتر و بدنه کمی بلندتر است، ولی طول اضافه می‌ارزد. هر test بسیار معنادارتر است و بدون بیرون رفتن از بدنه به‌طور کامل فهمیده می‌شود. خواننده می‌تواند مطمئن‌تر باشد کد کاری را که ادعا می‌کند انجام می‌دهد و bugی را پنهان نکرده.</p>
+
+<p id="block-71544f859c8e44b3" data-anchor="">DAMP مکمل DRY است. <span id="idm46445093869448" data-type="indexterm" data-anchor=""></span><span id="idm46445093816120" data-type="indexterm" data-anchor=""></span>Helper method و زیرساخت test هنوز می‌توانند با کم کردن حجم، باعث وضوح شوند و قدم‌های تکراری‌ای را بیرون ببرند که جزئیاتشان به رفتار مورد آزمون ربط ندارد. این refactoring باید برای توصیفی و معنادارتر شدن test باشد. کاهش تکرار به‌تنهایی کافی نیست. بقیهٔ بخش الگوهای رایج اشتراک کد میان testها را می‌سنجد.</p>
+
+<section data-type="sect2" id="block-9d6b881b07f26906" data-anchor=""><div id="shared_values" class="sect2" data-anchor="">
+<h2 id="block-a4805c6e7fd161f5" data-anchor="">مقادیر مشترک</h2>
+
+<p id="block-16104492b37fb355" data-anchor="">در بسیاری از testها ابتدا <span id="idm46445093812296" data-type="indexterm" data-anchor=""></span>مجموعه‌ای از مقادیر مشترک <span id="idm46445093810456" data-type="indexterm" data-anchor=""></span>تعریف می‌کنیم و بعد testهایی می‌نویسیم که حالت‌های مختلف تعاملشان را پوشش دهند. <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-twoonedot_shared_values" data-fragment="example_onetwo-twoonedot_shared_values">مثال <bdi dir="ltr">12-21</bdi></a> شکل چنین testهایی را نشان می‌دهد.</p>
+
+<div id="example_onetwo-twoonedot_shared_values" data-type="example" data-anchor="">
+<h5 id="block-25d8600762c54802" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-21</bdi>. </span>مقادیر مشترک با نام مبهم</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-eca5e9bf166e7561" data-anchor="">
+<code class="kd" dir="ltr">private</code> <code class="kd" dir="ltr">static</code> <code class="kd" dir="ltr">final</code> <code class="n" dir="ltr">Account</code> <code class="n" dir="ltr">ACCOUNT_1</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">Account</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">newBuilder</code><code class="o" dir="ltr">()</code>
+    <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setState</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">AccountState</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">OPEN</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">setBalance</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">50</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">build</code><code class="o" dir="ltr">();</code>
+
+<code class="kd" dir="ltr">private</code> <code class="kd" dir="ltr">static</code> <code class="kd" dir="ltr">final</code> <code class="n" dir="ltr">Account</code> <code class="n" dir="ltr">ACCOUNT_2</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">Account</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">newBuilder</code><code class="o" dir="ltr">()</code>
+    <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setState</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">AccountState</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">CLOSED</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">setBalance</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">0</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">build</code><code class="o" dir="ltr">();</code>
+
+<code class="kd" dir="ltr">private</code> <code class="kd" dir="ltr">static</code> <code class="kd" dir="ltr">final</code> <code class="n" dir="ltr">Item</code> <code class="n" dir="ltr">ITEM</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">Item</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">newBuilder</code><code class="o" dir="ltr">()</code>
+    <code class="o" dir="ltr">.</code><code class="na" dir="ltr">setName</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Cheeseburger"</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">setPrice</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">100</code><code class="o" dir="ltr">).</code><code class="na" dir="ltr">build</code><code class="o" dir="ltr">();</code>
+
+<code class="c1" dir="ltr">// Hundreds of lines of other tests...</code>
+
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">canBuyItem_returnsFalseForClosedAccounts</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">store</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">canBuyItem</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">ITEM</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">ACCOUNT_1</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isFalse</code><code class="o" dir="ltr">();</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">canBuyItem_returnsFalseWhenBalanceInsufficient</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">store</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">canBuyItem</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">ITEM</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">ACCOUNT_2</code><code class="o" dir="ltr">)).</code><code class="na" dir="ltr">isFalse</code><code class="o" dir="ltr">();</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-2dc7633fb391310f" data-anchor="">این روش test را بسیار مختصر می‌کند، ولی با بزرگ شدن test suite مشکل می‌سازد. مثلاً فهمیدن اینکه چرا مقدار مشخصی برای test انتخاب شده دشوار است. خوشبختانه نام‌های <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-twoonedot_shared_values" data-fragment="example_onetwo-twoonedot_shared_values">مثال <bdi dir="ltr">12-21</bdi></a> سناریوها را روشن می‌کنند. هنوز باید به بالا و بخش تعریف‌ها بروید تا تأیید کنید <code dir="ltr">ACCOUNT_1</code> و <code dir="ltr">ACCOUNT_2</code> مناسب‌اند. نام توصیفی‌تر constant مانند <code dir="ltr">CLOSED_ACCOUNT</code> و <code dir="ltr">ACCOUNT_WITH_LOW_BALANCE</code> کمی کمک می‌کند، ولی همچنان جزئیات دقیق مقدار testشده را سخت‌تر می‌بینید. راحتی استفادهٔ دوباره شاید مهندسان را حتی وقتی نام دقیقاً نیاز test را بیان نمی‌کند تشویق به استفاده کند.</p>
+
+<p id="block-92d2061bdf3b799b" data-anchor="">مهندسان اغلب به constant مشترک رو می‌آورند، چون ساخت مقادیر جدا در هر test متن را طولانی می‌کند. <span id="idm46445093478904" data-type="indexterm" data-anchor=""></span>راه بهتر این است که داده را <a href="https://oreil.ly/Jc4VJ">با helper method</a> بسازید (رجوع کنید به <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-twotwodot_shared_values" data-fragment="example_onetwo-twotwodot_shared_values">مثال <bdi dir="ltr">12-22</bdi></a>) و از نویسنده فقط مقدارهای مهم را بخواهید. برای بقیه default معقول بگذارید.<sup><a id="ch01fn139-marker" data-type="noteref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn139" data-fragment="ch01fn139" role="doc-noteref" data-anchor="">7</a></sup> در زبانی با named parameter ساختنش ساده است. زبان بدون named parameter <span id="idm46445093474232" data-type="indexterm" data-anchor=""></span>می‌تواند با ساختاری مثل الگوی <em>Builder</em> آن را شبیه‌سازی کند و اغلب از ابزارهایی مانند <a href="https://oreil.ly/cVYK6">AutoValue</a> کمک بگیرد.</p>
+
+<div id="example_onetwo-twotwodot_shared_values" data-type="example" data-anchor="">
+<h5 id="block-b522dc94bf0b04d0" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-22</bdi>. </span>مقادیر مشترک با helper method</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-abb6786b6b413933" data-anchor="">
+<code class="c1" dir="ltr"># A helper method wraps a constructor by defining arbitrary defaults for</code>
+<code class="c1" dir="ltr"># each of its parameters.</code>
+<code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">newContact</code><code class="p" dir="ltr">(</code>
+    <code class="n" dir="ltr">firstName</code><code class="o" dir="ltr">=</code><code class="s2" dir="ltr">"Grace"</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">lastName</code><code class="o" dir="ltr">=</code><code class="s2" dir="ltr">"Hopper"</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">phoneNumber</code><code class="o" dir="ltr">=</code><code class="s2" dir="ltr">"555-123-4567"</code><code class="p" dir="ltr">):</code>
+  <code class="k" dir="ltr">return</code> <code class="n" dir="ltr">Contact</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">firstName</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">lastName</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">phoneNumber</code><code class="p" dir="ltr">)</code>
+
+<code class="c1" dir="ltr"># Tests call the helper, specifying values for only the parameters that they </code>
+<code class="c1" dir="ltr"># care about.</code>
+<code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">test_fullNameShouldCombineFirstAndLastNames</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="p" dir="ltr">):</code>
+  <code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">contact</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newContact</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">firstName</code><code class="o" dir="ltr">=</code><code class="s2" dir="ltr">"Ada"</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">lastName</code><code class="o" dir="ltr">=</code><code class="s2" dir="ltr">"Lovelace"</code><code class="p" dir="ltr">)</code>
+  <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">assertEqual</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">contact</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">fullName</code><code class="p" dir="ltr">(),</code> <code class="s2" dir="ltr">"Ada Lovelace"</code><code class="p" dir="ltr">)</code>
+
+<code class="o" dir="ltr">//</code> <code class="n" dir="ltr">Languages</code> <code class="n" dir="ltr">like</code> <code class="n" dir="ltr">Java</code> <code class="n" dir="ltr">that</code> <code class="n" dir="ltr">don</code><code class="err" dir="ltr">’</code><code class="n" dir="ltr">t</code> <code class="n" dir="ltr">support</code> <code class="n" dir="ltr">named</code> <code class="n" dir="ltr">parameters</code> <code class="n" dir="ltr">can</code> <code class="n" dir="ltr">emulate</code> <code class="n" dir="ltr">them</code>
+<code class="o" dir="ltr">//</code> <code class="n" dir="ltr">by</code> <code class="n" dir="ltr">returning</code> <code class="n" dir="ltr">a</code> <code class="n" dir="ltr">mutable</code> <code class="s2" dir="ltr">"builder"</code> <code class="nb" dir="ltr">object</code> <code class="n" dir="ltr">that</code> <code class="n" dir="ltr">represents</code> <code class="n" dir="ltr">the</code> <code class="n" dir="ltr">value</code> <code class="n" dir="ltr">under</code>
+<code class="o" dir="ltr">//</code> <code class="n" dir="ltr">construction</code><code class="o" dir="ltr">.</code>
+<code class="n" dir="ltr">private</code> <code class="n" dir="ltr">static</code> <code class="n" dir="ltr">Contact</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">Builder</code> <code class="n" dir="ltr">newContact</code><code class="p" dir="ltr">()</code> <code class="p" dir="ltr">{</code>
+  <code class="k" dir="ltr">return</code> <code class="n" dir="ltr">Contact</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">newBuilder</code><code class="p" dir="ltr">()</code>
+    <code class="o" dir="ltr">.</code><code class="n" dir="ltr">setFirstName</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"Grace"</code><code class="p" dir="ltr">)</code>
+    <code class="o" dir="ltr">.</code><code class="n" dir="ltr">setLastName</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"Hopper"</code><code class="p" dir="ltr">)</code>
+    <code class="o" dir="ltr">.</code><code class="n" dir="ltr">setPhoneNumber</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"555-123-4567"</code><code class="p" dir="ltr">);</code>
+<code class="p" dir="ltr">}</code>
+
+<code class="o" dir="ltr">//</code> <code class="n" dir="ltr">Tests</code> <code class="n" dir="ltr">then</code> <code class="n" dir="ltr">call</code> <code class="n" dir="ltr">methods</code> <code class="n" dir="ltr">on</code> <code class="n" dir="ltr">the</code> <code class="n" dir="ltr">builder</code> <code class="n" dir="ltr">to</code> <code class="n" dir="ltr">overwrite</code> <code class="n" dir="ltr">only</code> <code class="n" dir="ltr">the</code> <code class="n" dir="ltr">parameters</code>
+<code class="o" dir="ltr">//</code> <code class="n" dir="ltr">that</code> <code class="n" dir="ltr">they</code> <code class="n" dir="ltr">care</code> <code class="n" dir="ltr">about</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">then</code> <code class="n" dir="ltr">call</code> <code class="n" dir="ltr">build</code><code class="p" dir="ltr">()</code> <code class="n" dir="ltr">to</code> <code class="n" dir="ltr">get</code> <code class="n" dir="ltr">a</code> <code class="n" dir="ltr">real</code> <code class="n" dir="ltr">value</code> <code class="n" dir="ltr">out</code> <code class="n" dir="ltr">of</code> <code class="n" dir="ltr">the</code>
+<code class="o" dir="ltr">//</code> <code class="n" dir="ltr">builder</code><code class="o" dir="ltr">.</code>
+<code class="nd" dir="ltr">@Test</code>
+<code class="n" dir="ltr">public</code> <code class="n" dir="ltr">void</code> <code class="n" dir="ltr">fullNameShouldCombineFirstAndLastNames</code><code class="p" dir="ltr">()</code> <code class="p" dir="ltr">{</code>
+  <code class="n" dir="ltr">Contact</code> <code class="n" dir="ltr">contact</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">newContact</code><code class="p" dir="ltr">()</code>
+      <code class="o" dir="ltr">.</code><code class="n" dir="ltr">setFirstName</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"Ada"</code><code class="p" dir="ltr">)</code>
+      <code class="o" dir="ltr">.</code><code class="n" dir="ltr">setLastName</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"Lovelace"</code><code class="p" dir="ltr">)</code>
+      <code class="o" dir="ltr">.</code><code class="n" dir="ltr">build</code><code class="p" dir="ltr">();</code>
+  <code class="n" dir="ltr">assertThat</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">contact</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">getFullName</code><code class="p" dir="ltr">())</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">isEqualTo</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"Ada Lovelace"</code><code class="p" dir="ltr">);</code>
+<code class="p" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-b4f8a2408200d170" data-anchor="">وقتی با helper method مقدارها را می‌سازید، هر test دقیقاً مقدارهای لازم خودش را می‌سازد و نگران تعیین اطلاعات بی‌ربط یا تداخل با test دیگر نیست.</p>
+</div></section>
+
+<section data-type="sect2" id="block-79b5542c599e8057" data-anchor=""><div id="shared_setup" class="sect2" data-anchor="">
+<h2 id="block-e78956993b40ef10" data-anchor="">Setup مشترک</h2>
+
+<p id="block-1a30e92bf55bab56" data-anchor="">روش نزدیک دیگر اشتراک کد این است <span id="idm46445093462056" data-type="indexterm" data-anchor=""></span>که از منطق setup یا initialization استفاده کنیم. <span id="idm46445093231864" data-type="indexterm" data-anchor=""></span>بسیاری از test frameworkها اجازه می‌دهند methodهایی تعریف کنید که پیش از هر test در suite اجرا شوند. اگر درست استفاده شوند، test را با حذف تکرار منطق خسته‌کننده و بی‌ربط initialization روشن‌تر و مختصرتر می‌کنند. استفادهٔ نادرست می‌تواند با پنهان کردن جزئیات مهم در method جدا به کامل بودن test آسیب بزند.</p>
+
+<p id="block-94464190c8fe9fb4" data-anchor="">بهترین use case مربوط به setup method، ساخت object مورد آزمون و componentهای همکارش است. وقتی بیشتر testها به argument مشخص ساخت object اهمیت نمی‌دهند و می‌توانند state پیش‌فرض را نگه دارند، این روش مفید است. همین دربارهٔ stubbing مقدار بازگشتی test double هم صادق است که در <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/test_doubles" data-fragment="test_doubles">فصل <bdi dir="ltr">13</bdi></a> دقیق‌تر بررسی می‌کنیم.</p>
+
+<p id="block-a20b93e1d3996a1f" data-anchor="">یکی از خطرهای setup method این است که <span id="idm46445093227640" data-type="indexterm" data-anchor=""></span>اگر test به مقدار مشخص آن وابسته شود، test مبهم می‌شود. مثلاً test در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-twothreedot_dependencies" data-fragment="example_onetwo-twothreedot_dependencies">مثال <bdi dir="ltr">12-23</bdi></a> ناقص به نظر می‌رسد چون خواننده باید بگردد ببیند string «Donald Knuth» از کجا آمده است.</p>
+
+<div id="example_onetwo-twothreedot_dependencies" data-type="example" data-anchor="">
+<h5 id="block-0d4f8ed5c28de5c3" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-23</bdi>. </span>وابستگی به مقدار در setup method</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-2a745bb528b71d39" data-anchor="">
+<code class="kd" dir="ltr">private</code> <code class="n" dir="ltr">NameService</code> <code class="n" dir="ltr">nameService</code><code class="o" dir="ltr">;</code>
+<code class="kd" dir="ltr">private</code> <code class="n" dir="ltr">UserStore</code> <code class="n" dir="ltr">userStore</code><code class="o" dir="ltr">;</code>
+
+<code class="nd" dir="ltr">@Before</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">setUp</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">nameService</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">NameService</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">nameService</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">set</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"user1"</code><code class="o" dir="ltr">,</code> <code class="s" dir="ltr">"Donald Knuth"</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">userStore</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">UserStore</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">nameService</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="c1" dir="ltr">// [... hundreds of lines of tests ...]</code>
+
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldReturnNameFromService</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">UserDetails</code> <code class="n" dir="ltr">user</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">userStore</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">get</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"user1"</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getName</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Donald Knuth"</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-9896f2f6731c68eb" data-anchor="">Testی که صریحاً به مقدار مشخص اهمیت می‌دهد باید آن مقدار را مستقیم بیان کند و اگر لازم است default در setup method را override کند. همان‌طور که در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-twofourdot_overriding_va" data-fragment="example_onetwo-twofourdot_overriding_va">مثال <bdi dir="ltr">12-24</bdi></a> می‌بینید، test حاصل کمی تکراری‌تر است، ولی بسیار توصیفی‌تر و معنادارتر است.</p>
+
+<div id="example_onetwo-twofourdot_overriding_va" data-type="example" data-anchor="">
+<h5 id="block-4b9051716c291eed" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-24</bdi>. </span>Override کردن مقدارها در setup method</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-64d7c747c36f24bc" data-anchor="">
+<code class="kd" dir="ltr">private</code> <code class="n" dir="ltr">NameService</code> <code class="n" dir="ltr">nameService</code><code class="o" dir="ltr">;</code>
+<code class="kd" dir="ltr">private</code> <code class="n" dir="ltr">UserStore</code> <code class="n" dir="ltr">userStore</code><code class="o" dir="ltr">;</code>
+
+<code class="nd" dir="ltr">@Before</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">setUp</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">nameService</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">NameService</code><code class="o" dir="ltr">();</code>
+  <code class="n" dir="ltr">nameService</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">set</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"user1"</code><code class="o" dir="ltr">,</code> <code class="s" dir="ltr">"Donald Knuth"</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">userStore</code> <code class="o" dir="ltr">=</code> <code class="k" dir="ltr">new</code> <code class="n" dir="ltr">UserStore</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">nameService</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code>
+
+<code class="nd" dir="ltr">@Test</code>
+<code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">shouldReturnNameFromService</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">{</code>
+  <code class="n" dir="ltr">nameService</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">set</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"user1"</code><code class="o" dir="ltr">,</code> <code class="s" dir="ltr">"Margaret Hamilton"</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">UserDetails</code> <code class="n" dir="ltr">user</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">userStore</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">get</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"user1"</code><code class="o" dir="ltr">);</code>
+  <code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getName</code><code class="o" dir="ltr">()).</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Margaret Hamilton"</code><code class="o" dir="ltr">);</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+</div></section>
+
+<section data-type="sect2" id="block-3d3c66d8c7cbd914" data-anchor=""><div id="shared_helpers_and_validation" class="sect2" data-anchor="">
+<h2 id="block-e3f3ba07d16fdee6" data-anchor="">Helper و اعتبارسنجی مشترک</h2>
+
+<p id="block-dc3cfc198a8469a7" data-anchor="">آخرین راه رایج اشتراک کد میان testها «helper method»هایی است که از بدنهٔ test method فراخوانی می‌شوند.<span id="idm46445092956216" data-type="indexterm" data-anchor=""></span><span id="idm46445092954632" data-type="indexterm" data-anchor=""></span> گفتیم helper method راه مفیدی برای ساخت مختصر test value است. این کاربرد موجه است، ولی نوع‌های دیگر helper می‌توانند مشکل‌ساز باشند.</p>
+
+<p id="block-68af25dd3c83c335" data-anchor="">نوع رایج helper، methodی است که مجموعهٔ مشترکی از assertionها را روی سامانهٔ مورد آزمون انجام می‌دهد.<span id="idm46445092952376" data-type="indexterm" data-anchor=""></span><span id="idm46445092950984" data-type="indexterm" data-anchor=""></span> نمونهٔ افراطی method به نام <code dir="ltr">validate</code> است که در پایان هر test method فراخوانی می‌شود و مجموعهٔ ثابتی از بررسی‌ها را انجام می‌دهد. این راهبرد اعتبارسنجی می‌تواند به عادت بدی بدل شود، چون test را کم‌تر رفتارمحور می‌کند. تشخیص هدف هر test و فهمیدن مورد دقیق در ذهن نویسنده هنگام نوشتن دشوارتر می‌شود. اگر bug پیدا شود، تعیین محل هم سخت‌تر است، چون بیشتر وقت‌ها باعث fail شدن تعداد زیادی test می‌شود.</p>
+
+<p class="pagebreak-before" id="block-63b701c00b8f169c" data-anchor="">Methodهای اعتبارسنجی متمرکزتر می‌توانند ارزش داشته باشند. بهترین validation helper methodها دربارهٔ ورودی‌ها <em>یک واقعیت مفهومی</em> را assert می‌کنند و مانند method عمومی چند شرط را نمی‌سنجند. مخصوصاً وقتی شرط از نظر مفهومی ساده است ولی implementation به loop یا منطق شرطی نیاز دارد که اگر در بدنهٔ test بیاید وضوح را کم می‌کند، مفیدند. مثلاً helper method در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/example_onetwo-twofivedot_a_conceptuall" data-fragment="example_onetwo-twofivedot_a_conceptuall">مثال <bdi dir="ltr">12-25</bdi></a> شاید در testی با چند حالت مختلف دسترسی به حساب به کار بیاید.</p>
+
+<div id="example_onetwo-twofivedot_a_conceptuall" data-type="example" data-anchor="">
+<h5 id="block-9113561436e7b731" data-anchor=""><span class="label">مثال <bdi dir="ltr">12-25</bdi>. </span>Testی با مفهوم ساده</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-f424388237d818f5" data-anchor="">
+<code class="kd" dir="ltr">private</code> <code class="kt" dir="ltr">void</code> <code class="nf" dir="ltr">assertUserHasAccessToAccount</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">User</code> <code class="n" dir="ltr">user</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">Account</code> <code class="n" dir="ltr">account</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+  <code class="k" dir="ltr">for</code> <code class="o" dir="ltr">(</code><code class="kt" dir="ltr">long</code> <code class="n" dir="ltr">userId</code> <code class="o" dir="ltr">:</code> <code class="n" dir="ltr">account</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getUsersWithAccess</code><code class="o" dir="ltr">())</code> <code class="o" dir="ltr">{</code>
+    <code class="k" dir="ltr">if</code> <code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getId</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">==</code> <code class="n" dir="ltr">userId</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+      <code class="k" dir="ltr">return</code><code class="o" dir="ltr">;</code>
+    <code class="o" dir="ltr">}</code>
+  <code class="o" dir="ltr">}</code>
+  <code class="n" dir="ltr">fail</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">user</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getName</code><code class="o" dir="ltr">()</code> <code class="o" dir="ltr">+</code> <code class="s" dir="ltr">" cannot access "</code> <code class="o" dir="ltr">+</code> <code class="n" dir="ltr">account</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getName</code><code class="o" dir="ltr">());</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+</div></section>
+
+<section data-type="sect2" id="block-0e09d0f9b2f405a8" data-anchor=""><div id="defining_test_infrastructure" class="sect2" data-anchor="">
+<h2 id="block-998053ea9e9da0ff" data-anchor="">تعریف زیرساخت test</h2>
+
+<p id="block-6d93cda21bf35907" data-anchor="">روش‌های تا اینجا دربارهٔ اشتراک کد میان <span id="idm46445092895624" data-type="indexterm" data-anchor=""></span>methodها در یک test class یا suite بودند.<span id="idm46445092893832" data-type="indexterm" data-anchor=""></span> گاهی اشتراک کد میان چند test suite هم ارزش دارد. <span id="idm46445092892312" data-type="indexterm" data-anchor=""></span>این نوع کد را <em>زیرساخت test</em> می‌نامیم. معمولاً برای integration test یا end-to-end test ارزش بیشتری دارد، ولی زیرساخت خوب طراحی‌شده در بعضی شرایط نوشتن unit test را هم بسیار آسان‌تر می‌کند.</p>
+
+<p id="block-1da8324723fc7367" data-anchor="">زیرساخت سفارشی test به دقت بیشتری از اشتراک کد در یک test suite نیاز دارد. از جنبه‌های بسیاری به production code شبیه‌تر است، چون شاید callerهای زیادی به آن تکیه کنند و عوض کردنش بدون خرابی سخت باشد. از بیشتر مهندسان انتظار نمی‌رود هنگام test کردن feature خودشان زیرساخت مشترک را تغییر دهند. زیرساخت test را مثل محصولی مستقل اداره کنید. در نتیجه <em>زیرساخت test همیشه باید test خودش را داشته باشد</em>.</p>
+
+<p id="block-0f47db647685d9cc" data-anchor="">البته بیشتر زیرساختی که بیشتر مهندسان استفاده می‌کنند به‌شکل libraryهای third-party شناخته‌شده مثل <a href="https://junit.org">JUnit</a> می‌آید. تعداد بسیار زیادی از این libraryها موجود است و سازمان باید تا حد امکان زود و در سطح سراسری روی گزینه‌هایی استاندارد شود. مثلاً Google سال‌ها پیش Mockito را تنها mocking framework مجاز برای testهای تازهٔ Java اعلام کرد و استفادهٔ test تازه از گزینه‌های دیگر را ممنوع کرد. آن زمان کسانی که به framework دیگری عادت داشتند غر زدند، ولی امروز همه آن را تصمیم خوبی می‌دانند که فهم و کار با testها را آسان‌تر کرد.<span id="idm46445092855624" data-type="indexterm" data-anchor=""></span><span id="idm46445092853896" data-type="indexterm" data-anchor=""></span><span id="idm46445092852520" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-b34b07775d7411c5" data-anchor=""><div id="conclusion-id00016" class="sect1" data-anchor="">
+<h1 id="block-53a68effb0add148" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-09d5b251b8b3607d" data-anchor="">Unit test از قدرتمندترین ابزارهایی است که ما مهندسان نرم‌افزار برای اطمینان از کارکرد سیستم در گذر زمان و در برابر تغییر پیش‌بینی‌نشده داریم. ولی قدرت زیاد مسئولیت زیادی می‌آورد. استفادهٔ بی‌دقت از unit testing ممکن است سامانه‌ای بسازد که برای تغییر و نگهداری به تلاش بسیار بیشتری نیاز دارد، بی‌آنکه در عمل اعتمادمان به آن <span class="keep-together">سامانه</span> بهتر شود.</p>
+
+<p id="block-733334ef792f4c5e" data-anchor="">Unit testهای Google بسیار با وضع بی‌نقص فاصله دارند، ولی testهایی را که رویه‌های این فصل دنبال می‌کنند، چند مرتبهٔ بزرگی ارزشمندتر از بقیه دیده‌ایم. امیدواریم به بهتر کردن کیفیت testهای خودتان کمک کنند.</p>
+</div></section>
+
+<section data-type="sect1" id="block-1839caa1a2205d95" data-anchor=""><div id="tlsemicolondrs-id00114" class="sect1" data-anchor="">
+<h1 id="block-dc09c07e036440ba" data-anchor="">نکته‌های کلیدی</h1>
+
+<ul id="block-7229f44d22830def" data-anchor="">
+	<li id="block-a06f6162883c3acd" data-anchor="">
+	<p id="block-b2515cd1a689b4d5" data-anchor="">تلاش کنید testها به تغییر نیاز نداشته باشند.</p>
+	</li>
+	<li id="block-c955e6ef279fec28" data-anchor="">
+	<p id="block-a297a2aad4dd368e" data-anchor="">از راه <bdi dir="ltr" lang="en">API</bdi> عمومی test کنید.</p>
+	</li>
+	<li id="block-9d6cfce701979108" data-anchor="">
+	<p id="block-431ecdc4d91dd101" data-anchor="">State را test کنید و interaction را مبنا نگیرید.</p>
+	</li>
+	<li id="block-05563495142a9036" data-anchor="">
+	<p id="block-2a5665be0b23b79b" data-anchor="">Testها را کامل و مختصر کنید.</p>
+	</li>
+	<li id="block-4b0e62817497ea6c" data-anchor="">
+	<p id="block-2ce6c85fb884431e" data-anchor="">رفتارها را test کنید و از ساختار methodها پیروی نکنید.</p>
+	</li>
+	<li id="block-d70225ad3476e9d8" data-anchor="">
+	<p id="block-916b604032613181" data-anchor="">ساختار test را بر رفتار متمرکز کنید.</p>
+	</li>
+	<li id="block-f10be7c193b1de58" data-anchor="">
+	<p id="block-7f7c2bd367847228" data-anchor="">نام test را از رفتاری بگیرید که می‌آزماید.</p>
+	</li>
+	<li id="block-dc9d8ac97984a183" data-anchor="">
+	<p id="block-4b0bf3c7a6fb6ba4" data-anchor="">در test منطق نگذارید.</p>
+	</li>
+	<li id="block-eb12bf7d1e13fa88" data-anchor="">
+	<p id="block-39c353e044cdcdc7" data-anchor="">پیام شکست روشن بنویسید.</p>
+	</li>
+	<li id="block-0f59932f5982c2eb" data-anchor="">
+	<p id="block-ab5d6ee43640b08a" data-anchor="">هنگام اشتراک <span id="idm46445092836680" data-type="indexterm" data-anchor=""></span>کد test، اولویت را به DAMP بدهید.</p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-ff80c3e559eccfcc" data-anchor=""><p id="ch01fn125" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn125-marker" data-fragment="ch01fn125-marker">1</a></sup> این تعریف اندکی با <em>flaky test</em> فرق دارد که بدون هیچ تغییری در production code به‌شکل nondeterministic، fail می‌شود.</p><p id="ch01fn127" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn127-marker" data-fragment="ch01fn127-marker">2</a></sup> گاهی به این می‌گویند «<a href="https://oreil.ly/8zSZg">اصل اول از درِ اصلی وارد شوید</a>».</p><p id="ch01fn129" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn129-marker" data-fragment="ch01fn129-marker">3</a></sup> همین دو علت می‌توانند test را «flaky» کنند. یا سامانهٔ مورد آزمون نقصی nondeterministic دارد، یا خود test ایرادی دارد که گاهی وقتی باید pass شود به شکست می‌انجامد.</p><p id="ch01fn130" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn130-marker" data-fragment="ch01fn130-marker">4</a></sup> <a href="https://testing.googleblog.com/2014/04/testing-on-toilet-test-behaviors-not.html"><em class="hyperlink">https://testing.googleblog.com/2014/04/testing-on-toilet-test-behaviors-not.html</em></a> و <a href="https://dannorth.net/introducing-bdd"><em class="hyperlink">https://dannorth.net/introducing-bdd</em></a> را ببینید.</p><p id="ch01fn132" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn132-marker" data-fragment="ch01fn132-marker">5</a></sup> افزون بر این، <em>feature</em>، به‌معنای کاربردش در محصول، می‌تواند به‌صورت مجموعه‌ای از رفتارها بیان شود.</p><p id="ch01fn134" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn134-marker" data-fragment="ch01fn134-marker">6</a></sup> گاهی این بخش‌ها را «arrange»، «act» و «assert» می‌نامند.</p><p id="ch01fn139" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/ch01fn139-marker" data-fragment="ch01fn139-marker">7</a></sup> در خیلی موارد حتی خوب است مقدارهای default برای fieldهایی که صریح تعیین نشده‌اند کمی تصادفی باشند. این کار کمک می‌کند دو instance متفاوت به اشتباه برابر نشوند و hardcode کردن dependency به defaultها برای مهندسان دشوارتر شود.</p></div></div></section></article>

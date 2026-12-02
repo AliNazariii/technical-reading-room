@@ -1,0 +1,375 @@
+<article><section data-type="chapter" id="block-e997fc331cbf0727" data-anchor=""><div id="critique_googleapostrophes_code_review" class="chapter" data-anchor="">
+<h1 id="block-b67622ab9df4b1b5" data-anchor=""><span class="label">Chapter 19. </span>Critique: Google’s Code Review Tool</h1>
+
+<p class="byline" id="block-a9e3b5fc938e06af" data-anchor="">Written by Caitlin Sadowski</p>
+
+<p class="byline" id="block-3fe564b3950bd83a" data-anchor="">Edited by Lisa Carey</p>
+
+<p id="block-ec9223470a13d6bf" data-anchor="">As you saw in <a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">Chapter 9</a>, code review is a vital part of software development, particularly when working at scale.<span id="ix_Crit" data-type="indexterm" data-anchor=""></span> The main goal of code review is to improve the readability and maintainability of the code base, and this is supported fundamentally by the review process. However, having a well-defined code review process in only one part of the code review story. Tooling that supports that process also plays an important part in its success.</p>
+
+<p id="block-16e689d168166231" data-anchor="">In this chapter, we’ll look at what makes successful code review tooling via Google’s well-loved in-house system, <em>Critique</em>. Critique has explicit support for the primary motivations of code review, providing reviewers and authors with a view of the review and ability to comment on the change. Critique also has support for gatekeeping what code is checked into the codebase, discussed in the section on “scoring” changes. Code review information from Critique also can be useful when doing code archaeology, following some technical decisions that are explained in code review interactions (e.g., when inline comments are lacking). Although Critique is not the only code review tool used at Google, it is the most popular one by a large margin.</p>
+
+<section data-type="sect1" id="block-b9fd34922abceeda" data-anchor=""><div id="code_review_tooling_principles" class="sect1" data-anchor="">
+<h1 id="block-e798bdd41a8ff1ac" data-anchor="">Code Review Tooling Principles</h1>
+
+<p id="block-fb7ac645850a3bce" data-anchor="">We mentioned above that Critique provides functionality to support the goals of code review (we look at this functionality in more detail later in this chapter), but why is it so successful?<span id="idm46445088540072" data-type="indexterm" data-anchor=""></span> Critique has been shaped by Google’s development culture, which includes code review as a core part of the workflow. This cultural influence translates into a set of guiding principles that Critique was designed to emphasize:</p>
+
+<dl id="block-780ed3a4b58de88b" data-anchor="">
+	<dt id="block-83fc9170effee9c7" data-anchor="">Simplicity</dt>
+	<dd id="block-d16f8ee51d0ed9cf" data-anchor="">Critique’s user interface (UI) is based around making it easy to do code review without a lot of unnecessary choices, and with a smooth interface. The UI loads fast, navigation is easy and hotkey supported, and there are clear visual markers for the overall state of whether a change has been reviewed.</dd>
+	<dt id="block-d70ca04656eeb8a7" data-anchor="">Foundation of trust</dt>
+	<dd id="block-ec687d44a4c2ba6a" data-anchor="">Code review is not for slowing others down; instead, it is for empowering others. Trusting colleagues as much as possible makes it work.<span id="idm46445088535496" data-type="indexterm" data-anchor=""></span> This might mean, for example, trusting authors to make changes and not requiring an additional review phase to double check that minor comments are actually addressed. Trust also plays out by making changes openly accessible (for viewing and reviewing) across Google.</dd>
+	<dt id="block-9d759098d19592e7" data-anchor="">Generic communication</dt>
+	<dd id="block-b8920b3574e149f1" data-anchor="">Communication problems are rarely solved through tooling. Critique prioritizes generic ways for users to comment on the code changes, instead of complicated protocols. Critique encourages users to spell out what they want in their comments or even suggests some edits instead of making the data model and process more complex. Communication can go wrong even with the best code review tool because the users are humans.</dd>
+	<dt id="block-b78d061a55d8bfd4" data-anchor="">Workflow integration</dt>
+	<dd id="block-028e4b0dcd2fd409" data-anchor="">Critique has a number of integration points with other core software development tools. Developers can easily navigate to view the code under review in our code search and browsing tool, edit code in our web-based code editing tool, or view test results associated with a code change.</dd>
+</dl>
+
+<p id="block-7fb964ba9f121bc7" data-anchor="">Across these guiding principles, simplicity has probably had the most impact on the tool. There were many interesting features we considered adding, but we decided not to make the model more complicated to support a small set of users.</p>
+
+<p id="block-fd9940f95a90e541" data-anchor="">Simplicity also has an interesting tension with workflow integration. We considered but ultimately decided against creating a “Code Central” tool with code editing, reviewing, and searching in one tool. Although Critique has many touchpoints with other tools, we consciously decided to keep code review as the primary focus. Features are linked from Critique but implemented in different subsystems.</p>
+</div></section>
+
+<section data-type="sect1" id="block-028b74019af16652" data-anchor=""><div id="code_review_flow" class="sect1" data-anchor="">
+<h1 id="block-963d350e2a97b865" data-anchor="">Code Review Flow</h1>
+
+<p id="block-70ba1d2c19f6a27e" data-anchor="">Code reviews can be executed at many stages <span id="idm46445088527544" data-type="indexterm" data-anchor=""></span>of software <span id="idm46445088526072" data-type="indexterm" data-anchor=""></span>development, as illustrated in <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/the_code-review_flow" data-fragment="the_code-review_flow">Figure 19-1</a>. Critique reviews typically take place before a change can be committed to the codebase, also <span id="idm46445088523464" data-type="indexterm" data-anchor=""></span>known as <em>precommit reviews</em>. Although <a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">Chapter 9</a> contains a brief description of the code review flow, here we expand it to describe key aspects of Critique that help at each stage. We’ll look at each stage in more detail in the following sections.</p>
+
+<figure id="the_code-review_flow" class="figure" data-anchor=""><img data-resource="assets/seag-1901-89d98394dece.png" alt="The code-review flow" width="898" height="301" id="block-2d9330636956a70f" data-anchor="">
+<figcaption id="block-87cc60ce735b57e8" data-anchor=""><span class="label">Figure 19-1. </span>The code review flow</figcaption>
+</figure>
+
+<p id="block-526c5bfa851da151" data-anchor="">Typical review steps go as follows:</p>
+
+<ol id="block-695df0b8e8b6a743" data-anchor="">
+	<li id="block-bf21d0d2d71e5337" data-anchor="">
+	<p id="block-fc5cc37fd8c63022" data-anchor=""><strong>Create a change.</strong> A user authors a change to the codebase in their workspace. This <em>author</em> then uploads a <em>snapshot</em> (showing a patch at a particular point in time) to Critique, which triggers the run of automatic code analyzers (see <span class="keep-together"><a data-type="xref" data-chapter="ch20" href="#/read/software-engineering-at-google/ch20/static_analysis-id00082" data-fragment="static_analysis-id00082">Chapter 20</a></span>).</p>
+	</li>
+	<li id="block-8ae35a191ed5f21a" data-anchor="">
+	<p id="block-4bffd2c3767c2e42" data-anchor=""><strong>Request review.</strong> After the author is satisfied with the diff of the change and the result of the analyzers shown in Critique, they mail the change to one or more reviewers.</p>
+	</li>
+	<li id="block-5f30504015c99ab6" data-anchor="">
+	<p id="block-16861fde1fd80d2f" data-anchor=""><strong>Comment.</strong> <em>Reviewers</em> open the change in Critique and draft comments on the diff. Comments are by default marked as <em>unresolved,</em> meaning they are crucial for the author to address. Additionally, reviewers can add <em>resolved</em> comments that are optional or informational. Results from automatic code analyzers, if present, are also visible to reviewers. Once a reviewer has drafted a set of comments, they need to <em>publish</em> them in order for the author to see them; this has the advantage of allowing a reviewer to provide a complete thought on a change atomically, after having reviewed the entire change. Anyone can comment on changes, providing a “drive-by review” as they see it necessary.</p>
+	</li>
+	<li id="block-f18f7ba76c0634f9" data-anchor="">
+	<p id="block-5234183b7732383d" data-anchor=""><strong>Modify change and reply to comments.</strong> The author modifies the change, uploads new snapshots based on the feedback, and replies back to the reviewers. The author addresses (at least) all unresolved comments, either by changing the code or just replying to the comment and changing the comment type to be <em>resolved</em>. The author and reviewers can look at diffs between any pairs of snapshots to see what changed. Steps 3 and 4 might be repeated multiple times.</p>
+	</li>
+	<li id="block-c36e07cf98d9a372" data-anchor="">
+	<p id="block-e6a80c0f516a9474" data-anchor=""><strong>Change approval.</strong> When the reviewers are happy with the latest state of the change, they approve the change and mark it as “looks good to me” (LGTM).<span id="idm46445088506392" data-type="indexterm" data-anchor=""></span> They can optionally include comments to address. After a change is deemed good for submission, it is clearly marked green in the UI to show this state.</p>
+	</li>
+	<li id="block-96e10e48981b04d0" data-anchor="">
+	<p id="block-902314d2c489a951" data-anchor=""><strong>Commit a change.</strong> Provided the change is approved (which we’ll discuss shortly), the author can trigger the commit process of the change. If automatic analyzers and other precommit hooks (called “presubmits”) don’t find any problems, the change is committed to the codebase.</p>
+	</li>
+</ol>
+
+<p id="block-304bb29db728aace" data-anchor="">Even after the review process is started, the entire system provides significant flexibility to deviate from the regular review flow. For example, reviewers can un-assign themselves from the change or explicitly assign it to someone else, and the author can postpone the review altogether. In emergency cases, the author can forcefully commit their change and have it reviewed after commit.</p>
+
+<section data-type="sect2" id="block-f0da587e4fd5f258" data-anchor=""><div id="notifications" class="sect2" data-anchor="">
+<h2 id="block-d1abb913252a9cf1" data-anchor="">Notifications</h2>
+
+<p id="block-b281b5e78faf0943" data-anchor="">As a change moves through the stages outlined earlier, Critique publishes event notifications that might be used by other supporting tools. <span id="idm46445088500168" data-type="indexterm" data-anchor=""></span>This notification model allows Critique to focus on being a primary code review tool instead of a general purpose tool, while still being integrated into the developer workflow. Notifications enable a separation of concerns such that Critique can just emit events and other systems build off of those events.</p>
+
+<p id="block-f98618cf61040867" data-anchor="">For example, users can install a Chrome extension that consumes these event notifications. When a change needs the user’s attention—for example, because it is their turn to review the change or some presubmit fails—the extension displays a Chrome notification with a button to go directly to the change or silence the notification. We have found that some developers really like immediate notification of change updates, but others choose not to use this extension because they find it is too disruptive to their flow.</p>
+
+<p id="block-c059234df77ac6fb" data-anchor="">Critique also manages emails related to a change; important Critique events trigger email notifications. In addition to being displayed in the Critique UI, some analyzer findings are configured to also send the results out by email. Critique also processes email replies and translates them to comments, supporting users who prefer an email-based flow. Note that for many users, emails are not a key feature of code review; they use Critique’s dashboard view (discussed later) to manage reviews.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-c18306488636342a" data-anchor=""><div id="stage_one_creating_a_change" class="sect1" data-anchor="">
+<h1 id="block-8244023b4d1ff227" data-anchor="">Stage 1: Create a Change</h1>
+
+<p id="block-344c83085ea75252" data-anchor="">A code review tool should provide support at all stages of the review process and should not be the bottleneck for committing changes.<span id="ix_chgcr" data-type="indexterm" data-anchor=""></span><span id="ix_Critcrch" data-type="indexterm" data-anchor=""></span> In the prereview step, making it easier for change authors to polish a change before sending it out for review helps reduce the time taken by the reviewers to inspect the change. Critique displays change diffs with knobs to ignore whitespace changes and highlight move-only changes. Critique also surfaces the results from builds, tests, and static analyzers, including style checks (as discussed in <a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">Chapter 9</a>).</p>
+
+<p id="block-31571a9555bc7b6d" data-anchor="">Showing an author the diff of a change gives them the opportunity to wear a different hat: that of a code reviewer. Critique lets a change author see the diff of their changes as their reviewer will, and also see the automatic analysis results. Critique also supports making lightweight modifications to the change from within the review tool and suggests appropriate reviewers. When sending out the request, the author can also include preliminary comments on the change, providing the opportunity to ask reviewers directly about any open questions. Giving authors the chance to see a change just as their reviewers do prevents misunderstanding.</p>
+
+<p id="block-2d5a0750aa4e433a" data-anchor="">To provide further context for the reviewers, the author can also link the change to a specific bug. Critique uses an autocomplete service to show relevant bugs, prioritizing bugs that are assigned to the author.</p>
+
+<section data-type="sect2" id="block-902f6cd08f67ab37" data-anchor=""><div id="diffing" class="sect2" data-anchor="">
+<h2 id="block-c0896110aa5d7add" data-anchor="">Diffing</h2>
+
+<p id="block-11d685927aa3db5e" data-anchor="">The core of the code review process is understanding the code change itself.<span id="idm46445088486152" data-type="indexterm" data-anchor=""></span> Larger changes are typically more difficult to understand than smaller ones. <span id="idm46445088484360" data-type="indexterm" data-anchor=""></span>Optimizing the diff of a change is thus a core requirement for a good code review tool.</p>
+
+<p id="block-ea052b8a2137d880" data-anchor="">In Critique, this principle translates onto multiple layers (see <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/intraline_diffing_showing_character-lev" data-fragment="intraline_diffing_showing_character-lev">Figure 19-2</a>). The diffing component, starting from an optimized longest common subsequence algorithm, is enhanced with the following:</p>
+
+<ul id="block-89f6c4c3e873eff6" data-anchor="">
+	<li id="block-2fc485a81b93dd07" data-anchor="">
+	<p id="block-4f30e0437c010071" data-anchor="">Syntax highlighting</p>
+	</li>
+	<li id="block-15ba3d40c0e86b93" data-anchor="">
+	<p id="block-baeb5e719020849e" data-anchor="">Cross-references (powered by Kythe; see <a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">Chapter 17</a>)</p>
+	</li>
+	<li id="block-b1cd39667b249dcf" data-anchor="">
+	<p id="block-35b2e4e2ab19b7e2" data-anchor="">Intraline diffing that shows the difference on character-level<span id="idm46445088477144" data-type="indexterm" data-anchor=""></span> factoring in the word boundaries (<a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/intraline_diffing_showing_character-lev" data-fragment="intraline_diffing_showing_character-lev">Figure 19-2</a>)</p>
+	</li>
+	<li id="block-2c032a596c0e6cd2" data-anchor="">
+	<p id="block-07978ff0912ad59f" data-anchor="">An option to ignore whitespace differences to a varying degree</p>
+	</li>
+	<li id="block-6e54a7b50c5aeba1" data-anchor="">
+	<p id="block-5eb45c7b9c091aad" data-anchor="">Move detection, in which <span id="idm46445088472936" data-type="indexterm" data-anchor=""></span>chunks of code that are moved from one place to another are marked as being moved (as opposed to being marked as removed here and added there, as a naive diff algorithm would)</p>
+	</li>
+</ul>
+
+<figure id="intraline_diffing_showing_character-lev" class="figure" data-anchor=""><img data-resource="assets/seag-1902-3474a8b95633.png" alt="Intraline diffing showing character-level differences" width="1221" height="321" id="block-4659b5edf91472a6" data-anchor="">
+<figcaption id="block-4225109ba73bb9a3" data-anchor=""><span class="label">Figure 19-2. </span>Intraline diffing showing character-level differences</figcaption>
+</figure>
+
+<p id="block-5f244c8fafd2a973" data-anchor="">Users can also view the diff in various different modes, such as overlay and side by side. When developing Critique, we decided that it was important to have side-by-side diffs to make the review process easier. Side-by-side diffs take a lot of space: to make them a reality, we had to simplify the diff view structure, so there is no border, no padding—just the diff and line numbers. We also had to play around with a variety of fonts and sizes until we had a diff view that accommodates even for Java’s 100-character line limit for the typical screen-width resolution when Critique launched (1,440 pixels).</p>
+
+<p id="block-d2d888836076b593" data-anchor="">Critique further supports a variety of custom tools that provide diffs of artifacts produced by a change, such as a screenshot diff of the UI modified by a change or configuration files generated by a change.</p>
+
+<p id="block-12f0d53e856ed9b9" data-anchor="">To make the process of navigating diffs smooth, we were careful not to waste space and spent significant effort ensuring that diffs load quickly, even for images and large files and/or changes. We also provide keyboard shortcuts to quickly navigate through files while visiting only modified sections.</p>
+
+<p id="block-a17e1eee1409a82c" data-anchor="">When users drill down to the file level, Critique provides a UI widget with a compact display of the chain of snapshot versions of a file; users can drag and drop to select which versions to compare. This widget automatically collapses similar snapshots, drawing focus to important snapshots. It helps the user understand the evolution of a file within a change; for example, which snapshots have test coverage, have already been reviewed, or have comments. To address concerns of scale, Critique prefetches everything, so loading different snapshots is very quick.</p>
+</div></section>
+
+<section data-type="sect2" id="block-08c6e5ebec63fc9e" data-anchor=""><div id="analysis_results-id00001" class="sect2" data-anchor="">
+<h2 id="block-2677f58318783853" data-anchor="">Analysis Results</h2>
+
+<p id="block-4434b10e6c231044" data-anchor="">Uploading a snapshot of the change <span id="idm46445088464072" data-type="indexterm" data-anchor=""></span>triggers code analyzers (see <a data-type="xref" data-chapter="ch20" href="#/read/software-engineering-at-google/ch20/static_analysis-id00082" data-fragment="static_analysis-id00082">Chapter 20</a>). Critique displays<span id="idm46445088461256" data-type="indexterm" data-anchor=""></span> the analysis results on <span id="idm46445088459960" data-type="indexterm" data-anchor=""></span>the change page, summarized by analyzer status chips shown below the change description, as depicted in <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/change_summary_and_diff_view" data-fragment="change_summary_and_diff_view">Figure 19-3</a>, and detailed in the Analysis tab, as illustrated in <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/analysis_results" data-fragment="analysis_results">Figure 19-4</a>.</p>
+
+<p id="block-0729f175722d45fc" data-anchor="">Analyzers can mark specific findings to highlight in red for increased visibility. Analyzers that are still in progress are represented by yellow chips, and gray chips are displayed otherwise. For the sake of simplicity, Critique offers no other options to mark or highlight findings—actionability is a binary option. If an analyzer produces some results (“findings”), clicking the chip opens up the findings. Like comments, findings can be displayed inside the diff but styled differently to make them easily distinguishable. Sometimes, the findings also include fix suggestions, which the author can preview and choose to apply from Critique.</p>
+
+<figure id="change_summary_and_diff_view" class="figure" data-anchor=""><img data-resource="assets/seag-1903-b23f4002c08b.png" alt="Change summary and diff view" width="1440" height="966" id="block-06dc08e55c08efac" data-anchor="">
+<figcaption id="block-2d5e7e0e28eedd00" data-anchor=""><span class="label">Figure 19-3. </span>Change summary and diff view</figcaption>
+</figure>
+
+<figure id="analysis_results" class="figure" data-anchor=""><img data-resource="assets/seag-1904-c47bf6e03dbb.png" alt="Analysis results" width="1440" height="681" id="block-606b8066d8f85cb5" data-anchor="">
+<figcaption id="block-450750546db42986" data-anchor=""><span class="label">Figure 19-4. </span>Analysis results</figcaption>
+</figure>
+
+<p id="block-5c057172e3e7706a" data-anchor="">For example, suppose that a linter finds a style violation of extra spaces at the end of the line. The change page will display a chip for that linter. From the chip, the author can quickly go to the diff showing the offending code to understand the style violation with two clicks. Most linter violations also include fix suggestions. With a click, the author can preview the fix suggestion (for example, remove the extra spaces), and with another click, apply the fix on the change.</p>
+</div></section>
+
+<section data-type="sect2" id="block-cb8720ded5128f3b" data-anchor=""><div id="tight_tool_integration" class="sect2" data-anchor="">
+<h2 id="block-ed2d9f2439be7bab" data-anchor="">Tight Tool Integration</h2>
+
+<p id="block-955b01c3d567fa4c" data-anchor="">Google has tools built on top of Piper, its<span id="idm46445088448744" data-type="indexterm" data-anchor=""></span> monolithic source code<span id="idm46445088447240" data-type="indexterm" data-anchor=""></span> repository (see <a data-type="xref" data-chapter="ch16" href="#/read/software-engineering-at-google/ch16/version_control_and_branch_management" data-fragment="version_control_and_branch_management">Chapter 16</a>), such as the following:</p>
+
+<ul id="block-a06edc4fd7dae706" data-anchor="">
+	<li id="block-e22c7a40f0156112" data-anchor="">
+	<p id="block-aca8668650539654" data-anchor="">Cider, an online IDE for editing source code stored in the cloud</p>
+	</li>
+	<li id="block-9dd1757085406c40" data-anchor="">
+	<p id="block-3ef96c9997da42e8" data-anchor="">Code Search, a tool for searching code in the codebase</p>
+	</li>
+	<li id="block-b6da224ac6deefd6" data-anchor="">
+	<p id="block-5d761ee85e3852ad" data-anchor="">Tricorder, a tool for displaying static analysis results (mentioned earlier)</p>
+	</li>
+	<li id="block-a36e583ac6a595b6" data-anchor="">
+	<p id="block-2a7d914c52effff0" data-anchor="">Rapid, a release tool that packages and deploys binaries containing a series of changes</p>
+	</li>
+	<li id="block-a49883587694edca" data-anchor="">
+	<p id="block-94e76ea44c178496" data-anchor="">Zapfhahn, a test coverage calculation tool</p>
+	</li>
+</ul>
+
+<p id="block-7963338ed07b7006" data-anchor="">Additionally, there are services that provide context on change metadata (for example, about users involved in a change or linked bugs). Critique is a natural melting pot for a quick one-click/hover access or even embedded UI support to these systems, although we need to be careful not to sacrifice simplicity. For example, from a change page in Critique, the author needs to click only once to start editing the change further in Cider.<span id="idm46445088438392" data-type="indexterm" data-anchor=""></span> There is support to navigate between cross-references using Kythe or view the mainline state of the code in Code Search (see <a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">Chapter 17</a>). Critique links out to the release tool so that users can see whether a submitted change is in a specific release. For these tools, Critique favors links rather than embedding so as not to distract from the core review experience. One exception here is test coverage: the information of whether a line of code is covered by a test is shown by different background colors on the line gutter in the file’s diff view (not all projects use this coverage tool).</p>
+
+<p id="block-b64d29851fd0dbb9" data-anchor="">Note that <span id="idm46445088434888" data-type="indexterm" data-anchor=""></span>tight integration between Critique and a developer’s workspace is possible because of the fact that workspaces are stored in a FUSE-based filesystem, accessible beyond a particular developer’s computer. The Source of Truth is hosted in the cloud and accessible to all of these tools.<span id="idm46445088433032" data-type="indexterm" data-anchor=""></span><span id="idm46445088431384" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-783d16ed37854e06" data-anchor=""><div id="stage_two_request_review" class="sect1" data-anchor="">
+<h1 id="block-3dc21d916607c9c6" data-anchor="">Stage 2: Request Review</h1>
+
+<p id="block-a4204b1a3e977b2e" data-anchor="">After the author is happy with the state of the change, they<span id="ix_Critreqrev" data-type="indexterm" data-anchor=""></span> can send it for review, as depicted in <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/requesting_reviewers" data-fragment="requesting_reviewers">Figure 19-5</a>. This requires the author to pick the reviewers. Within a small team, finding a reviewer might seem simple, but even there it is useful to distribute reviews evenly across team members and consider situations like who is on vacation. To address this, teams can provide an email alias for incoming code reviews. The alias is used by a tool called <em>GwsQ</em> (named after the initial team that used this technique: Google Web Server) that assigns specific reviewers based on the configuration linked to the alias. For example, a change author can assign a review to some-team-list-alias, and GwsQ will pick a specific member of some-team-list-alias to perform the review.</p>
+
+<figure id="requesting_reviewers" class="figure" data-anchor=""><img data-resource="assets/seag-1905-1ad283a60e16.png" alt="Requesting reviewers" width="1440" height="738" id="block-6093b848236df138" data-anchor="">
+<figcaption id="block-c90441f4f5dbbb54" data-anchor=""><span class="label">Figure 19-5. </span>Requesting reviewers</figcaption>
+</figure>
+
+<p id="block-7db2047ff23d550b" data-anchor="">Given the size of Google’s codebase and the number of people modifying it, it can be difficult to find out who is best qualified to review a change outside your own project. Finding reviewers is a problem to consider when reaching a certain scale. Critique must deal with scale. Critique offers the functionality to propose sets of reviewers that are sufficient to approve the change. The reviewer selection utility takes into account the following factors:</p>
+
+<ul id="block-b79adc385a6fd39d" data-anchor="">
+	<li id="block-d78b85252cfbbb71" data-anchor="">
+	<p id="block-ccc5bb49455b1154" data-anchor="">Who owns the code that is being changed (see the next section)</p>
+	</li>
+	<li id="block-971b11ede5fe069e" data-anchor="">
+	<p id="block-f9ca6d046423104e" data-anchor="">Who is most familiar with the code (i.e., who recently changed it)</p>
+	</li>
+	<li id="block-8ef067e6289270d6" data-anchor="">
+	<p id="block-0bf00066e7031c47" data-anchor="">Who is available for review (i.e., not out of office and preferably in the same time zone)</p>
+	</li>
+	<li id="block-20c33bcf321e1c8d" data-anchor="">
+	<p id="block-672b039da144560a" data-anchor="">The GwsQ team alias setup</p>
+	</li>
+</ul>
+
+<p class="pagebreak-before" id="block-3d84f6be8fe6071e" data-anchor="">Assigning a reviewer to a change triggers a review request. This request runs “presubmits” or precommit hooks applicable to the change; teams can configure the presubmits related to their projects in many ways. The most common hooks include the following:</p>
+
+<ul id="block-c988e3909a9e3d46" data-anchor="">
+	<li id="block-1c048a13ed67412f" data-anchor="">
+	<p id="block-a433c3296c850239" data-anchor="">Automatically adding email lists to changes to raise awareness and transparency</p>
+	</li>
+	<li id="block-31449a9e90959458" data-anchor="">
+	<p id="block-a3a262fe362eae7e" data-anchor="">Running automated test suites for the project</p>
+	</li>
+	<li id="block-12357d8454e40eb0" data-anchor="">
+	<p id="block-e7178201e65c105f" data-anchor="">Enforcing project-specific invariants on both code (to enforce local code style restrictions) and change descriptions (to allow generation of release notes or other forms of tracking)</p>
+	</li>
+</ul>
+
+<p id="block-189626731e0d697c" data-anchor="">As running tests is resource intensive, at Google they are part of presubmits (run when requesting review and when committing changes) rather than for every snapshot like Tricorder checks. Critique surfaces the result of running the hooks in a similar way to how analyzer results are displayed, with an extra distinction to highlight the fact that a failed result blocks the change from being sent for review or committed. Critique notifies the author via email if presubmits fail.<span id="idm46445088411608" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+<section data-type="sect1" id="block-7f54d470378c016a" data-anchor=""><div id="stage_three_and_four_understanding_and" class="sect1" data-anchor="">
+<h1 id="block-d51d7cb45a46a159" data-anchor="">Stages 3 and 4: Understanding and Commenting on a Change</h1>
+
+<p id="block-3d23c49c67b557b0" data-anchor="">After the review process starts, the author and the reviewers work in tandem to reach the goal of committing changes of high quality.<span id="ix_Critundcomm" data-type="indexterm" data-anchor=""></span></p>
+
+<section data-type="sect2" id="block-fbcc54b1c80307b9" data-anchor=""><div id="commenting" class="sect2" data-anchor="">
+<h2 id="block-f3402ed0cc8a32c9" data-anchor="">Commenting</h2>
+
+<p id="block-fc12cd244ba0375f" data-anchor="">Making<span id="idm46445088404168" data-type="indexterm" data-anchor=""></span> comments is the second <span id="idm46445088402632" data-type="indexterm" data-anchor=""></span>most common action that users make in Critique after viewing changes (<a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/commenting_on_the_diff_view" data-fragment="commenting_on_the_diff_view">Figure 19-6</a>). Commenting in Critique is free for all. Anyone—not only the change author and the assigned reviewers—can comment on a change.</p>
+
+<p id="block-f14d13eed5c3a55b" data-anchor="">Critique also offers the ability to track review progress via per-person state. Reviewers have checkboxes to mark individual files at the latest snapshot as reviewed, helping the reviewer keep track of what they have already looked at. When the author modifies a file, the “reviewed” checkbox for that file is cleared for all reviewers because the latest snapshot has been updated.</p>
+
+<figure id="commenting_on_the_diff_view" class="figure" data-anchor=""><img data-resource="assets/seag-1906-3fa13b031114.png" alt="Commenting on the diff view" width="1440" height="775" id="block-dae6eaef5091f929" data-anchor="">
+<figcaption id="block-d628916e7a0e5403" data-anchor=""><span class="label">Figure 19-6. </span>Commenting on the diff view</figcaption>
+</figure>
+
+<p id="block-f676a98f7c9df8d8" data-anchor="">When a reviewer sees a relevant analyzer finding, they can click a “Please fix” button to create an unresolved comment asking the author to address the finding. Reviewers can also suggest a fix to a change by inline editing the latest version of the file. Critique transforms this suggestion into a comment with a fix attached that can be applied by the author.</p>
+
+<p id="block-5a787a15bf342bfe" data-anchor="">Critique does not dictate what comments users should create, but for some common comments, Critique provides quick shortcuts. The change author can click the “Done” button on the comment panel to indicate when a reviewer’s comment has been addressed, or the “Ack” button to acknowledge that the comment has been read, typically used for informational or optional comments. Both have the effect of resolving the comment thread if it is unresolved. These shortcuts simplify the workflow and reduce the time needed to respond to review comments.</p>
+
+<p id="block-f5efa9de3f584836" data-anchor="">As mentioned earlier, comments are drafted as-you-go, but then “published” atomically, as shown in <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/preparing_comments_to_the_author" data-fragment="preparing_comments_to_the_author">Figure 19-7</a>. This allows authors and reviewers to ensure that they are happy with their comments before sending them out.</p>
+
+<figure id="preparing_comments_to_the_author" class="figure" data-anchor=""><img data-resource="assets/seag-1907-66bd548a0029.png" alt="Preparing comments to the author" width="1270" height="1094" id="block-0bb7f7511f3c79af" data-anchor="">
+<figcaption id="block-4c0fcf3e50a94dfd" data-anchor=""><span class="label">Figure 19-7. </span>Preparing comments to the author</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect2" id="block-f6b65273ccef33c4" data-anchor=""><div id="understanding_the_state_of_a_change" class="sect2" data-anchor="">
+<h2 id="block-ad5d80969d7f17bf" data-anchor="">Understanding the State of a Change</h2>
+
+<p id="block-27794624ed2c7f81" data-anchor="">Critique provides <span id="ix_chgund" data-type="indexterm" data-anchor=""></span>a number of mechanisms to make it clear where in the comment-and-iterate phase a change is currently located. These include a feature for determining who needs to take action next, and a dashboard view of review/author status for all of the changes with which a particular developer is involved.</p>
+
+<section data-type="sect3" id="block-6f55780713c2e5b4" data-anchor=""><div id="quotation_marksemicolonwhose_turnquotat" class="sect3" data-anchor="">
+<h3 id="block-9505479f50bb6285" data-anchor="">“Whose turn” feature</h3>
+
+<p id="block-12c156ddf50d6d07" data-anchor="">One important factor in accelerating the review process is understanding when it’s your turn to act, especially when there are multiple reviewers assigned to a change. This might be the case if the author wants to have their change reviewed by a software engineer and the user-experience person responsible for the feature, or the SRE carrying the pager for the service. Critique helps define who is expected to look at the change next by managing an <em>attention set</em> for each change.</p>
+
+<p id="block-265b46c3ba8a8e72" data-anchor="">The attention set comprises the set of people on which a change is currently blocked. When a reviewer or author is in the attention set, they are expected to respond in a timely manner. Critique tries to be smart about updating the attention set when a user publishes their comments, but users can also manage the attention set themselves. Its usefulness increases even more when there are more reviewers in the change. The attention set is surfaced in Critique by rendering the relevant usernames in bold.</p>
+
+<p id="block-9331f8c39bf5669f" data-anchor="">After we implemented this feature, our users had a difficult time imagining the previous state. The prevailing opinion is: how did we get along without this? The alternative before we implemented this feature was chatting between reviewers and authors to understand who was dealing with a change. This feature also emphasizes the turn-based nature of code review; it is always at least one person’s turn to take action.</p>
+</div></section>
+
+<section data-type="sect3" id="block-40e05238c9b051c6" data-anchor=""><div id="dashboard_and_search_system" class="sect3" data-anchor="">
+<h3 id="block-b6b37675a261e972" data-anchor="">Dashboard and search system</h3>
+
+<p id="block-99af7e5eca59a5db" data-anchor="">Critique’s landing page is the user’s dashboard<span id="idm46445088381592" data-type="indexterm" data-anchor=""></span> page, as depicted in <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/dashboard_view" data-fragment="dashboard_view">Figure 19-8</a>. The dashboard page is divided into user-customizable sections, each of them containing a list of change summaries.</p>
+
+<figure id="dashboard_view" class="figure" data-anchor=""><img data-resource="assets/seag-1908-4d58de227f37.png" alt="Dashboard view" width="1440" height="954" id="block-8855e3ad39ebd1e1" data-anchor="">
+<figcaption id="block-2977fc3b42e88c4a" data-anchor=""><span class="label">Figure 19-8. </span>Dashboard view</figcaption>
+</figure>
+
+<p id="block-8dbef71863a996a0" data-anchor="">The dashboard page is powered by <span id="idm46445088376920" data-type="indexterm" data-anchor=""></span>a search system called <em>Changelist Search</em>. Changelist Search indexes the latest state of all available changes (both pre- and post-submit) across all users at Google and allows its users to look up relevant changes by regular expression–based queries. Each dashboard section is defined by a query to Changelist Search. We have spent time ensuring Changelist Search is fast enough for interactive use; everything is indexed quickly so that authors and reviewers are not slowed down, despite the fact that we have an extremely large number of concurrent changes happening simultaneously at Google.</p>
+
+<p id="block-ac959f0bff153881" data-anchor="">To optimize the user experience (UX), Critique’s default dashboard setting is to have the first section display the changes that need a user’s attention, although this is customizable. There is also a search bar for making custom queries over all changes and browsing the results. As a reviewer, you mostly just need the attention set. As an author, you mostly just need to take a look at what is still waiting for review to see if you need to ping any changes. Although we have shied away from customizability in some other parts of the Critique UI, we found that users like to set up their dashboards differently without detracting from the fundamental experience, similar to<span id="idm46445088373544" data-type="indexterm" data-anchor=""></span> the way <span id="idm46445088371704" data-type="indexterm" data-anchor=""></span>everyone organizes their emails differently.<sup><a id="ch01fn191-marker" data-type="noteref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/ch01fn191" data-fragment="ch01fn191" role="doc-noteref" data-anchor="">1</a></sup></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-af8e889f375ee889" data-anchor=""><div id="stage_five_change_approvals_left_parent" class="sect1" data-anchor="">
+<h1 id="block-2c53229f1b39f8c7" data-anchor="">Stage 5: Change Approvals (Scoring a Change)</h1>
+
+<p id="block-664c42c5ef483b3d" data-anchor="">Showing whether a reviewer<span id="idm46445088365784" data-type="indexterm" data-anchor=""></span> thinks a change <span id="idm46445088364264" data-type="indexterm" data-anchor=""></span>is good boils down to providing concerns and suggestions via comments. There also needs to be some mechanism for providing a high-level “OK” on a change. At Google, the scoring for a change is divided into three parts:</p>
+
+<ul id="block-064b27212809bce5" data-anchor="">
+	<li id="block-06d32f152b6a6e46" data-anchor="">
+	<p id="block-275938e878fe52af" data-anchor="">LGTM (“looks good to me”)</p>
+	</li>
+	<li id="block-55201d6001a776b5" data-anchor="">
+	<p id="block-bf56628ba501af57" data-anchor="">Approval</p>
+	</li>
+	<li id="block-0e5151f2f5693130" data-anchor="">
+	<p id="block-fbe111779d0d7d2b" data-anchor="">The number of unresolved comments</p>
+	</li>
+</ul>
+
+<p id="block-461c575c45002b52" data-anchor="">An LGTM stamp <span id="idm46445088358936" data-type="indexterm" data-anchor=""></span>from a reviewer means that “I have reviewed this change, believe that it meets our standards, and I think it is okay to commit it after addressing unresolved comments.” An Approval stamp<span id="idm46445088357096" data-type="indexterm" data-anchor=""></span> from a reviewer means that “as a gatekeeper, I allow this change to be committed to the codebase.” A reviewer can mark comments as unresolved, meaning that the author will need to act upon them. When the change has at least one LGTM, sufficient approvals and no unresolved comments, the author can then commit the change. Note that every change requires an LGTM regardless of approval status, ensuring that at least two pairs of eyes viewed the change. This simple scoring rule allows Critique to inform the author when a change is ready to commit (shown prominently as a green page header).</p>
+
+<p id="block-9558df690f36fbd7" data-anchor="">We made a conscious decision in the process of building Critique to simplify this rating scheme. Initially, Critique had a “Needs More Work” rating and also a <span class="keep-together">“LGTM++”</span>. The model we have moved to is to make LGTM/Approval always positive. If a change definitely needs a second review, primary reviewers can add comments but without LGTM/Approval. After a change transitions into a mostly-good state, reviewers will typically trust authors to take care of small edits—the tooling does not require repeated LGTMs regardless of change size.</p>
+
+<p id="block-1b6533fd0792034c" data-anchor="">This rating scheme has also had a positive influence on code review culture. Reviewers cannot just thumbs-down a change with no useful feedback; all negative feedback from reviewers must be tied to something specific to be fixed (for example, an unresolved comment). The phrasing “unresolved comment” was also chosen to sound relatively nice.</p>
+
+<p id="block-e1a11f91633f6321" data-anchor="">Critique includes<span id="idm46445088352328" data-type="indexterm" data-anchor=""></span> a scoring panel, next to the analysis chips, with the following <span class="keep-together">information:</span></p>
+
+<ul id="block-ff0f7824e1721cad" data-anchor="">
+	<li id="block-5c54542111735e9d" data-anchor="">
+	<p id="block-d18d35c2b5316aad" data-anchor="">Who has LGTM’ed the change</p>
+	</li>
+	<li id="block-128e3ec2831b6408" data-anchor="">
+	<p id="block-eebf4cbbdefc0878" data-anchor="">What approvals are still required and why</p>
+	</li>
+	<li id="block-1167d7b802c1dd86" data-anchor="">
+	<p id="block-70fec68d550c351a" data-anchor="">How many unresolved comments are still open</p>
+	</li>
+</ul>
+
+<p id="block-795ed671523ec67a" data-anchor="">Presenting the scoring information this way helps the author quickly understand what they still need to do to get the change committed.</p>
+
+<p id="block-126bbe14cb549173" data-anchor="">LGTM and Approval are <em>hard</em> requirements and can be granted only by reviewers. Reviewers can also revoke their LGTM and Approval at any time before the change is committed. Unresolved comments are <em>soft</em> requirements; the author can mark a comment “resolved” as they reply. This distinction promotes and relies on trust and communication between the author and the reviewers. For example, a reviewer can LGTM the change accompanied with unresolved comments without later on checking precisely whether the comments are truly addressed, highlighting the trust the reviewer places on the author. This trust is particularly important for saving time when there is a significant difference in time zones between the author and the reviewer. Exhibiting trust is also a good way to build trust and strengthen teams.</p>
+</div></section>
+
+<section data-type="sect1" id="block-58727d8bc68c76fa" data-anchor=""><div id="stage_six_commiting_a_change" class="sect1" data-anchor="">
+<h1 id="block-0bf58da3df7bfc1e" data-anchor="">Stage 6: Commiting a Change</h1>
+
+<p id="block-536d70ebb141ab65" data-anchor="">Last but not least, Critique has a button for committing the change after the review to avoid context-switching to a command-line interface.<span id="idm46445088342936" data-type="indexterm" data-anchor=""></span><span id="idm46445088341560" data-type="indexterm" data-anchor=""></span></p>
+
+<section class="pagebreak-before" data-type="sect2" id="block-c19a29d8f724c04c" data-anchor=""><div id="after_commit_tracking_history" class="sect2" data-anchor="">
+<h2 class="less_space" id="block-c2f3a655686f7d04" data-anchor="">After Commit: Tracking History</h2>
+
+<p id="block-a7414ddbbdf4dc72" data-anchor="">In addition to the core use of Critique as a tool for reviewing source code changes before they are committed to the repository, Critique is also used as a tool for change archaeology. <span id="idm46445088337480" data-type="indexterm" data-anchor=""></span><span id="idm46445088336104" data-type="indexterm" data-anchor=""></span>For most files, developers can view a list of the past history of changes that modified a particular file in the Code Search system (see <a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">Chapter 17</a>), or navigate directly to a change. Anyone at Google can browse the history of a change to generally viewable files, including the comments on and evolution of the change. This enables future auditing and is used to understand more details about why changes were made or how bugs were introduced. Developers can also use this feature to learn how changes were engineered, and code review data in aggregate is used to produce <span class="keep-together">trainings.</span></p>
+
+<p id="block-78ae22c9674a0727" data-anchor="">Critique also supports the ability to comment after a change is committed; for example, when a problem is discovered later or additional context might be useful for someone investigating the change at another time. Critique also supports the ability to roll back changes and see whether a particular change has already been rolled back.</p>
+
+<aside data-type="sidebar" id="block-565af20251b47959" data-anchor=""><div id="gerrit" class="sidebar" data-anchor="">
+<h5 id="block-650e64749a14c436" data-anchor="">Case Study: Gerrit</h5>
+
+<p id="block-b5f9bb122a142e56" data-anchor="">Although Critique is the most commonly used review tool at Google, it is not the only one.<span id="idm46445088329864" data-type="indexterm" data-anchor=""></span> Critique is not externally available due to its tight interdependencies with our large monolithic repository and other internal tools. Because of this, teams at Google that work on open source projects (including Chrome and Android) or internal projects that can’t or don’t want to be hosted in the monolithic repository use a different code review tool: Gerrit.</p>
+
+<p id="block-08417ffc15453538" data-anchor="">Gerrit is a standalone, open source code review tool that is tightly integrated with the Git version control system. As such, it offers a web UI to many Git features including code browsing, merging branches, cherry-picking commits, and, of course, code review. In addition, Gerrit has a fine-grained permission model that we can use to restrict access to repositories and branches.</p>
+
+<p id="block-6c0cdb1f295207f8" data-anchor="">Both Critique and Gerrit have the same model for code reviews in that each commit is reviewed separately. Gerrit supports stacking commits and uploading them for individual review. It also allows the chain to be committed atomically after it’s reviewed.</p>
+
+<p id="block-d1204f51a15bc38a" data-anchor="">Being open source, Gerrit accommodates more variants and a wider range of use cases; Gerrit’s rich plug-in system enables a tight integration into custom environments. To support these use cases, Gerrit also supports a more sophisticated scoring system. A reviewer can veto a change by placing a –2 score, and the scoring system is highly configurable.</p>
+
+<div data-type="note" id="block-761ebe4e8057c684" data-anchor=""><h6 id="block-4db067dc2b054a6b" data-anchor="">Note</h6>
+<p id="block-e7f5a4aa37446209" data-anchor="">You can learn more about Gerrit and see it in action at <a href="https://www.gerritcodereview.com"><em class="hyperlink">https://www.gerritcodereview.com</em></a>.</p>
+</div>
+
+</div></aside>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-2e485bc24400e3ec" data-anchor=""><div id="conclusion-id00023" class="sect1" data-anchor="">
+<h1 id="block-819f0af5b5e96d44" data-anchor="">Conclusion</h1>
+
+<p id="block-716267ba5d489291" data-anchor="">There are a number of implicit trade-offs when using a code review tool. Critique builds in a number of features and integrates with other tools to make the review process more seamless for its users. Time spent in code reviews is time not spent coding, so any optimization of the review process can be a productivity gain for the company. Having only two people in most cases (author and reviewer) agree on the change before it can be committed keeps velocity high. Google greatly values the educational aspects of code review, even though they are more difficult to quantify.</p>
+
+<p id="block-ef954b5fc8f0582a" data-anchor="">To minimize the time it takes for a change to be reviewed, the code review process should flow seamlessly, informing users succinctly of the changes that need their attention and identifying potential issues before human reviewers come in (issues are caught by analyzers and Continuous Integration). When possible, quick analysis results are presented before the longer-running analyses can finish.</p>
+
+<p id="block-a1e5e5595dba5bea" data-anchor="">There are several ways in which Critique needs to support questions of scale. The Critique tool must scale to the large quantity of review requests produced without suffering a degradation in performance. Because Critique is on the critical path to getting changes committed, it must load efficiently and be usable for special situations such as unusually large changes.<sup><a id="ch01fn192-marker" data-type="noteref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/ch01fn192" data-fragment="ch01fn192" role="doc-noteref" data-anchor="">2</a></sup> The interface must support managing user activities (such as finding relevant changes) over the large codebase and help reviewers and authors navigate the codebase. For example, Critique helps with finding appropriate reviewers for a change without having to figure out the ownership/maintainer landscape (a feature that is particularly important for large-scale changes such as API migrations that can affect many files).</p>
+
+<p id="block-ec22cc6942a52dca" data-anchor="">Critique favors an opinionated process and a simple interface to improve the general review workflow. However, Critique does allow some customizability: custom analyzers and presubmits provide specific context on changes, and some team-specific policies (such as requiring LGTM from multiple reviewers) can be enforced.</p>
+
+<p id="block-2c8698769b77f06f" data-anchor="">Trust and communication are core to the code review process. A tool can enhance the experience, but can’t replace them. Tight integration with other tools has also been a key factor in Critique’s success.</p>
+</div></section>
+
+<section data-type="sect1" id="block-33248951aef148d4" data-anchor=""><div id="tlsemicolondrs-id00125" class="sect1" data-anchor="">
+<h1 id="block-d92a760be812ecba" data-anchor="">TL;DRs</h1>
+
+<ul id="block-06cb6fbb229305e9" data-anchor="">
+	<li id="block-11fb5567aec7e549" data-anchor="">
+	<p id="block-52978d6617e6309c" data-anchor="">Trust and communication are core to the code review process. A tool can enhance the experience, but it can’t replace them.</p>
+	</li>
+	<li id="block-02c10d3799422036" data-anchor="">
+	<p id="block-019c4959218bc41f" data-anchor="">Tight integration with other tools is key to great code review experience.</p>
+	</li>
+	<li id="block-a9697516c4eead7f" data-anchor="">
+	<p id="block-978d1dcb8b30dd8f" data-anchor="">Small workflow optimizations, like the addition of an explicit “attention set,” can increase clarity and reduce friction substantially.<span id="idm46445088310824" data-type="indexterm" data-anchor=""></span></p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-3f9e43e3fdc16d40" data-anchor=""><p id="ch01fn191" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/ch01fn191-marker" data-fragment="ch01fn191-marker">1</a></sup> Centralized “global” reviewers for large-scale changes (LSCs) are particularly prone to customizing this dashboard to avoid flooding it during an LSC (see <a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">Chapter 22</a>).</p><p id="ch01fn192" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/ch01fn192-marker" data-fragment="ch01fn192-marker">2</a></sup> Although most changes are small (fewer than 100 lines), Critique is sometimes used to review large refactoring changes that can touch hundreds or thousands of files, especially for LSCs that must be executed atomically (see <a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">Chapter 22</a>).</p></div></div></section></article>

@@ -1,0 +1,288 @@
+<article><section data-type="chapter" id="block-e997fc331cbf0727" data-anchor=""><div id="ch19" class="chapter" data-anchor="">
+<h1 id="block-b67622ab9df4b1b5" data-anchor=""><span class="label">فصل <bdi dir="ltr">19</bdi>. </span>SRE در نقطهٔ عطف</h1>
+
+
+<p id="block-a9e3b5fc938e06af" data-anchor="">حالا می‌توان با انگلیسی محاوره‌ای به یک ماشین گفت برای کاری دلخواه کد بنویسد. خروجی بی‌نقص نیست، اما معمولاً قابل استفاده است و انتظار داریم بهتر هم بشود.<sup><a id="id2689-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2689" data-fragment="id2689" role="doc-noteref" data-anchor="">1</a></sup> این پیشرفت پرسش‌های زیادی به همراه دارد.</p>
+
+<p id="block-3fe564b3950bd83a" data-anchor="">هوش مصنوعی برداشت ما از توسعهٔ نرم‌افزار و شیوهٔ انجام آن را تا حد زیادی تغییر می‌دهد. احتمالاً کار فعلی ما در SRE در پی آن چگونه تغییر می‌کند؟ با تغییر سازوکارهای پایهٔ توسعه، ساخت، نگه‌داری و اجرای نرم‌افزار چه شکلی خواهد داشت؟ nonfunctional requirements مانند reliability و security چگونه مدیریت خواهند شد؟ به‌ویژه، چه بر سر کارهای مرتبط با production می‌آید؟ یا به زبان دیگر، اگر هزینهٔ تولید چند خط کد کمابیش مفید ناچیز شود، چه کاری پرهزینه خواهد شد؟</p>
+<div data-type="note" id="block-3f9e43e3fdc16d40" data-anchor=""><h6 id="block-94980fd5b1d74baf" data-anchor="">نکته</h6>
+<p id="block-821c28f7af0f9171" data-anchor="">در ادامهٔ این فصل «<bdi dir="ltr" lang="en">AI</bdi> dev» را به‌معنی توسعهٔ نرم‌افزار با <bdi dir="ltr" lang="en">AI</bdi> به کار می‌بریم، خواه با ابزار CLI، افزونهٔ ویرایشگر، در دل گردش کار یا به هر شکل دیگر. «<bdi dir="ltr" lang="en">AI</bdi> SRE» را برای کارهای production engineering به کار می‌بریم که با کمک <bdi dir="ltr" lang="en">AI</bdi> و گاهی شاید تماماً به دست آن انجام می‌شوند.</p>
+</div>
+
+
+
+
+
+
+<section data-type="sect1" id="block-b9fd34922abceeda" data-anchor=""><div id="ch19_the_software_development_lifecycle" class="sect1" data-anchor="">
+<h1 id="block-e798bdd41a8ff1ac" data-anchor="">چرخهٔ عمر توسعهٔ نرم‌افزار</h1>
+
+<p id="block-fb7ac645850a3bce" data-anchor="">نرم‌افزار در مقیاس بزرگ <span id="sdlc" data-type="indexterm" data-anchor=""></span><span id="id2690" data-type="indexterm" data-anchor=""></span>در جریان توسعه و deploy چرخهٔ عمری را طی می‌کند. جزئیات دقیق بین سازمان‌ها و پروژه‌ها فرق دارد، اما بیشتر مهندسان نرم‌افزار الگوی آشنایی را می‌شناسند که توسعهٔ نرم‌افزار را به مراحل جداگانه با ترتیبی تقریباً مشابه این تقسیم می‌کند (در <a data-type="xref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/ch19_fig01" data-fragment="ch19_fig01">شکل <bdi dir="ltr">19-1</bdi></a> ببینید): <span class="keep-together"><em>برنامه‌ریزی</em> → <em>تحلیل</em> → <em>طراحی</em> →</span> <em>ساخت</em> → <em>تست</em> → <em>Deploy</em> → <em>نگه‌داری</em>. این یک مدل مرحله‌ای از چرخهٔ عمر توسعهٔ نرم‌افزار است. مدل‌های غیرخطی SDLC هم وجود دارند و در عمل مراحل اغلب هم‌پوشانی دارند.</p>
+
+<figure id="ch19_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1901-fad74b2acbc9.jpg" alt="نمودار یک چرخهٔ عمر خطی و ساده برای توسعهٔ نرم‌افزار، با مراحل برنامه‌ریزی، تحلیل، طراحی، ساخت، تست، deploy و نگه‌داری." id="block-5fee62e210591c8b" data-anchor="">
+<figcaption id="block-fb287a156ff1581b" data-anchor=""><span class="label">شکل <bdi dir="ltr">19-1</bdi>. </span>چرخهٔ عمر ساده و خطی توسعهٔ نرم‌افزار</figcaption>
+</figure>
+<div data-type="note" id="block-af519017ed162adf" data-anchor=""><h6 id="block-832b3a4e5805531d" data-anchor="">نکته</h6>
+<p id="block-3207cb317301e4df" data-anchor="">اگرچه مفهوم مدل چرخهٔ عمر برای ساخت نرم‌افزار از همان آغاز رایانش وجود نداشت، قدمت آن به حدود <bdi dir="ltr">60</bdi> سال پیش برمی‌گردد. نقطه‌ای تعیین‌کننده در شکل‌گیری آن کنفرانس معروف مهندسی نرم‌افزار NATO در سال <bdi dir="ltr">1968</bdi> بود که اصطلاح «بحران نرم‌افزار» نخستین بار در آن به کار رفت.<sup><a id="id2691-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2691" data-fragment="id2691" role="doc-noteref" data-anchor="">2</a></sup> پس از آن مدل‌های اولیهٔ ساده اما معقولی پدید آمدند که احتمالاً شناخته‌شده‌ترینشان <a href="https://oreil.ly/xA0Q5">waterfall model اثر Royce</a> (<bdi dir="ltr">1970</bdi>) است.<sup><a id="id2692-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2692" data-fragment="id2692" role="doc-noteref" data-anchor="">3</a></sup> در دهه‌های بعد چندین مدل دیگر، از جمله <a href="https://oreil.ly/sqfSe">spiral model</a>، <a href="https://oreil.ly/I81Dl">Lean software development</a>، <a href="https://oreil.ly/xVogC">continuous delivery</a> و موارد فراوان دیگر پدید آمدند.</p>
+</div>
+
+<p id="block-7fb964ba9f121bc7" data-anchor="">مدل بعضی جنبه‌های دنیای واقعی را کنار می‌گذارد تا یک پدیدهٔ پیچیده را ساده‌تر نمایش دهد و استدلال دربارهٔ آن آسان‌تر شود. به این ترتیب می‌توانیم دربارهٔ جهان پیش‌بینی‌هایی کنیم و آن‌ها را بیازماییم. کار مدل SDLC این است که بعضی جزئیات نحوهٔ انجام کار نرم‌افزار را کنار بگذارد تا راه‌هایی برای ساختاردهی به کار در اختیارمان بگذارد. کمک می‌کند پیچیدگی کاری بسیار پیچیده را به بخش‌هایی تقسیم و مدیریت کنیم.</p>
+
+<p id="block-fd9940f95a90e541" data-anchor="">دو ایدهٔ ساده و قدرتمند را می‌توان از SDLC گرفت:</p>
+
+<ul id="block-0b385cb42d89908a" data-anchor="">
+<li id="block-58d164d2fdda533e" data-anchor="">
+<p id="block-0266a0a59d367816" data-anchor="">کار تقریباً <em>ترتیبی</em> است. بعضی مراحل باید پیش از مراحل دیگر انجام شوند تا دغدغه‌ها از هم جدا بمانند. به این معنی که مثلاً هنگام ساخت نیازی نباشد دغدغهٔ testing داشته باشید یا در طراحی نگران deployment باشید.</p>
+</li>
+<li id="block-15d6539f067c6b71" data-anchor="">
+<p id="block-1f3beffbdd1125b5" data-anchor=""><em>حلقه‌های تکرار</em> خواهیم داشت. یعنی شاید به بعضی مراحل قبلی برگردید و دوباره آن‌ها را طی کنید. این موضوع به‌ویژه برای مرحلهٔ نگه‌داری اهمیت دارد.</p>
+</li>
+</ul>
+
+<p id="block-817aa3fb95b22eb5" data-anchor="">این دو ایده، با وجود ناسازگاری نسبی‌شان، در کنار هم بخش بزرگی از کار مهندسی نرم‌افزار را توصیف می‌کنند. مشخص می‌کنیم چه کار کنیم و چگونه <span id="id2693" data-type="indexterm" data-anchor=""></span>آن را انجام دهیم، آن را انجام می‌دهیم و دوباره به نقطهٔ شروع برمی‌گردیم.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-18102d4e494d739a" data-anchor=""><div id="ch19_the_sdlc_and_non_functional_attributes" data-anchor="">
+<h2 id="block-3ea31a458f621594" data-anchor="">SDLC و Nonfunctional Requirements</h2>
+
+<p id="block-45e656a55696d53f" data-anchor="">Performance، کیفیت، reliability، security، testability و مانند آن همگی <em>nonfunctional requirements</em> مهم نرم‌افزار هستند <span id="id2694" data-type="indexterm" data-anchor=""></span><span id="id2695" data-type="indexterm" data-anchor=""></span><span id="id2696" data-type="indexterm" data-anchor=""></span>و کافی است یک خط کد تغییر کند تا هرکدام از این ویژگی‌ها از دست بروند. بنابراین نمی‌توان این ویژگی‌ها را در دامنهٔ یک مرحله تضمین کرد. کار لازم در چندین مرحله انجام می‌شود.</p>
+
+<p id="block-c8d32b9ed319f79d" data-anchor="">تصمیم دربارهٔ میزان reliability موردنیاز، به گردآوری نیازمندی‌ها و بهینه‌سازی مصرف منابع مربوط است. همان‌طور که در مورد functional requirements اتفاق می‌افتد، این تصمیم‌ها در مراحل برنامه‌ریزی، تحلیل و طراحی گرفته می‌شوند. در حالت ایدئال، SRE حداکثر در مرحلهٔ طراحی وارد کار می‌شود (<a data-type="xref" data-chapter="ch07" href="#/read/site-reliability-engineering/ch07/ch07" data-fragment="ch07">فصل <bdi dir="ltr">7</bdi></a> را ببینید).</p>
+
+<p id="block-5ee532f5efeab08d" data-anchor="">برای ساخت سیستمی که بتواند به این اهداف reliability برسد، باید در مراحل طراحی، تست و deploy کار کرد. این مراحل برای دغدغه‌های صرفاً عملکردی نقش محوری کمتری دارند. SRE اغلب به‌طور گسترده در testing نقش دارد و کارش ذاتاً پیوند عمیقی با deployment و نگه‌داری دارد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-25a1f9edeb14a968" data-anchor=""><div id="ch19_the_sdlc_under_tension_and_transition" data-anchor="">
+<h2 id="block-578a36ac031d1eec" data-anchor="">SDLC زیر فشار و در حال گذار</h2>
+
+<p id="block-e4dc1149532a72ae" data-anchor="">به نظر می‌رسد <span id="id2697" data-type="indexterm" data-anchor=""></span>هزینهٔ تولید خط‌های کدی که کمابیش با specification سازگارند پیوسته به صفر نزدیک‌تر می‌شود و سرعت تولید این خطوط هم به‌سرعت بالا می‌رود. این روندها چه پیامدهایی دارند؟</p>
+
+<p id="block-0dbece83ae82c1dd" data-anchor="">مراحل SDLC کمک می‌کنند دنیایی را تصور کنیم که در آن کد بسیار سریع‌تر و ارزان‌تر تولید می‌شود و تا اینجا آثار متفاوتی بر کیفیت داشته است. خود مراحل تغییر نکرده‌اند و همان نیازمندی‌ها هنوز باید برآورده شوند، اما زمان صرف‌شده در هر مرحله کوتاه‌تر شده و گاهی این کاهش چشمگیر است. بنابراین کل فرایند خروجی بسیار بیشتری تولید می‌کند.</p>
+
+<p id="block-3ce7cf260bf7102f" data-anchor="">افزایش سرعت و حجم تحویل نرم‌افزار هیجان زیادی ایجاد کرده است. بااین‌حال، اثر متناقضی هم می‌بینیم. پیش از <bdi dir="ltr" lang="en">AI</bdi> dev، کاری که در هر مرحله انجام می‌شد فرصت بیشتری برای اصلاح تدریجی فراهم می‌کرد. در مرحلهٔ buildی که دو هفته طول می‌کشید می‌توانستید در همان حین اصلاحاتی انجام دهید، اما در یک build دوساعته چنین فرصتی ندارید.</p>
+
+<p id="block-4be97660c6b2fc51" data-anchor="">رساندن نرم‌افزار به دست مشتری هنوز کمک می‌کند بسیاری از سؤال‌ها دربارهٔ اینکه چه چیزی واقعاً کار می‌کند پاسخ بگیرند و اکنون این کار از همیشه سریع‌تر است. اما عمدتاً به نیازمندی‌های <em>functional</em> کمک می‌کند و برای nonfunctional requirements اثر کمتری دارد. کدی که در حال حاضر تولید می‌شود، از نظر reliability تقریباً هم‌سطح کد گذشته است. در واقع، هنگام نگارش این متن <a href="https://oreil.ly/uC2d-">شواهدی وجود دارد که کد تولیدشده با <bdi dir="ltr" lang="en">AI</bdi> کمتر قابل اتکاست</a>. بنابراین به‌جریان‌افتادن defectها تا production مانند گذشته است. به بیان دیگر، اگر تغییرات دیگری در روش کارمان ایجاد نکنیم، reliability بهتر نمی‌شود. به احتمال زیاد باز هم چیزهایی خراب می‌شوند و باید آن‌ها را درست کنیم.</p>
+
+<p id="block-11f9a55457e609ba" data-anchor="">آیا این وضع تا همیشه ادامه پیدا می‌کند؟ می‌توان فرض کرد نرم‌افزاری که <bdi dir="ltr" lang="en">AI</bdi> تولید می‌کند <span id="ai_stwdev" data-type="indexterm" data-anchor=""></span>همچنان نقص خواهد داشت. کد همهٔ قابلیت‌های ممکن را در بر نمی‌گیرد، همهٔ سناریوهای failure را پوشش نمی‌دهد و همهٔ نیازمندی‌های security را بدون خطا پیاده نمی‌کند. ممکن است <bdi dir="ltr" lang="en">AI</bdi> روزی در کدنویسی فراتر از توان انسان عمل کند. اما صرف اجرای موفق برنامه و تولید خروجی دلخواه، امنیت یا reliability آن را تضمین نمی‌کند. همچنین در مجموعهٔ داده‌های آموزش احتمالاً نمونه‌های بسیار بیشتری از نرم‌افزاری وجود دارد که درست کار می‌کند، در مقایسه با نرم‌افزاری که هم درست کار می‌کند و هم در production بسیار قابل اتکاست.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8db036c32316ede0" data-anchor=""><div id="ch19_the_social_sdlc" data-anchor="">
+<h2 id="block-12046e5690dfbaf1" data-anchor="">جنبهٔ اجتماعی SDLC</h2>
+
+<p id="block-7db43afea2f8882e" data-anchor="">SDLC به همان اندازه که به تحویل مؤثر نرم‌افزار مربوط است به <span id="id2698" data-type="indexterm" data-anchor=""></span>تعامل اجتماعی و ایجاد توافق هم مربوط می‌شود و مسیرهای ارتباطی میان تیم‌ها را توصیف می‌کند. این موضوع در مراحل اول آشکار است. مثلاً مرحله‌های برنامه‌ریزی و تحلیل بیشتر دربارهٔ فهم یک فرایند کسب‌وکار، یک مسئله یا کاری هستند که باید برای کاربر انجام شود و تقریباً همیشه شامل گفت‌وگو با کسی می‌شوند. حتی مراحلی از SDLC که از پشتیبانی مکانیکی فراوان بهره می‌برند، مثل testing، جنبهٔ اجتماعی دارند.</p>
+
+<p id="block-31d588bf51f234a3" data-anchor=""><a href="https://oreil.ly/7SVgy">Conway’s law</a> می‌گوید <span id="id2699" data-type="indexterm" data-anchor=""></span>ارتباط میان افراد بر ساختار نرم‌افزار اثر می‌گذارد. <bdi dir="ltr" lang="en">AI</bdi> dev این وضع را تغییر می‌دهد. برای اینکه نرم‌افزار تمام مراحل چرخهٔ عمر را طی کند، دیگر <em>الزامی</em> نیست ارتباطی میان تیم‌ها یا افراد برقرار شود. اکنون یک نفر به کمک یک <bdi dir="ltr" lang="en">agent</bdi> می‌تواند یک specification را تا production پیش ببرد.</p>
+
+<p id="block-c0304405b13b25ea" data-anchor="">با اینکه می‌کوشیم برای تعریف مفاهیمی مانند security و reliability چارچوبی عینی برقرار کنیم، کار روی nonfunctional requirements جنبهٔ اجتماعی پررنگی هم دارد و به برداشت افراد و trade-offهایی وابسته است که حاضرند بپذیرند. بسیاری از SREهای باتجربه در جلسهٔ بررسی پس از incident دربارهٔ اولویت‌دادن به ترافیک مشتریان پولی نسبت به ترافیک رایگان بحث کرده‌اند. برای چنین سؤالی یک پاسخ عینی و درست وجود ندارد و اغلب مسئله این است که افراد حاضر در جلسه به توافق برسند.</p>
+
+<p id="block-8c81e2b8e04407e2" data-anchor="">افزودن <bdi dir="ltr" lang="en">AI</bdi> به این وضعیت <em>می‌تواند</em> آن را به‌شدت تغییر دهد. برای مثال، در سناریوی بالا ممکن است <bdi dir="ltr" lang="en">AI</bdi> راهبردی برای اولویت‌بندی پیشنهاد دهد که به تأیید انسان نیاز داشته باشد، یا می‌توان تمام فرایند اولویت‌بندی را به <bdi dir="ltr" lang="en">AI</bdi> واگذار کرد، با سازوکاری شفاف یا مبهم. همچنین می‌تواند کل سیستم را طوری بازطراحی کند که اساساً اولویت‌بندی لازم نشود. در گذشته، توافق میان افراد به قراردادها و عرف‌هایی شکل می‌داد که در سراسر SDLC اثر داشتند. مهندسی نرم‌افزار به کمک <bdi dir="ltr" lang="en">AI</bdi> احتمالاً این روند را عوض می‌کند و کار در production هم از آن اثر می‌گیرد. حجم کاری که به قراردادها و قواعد سرانگشتی تکیه دارد بیشتر از چیزی است که معمولاً تصور می‌کنیم. باید آماده باشیم که توسعهٔ نرم‌افزار به کمک <bdi dir="ltr" lang="en">AI</bdi> روش‌های جاافتادهٔ کار را با دقت کم‌سابقه‌ای زیر سؤال ببرد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-028b74019af16652" data-anchor=""><div id="ch19_production_work_in_the_era_of_ai_dev" class="sect1" data-anchor="">
+<h1 id="block-963d350e2a97b865" data-anchor="">کار در Production در دورهٔ <bdi dir="ltr" lang="en">AI</bdi> Dev</h1>
+
+<p id="block-70ba1d2c19f6a27e" data-anchor="">SRE توجه ویژه‌ای <span id="id2700" data-type="indexterm" data-anchor=""></span><span id="id2701" data-type="indexterm" data-anchor=""></span>به گذار از testing به deployment دارد. انتظار داریم مراحل پیش از deployment در SDLC روزبه‌روز فشرده‌تر شوند، چون <bdi dir="ltr" lang="en">AI</bdi> dev ترکیب کارهایی را که قبلاً جدا بودند آسان‌تر می‌کند. برای مثال، اجرای unit test بلافاصله بعد از نوشتن کد تازه مدت‌ها رویهٔ خوبی به حساب می‌آمد و بسیاری به test-driven development یا TDD اعتقاد راسخ داشتند. تست‌های جامع‌تر به مراحل بعدی موکول می‌شدند. اما اجرای تقریباً پیوستهٔ full-system testهایی که تا پیش از این هزینه و مصرف منابع زیادی داشتند، در مدیریت سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> کم‌کم به رویه‌ای استاندارد تبدیل می‌شود. ارزیابی خودکار برای ادامهٔ بسیاری از فرایندها با این سرعت ضروری است، چون افراد دیگر توان نظارت مستقیم بر آن‌ها را ندارند. در چنین وضعی، build و testing به هم نزدیک می‌شوند.</p>
+
+<p id="block-526c5bfa851da151" data-anchor="">احتمالاً مراحل دیگر SDLC هم به هم نزدیک می‌شوند. برای نمونه، دانشی که هنگام build کسب می‌شود می‌تواند و باید<sup><a id="id2702-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2702" data-fragment="id2702" role="doc-noteref" data-anchor="">4</a></sup> بر نحوهٔ طراحی نرم‌افزار به دست افراد و <bdi dir="ltr" lang="en">agent</bdi>ها اثر بگذارد. رابطه دیگر یک‌طرفه از طراحی به build نیست. اشیای نرم‌افزاری agentic با ساختار فعلی در جداسازی قاطع کارها مشکل دارند، پس به نظر می‌رسد مسیر به‌سوی ترکیب آن‌هاست. اما deployment هنوز مرزی قطعی ایجاد می‌کند و پیامدهای اشتباه در آن همان است که بود، حتی اگر بتوان خطوط کد را با سرعت بیشتری تولید کرد. سازمان‌ها همچنان باید تجربهٔ کاربری باکیفیتی ارائه دهند، همچنان با ریسک‌های احتمالی مختلف روبه‌رو می‌شوند، شاید تعهدهای قانونی یا تجاری مشخصی داشته باشند و می‌خواهند از نرم‌افزارشان درآمد کسب کنند. دنیای بعد از deployment کاری ندارد که شما از <bdi dir="ltr" lang="en">AI</bdi> استفاده کرده‌اید یا نه.</p>
+
+<p id="block-304bb29db728aace" data-anchor="">اگر رویکرد ما به production ثابت می‌ماند، چه چیزی تغییر می‌کند؟ در ادامه بهترین حدس‌هایمان را دربارهٔ اتفاقاتی که احتمالاً در این آیندهٔ nondeterministic می‌افتد می‌خوانید.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f0da587e4fd5f258" data-anchor=""><div id="ch19_the_rate_of_change" data-anchor="">
+<h2 id="block-d1abb913252a9cf1" data-anchor="">نرخ تغییر</h2>
+
+<p id="block-b281b5e78faf0943" data-anchor="">با <bdi dir="ltr" lang="en">AI</bdi> dev به <span id="sdlc_ai_spdsd" data-type="indexterm" data-anchor=""></span><span id="aidev_cdchng_prodprbms" data-type="indexterm" data-anchor=""></span>نقطهٔ مهمی می‌رسیم: <em>سرعت رسیدن تغییرات کد به production به احتمال زیاد از حدی بالاتر می‌رود که افراد فرصت مداخله داشته باشند.</em></p>
+
+<p id="block-f98618cf61040867" data-anchor="">در عمل، افزایش سرعت باعث می‌شود cherry-picking سنتی برای حل مشکلات production روزبه‌روز سخت‌تر شود. فرض این روش آن است که trunk توسعه به‌اندازه‌ای پایدار باشد که بتوان زیرمجموعه‌ای از تغییرات را برای build یک binary سفارشی انتخاب کرد. اما ممکن است trunk آن‌قدر سریع تغییر کند که دیگر نتوان آن را پایدار دانست و این کار عملی نباشد. roll forward شاید راه اصلی تغییر در production شود و <bdi dir="ltr" lang="en">rollback</bdi>، چه به دست انسان و چه به دست ماشین، دشوارتر شود. این برعکس ترجیح سنتی SRE است.</p>
+
+<p id="block-c059234df77ac6fb" data-anchor="">نکتهٔ مهم اینکه، اگر <em>هیچ چیز دیگری تغییر نکند</em> و فقط سرعت تحویل <bdi dir="ltr">10×</bdi> شود، به احتمال زیاد incidentها <bdi dir="ltr">10×</bdi>، تعامل‌های عجیب بین subsystemها <bdi dir="ltr">10×</bdi> و ته‌کشیدن منابع <bdi dir="ltr">10×</bdi> خواهد شد و همین نسبت در موارد دیگر هم صدق می‌کند.<sup><a id="id2703-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2703" data-fragment="id2703" role="doc-noteref" data-anchor="">5</a></sup> انتظار داشته باشید مشکلات بیشتر را در زمان کوتاه‌تری ببینید. اگر برای رسیدگی به موارد آسان automation بسازید، احتمالاً SREها با همان بسامدی با موارد پیچیده و دشوار روبه‌رو می‌شوند که قبلاً با موارد آسان روبه‌رو می‌شدند. (و بدون اینکه اول مسائل ساده را تمرین کرده باشید، چطور رسیدگی به مسائل دشوار را یاد می‌گیرید؟)</p>
+
+<p id="block-5bad0770f4c4fb23" data-anchor="">البته <bdi dir="ltr" lang="en">AI</bdi> در پیشگیری هم می‌تواند کمک کند. احتمالاً پروژه‌هایی که فعالانه topology سیستم‌ها، source code، گزارش‌های پس از incident و منابع مشابه را می‌کاوند تا ایده‌ها و روش‌های عملی برای استفاده در سراسر سیستم پیدا کنند رایج‌تر خواهند شد. شاید این کار در ترکیب با روش‌هایی انجام شود که در بخش‌های دیگر کتاب توضیح داده‌ایم، مثل STPA. به همین ترتیب، می‌توانیم برای کمک به <span id="id2704" data-type="indexterm" data-anchor=""></span><span id="id2705" data-type="indexterm" data-anchor=""></span>مدیریت ریسک از آثار تثبیت‌کنندهٔ <bdi dir="ltr" lang="en">AI</bdi> بهره ببریم و review انسان را با test framework، eval framework، ارزیابی متقابل <bdi dir="ltr" lang="en">LLM</bdi>ها و feedback مستقیم کاربران تکمیل کنیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6d38a185563884e1" data-anchor=""><div id="ch19_strategic_incoherence_and_technical_debt" data-anchor="">
+<h2 id="block-f7aea1bc4eae612f" data-anchor="">ناهماهنگی راهبردی و Technical Debt</h2>
+
+<p id="block-1fc29fc6a7bfd2e3" data-anchor="">رفتار نرم‌افزار از تعامل سرویس‌ها و سیستم‌ها، داده‌های مصرفی آن‌ها و رفتار کاربران پدید می‌آید. با افزایش حجم نرم‌افزار احتمالاً موارد بیشتری از این آثار پدیدارشونده خواهیم دید که بیشتر روش‌های testing آمادگی چندانی برای تشخیصشان ندارند. یک ویژگی مهم خروجی <bdi dir="ltr" lang="en">AI</bdi> dev <span id="id2706" data-type="indexterm" data-anchor=""></span><span id="id2707" data-type="indexterm" data-anchor=""></span><span id="id2708" data-type="indexterm" data-anchor=""></span>امروز چیزی است که <em>strategic incoherence</em> می‌نامیم. سیستم‌ها از پس کارهای نسبتاً پیشرفته‌ای برمی‌آیند که به context کمی نیاز دارند، اما با گسترش مکرر قابلیت‌هایشان، انسجام کلی معمولاً افت می‌کند. یک نشانهٔ رایج این است که بعضی پیاده‌سازی‌ها به شکل‌هایی کمی متفاوت در سراسر codebase تکرار می‌شوند و <a href="https://oreil.ly/KpRhf">اصل Don’t Repeat Yourself</a> را نقض می‌کنند. این اتفاق هم در سطح class و هم در سطح subsystem ممکن است رخ دهد. چرخه‌ای با اثر منفی هم ممکن است به وجود بیاید. هرچه تکرار بیشتر شود، پیچیدگی سیستم ممکن است از ظرفیت <bdi dir="ltr" lang="en">context window</bdi> فراتر برود و در این شرایط <bdi dir="ltr" lang="en">AI</bdi> dev نتواند پیشرفت محسوسی داشته باشد. به این ترتیب سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> dev ممکن است بی‌وقفه technical debt تولید کنند و technical debt اغلب در production <a href="https://oreil.ly/JeWqE">هزینهٔ بهره به بار می‌آورد</a>.</p>
+
+<p id="block-5ab4b2ec51b164f9" data-anchor="">رویکردهایی مانند specification-driven development راهی برای عبور از بهینه‌سازی صرفاً محلی و تحویل تدریجی هستند. اینجا همان قاعدهٔ مهندسی نرم‌افزار به دست انسان برقرار است. مستندسازی اصول کلی طراحی، معماری سیستم و موارد مشابه کمک می‌کند هم انسان‌ها و هم سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> همسو بمانند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cf16fe4e99e6c4aa" data-anchor=""><div id="ch19_versioning" data-anchor="">
+<h2 id="block-0a21a975e37e330d" data-anchor="">Versioning</h2>
+
+<p id="block-4a053bdd085f2866" data-anchor="">به همین ترتیب، وقتی تغییرات با <span id="id2709" data-type="indexterm" data-anchor=""></span><span id="id2710" data-type="indexterm" data-anchor=""></span>سرعت <em>بسیار</em> زیادی اعمال شوند، versioning به‌عنوان راهی برای تقسیم ریسک کارایی‌اش را از دست می‌دهد. تا نسخه‌ای مشخص از <bdi dir="ltr" lang="en">API</bdi>، binary یا پروتکل روی شبکه را انتخاب کنید، ممکن است آنچه دارد منتشر می‌شود عوض شده باشد. شاید لازم شود versioning به‌ازای هر request، session یا کاربر انجام شود. پاسخ به پرسش‌هایی مانند «الان واقعاً چه چیزی در حال اجراست؟» آسان نیست. روش‌های رفع مشکل در production که به versioning پایدار متکی بودند کمتر به کار می‌آیند. می‌شود در چنین دنیایی زندگی کرد، اما بسیار دشوار است.</p>
+
+<p id="block-6a91116dfe02a62f" data-anchor="">یک رویکرد، بازنگری نحوهٔ مدیریت محیط‌های بزرگ production در گذشته است. از مدلی تقریباً Boolean که در آن یک ماشین یا کار می‌کرد یا از کار افتاده بود، به محیطی رسیدیم که از صدها یا هزاران ماشین تشکیل شده و در هر لحظه بعضی از آن‌ها کار می‌کنند و بعضی از کار افتاده‌اند. می‌توانیم با versioning هم همین‌طور برخورد کنیم. نیاز نیست همه‌چیز روی یک نسخه باشد و در عمل هم به‌ندرت چنین است، اما لازم است شرایط جابه‌جایی میان نسخه‌ها را کنترل کنیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a9daa5479aebf099" data-anchor=""><div id="ch19_staging_and_test_environments" data-anchor="">
+<h2 id="block-c44206a6b33cd511" data-anchor="">محیط‌های Staging و Test</h2>
+
+<p id="block-0be44ea85b38aa60" data-anchor="">محیط‌های staging هم <span id="id2711" data-type="indexterm" data-anchor=""></span><span id="id2712" data-type="indexterm" data-anchor=""></span>ممکن است نتوانند رفتاری به‌اندازهٔ کافی نمایندهٔ production نشان دهند. اگر production هم از نظر اندازه و هم از نظر آهنگ و حجم تغییرات آن‌قدر بزرگ شود که معمولاً با افزایش مجموع نرم‌افزار deployشده اتفاق می‌افتد، راه‌اندازی و نگه‌داری این محیط‌ها ممکن است عملی نباشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a1d3be1b3c77860a" data-anchor=""><div id="ch19_production_debugging" data-anchor="">
+<h2 id="block-8ab999b25890326b" data-anchor="">Debugging در Production</h2>
+
+<p id="block-fd545ca576ddbf1a" data-anchor="">debugging در production به‌طور گسترده <span id="id2713" data-type="indexterm" data-anchor=""></span><span id="id2714" data-type="indexterm" data-anchor=""></span>از وظایف SRE شناخته می‌شود. اگر سرعت تغییر همچنان بالا برود، برای رفع incident و جمع‌آوری اطلاعات احتمالاً به پشتیبانی گستردهٔ ابزارها نیاز خواهیم داشت. افزون بر این، با رشد نمایی حجم نرم‌افزار deployشده، دیگر نمی‌توانیم روی این حساب کنیم که افراد به‌اندازهٔ کافی از codebase را خوانده و review کرده‌اند تا context لازم برای debugging در production را داشته باشند. باید همان موقع context را به کمک ابزارهایی بسازیم که شاید بخشی از اطلاعات را از دست بدهند یا استنباط احتمالاتی کنند تا بفهمیم چه اتفاقی افتاده است. همچنین باید رفتار مورد انتظار را در همان لحظه استنباط کنیم و به احتمال زیاد با roll forward به رفتار درست برسیم، درحالی‌که سیستم همچنان در حال تغییر است.</p>
+
+<p id="block-7579ec408cfaed28" data-anchor="">اگر سرعت deployment بی‌وقفه بالا برود، سرانجام انجام این کار به‌صورت دستی عملاً غیرممکن می‌شود. ابزارهای فعلی هم برای چنین مقیاسی طراحی نشده‌اند. این وضعیت در نهایت ممکن است به ساخت تعداد زیادی محیط production مجزا بینجامد که وقتی fail می‌شوند و تلاش‌های بازیابی خودکار به نتیجه نمی‌رسند، به‌صورت خودکار حذف و جایگزین شوند.</p>
+
+<p id="block-30d01d395f85350a" data-anchor="">از نظر اجتماعی و عاطفی، احتمالاً بخشی از این تغییر بر SREها اثر منفی می‌گذارد، چون بخشی از هویت حرفه‌ای‌شان را از این می‌گیرند که در وضعیتی پرفشار خودشان بتوانند سر از کار درآورند. با وجود این، بررسی‌هایی که با کمک ابزار انجام می‌شوند شاید همان حس را ایجاد کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d8af5342f845b813" data-anchor=""><div id="ch19_incidents" data-anchor="">
+<h2 id="block-91e90c60051e69a7" data-anchor="">Incidentها</h2>
+
+<p id="block-9806963e0c78b5cc" data-anchor="">تا زمانی که artificial general <span id="id2715" data-type="indexterm" data-anchor=""></span><span id="id2716" data-type="indexterm" data-anchor=""></span>intelligence یا AGI کامل در دسترس نباشد، انتظار داریم برای پیشگیری از failureهای نرم‌افزاری و واکنش به آن‌ها همچنان به انسان نیاز باشد. دلیل اصلی این است که failure نرم‌افزار ذاتاً پیش‌بینی‌ناپذیر است و روش‌های فعلی <bdi dir="ltr" lang="en">AI</bdi> مبتنی بر پیش‌بینی <bdi dir="ltr" lang="en">token</bdi> در موارد خارج از نمونهٔ آموزش خوب عمل نمی‌کنند. <a href="https://oreil.ly/DcwDk">دستهٔ incidentهایی که حتی از امکان وقوعشان خبر نداریم</a> در هر سیستمی که نرم‌افزار یا ورودی‌هایش در حال تغییر باشند وجود خواهد داشت و وقتی هر دو تغییر می‌کنند، این حکم به طریق اولی برقرار است.</p>
+
+<p id="block-c2f850d12c183e40" data-anchor="">در <bdi dir="ltr" lang="en">LLM</bdi>های نسل فعلی احتمال <bdi dir="ltr" lang="en">hallucination</bdi> صفر نیست، به‌ویژه در موقعیت‌های پیچیده. از سوی دیگر، outageهای عمومی اغلب به میزانی از پاسخ‌گویی انسانی و explainability نیاز دارند، صرف‌نظر از اینکه سیستم‌های خودکار چه توانایی‌هایی دارند.</p>
+
+<p id="block-aeb91c6ad4a40f44" data-anchor="">احتمالاً رفع خود incidentها هم بیشتر طول می‌کشد، چون پیچیدگی بیشتر سیستم می‌تواند باعث شکل‌گیری زنجیره‌های علّی طولانی‌تر و پیچیده‌تر شود. شوخی قدیمی دربارهٔ اینکه <a href="https://oreil.ly/Efoki">outageهای production مثل معمای قتل‌اند</a> نشان می‌دهد بیشتر داریم به دنیایی نزدیک می‌شویم که در آن چند مظنون دخیل‌اند و کمتر با یک عامل تنها سروکار داریم. در نتیجه، سیستم‌هایی که تغییرات production را ردیابی می‌کنند احتمالاً مهم‌تر می‌شوند.</p>
+
+<p id="block-e8d6ee066c3b5212" data-anchor="">پیامد احتمالی دیگر آن است که ابزارهای incident response در رفع سریع مشکلات آن‌قدر اثرگذار شوند که منابع کافی به پیشگیری اختصاص پیدا نکند. اگر واکنش به failure به‌اندازهٔ کافی ارزان شود، ممکن است سازمان‌ها برای پیشگیری سیستمی که نسبتاً دشوارتر است اهمیت کمتری قائل شوند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3d01e94d42b43ae2" data-anchor=""><div id="ch19_skill_erosion" data-anchor="">
+<h2 id="block-873b35a041cd1a3d" data-anchor="">زوال مهارت‌ها</h2>
+
+<p id="block-3080e896283fb6af" data-anchor="">مهارت‌هایی که تمرین نمی‌شوند به‌طور طبیعی <span id="id2717" data-type="indexterm" data-anchor=""></span><span id="id2718" data-type="indexterm" data-anchor=""></span>با گذشت زمان روانی و کاربرد خود را از دست می‌دهند. اینکه Wheel of Misfortune را تمرین می‌کنیم بی‌دلیل نیست (<a data-type="xref" data-chapter="ch05" href="#/read/site-reliability-engineering/ch05/ch05" data-fragment="ch05">فصل <bdi dir="ltr">5</bdi></a> را ببینید). ابزارهای تازهٔ debugging و سناریوهای پیچیده‌تر این واقعیت را عوض نمی‌کنند.</p>
+
+<p id="block-1513f1eeabcabab9" data-anchor="">به همین شکل، شاید کار با ماشینی که پیشنهادهایش فقط در بخشی از موارد درست‌اند دشواری‌های خاص خودش را داشته باشد. زدن یک دکمه قطعاً راحت‌تر است، ولی گاهی همین کار به failure فاجعه‌بار می‌انجامد. این ریسک بیشتر می‌شود چون SREها معمولاً با رویدادهای نادر و استثنایی در انتهای توزیع احتمال سروکار دارند. ابزاری که تنها برای رویدادهای رایج یا نسبتاً کم‌تکرار پاسخ مفید دارد، لزوماً برای کسانی از ما که مرتب باید با رویدادهای بسیار غیرعادی سروکله بزنیم آن‌قدر مفید نیست.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-738fb5d85f51b19b" data-anchor=""><div id="ch19_observability_and_monitoring" data-anchor="">
+<h2 id="block-7377be4282db5777" data-anchor="">Observability و Monitoring</h2>
+
+<p id="block-ad4c3d7d92221b13" data-anchor="">نکتهٔ امیدوارکننده <span id="id2719" data-type="indexterm" data-anchor=""></span><span id="id2720" data-type="indexterm" data-anchor=""></span>این است که هزینهٔ افزودن observability باکیفیت احتمالاً به‌شدت پایین می‌آید. همین حالا هم افزودن metricهای تازه به کد و ادامهٔ کار تا گردآوری، aggregation، نمایش و مراحل دیگر از همیشه آسان‌تر است. اما احتمالاً دو عیب آشکار خواهیم دید: اول، رشد بی‌رویهٔ metricها، aggregationها و dashboardها و دوم، تکرار همین metricها، چون ممکن است سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> dev نتوانند به‌طور منظم metricهای تکراری را در مبدأ حذف کنند. از طرف دیگر، <bdi dir="ltr" lang="en">AI</bdi> SRE به احتمال زیاد عملاً به لایهٔ observability روی مجموعه‌ای از telemetry بدل می‌شود که مدام تغییر می‌کند و حتی شاید به‌صورت پویا تولید شود.</p>
+
+<p id="block-16c9c43903e60fae" data-anchor="">observability خود سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> همچنان مسئله‌ای بسیار پیچیده است. با اینکه شاید بهتر شود، هنوز کار زیادی لازم است تا با اطمینان بفهمیم سیستم‌های agentic چه کردند، چگونه انجامش دادند و چرا. متأسفانه فهم <em>چرایی</em> تغییرات production حیاتی است و بدون آن context، فضای جست‌وجو برای debugging به‌شدت گسترش می‌یابد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-36e94bc1030f40e4" data-anchor=""><div id="ch19_formal_methods" data-anchor="">
+<h2 id="block-f7b739681ea704a8" data-anchor="">Formal Methods</h2>
+
+<p id="block-46769654ed19e36a" data-anchor="">نکتهٔ مثبت دیگر این است که استفاده از formal methods<span id="id2721" data-type="indexterm" data-anchor=""></span> برای توصیف رفتار سیستم به‌تدریج عملی‌تر و کارآمدتر می‌شود. سیستم‌هایی که به این روش ساخته می‌شوند می‌توانند جنبه‌هایی از رفتارشان را تضمین کنند و بنابراین از سیستم‌هایی که این‌طور ساخته نشده‌اند قابل‌اتکاترند، هرچند تست جامع همچنان باید در کنار formal methods انجام شود. از نظر ما این زمینه بسیار امیدوارکننده است و در <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14" data-fragment="ch14">فصل <bdi dir="ltr">14</bdi></a> بیشتر درباره‌اش صحبت می‌کنیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-97ef0e5a641eeb7c" data-anchor=""><div id="ch19_leadership_and_the_interpretation_of_value" data-anchor="">
+<h2 id="block-53d8b2567869ffc7" data-anchor="">رهبری و برداشت از ارزش</h2>
+
+<p id="block-c74696bb0d66d131" data-anchor="">این بحث به پرسش‌های <span id="id2722" data-type="indexterm" data-anchor=""></span><span id="id2723" data-type="indexterm" data-anchor=""></span>مربوط به شکل‌گیری ارزش در روابط اجتماعی برمی‌گردد. چیزی نمی‌بینیم که نشان دهد اداره‌کردن production قرار است کم‌اهمیت‌تر یا آسان‌تر شود. اما پیش‌بینی می‌کنیم SREها ابزارهای بسیار بیشتری برای کارشان در اختیار خواهند داشت. حتی ممکن است بدون این ابزارها نتوان این کار را انجام داد. علاوه بر این، هرچند نوآوری لازم است، دست‌کم در کوتاه‌مدت بعید است بتوان همهٔ آن ابزارها را با موفقیت به شکل agentic ساخت.</p>
+
+<p id="block-a3ebd3e486f1c7d6" data-anchor="">بااین‌حال، ما خودمان در این حرفه کار می‌کنیم و طبیعی است که برای این فعالیت ارزش زیادی قائل باشیم. ممکن است با تغییر ترکیب کار و واگذاری بخش بیشتری از وظایف بعد از deployment به agentic SRE، کار ما هم تغییر کند. برای نمونه، <a href="https://oreil.ly/mBz-j">پیش‌تر</a> نقش SRE در Google را به نقشی تشبیه کردیم که خارج از شرکت «staff engineer» می‌نامند، کسی که در کار با کد مهارت دارد و دیدی جامع به نرم‌افزار و تیم‌هایی دارد که آن را می‌سازند و اداره می‌کنند. شاید کار SREها پیش از deployment حتی مهم‌تر شود.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-c18306488636342a" data-anchor=""><div id="ch19_conclusion" class="sect1" data-anchor="">
+<h1 id="block-8244023b4d1ff227" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-344c83085ea75252" data-anchor="">شیوهٔ ساخت نرم‌افزار احتمالاً همچنان دگرگون می‌شود و محدودیت‌هایی که به روش کار ما شکل می‌دهند مدام اهمیت کمتری پیدا می‌کنند. بنابراین nonfunctional requirements در حالت کلی و به‌طور خاص نحوه‌ای که SRE مأموریت سنتی‌اش را انجام می‌دهد احتمالاً تغییر می‌کنند.</p>
+
+<p id="block-31571a9555bc7b6d" data-anchor="">در نبود AGI و pull request بی‌نقص، محدودیت‌های حوزهٔ production احتمالاً پابرجا می‌مانند. فرستادن یک تغییر به production پیامد دارد. هر بار که این کار را می‌کنید، ممکن است مدل ذهنی از دنیا که آن تغییر براساسش ساخته شده با واقعیت جور درنیاید و در زمان نگارش، <bdi dir="ltr" lang="en">AI</bdi> dev خودش مدل خوبی از دنیا ندارد. ابزارهای <bdi dir="ltr" lang="en">AI</bdi> SRE شاید در بخشی از این مسئله کمک کنند، ولی با رشد نمایی فضای پیچیدگی هم‌زمان با بزرگ‌شدن codebase، تعداد ناشناخته‌هایی که حتی از وجودشان خبر نداریم بیشتر می‌شود و پیچیده‌تر هم خواهند شد. incidentها احتمالاً خط مقدم این درگیری‌اند و به نظر می‌رسد حتی <bdi dir="ltr" lang="en">agent</bdi>های بسیار باکیفیت هم نتوانند به‌طور کامل جلوی تولید مشکلاتی را بگیرند که حلشان دشوار است. حتی بهترین تیم‌های امروزی ما هم با این مسئله درگیرند. در حال حاضر بهترین راه ما این است که در نهایت برای فهمیدن آنچه رخ داده به انسان تکیه کنیم، حتی اگر فهمیدن موضوع از لحظهٔ ساخت به لحظهٔ failure موکول شود.</p>
+
+<p id="block-2d5a0750aa4e433a" data-anchor="">همان‌طور که SDLC اکنون آمادهٔ بازنگری است، خود SRE هم در نقطهٔ عطف قرار دارد. بسیاری از فرض‌های زیربنایی کارمان اعتبار خود را از دست می‌دهند و مسیر پیش رو هنوز کاملاً روشن نیست. اما باور داریم بعضی چیزها، به‌ویژه محدودیت‌های production، تغییر نخواهند کرد. از این منظر <bdi dir="ltr" lang="en">AI</bdi> SRE ابزاری کمکی برای کاری است که همیشه بسیار دشوار بوده است. اگر در نتیجهٔ این تغییر همهٔ ما شبیه staff engineer شویم، یعنی دیدی جامع به سیستم پیدا کنیم و آن را هم در سطح کلان و هم در عمق بشناسیم و همچنان در نرم‌افزار تجربهٔ حرفه‌ای و عمیق داشته باشیم، شاید حتی از این تغییر استقبال کنیم.</p>
+</div></section>
+<div data-type="footnotes" id="block-650eedbbe217f3d5" data-anchor=""><p id="id2689" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2689-marker" data-fragment="id2689-marker">1</a></sup> هنوز پرسش‌هایی دربارهٔ سرعت بهبود کیفیت، حوزه‌هایی که در آن‌ها خوب یا ضعیف عمل می‌کند و آثار اجتماعی و زیست‌محیطی گسترده‌تر و محتمل آن باقی است. این فصل به آن‌ها نمی‌پردازد.</p><p id="id2691" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2691-marker" data-fragment="id2691-marker">2</a></sup> بخش <bdi dir="ltr">7.1.2</bdi> در <a href="https://oreil.ly/5vgH6">یادداشت‌های کنفرانس</a> را ببینید.</p><p id="id2692" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2692-marker" data-fragment="id2692-marker">3</a></sup> نکتهٔ طنزآمیز با توجه به رواج بعدی waterfall model این است که Royce آن را به‌صراحت «پرریسک و مستعد failure» توصیف کرد و برای کاهش ریسک‌ها چند ویژگی دیگر پیشنهاد داد.</p><p id="id2702" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2702-marker" data-fragment="id2702-marker">4</a></sup> برای نمونه، Royce در <a href="https://oreil.ly/mR1ch">مقالهٔ اصلی waterfall model</a> این استدلال را مطرح کرد.</p><p id="id2703" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2703-marker" data-fragment="id2703-marker">5</a></sup> رابطه شاید کاملاً خطی نباشد، اما بعید است آن‌قدر خوش‌شانس باشیم که زیرخطی باشد.</p></div></div></section></article>

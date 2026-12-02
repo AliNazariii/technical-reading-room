@@ -1,0 +1,2308 @@
+<article><section data-type="chapter" id="block-ed5a28784cfb7683" data-anchor=""><div id="ch12" class="chapter" data-anchor="">
+<h1 id="block-d17cabe93bbd13e9" data-anchor=""><span class="label">Chapter 12. </span>Safety Engineering for SRE 
+<span class="keep-together">with STPA and CAST</span></h1>
+
+
+<p class="byline" id="block-87696748a659f0af" data-anchor="">By Garrett Holthaus, Ruben Barroso, and Tim Falzone<br>
+
+<span class="keep-together">with Theo Klein</span></p>
+
+<p id="block-997d08ae0ac8c79e" data-anchor="">Traditional incident response focuses on fixing what broke. But what
+happens when a major outage occurs without a single component failing?
+This chapter explores how
+<a href="https://sre.google/resources/practices-and-processes/stpa">Google is
+adopting systems thinking and safety engineering</a> to provide a proactive
+approach to reliability, helping to anticipate and prevent incidents
+before they occur.</p>
+
+<p id="block-c4a4f8a2561e4cca" data-anchor="">On one eventful day in 2019, if you went to Google Maps to search for
+places in Japan, you likely<span id="pstmrt-shrtc" data-type="indexterm" data-anchor=""></span> couldn’t find them. As with other outages,
+SRE was paged and collaborated with product developers to mitigate the
+incident. We wrote a postmortem once the issue was resolved and Maps in
+Japan was back to normal. As postmortems go, this was a very good one.
+It was thoroughly researched and provided a clear and complete explanation
+of the underlying problems and the sequence of events that led up to the
+incident. The postmortem included some discussion of how human
+decision-making contributed to the incident, without blaming anyone. It
+identified and prioritized action items, and multiple engineering
+teams—including SRE—started projects to prevent this kind of problem
+from occurring again.</p>
+
+<p id="block-8fb1923cbad7859e" data-anchor="">While we’re never happy when something like this happens, so far this
+sounds like a successful incident response and learning outcome for the
+organization. Still, a few people had
+lingering doubts. Despite the thorough postmortem, the SRE lead and the
+product development director responsible for the system didn’t feel
+the problems were well enough understood to prevent the same thing
+happening again. There was something intractable about the extremely
+complex decision making that led to the Google Maps incident, and they
+wanted to take a closer look. A particular concern was the way in which the incident occurred
+without any of the software breaking. There were no failures or errors
+anywhere in the system leading up to the incident. Beyond some process
+changes and a general push to develop better mitigations, the postmortem
+didn’t have much<span id="id1939" data-type="indexterm" data-anchor=""></span> to recommend.</p>
+
+<p id="block-2662e959040d140c" data-anchor="">This incident exposed the limits of traditional, reactive
+approaches such as postmortems, production readiness reviews, and unit and
+integration testing. These approaches are necessary, but they’re
+insufficient to anticipate complex software incidents. It would be easy
+to simply blame the humans involved for making mistakes, but we know that
+response is both weak and harmful. The limits <span id="id1940" data-type="indexterm" data-anchor=""></span><span id="id1941" data-type="indexterm" data-anchor=""></span>of reactive approaches have
+much to do with <em>accident causality models</em>, or <em>causality models</em> for
+short. A causality model is a set of beliefs about why accidents occur.
+As we’ll see later in this chapter, we used a new causality model to gain
+significant insights about the Google Maps incident in Japan, which led
+to important improvements in the system.</p>
+
+<p id="block-adfdcfe462735537" data-anchor="">It’s helpful to note that in other industries, the term <em>accident</em> means
+“event resulting in a loss” and <em>incident</em> means “undesired state but
+no loss.” By contrast, the software industry frequently uses incident
+for the former and near miss for the latter. In this chapter, we use the software
+industry’s definition of incident.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-993001c89362b8cb" data-anchor=""><div id="ch12_limits_of_traditional_causality_models" class="sect1" data-anchor="">
+<h1 id="block-4e7715e21cd9c0fb" data-anchor="">Limits of Traditional Causality Models</h1>
+
+<p id="block-5f2de3d59e266d01" data-anchor="">The causality model that <span id="causmod_lce" data-type="indexterm" data-anchor=""></span><span id="lcecausmod" data-type="indexterm" data-anchor=""></span>predominates in the software industry is the
+<em>linear chain of events</em>, a model that was first defined almost a
+hundred years ago. In this model, the cause of incidents is a sequence
+of component failures (events), with each event resulting in a
+subsequent event. In <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig01" data-fragment="ch12_fig01">Figure 12-1</a>, a hypothetical production service
+incident is divided into a sequence of events meant to explain why the
+incident happened. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig01" data-fragment="ch12_fig01">Figure 12-1</a> also shows measures for preventing each
+failure event, a strategy commonly known<span id="id1942" data-type="indexterm" data-anchor=""></span> as <em>defense in depth</em>.</p>
+
+<figure id="ch12_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1201-27a117a4717a.jpg" alt="Diagram showing a linear sequence of events in a hypothetical production service incident, illustrating each event with corresponding preventive measures." id="block-39adc7549316643b" data-anchor="">
+<figcaption id="block-d0b03ba8e6906b68" data-anchor=""><span class="label">Figure 12-1. </span>A sequence of events in a hypothetical production service incident, along with their preventive measures (defense in depth)</figcaption>
+</figure>
+
+<p id="block-f7345101f11dc407" data-anchor="">The first event in the causal chain is typically designated the <em>root
+cause</em>. Thus, the root cause of this production service incident is the
+introduction of a bug in the code. As we’ll show later, this assignment
+of root cause is somewhat arbitrary, and it’s almost always possible to
+continue the causal chain farther back in time—although sometimes this
+leads to causes that can’t easily be classified as events. The focus of
+postmortems based on a chain of events causality model is on identifying
+which components behaved “incorrectly.” It follows that preventing
+future recurrences of the incident requires implementing measures that
+“break” this causal chain.</p>
+<aside data-type="sidebar" id="block-929a7784ec8c3422" data-anchor=""><div id="ch12_root_causes_or_contributing_factors" class="sidebar" data-anchor="">
+<h1 id="block-ced24088ded378c8" data-anchor="">Root Causes or Contributing Factors?</h1>
+<p id="block-a21f3786c5fe3de5" data-anchor=""><em>Root cause</em> is a widely <span id="id1943" data-type="indexterm" data-anchor=""></span><span id="rcanasis" data-type="indexterm" data-anchor=""></span>used term for describing the factors that
+ultimately caused an outage. However,
+<a href="https://oreil.ly/joB0O">parts of the SRE community
+prefer other terms</a>, like <em>contributing factors</em> or <em>precipitating
+factors</em>, because they feel that the term root cause is misleading,
+especially when used in its singular form.</p>
+
+<p id="block-c07c5d08a6b289a9" data-anchor="">In complex distributed sociotechnical systems, there is rarely a single
+root cause for any given problem. Many factors contribute to adverse
+outcomes. You typically need to find and address all of them to prevent
+recurrence of the problem. If you stop root causing when you have found
+the first relevant incident trigger, you will miss other contributing
+factors. Even worse, in some organizational cultures, the alleged single
+root cause is found quickly: human error.<sup><a id="id1944-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1944" data-fragment="id1944" role="doc-noteref" data-anchor="">1</a></sup> As SREs, we know that blaming
+individuals is not going to solve the problem.</p>
+
+<p id="block-555be2ccc2282318" data-anchor="">After lengthy discussion, we decided to use the term <em>root cause</em> and
+the verb <em>root causing</em> in this chapter, despite the outlined issues, to
+reduce the overhead of introducing new terminology. We don’t believe
+that renaming will solve the actual organizational culture problem. We
+stress that there are almost always multiple contributing factors to an
+incident, just as a weed often has a complex root system. However, as we’ll show
+in this chapter, we can gain even deeper insights into system design
+flaws by adopting a new set of beliefs about why incidents occur.</p>
+</div></aside>
+
+<p id="block-e938c55e1e2713b4" data-anchor="">When the assigned root cause for a chain of events involves a human’s
+actions (or lack of action), root cause analysis can be tricky. Even in
+a blameless culture, avoiding individual blame should not hinder us from
+understanding the reasons for individual actions. Our learning is not
+complete if we stop at “change containing a bug is submitted.” The
+effectiveness of our corrective actions is the true measure of our
+learning. Therefore, we should ask a more precise question: will a
+simple measure, like ensuring a test catches a specific bug, prevent
+similar future incidents?</p>
+
+<p id="block-efeeb742f01aa47f" data-anchor="">The primary limitation of the chain of events model is its flawed
+assumption that a sequential order of events implies a causal
+relationship. In complex systems, eliminating a preceding event is not
+sufficient to prevent the subsequent event, as there may be other ways
+in which that event can happen. Additionally, while a timeline describes
+what happened, it fails to explain the <em>causal factors</em> behind the
+events. Causality in complex incidents is more nuanced than simply
+identifying which event came before another.</p>
+
+<p id="block-a8b0a75b0f1edfd3" data-anchor="">For example: why did the engineer submit code that contained a bug? It could be due to a combination
+of factors, such as:</p>
+
+<ul id="block-c75b89729467901a" data-anchor="">
+<li id="block-287c38e3d35a9b0f" data-anchor="">
+<p id="block-527546f138bf4410" data-anchor="">The engineer’s coding skills</p>
+</li>
+<li id="block-5ebe705f787dbfdf" data-anchor="">
+<p id="block-954e3f13f98d0722" data-anchor="">The engineer’s mental model (i.e., their perception of how the system
+works, including the release and rollout process)</p>
+</li>
+<li id="block-95ef11f27d4da17d" data-anchor="">
+<p id="block-70d05b9b73be4d29" data-anchor="">The software development practices used in the company (e.g., testing, code reviews)</p>
+</li>
+<li id="block-11fbcde437f1dd24" data-anchor="">
+<p id="block-059b1baa41bbe908" data-anchor="">The software development tools used in the company</p>
+</li>
+<li id="block-da09a38f4080c1c2" data-anchor="">
+<p id="block-dd07db799e0b43e2" data-anchor="">The complexity of the code</p>
+</li>
+<li id="block-a624cc88aace9131" data-anchor="">
+<p id="block-7813b71f1e3b4275" data-anchor="">Environmental pressures, such as launch deadlines or workplace stress</p>
+</li>
+</ul>
+
+<p id="block-49bffaa31ff58ce1" data-anchor="">Analyses based on chain of events causality rarely ask these questions,
+because their primary purpose is simply to identify the root cause or causes. This reflects the human
+impulse to find simple explanations for <span id="id1945" data-type="indexterm" data-anchor=""></span>complex
+incidents, sometimes referred to as <em>root cause seduction</em>.<sup><a id="id1946-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1946" data-fragment="id1946" role="doc-noteref" data-anchor="">2</a></sup> The flaw <span id="id1947" data-type="indexterm" data-anchor=""></span><span id="id1948" data-type="indexterm" data-anchor=""></span>in this way of thinking is that causal factors
+often cannot be arranged into a linear chain.</p>
+
+<p id="block-62d22e9d857c8328" data-anchor="">We will now explore an alternative model for understanding why accidents or incidents
+occur.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-74d073fb89f5b9e8" data-anchor=""><div id="ch12_stamp_a_modern_causality_model_for_complex_systems" class="sect1" data-anchor="">
+<h1 id="block-0b879633b3fe7cea" data-anchor="">STAMP: A Modern Causality Model for Complex Systems</h1>
+
+<p id="block-707321c0f536c616" data-anchor="">As we’ve established, the chain of events causality model is insufficient to analyze
+today’s highly complex systems—particularly software, which can consist of billions of lines of code. We need a modern
+causality model—and we have an effective one based on systems theory.</p>
+
+<p id="block-3e0cc7d52da29874" data-anchor="">The field of <span id="id1949" data-type="indexterm" data-anchor=""></span>systems theory gained traction starting in the 1950s, when
+people realized that it was impossible to fully analyze the properties
+of increasingly complex systems by breaking them down into component
+parts. System properties that emerge from the interaction of many components, such as services, products, infrastructure, and the humans who
+interact with them in a software company, are often referred <span id="id1950" data-type="indexterm" data-anchor=""></span>to as <em>emergent properties</em>. These properties can only be understood by analyzing the system as a whole, not the individual components. Importantly, <em>safety is an
+emergent property</em>. For example, given the specification for an API,
+it’s impossible to tell whether it is safe without understanding
+the system around the API and how the API will be used in that system.
+In other words, to truly anticipate the incidents that might occur with
+the API, you need to look at it in the context of the whole system.</p>
+
+<p id="block-01f26c5e270869f2" data-anchor=""><a href="https://oreil.ly/QkYqB"><em>System-Theoretic
+Accident Model and Processes</em> (STAMP)</a>, is a <span id="stampcausmod" data-type="indexterm" data-anchor=""></span><span id="scausmod" data-type="indexterm" data-anchor=""></span><span id="causmods_stmp" data-type="indexterm" data-anchor=""></span>modern causality model
+that attributes incidents not to a chain of events but to a system
+design that doesn’t safely constrain its components’ behaviors. In STAMP, an event results from multiple causal factors
+influencing a component’s behavior. A
+<em>causal factor</em> is an <span id="cslfact" data-type="indexterm" data-anchor=""></span>element within the system’s design that can lead
+to unsafe behavior—either by humans or by automation—and possibly to an
+incident. STAMP fundamentally rejects the
+notion of a single root cause. Instead, it recognizes that incidents are rarely caused by a single
+human mistake or a single component failure. More often, they are caused
+by system design flaws that allow unsafe behaviors to emerge. Human and
+software errors are therefore symptoms, not causes, and preventing these
+requires a focus on the larger system in which people and software
+operate.</p>
+
+<p id="block-1c43b60e80c36fbb" data-anchor=""><a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig02" data-fragment="ch12_fig02">Figure 12-2</a> illustrates this with the hypothetical production service
+incident we introduced previously.</p>
+
+<figure id="ch12_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1202-91d9a8189676.jpg" alt="Diagram illustrating a hypothetical production service incident, showing the influence of various causal factors on component behaviors in STAMP, relevant to understanding event sequences without assuming causality." id="block-3706811bf94cf81e" data-anchor="">
+<figcaption id="block-2a7c5b7988ffe10a" data-anchor=""><span class="label">Figure 12-2. </span>Using STAMP to identify causal factors affecting component behaviors that lead to adverse events</figcaption>
+</figure>
+
+<p id="block-26cb24907dc3c840" data-anchor="">Any event can be assigned a timestamp, allowing for chronological
+ordering. However, it’s important to note that this ordering does not
+imply a causal relationship between events, unlike a linear chain of
+events.</p>
+
+<p id="block-11f13282791ae267" data-anchor="">What are some possible causal factors that could lead to rolling out a buggy release in the hypothetical production
+service incident? Under the STAMP model, the engineers’ decision was not
+a causal factor. Rather, the system design enabled causal factors to
+influence their decision. Examples of causal factors might
+include:</p>
+
+<ul id="block-ccfccff6d6e13c9b" data-anchor="">
+<li id="block-5430c1d7b1cbebef" data-anchor="">
+<p id="block-3515772c0e9a2223" data-anchor="">Missing tests prevented the engineers from discovering the bug.</p>
+</li>
+<li id="block-6c0974ac30421ec9" data-anchor="">
+<p id="block-6b47380153f1350c" data-anchor="">The bug went unnoticed because the reviewers couldn’t effectively
+assess the service’s behavioral changes due to the complexity of the codebase.</p>
+</li>
+<li id="block-36b835787c00a471" data-anchor="">
+<p id="block-842c74d7a39ff05b" data-anchor="">Global rollouts prevented the engineers from learning about the bug’s
+effects until it was too late.</p>
+</li>
+<li id="block-0721a658b9611fc1" data-anchor="">
+<p id="block-7966c6dc9fae7736" data-anchor="">Management pushed for an aggressive launch schedule for a new feature.</p>
+</li>
+</ul>
+
+<p id="block-46dcc54e667f3518" data-anchor="">These causal factors explain why the decision<span id="id1951" data-type="indexterm" data-anchor=""></span><span id="id1952" data-type="indexterm" data-anchor=""></span><span id="id1953" data-type="indexterm" data-anchor=""></span><span id="id1954" data-type="indexterm" data-anchor=""></span> to proceed with the
+rollout, while in hindsight unsafe, appeared reasonable to the engineers
+at the time.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-e089f708b119915f" data-anchor=""><div id="ch12_stpa_and_cast_analysis_methods_based_on_stamp" class="sect1" data-anchor="">
+<h1 id="block-0992a7dc1234b170" data-anchor="">STPA and CAST: Analysis Methods Based on STAMP</h1>
+
+<p id="block-27d8325ebb6d5f96" data-anchor="">Now that we have a causality model that’s better suited for today’s complex software-based systems, we need methods for analyzing system
+safety based on this model. There are two approaches to<span id="hazanalys" data-type="indexterm" data-anchor=""></span><span id="accidanals" data-type="indexterm" data-anchor=""></span><span id="causmod_analysmeth" data-type="indexterm" data-anchor=""></span> take here. <em>Hazard analysis</em> is forward-looking, focusing on trying to figure out all the ways an accident or incident
+can happen for a given system design. <em>Accident analysis</em> is
+backward-looking, aiming to figure out why an accident or incident occurred.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-307d990a702f44e7" data-anchor=""><div id="ch12_stpa_forward_looking_hazard_analysis" data-anchor="">
+<h2 id="block-6dd48b5010ac4275" data-anchor="">STPA: Forward-Looking Hazard Analysis</h2>
+
+<p id="block-2343115650755129" data-anchor="">The forward-looking method <span id="id1955" data-type="indexterm" data-anchor=""></span><span id="stpahaz" data-type="indexterm" data-anchor=""></span>based on STAMP is System-Theoretic Process
+Analysis (STPA). STPA is a top-down hazard analysis method that
+identifies systemic flaws, not just component failures. As defined by
+STAMP, the core idea is that accidents happen due to inadequate control
+over the way interactions occur in a complex system. Consider the
+hypothetical production service incident: there were many interactions between humans and
+software, and then internally between large software systems, that
+enabled the incident to occur. At each of those interaction points, the
+system design could have applied a constraint that prevented further
+damage. The key idea in STPA is that you can carefully study those
+interactions to identify and apply the proper constraints before
+anything bad happens.</p>
+
+<p id="block-074401e762fcb3e7" data-anchor="">As a proactive method for assessing system safety,
+STPA is unique in that you can run it when all you have is a design on
+paper. A robust system design
+prevents an unacceptable outcome even if the engineers try to submit
+code containing a bug.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6ee5a2f59223329b" data-anchor=""><div id="ch12_cast_backward_looking_accident_analysis" data-anchor="">
+<h2 id="block-30b2cac9455cb126" data-anchor="">CAST: Backward-Looking Accident Analysis</h2>
+
+<p id="block-2ad8ca4d69eacd40" data-anchor="">The backward-looking method based on STAMP is Causal Analysis based on
+Systems Theory (CAST). CAST <span id="id1956" data-type="indexterm" data-anchor=""></span>refocuses the goal of accident analysis (or
+postmortems) from a search for failures to identifying why the system
+as a whole didn’t prevent the incident from occurring. CAST differs from
+other postmortem methods in three important ways:</p>
+
+<ul id="block-f63fa9f675e7f0a4" data-anchor="">
+<li id="block-7fc9d76c0f0ad8a3" data-anchor="">
+<p id="block-7f460ba536e3429e" data-anchor="">It aims to understand why system design enabled unsafe behavior,
+seeing causality as a complex process arising from interactions among components, not
+a linear chain.</p>
+</li>
+<li id="block-72f1d3432cad6b69" data-anchor="">
+<p id="block-71d070a8072d45c0" data-anchor="">It explains incidents by focusing on why decisions made sense at the
+time, rather than blaming individuals. CAST aligns with a blameless
+postmortem culture.</p>
+</li>
+<li id="block-6a6a7ffd4e177db7" data-anchor="">
+<p id="block-2edb43c8bc295f3d" data-anchor="">It focuses on system design, viewing human error as a symptom of
+flawed design, not the root cause of an incident.</p>
+</li>
+</ul>
+
+<p id="block-eec8c6f9497741b9" data-anchor="">CAST enables a deep understanding of causal factors, which allows us to
+redesign systems to change or eliminate the behavior that led to the
+incident.</p>
+
+<p id="block-66b60a2045f9305d" data-anchor=""><a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_table_01" data-fragment="ch12_table_01">Table 12-1</a> summarizes the differences between the STPA and CAST methods. The following sections dive deeper into each one <span id="id1957" data-type="indexterm" data-anchor=""></span><span id="id1958" data-type="indexterm" data-anchor=""></span><span id="id1959" data-type="indexterm" data-anchor=""></span>and walk through examples of their use.</p>
+<table id="ch12_table_01" data-anchor="">
+<caption id="block-7759dc49412c8e06" data-anchor=""><span class="label">Table 12-1. </span>Comparison between STPA and CAST</caption>
+<thead>
+<tr>
+<th id="block-96248396519682a5" data-anchor=""></th>
+<th id="block-921ac12b54b23337" data-anchor="">STPA</th>
+<th id="block-3d0acf422f9d2f0b" data-anchor="">CAST</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-a812dfd293321ecb" data-anchor=""><p id="block-09c7a1a121147ae2" data-anchor=""><strong>Focus of the analysis</strong></p></td>
+<td id="block-af7166bee61959ff" data-anchor=""><p id="block-198151f3b08ecbdf" data-anchor="">Hazard analysis method</p></td>
+<td id="block-633f7b62e1cbf7ae" data-anchor=""><p id="block-4b505c9c22b5c0b6" data-anchor="">Accident analysis method</p></td>
+</tr>
+<tr>
+<td id="block-b09f66697a49fc89" data-anchor=""><p id="block-b96d7a416d72e6ec" data-anchor=""><strong>Forward- or backward-looking</strong></p></td>
+<td id="block-c3ae2f722f7edc8e" data-anchor=""><p id="block-baa7f6c64e1e4b31" data-anchor="">Forward-looking: anticipate incidents before they occur</p></td>
+<td id="block-bc477c7d3873dbff" data-anchor=""><p id="block-9506c1942cf018bc" data-anchor="">Backward-looking: analyze the causes of an incident that occurred</p></td>
+</tr>
+<tr>
+<td id="block-b75fefe92e31935f" data-anchor=""><p id="block-ea271ead2a68344a" data-anchor=""><strong>Who is involved</strong></p></td>
+<td id="block-9bfc0c40ec69ea01" data-anchor=""><p id="block-c14773fc47204036" data-anchor="">During the analysis, work with system owners (subject matter experts)</p></td>
+<td id="block-cbdc8f42684485f6" data-anchor=""><p id="block-546b1f26c69fda25" data-anchor="">During the analysis, work with people involved in the incident, including owners of systems involved</p></td>
+</tr>
+<tr>
+<td id="block-16524c3e055de71d" data-anchor=""><p id="block-58dcce018373505d" data-anchor=""><strong>Scope</strong></p></td>
+<td id="block-201368d838065a95" data-anchor=""><p id="block-4f7b18e1777c865e" data-anchor="">Existing production systems and proposed system designs</p></td>
+<td id="block-9aa0802e4a4d352b" data-anchor=""><p id="block-8d49f1958d42942d" data-anchor="">System as it was during the incident</p></td>
+</tr>
+</tbody>
+</table>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-57e85594da080c36" data-anchor=""><div id="ch12_stpa_a_method_for_anticipating_incidents" class="sect1" data-anchor="">
+<h1 id="block-95c6c78c8c90b892" data-anchor="">STPA: A Method for Anticipating Incidents</h1>
+
+<p id="block-22a8e0a9169de6a5" data-anchor="">Here, we present a <span id="hazana_stpa" data-type="indexterm" data-anchor=""></span>high-level overview of the four steps of STPA. We’ll
+use the hypothetical production service incident to illustrate some
+parts of the process.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9d6b881b07f26906" data-anchor=""><div id="ch12_step_1_scope_the_analysis" data-anchor="">
+<h2 id="block-a4805c6e7fd161f5" data-anchor="">Step 1: Scope the Analysis</h2>
+
+<p id="block-16104492b37fb355" data-anchor="">In step 1, we<span id="id1960" data-type="indexterm" data-anchor=""></span> scope the analysis and define the unacceptable outcomes
+the system must avoid. Scoping the analysis involves identifying the
+stakeholders who are invested in the system, including SREs, developers,
+the company, customers, users, and so on. These stakeholders then define the
+overall goals of the system, and the <em>losses</em>, or unacceptable outcomes,
+they want to avoid. For many software products, these are
+high-level business outcomes such as loss of the ability to meet the
+goal of the system—we typically call this a <em>loss of mission</em>. An
+example loss of mission would be if a Google Maps user loses the ability
+to navigate in the real world. Other losses include loss of revenue,
+loss of brand trust, etc.</p>
+
+<p id="block-2dc7633fb391310f" data-anchor="">The next part of this step is the <span id="id1961" data-type="indexterm" data-anchor=""></span>identification of <em>hazard states</em>. A
+hazard state is a detectable system state that could lead to losses
+under worst-case conditions. For Google Maps, one hazard state is when
+the published map is inconsistent with the real world. This state
+doesn’t necessarily lead to a loss—for example, if we catch it quickly and
+correct it before it impacts users—but as time goes on, the chances of
+negative effects increase. (For more on hazard states and why they are so
+useful for SREs, see <span id="id1962" data-type="indexterm" data-anchor=""></span><span id="id1963" data-type="indexterm" data-anchor=""></span>Tim Falzone and Ben Treynor Sloss’s <em>;login:</em> article
+<a href="https://oreil.ly/OLrkl">“The
+Evolution of SRE at Google”</a>.)</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-79b5542c599e8057" data-anchor=""><div id="ch12_step_2_model_the_system" data-anchor="">
+<h2 id="block-e78956993b40ef10" data-anchor="">Step 2: Model the System</h2>
+
+<p id="block-1a30e92bf55bab56" data-anchor="">In step 2, we build a <em>hierarchical control structure</em>, or <em>control
+structure</em> for short, which models <em>functional</em> behavior in a system.
+This is a key <span id="stpafuncbehav" data-type="indexterm" data-anchor=""></span><span id="hcsm" data-type="indexterm" data-anchor=""></span>difference from other kinds of models that are common in
+software engineering contexts. Typically, the types of models SREs
+create and work with are <em>structural models</em> of the system—they describe
+class hierarchies or data flows between network-connected services. In
+contrast, an abstract functional model captures behavior, grouping different structural elements that serve a common behavioral
+purpose. There might be five different teams that can all deploy updates
+to a running server. Functionally, we can group them together into a
+single abstracted entity that deploys updates, even though they may be organized very differently, use different mechanisms, and receive
+different feedback.</p>
+
+<p id="block-94464190c8fe9fb4" data-anchor="">STPA calls these abstracted functional entities <em>controllers</em>. Each
+controller has responsibilities intended to prevent some of the hazard
+states. For example, there must be a controller in Google Maps with the
+responsibility of ensuring the published map is consistent with the real
+world. To decide what actions to take, software and hardware controllers
+have a <em>control algorithm</em>—e.g., how to update the published model—and
+humans perform <em>decision making</em>. Controllers also have a current belief
+about the state of the system, called a <em>process model</em> (or, for humans,
+a <em>mental model</em>)—e.g., believing that the published model is currently
+consistent with the real world. Note that this belief might at times be
+incorrect!</p>
+
+<p id="block-a20b93e1d3996a1f" data-anchor="">Each controller takes actions—referred to as <em>control actions</em> in
+STPA—to meet its responsibilities. These actions are
+taken based on the control algorithm and mental or process model
+(correct or not), which is updated by <em>feedback</em>. The safety of a
+decision comes down to the correctness of the control algorithm or the
+decision making and the accuracy of the mental or process model as
+compared to the true system state. This accuracy depends on the feedback
+that updates that model (i.e., whether<span id="id1964" data-type="indexterm" data-anchor=""></span> it is correct,
+complete, and timely).</p>
+<aside data-type="sidebar" id="block-fa61338b58288b31" data-anchor=""><div id="id1965" class="sidebar" data-anchor="">
+<h1 id="block-96b0a466c3068fab" data-anchor="">Managing Complexity with Hierarchical Control Structures</h1>
+<p id="block-6e534ed165f2f00f" data-anchor="">Typical software systems are so complex that it is almost impossible for
+humans to understand them deeply enough to reason about possible design
+issues. Hierarchical control structures, through their use of
+abstraction and control–feedback loops, enable complex systems to be
+represented by a small number of controllers. We typically see Google
+analyses with 5–10 boxes—this is in contrast to a dataflow diagram,
+which might have 10 times as many boxes and arrows, and doesn’t
+typically include the humans in the system. We find that the act of
+bringing together SREs and product developers from several different
+teams to build a control structure frequently results in a deeper shared
+understanding of the system among all involved. The control structure
+then becomes a common language when considering further changes or
+feature additions, reducing the possibility of design issues due to
+separate teams understanding the system differently.</p>
+</div></aside>
+
+<p id="block-9896f2f6731c68eb" data-anchor="">Using the hypothetical production service incident as an example, let’s
+look at the fundamental building block of a control structure: a single
+control–feedback loop (shown in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig03" data-fragment="ch12_fig03">Figure 12-3</a>). Specifically, we’ll examine
+the decision of whether to roll back the production service to the
+previous software version, after the release version containing the bug
+was rolled out.</p>
+
+<figure id="ch12_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1203-8d8ac487ddcd.jpg" alt="Diagram illustrating a basic control–feedback loop, showing engineers as decision-makers who manage a production service process." id="block-ae2450fdd06d026c" data-anchor="">
+<figcaption id="block-e696cbd1cdea6dcb" data-anchor=""><span class="label">Figure 12-3. </span>The basic control–feedback loop used to model systems in STPA</figcaption>
+</figure>
+
+<p id="block-bf6061095671ea13" data-anchor="">This simple loop, including a human <span id="id1966" data-type="indexterm" data-anchor=""></span>decision maker (the “engineers”
+controller) that controls a part of the system (the “production
+service” controlled process), is all you need to analyze. A typical
+control structure is made up of multiple such control–feedback loops. In
+this simple example, the engineers (who could be a product development
+team, SREs, or both) follow a decision-making process about when to
+roll back to a previous version. For example:</p>
+
+<ul class="simplelist" id="block-45a67c7cf39f742a" data-anchor="">
+<li id="block-29f137685124179e" data-anchor="">
+<p id="block-f07b9c2741dd26c1" data-anchor=""><em>IF</em> I see a combination of alerts and customer escalations indicating
+production service unhealthiness, followed by a quick correlation
+between the issue’s onset and a recent version rollout</p>
+</li>
+<li id="block-370fe1a72645d3eb" data-anchor="">
+<p id="block-cfb4473e3e8738a1" data-anchor=""><em>THEN</em> I roll back the recent version because I believe it will mitigate
+the incident.</p>
+</li>
+</ul>
+
+<p id="block-6be58866e9cb78b4" data-anchor="">Later, in step 3, we will thoroughly analyze the contexts in which
+this decision to roll back can lead to the system entering the hazard
+states defined in step 1. But just from this simple model, we can see
+that the safety of the decision depends on what the engineers believe
+the state of the production service to be—in other words, their mental
+model. This mental model is informed by feedback coming from production
+itself, including error responses and customer escalations. The choice
+of whether to roll back is also guided by whatever they rely on in the decision-making process (e.g., procedures, playbooks, expert knowledge), and it is directly influenced by
+their responsibility to maintain service performance goals
+(availability, latency, etc.). A rollback is often the required response
+when these goals are compromised by the current state of the production
+service.</p>
+
+<p id="block-b1593f14fbf6b6f6" data-anchor="">Let’s say our production service implements an API. The primary goal of
+this system can be summarized as “API request fulfillment.” This
+requires the production service to meet certain criteria: responding to
+all incoming client requests within the specified latency limits,
+ensuring all responses conform to the API specification, 
+<span class="keep-together">maintaining</span> a low rate of
+server-side error codes, ensuring the correctness and freshness of data in the
+response, and so on.</p>
+
+<p id="block-808a072653b8e3c2" data-anchor="">Without an engineer <em>controlling</em> the production service, the goals of
+the system could be violated for any number of reasons—a software
+bug, an environmental condition (e.g., a networking or hardware
+disruption), a pathological request (e.g., an overly large request, an
+unauthorized request), etc. We can think of this as the controller
+<em>constraining</em> the behavior of the controlled process to ensure the
+system meets its goals. As well as goals of its own that it seeks to achieve or maintain, the controller has a responsibility in the
+system, and
+it takes actions to constrain the controlled process in order to fulfill
+that responsibility. In this example, the engineers have a
+responsibility to ensure the production service returns error-free
+responses to incoming requests. To fulfill this responsibility, the
+engineers constrain the behavior of the production service to keep it
+from entering an unsafe state. One way they do that is by
+rolling back the erroring production service to a previous version.</p>
+
+<p id="block-61e3ff7a866914f0" data-anchor="">Even without<span id="id1967" data-type="indexterm" data-anchor=""></span> taking the STPA analysis further, this model contains
+rich information that is missing from a structural network model. The
+dynamic feedback loop helps us think about <em>why</em> a rollback might occur.
+We can compare this abstract functional model to the real system and ask
+questions like:</p>
+
+<ul id="block-7634f7bfd843555a" data-anchor="">
+<li id="block-673fcc0aeafba38b" data-anchor="">
+<p id="block-d65040bce719c1d1" data-anchor="">Who in the system has the responsibility to roll back? Is it more than
+one person or team?</p>
+</li>
+<li id="block-951a57a6358ef0d1" data-anchor="">
+<p id="block-6bd39833291e72ba" data-anchor="">Do each of those entities use the same decision-making process?</p>
+</li>
+<li id="block-19b8eec62eac956c" data-anchor="">
+<p id="block-ea23723df6cb48a8" data-anchor="">Do they take into account the same criteria to decide to roll back?</p>
+</li>
+<li id="block-5ddcf43a7eb5f067" data-anchor="">
+<p id="block-4b59386481442900" data-anchor="">Do they receive the same feedback?</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3d3c66d8c7cbd914" data-anchor=""><div id="ch12_step_3_identify_unsafe_control_actions" data-anchor="">
+<h2 id="block-e3f3ba07d16fdee6" data-anchor="">Step 3: Identify Unsafe Control Actions</h2>
+
+<p id="block-dc3cfc198a8469a7" data-anchor="">Step 3 uses <span id="id1968" data-type="indexterm" data-anchor=""></span><span id="id1969" data-type="indexterm" data-anchor=""></span>this kind of questioning and formally explores
+all the possible ways the decision making can go wrong. We analyze
+each control action (decision) in the model, one by one. Context is critical—control actions
+can be safe or unsafe depending on their context. STPA focuses only on the contexts in which the control action can lead
+to one or more of the hazard states identified in step 1. It calls
+these <em>unsafe control actions</em> (UCAs).</p>
+
+<p id="block-68af25dd3c83c335" data-anchor="">By itself, the decision to roll back or not roll back the production
+service to a previous version is neither safe nor unsafe. However, not
+rolling back the production service to a previous version <em>when the
+current version is causing errors in excess of acceptable levels</em> (the
+all-important context) causes a hazard and violates the API request
+fulfillment goal of the system. The timing of a control action should
+also be considered. Depending on the context, performing an action too
+early or too late (or for the wrong duration) could also be unsafe.</p>
+
+<p id="block-63b701c00b8f169c" data-anchor="">By studying all the control actions in the system, we can anticipate
+other UCAs that can contribute to an incident.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0e09d0f9b2f405a8" data-anchor=""><div id="ch12_step_4_build_causal_scenarios" data-anchor="">
+<h2 id="block-998053ea9e9da0ff" data-anchor="">Step 4: Build Causal Scenarios</h2>
+
+<p id="block-6d93cda21bf35907" data-anchor="">Finally, in step 4, we <span id="id1970" data-type="indexterm" data-anchor=""></span>come up <span id="id1971" data-type="indexterm" data-anchor=""></span>with <em>causal scenarios</em>. Why
+might a software controller or human in the system take an unsafe
+control action identified in step 3? Did they get bad feedback, or was
+the feedback they needed to make a safe decision missing completely? Did
+they have an inaccurate process or mental model about the current
+state of the system? If so, why? Did they try to do the right thing, but
+their safe action was overridden or lost due to a breakdown in
+communication? Or maybe they did the right thing, but the system reacted
+in an unexpected, unsafe way.</p>
+
+<p id="block-1da8324723fc7367" data-anchor="">For the hypothetical production service incident, we identified an
+example UCA:</p>
+
+<ul class="simplelist" id="block-cb1ce14bd994ef1c" data-anchor="">
+<li id="block-982925d14157f924" data-anchor="">
+<p id="block-7293393d17bc73db" data-anchor="">Engineer does not roll back service to previous version when the
+service is serving errors in excess of acceptable levels.</p>
+</li>
+</ul>
+
+<p id="block-0f47db647685d9cc" data-anchor="">The engineer might or might not know about the errors, but for this
+example, let’s assume they do. So, the general scenario is that
+the engineer does not roll back the service in spite of knowing there
+are errors. Now, we can present this scenario to the system experts and
+brainstorm why this might happen. Here are several possible reasons (but this list is not exhaustive):</p>
+
+<ul id="block-ffb5b0e898243b36" data-anchor="">
+<li id="block-7d5849ffd71d3b63" data-anchor="">
+<p id="block-91d5d18525fd1b03" data-anchor="">The engineer defaults to debugging the issue, which takes an
+indeterminate amount of time, instead of reflexively performing the
+rollback and debugging later.</p>
+</li>
+<li id="block-66b1b620259fce4f" data-anchor="">
+<p id="block-c4ec0d47c7226356" data-anchor="">The engineer is aware of changes in the system that make the previous
+version incompatible. Their only option is to roll forward a fix, which
+takes time.</p>
+</li>
+<li id="block-edf81111409ed587" data-anchor="">
+<p id="block-1fc384268357cc99" data-anchor="">The engineer does not have the necessary permissions to roll back the production
+service to the previous version.</p>
+</li>
+<li id="block-0bb2eecd53d5642d" data-anchor="">
+<p id="block-515b479a0536ee63" data-anchor="">The release system was launched recently, and the engineer is not
+familiar with the new way to roll back production services.</p>
+</li>
+</ul>
+
+<p id="block-c1ce7eac0223fca3" data-anchor="">These causal scenarios anticipate exactly how an incident can occur.
+Armed with a list of these scenarios, we can now prioritize them,
+engineer solutions that efficiently cover the scenario space to prevent
+broad categories of incidents, and make thoughtful decisions about which
+scenarios we can simply detect and resolve manually. The ultimate goal
+is to ensure the system doesn’t incur one of the losses we listed in
+step 1.</p>
+
+<p id="block-06a32f38cb3a87b0" data-anchor="">Next, we’ll walk through a real-world example of how this model can be applied to incident analysis.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-b34b07775d7411c5" data-anchor=""><div id="ch12_stpa_maps_data_updates_approval_process" class="sect1" data-anchor="">
+<h1 id="block-53a68effb0add148" data-anchor="">Applying STPA to the Maps Data Updates 
+<span class="keep-together">Approval Process</span></h1>
+
+<p id="block-09d5b251b8b3607d" data-anchor="">Following a major<span id="id1972" data-type="indexterm" data-anchor=""></span><span id="gog_mduainc" data-type="indexterm" data-anchor=""></span> incident, retrospective <span id="id1973" data-type="indexterm" data-anchor=""></span>CAST is the typical analysis
+choice in fast-paced tech environments due to its speed and lower cost.
+Factors influencing this include:</p>
+<dl id="block-277bd77be682aff1" data-anchor="">
+<dt id="block-b18738e0983c41ff" data-anchor="">Limited participation</dt>
+<dd id="block-0c40bd5e9bab5bed" data-anchor="">
+<p id="block-7b0154dd789917c7" data-anchor="">CAST requires only subject matter experts
+(SMEs) with direct knowledge of the incident or the involved systems,
+minimizing the number of participants. STPA, conversely, often requires broader
+representation across different teams and roles, raising the bar for
+leadership approval.</p>
+</dd>
+<dt id="block-b0c04d7326579a5b" data-anchor="">Restricted scope</dt>
+<dd id="block-a513ed4c27c845b5" data-anchor="">
+<p id="block-4f75bad0b38b06f4" data-anchor="">CAST focuses narrowly on the specific decisions that
+contributed to the incident (depth analysis). STPA is a depth and
+breadth analysis of all decisions that could cause hazards.</p>
+</dd>
+</dl>
+
+<p id="block-733334ef792f4c5e" data-anchor="">However, for the incident we discuss here, the team chose to run STPA. They wanted to see if STPA could find the same flaws that the postmortem
+did—and, importantly, whether they could gain
+these insights from a forward-looking method that could be applied
+proactively, before an incident happens. In addition, the team wanted to
+more deeply understand the hazards involved in the incident, which they thought might help them identify other hazards and causal scenarios and potentially enable them to prevent future incidents. They engaged
+<a href="https://oreil.ly/wdA39">Dr. John Thomas</a> an
+STPA expert and the executive director of MIT’s Partnership for Systems
+Approaches to Safety and Security, to guide their effort. They then
+spent a few weeks learning and executing STPA.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ac12abb0e00c73fd" data-anchor=""><div id="ch12_google_maps_incident_in_japan" data-anchor="">
+<h2 id="block-063083d8960d403f" data-anchor="">The Google Maps Incident in Japan</h2>
+
+<p id="block-98de710e552d9334" data-anchor="">Before giving an <span id="id1974" data-type="indexterm" data-anchor=""></span>overview of the Maps data updates approval STPA, let’s
+review what happened in the incident.</p>
+
+<p id="block-01ceabfe65a83463" data-anchor="">In 2019, Google embarked on an effort to shift from using third-party
+data to using Google intellectual property for the map of Japan. On the
+surface, the Maps incident appeared to have been caused when
+Google made a large update to map features representing Japan’s internal
+administrative divisions (e.g., prefectures, municipal divisions). These
+geographical features are a nested set of polygons containing all the
+other features in Japan. That is, every other feature on the map—schools,
+roads, parks, office buildings, etc.—has relationships to these administrative
+features. We use these relationships during searches to ensure we return
+the correct result. For example, a map feature might be in Chūō Ward,
+which is in Osaka Prefecture, which is in the Kansai Region of
+Japan. The incident occurred when all of the connections between places and their administrative divisions were dropped.
+Without these relationships, search results were confusing at
+best and totally wrong in the worst cases.</p>
+
+<p id="block-6c5c7e71caa33153" data-anchor="">The data process that updates Maps data is dynamic. After features are
+updated, a daily repair pipeline takes a snapshot of the current state
+of Maps, verifying and, if necessary, adding, removing, or updating
+connections between features. In the incident, the humans updating
+Japan’s administrative divisions <em>intentionally</em> dropped all existing
+connections between geographical features (such as schools, roads, etc.)
+and their associated administrative features. The rationale was sound: given the scale of the update, it seemed safer to clear
+all connections and rely on the repair pipeline to re-create them rather than to
+attempt to re-create them manually. The team knew some features would
+temporarily lack administrative associations, meaning they would no
+longer appear in searches. However, they assumed the daily repair
+pipeline would execute immediately and reinstate these connections. From
+the team’s perspective, the updated features looked correct. The
+incident occurred because:</p>
+
+<ul id="block-18c3d2428bdee40b" data-anchor="">
+<li id="block-1964a88b38bf2c6f" data-anchor="">
+<p id="block-4dee6e3a75bcf564" data-anchor="">Due to dependencies in the data, the update was broken down into
+smaller sets of changes, which were serialized and submitted
+independently. This caused dashboards to show a gradual decline in
+consistency, which was insufficient to bring attention to the problem.</p>
+</li>
+<li id="block-6fff4e006167d5b0" data-anchor="">
+<p id="block-0702ab2c010e264f" data-anchor="">The first set of updates was applied right after the daily repair
+process had finished. This meant the dropped connections would not
+be repaired until the following day, leaving<span id="id1975" data-type="indexterm" data-anchor=""></span> search functionality
+impaired.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-373e8ca79b4b910c" data-anchor=""><div id="id687" data-anchor="">
+<h2 id="block-e7000ec4fbc1a511" data-anchor="">Applying STPA</h2>
+
+<p id="block-ad91fcc3a3316c6c" data-anchor="">Let’s now examine how<span id="stpa_gmi_procdesc" data-type="indexterm" data-anchor=""></span><span id="gogmap_appstpa" data-type="indexterm" data-anchor=""></span> the team used STPA to more deeply examine the Maps
+data updates approval process and discover additional causal scenarios. The following account is from the perspective of the STPA analysis team.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0c3869f0c4563210" data-anchor=""><div id="ch12_step_1" data-anchor="">
+<h3 id="block-4c999987a7f0f7a8" data-anchor="">Step 1</h3>
+
+<p id="block-5964417059623739" data-anchor="">In step 1, we identified the following hazard:</p>
+<blockquote id="block-dad936e0c873015f" data-anchor="">
+<p id="block-3d695bac03634f91" data-anchor="">The published map is inconsistent with the real world.</p></blockquote>
+
+<p id="block-79381e480a092386" data-anchor="">When the batch of updates that dropped all administrative connections
+was applied, the Maps data updates approval process entered this hazard
+state. Again, this hazard will lead to a loss only under certain
+conditions—in this case, if users try to search for features in Japan
+that don’t have connections to their administrative divisions. We can
+design our system to prevent this hazard state, or, if this isn’t
+practical, we can at least ensure that we can detect the hazard and quickly mitigate it.</p>
+<aside data-type="sidebar" id="block-d4290afeaec1e11c" data-anchor=""><div id="id1976" class="sidebar" data-anchor="">
+<h1 id="block-60155f83440f8ab4" data-anchor="">Success Story: Measuring Inconsistency</h1>
+<p id="block-93ad801339bc603f" data-anchor="">To understand this success story, it is important to know that Google
+Maps uses an eventually consistent data model to build a “digital
+twin” of the real world. This data model is periodically (and
+frequently) published to Google’s search index. The design-time
+assumption was that any inconsistency in the data model—and therefore
+the hazard—would be localized in both time and space, with processes
+constantly running to repair inconsistencies. While interviewing the
+system experts, the STPA analysis team realized that no one had ever
+tried to validate this design assumption. Among the many insights the STPA process produced, one of the biggest surprises was that both parts of it turned out to be wrong: inconsistencies affected very large
+numbers of features, sometimes for periods lasting multiple weeks. One of the recommendations
+that emerged from the process was to build a simple heuristic to measure
+inconsistency levels in real time.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-b37f53a2e6c50646" data-anchor=""><div id="ch12_step_2" data-anchor="">
+<h3 id="block-f332ab4234898ecc" data-anchor="">Step 2</h3>
+
+<p id="block-d0f8a6b527aa0192" data-anchor="">In step 2, we created a control structure for the system. We modeled
+the key software and human control–feedback loops. As with many complex
+systems, humans were making important decisions at the perimeter of the
+system design. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig04" data-fragment="ch12_fig04">Figure 12-4</a> shows a section of the control structure that
+models the human Maps data updates approval process.</p>
+
+<figure id="ch12_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1204-b48e2b357cec.jpg" alt="Diagram depicting the human Maps data updates approval process, highlighting roles of Geospatial Data Specialists, Approvers, and SMEs." id="block-e8e9d41631ff1fdf" data-anchor="">
+<figcaption id="block-b09dcec0dfbd245a" data-anchor=""><span class="label">Figure 12-4. </span>Control structure for the human Maps data updates approval process</figcaption>
+</figure>
+
+<p id="block-515084fa2facaad2" data-anchor="">Complex Maps data updates go through a review and approval process
+involving several teams of people. First, a geospatial data specialist
+prepares the change. Once the change is ready, they submit it to a team
+of reviewers. This team consists of two groups: approvers and SMEs. The approvers are ultimately responsible for the
+decision to publish the change. They often work with local SMEs in the
+geographical areas included in the update, to ensure the changes are
+correct.</p>
+
+<p id="block-212bd258966216df" data-anchor="">Human geospatial data specialists handle particularly tricky, often very
+large-scale changes that need to be carefully prepared and evaluated. As
+we mentioned earlier, one such change was updating all of the
+administrative divisions in Japan. The geospatial data specialists
+performed many rounds of data evaluation to verify that the
+update would result in a correct map in Japan. Once they
+believed the change was ready to submit, they followed the normal
+procedure of getting the data update approved for publication by the
+team of reviewers. Those reviewers in turn reached out to SMEs based
+in Japan to help them verify the correctness of the changes. This
+crucial set of interactions between the geospatial data specialists, the
+approvers, and the SMEs had never been modeled before and was not
+analyzed as part of the postmortem following the incident. However, we
+did analyze these interactions with STPA.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-475626512ab8864a" data-anchor=""><div id="ch12_step_3" data-anchor="">
+<h3 id="block-7c02876495d25e9e" data-anchor="">Step 3</h3>
+
+<p id="block-645dd0419c1aea95" data-anchor="">To analyze this small part of the control structure, we examined each of
+the control actions (the downward arrows in the model). For each control
+action, we wrote down contexts in which the action would lead to a
+hazard state, coming up with a list of unsafe control actions.</p>
+
+<p id="block-584edcbceecdf212" data-anchor="">One example of a UCA we generated for the “Approval” action was:</p>
+<blockquote id="block-2f0934c175c176ac" data-anchor="">
+<p id="block-959afe78ec417292" data-anchor="">The review team approver provides approval when the data update
+is <em>not</em> approved by the SMEs.</p></blockquote>
+
+<p id="block-bc74bfc731993dbe" data-anchor="">It’s unsafe for the review team to approve changes for publication if
+the SMEs haven’t approved the changes. This UCA could lead to the hazard
+state of Maps being inconsistent with the real world.</p>
+
+<p id="block-28fbbee753a9342a" data-anchor="">When we wrote this UCA, it didn’t seem very plausible. Why would the
+review team ever do this? However, when we asked this question in step
+4, we got some interesting responses.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0abf498cfd2c5da9" data-anchor=""><div id="ch12_step_4" data-anchor="">
+<h3 id="block-556b5a2106a53c1b" data-anchor="">Step 4</h3>
+
+<p id="block-541a38b22f1fab1f" data-anchor="">In step 4, we went through each of the UCAs, building specific causal
+scenarios that explained how the UCAs might occur. The annotated control
+structure in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig05" data-fragment="ch12_fig05">Figure 12-5</a> shows how STPA enables us to methodically
+generate questions that often lead to the discovery of system gaps or
+vulnerabilities. In this case, we can ask questions about the approval
+process (e.g., What does the reviewer need to know before granting
+approval?) and questions about the feedback from the SMEs (e.g., What if the
+feedback is late or incomplete?). <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig05" data-fragment="ch12_fig05">Figure 12-5</a> shows how the control
+structure helps us organize and ask questions about various aspects of
+the dynamic process for approving updates.</p>
+
+<figure id="ch12_fig05" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1205-c64cf8d575a5.jpg" alt="Diagram illustrating the data update approval process, highlighting questions about the review team’s decision-making and the timing of feedback from SMEs." id="block-6b8ab67a1d6be02a" data-anchor="">
+<figcaption id="block-7cbfd3df405c1f48" data-anchor=""><span class="label">Figure 12-5. </span>Using the control structure to generate questions about the Maps data updates approval process</figcaption>
+</figure>
+
+<p id="block-b41ea28bff6d0ba0" data-anchor="">In developing these causal scenarios, we met with a member of the review
+team to ask about the approval process. We asked whether there were any
+circumstances in which the review team would grant approval to publish a
+data update without an explicit approval from the SME. The answer was very surprising. The review team had an unwritten but
+established procedure: they aimed to gather feedback on changes within
+24 hours. If no concerns were raised during this period, the
+change was approved. They explained that this procedure had developed over time in response to
+pressure to improve the freshness of data on the map.</p>
+
+<p id="block-5f6db10be0035cff" data-anchor="">As we kept digging, we learned that the review team was also operating
+with some important assumptions. One assumption, mentioned in step 1,
+was that any issues that did come up could be quickly identified and
+corrected. Another was that any new data added to the map probably resulted in a net improvement in data quality. Each of these assumptions
+was incorrect to some degree, as they were not in sync with the
+capabilities of the system. The product development teams also held
+incorrect assumptions about the degree of validation and vetting done on
+big data updates; these led them to falsely believe that the set of defensive checks at the time was sufficient to
+handle any problematic data updates.</p>
+
+<p id="block-9130082ca7033b60" data-anchor="">These findings were a surprise to us, but they helped explain what had happened during the Maps incident. Applying STPA gave us a more detailed understanding of the causal factors. The
+geospatial data specialist prepared and evaluated the large update to
+Japan’s features, which they later sent to the review team for approval.
+The review team in turn sent a request to a subject matter expert in
+Japan for help in reviewing the update. However, the US-based reviewer
+sent the request on a Thursday, and the request arrived in Japan on
+Friday, which happened to be a holiday. The SME didn’t see the request until the next week. When they reviewed the changes on Monday morning, they
+immediately replied that the update should not be submitted. Their
+experience indicated that the automated repair of missing connections
+might take a few days. This directly contradicted the initial assumption
+made by the review team and the geospatial data specialist, which was
+that the connections would be fixed quickly after the data updates were
+applied.</p>
+
+<p id="block-d33d7708bb2d1ee6" data-anchor="">However, back in the United States the 24 hours had elapsed,
+and the review team had already approved the update. By the time the
+feedback from the expert in Japan reached the review team, the
+geospatial data specialists had already started submitting the changes,
+and the system had been in the hazard state for some time.</p>
+
+<p id="block-f875d4a6f6a91202" data-anchor="">This was clearly the wrong outcome, and in hindsight it’s easy to see
+how this decision making was flawed. However, no one had ever documented
+any of this. These questions had never been asked until we decided to
+run STPA. Although clearly we need to make the software as robust and
+resilient as possible, we are working at a significant disadvantage if
+the human decision-making process is unsafe. Starting with the review
+process, we were able to determine several ways to strengthen it. Adding these to all the other system improvements STPA led us to make
+(e.g., implementing monitoring and alerting for data inconsistency) resulted in an overall system design that was <span id="id1977" data-type="indexterm" data-anchor=""></span><span id="id1978" data-type="indexterm" data-anchor=""></span>much safer than before
+the analysis.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-12670a4d4fdef6d8" data-anchor=""><div id="ch12_results_and_return_on_investment" data-anchor="">
+<h3 id="block-8c397e4e3b070a6e" data-anchor="">Results and return on investment</h3>
+
+<p id="block-728b64e32042d873" data-anchor="">The entire STPA process was<span id="id1979" data-type="indexterm" data-anchor=""></span><span id="id1980" data-type="indexterm" data-anchor=""></span> carried out by two engineers, who worked on the analysis part-time for five weeks with support from an expert. We analyzed more than 30 major software subsystems and studied the interactions among
+over a dozen different teams of engineers. STPA identified 56 causal
+scenarios that demonstrated gaps in the system. We compared those gaps
+with past events, especially the Maps incident in Japan that had occurred
+several months earlier. STPA identified almost all of the defects found in the postmortem. The additional defects it uncovered
+could have led to at least four other major incidents (and many other
+moderate or minor incidents).</p>
+
+<p id="block-143330839db40111" data-anchor="">Because STPA identified so many scenarios, it produced many more recommendations to improve the Maps data updates approval process—34, compared to only 7 from the postmortem. This enabled the product developers
+to design effective solutions that covered a much larger portion of the scenario
+space. By contrast, spending a similar amount of effort addressing the relatively small number of defects identified in the
+postmortem could have left many of the STPA scenarios unmitigated.</p>
+
+<p id="block-adf114126f803d15" data-anchor="">For a relatively small investment, the rate of return was terrific. This
+was also one of the <em>slowest</em> STPA projects we’ve ever conducted, because we had
+to learn the method as we went. Since then, we’ve seen even better rates
+of return as we have gained experience with STPA and streamlined the process.
+More importantly, we’ve been able to proactively identify and remediate
+design flaws in complex <span id="id1981" data-type="indexterm" data-anchor=""></span>software systems before they led to
+incidents.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-1839caa1a2205d95" data-anchor=""><div id="ch12_cast_a_new_method_for_postmortems" class="sect1" data-anchor="">
+<h1 id="block-dc09c07e036440ba" data-anchor="">CAST: A New Method for Postmortems</h1>
+
+<p id="block-3c149bea0549a99b" data-anchor="">Postmortems have <span id="id1982" data-type="indexterm" data-anchor=""></span><span id="id1983" data-type="indexterm" data-anchor=""></span>long been a core part of Google’s SRE culture.<sup><a id="id1984-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1984" data-fragment="id1984" role="doc-noteref" data-anchor="">3</a></sup> Any software company that runs postmortems has ample
+opportunities to learn from incidents, and in systems involving both
+technology and humans, the causes leading to an incident can be very
+complex. Even with the significant time and effort that many companies
+spend on postmortems, incidents continue to happen. This can create a
+feeling that we are constantly addressing individual symptoms without
+addressing the underlying causes.</p>
+
+<p id="block-1f94ce725fc42e4c" data-anchor="">This situation doesn’t stem from technical incompetence or an
+unwillingness to dig deep. Rather, it results from using an inadequate
+accident causality model, such as the chain of events model. If we
+believe that incidents happen because one event leads to another in a
+linear chain, our analysis will focus solely on identifying why the
+chain was not stopped, and we’ll ignore other causes that can’t be
+represented as events. An inadequate accident causality model limits our
+analysis, which in turn hinders our learning. As a consequence, we may
+confidently generate improvement plans that treat only symptoms, not the
+actual causes of the incident.</p>
+
+<p id="block-3911399659891469" data-anchor="">As we discussed earlier, the STAMP causality model is better
+suited to highly complex systems such as modern software ecosystems.
+CAST is a retrospective
+accident analysis (postmortem) method based on STAMP. It
+refocuses the goal of postmortem analysis from a search for failures to
+an exploration of why the system as a whole did not prevent the incident
+from occurring.</p>
+
+<p id="block-bbfc55d65c5bb1d0" data-anchor="">In this section, we describe our application of CAST to a different
+Google Maps incident.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-86db836928f1367c" data-anchor=""><div id="ch12_the_case_of_the_misnamed_cities" data-anchor="">
+<h2 id="block-22efb1c1f0dca218" data-anchor="">The Case of the Misnamed Cities</h2>
+
+<p id="block-f00c85630212b43c" data-anchor="">One day in 2024, we <span id="id1985" data-type="indexterm" data-anchor=""></span><span id="id1986" data-type="indexterm" data-anchor=""></span>began receiving user reports about US city names
+being displayed incorrectly in Google Maps, with some additional text appended. For example, instead of
+simply “Louisville” or “Indianapolis,” users were seeing
+“Louisville/Jefferson County metro government (balance)” and
+“Indianapolis city (balance).”</p>
+
+<p id="block-9e85419d0e5bb9be" data-anchor="">SRE responded to the incident, and after everything was resolved, the
+engineers conducted a postmortem. As discussed in the previous case study, Google Maps
+maintains accuracy by having internal geospatial data specialists
+evaluate all incoming data, from both internal and external sources,
+before it’s imported. The postmortem found that the “(balance)” tags
+came from a US Census Bureau dataset that we imported into Google
+Maps. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig06" data-fragment="ch12_fig06">Figure 12-6</a> graphically represents the traditional chain of events
+model used in this postmortem, illustrating the events both leading up
+to and following the incident.</p>
+
+<figure id="ch12_fig06" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1206-b4f9c6304d63.jpg" alt="Diagram showing the chain-of-events model for the misnamed cities incident, highlighting steps before and after the dataset import from the US Census Bureau to Google Maps." id="block-595a8451aa73b84f" data-anchor="">
+<figcaption id="block-511319e66ee652c3" data-anchor=""><span class="label">Figure 12-6. </span>The order of events for the misnamed cities incident</figcaption>
+</figure>
+
+<p id="block-003cdb672b34fb2c" data-anchor="">The postmortem described the individual events in detail:</p>
+
+<ul id="block-ab7f49f059f97106" data-anchor="">
+<li id="block-56d939d52f561659" data-anchor="">
+<p id="block-e2454cfe030d706f" data-anchor="">The Census Bureau published a new dataset containing US city names.</p>
+</li>
+<li id="block-712219e12263fd33" data-anchor="">
+<p id="block-23d206c21179027f" data-anchor="">The geospatial data specialists evaluated and approved the dataset for
+
+<span class="keep-together">publication.</span></p>
+</li>
+<li id="block-790e6970cb73bfae" data-anchor="">
+<p id="block-63fdd0fb329ff3a0" data-anchor="">Users began reporting the misnamed cities, triggering our incident
+response.</p>
+</li>
+<li id="block-57cd24050c37a9e1" data-anchor="">
+<p id="block-d18f20307151966d" data-anchor="">We initiated a data rollback of the entire dataset.</p>
+</li>
+<li id="block-3e502484b14e3948" data-anchor="">
+<p id="block-d2a7a313681cdc38" data-anchor="">All misnamed cities were eventually fixed.</p>
+</li>
+</ul>
+
+<p id="block-e361162c9f92a6df" data-anchor="">It identified<span id="gogmci_rtcs" data-type="indexterm" data-anchor=""></span><span id="cast_gmmnci_rtcs" data-type="indexterm" data-anchor=""></span> two root causes, the first being imperfect
+data sampling. Because a full manual review was not feasible due to the
+immense volume of data, the geospatial data specialists limited their
+review to four states where they had local expertise (WA, CA, TX, and
+NY). This sample did not include any of the six states with misnamed
+cities (MT, KS, IN, KY, TN, and GA), as shown in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig07" data-fragment="ch12_fig07">Figure 12-7</a>.</p>
+
+<figure id="ch12_fig07" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1207-f372dad5bb24.jpg" alt="Map highlighting the six states with misnamed cities in orange (MT, KS, IN, KY, TN, GA) and the four states sampled for evaluation in blue (WA, CA, TX, NY), showing no overlap between the two groups." id="block-e4e2e38345102c6e" data-anchor="">
+<figcaption id="block-77f54a5f4d37d397" data-anchor=""><span class="label">Figure 12-7. </span>Of the 50 US states, 6 contained misnamed cities (striped shading). The 4 states sampled for evaluation (solid shading) did not overlap with any of the states that contained misnamed cities. [Adapted from an image generated at mapchart.net and licensed under CC-BY-SA 4.0]</figcaption>
+</figure>
+
+<p id="block-b84171142bf41a4b" data-anchor="">The second root cause the postmortem identified was inadequate evaluation tooling.
+The internal tools used by the geospatial data specialists to detect
+problems in datasets were not designed to detect incorrect city names.</p>
+
+<p id="block-1246be356a01f461" data-anchor="">The postmortem produced the following recommendations:</p>
+
+<ul id="block-5608b908839f950f" data-anchor="">
+<li id="block-623fae9b2bd1846d" data-anchor="">
+<p id="block-23fad20012d0e8f6" data-anchor="">Automate the detection of incorrect city names within the evaluation
+tooling.</p>
+</li>
+<li id="block-7506013fe90fbaac" data-anchor="">
+<p id="block-08a34c75003c13da" data-anchor="">Implement programmatic checks to prevent storing invalid city names in
+the database.</p>
+</li>
+<li id="block-f8e10f8176b3edb6" data-anchor="">
+<p id="block-b3be4095af698c0f" data-anchor="">Write clear instructions for enabling specific checks in the tooling,
+such as flagging special characters like <code translate="no" dir="ltr">/</code> or <code translate="no" dir="ltr">(</code>.</p>
+</li>
+</ul>
+
+<p id="block-4a390cb8cc5a36aa" data-anchor="">The recommendations from the postmortem directly addressed the
+identified root causes. However, as with the STPA example described in
+<a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_stpa_maps_data_updates_approval_process" data-fragment="ch12_stpa_maps_data_updates_approval_process">“Applying STPA to the Maps Data Updates 
+Approval Process”</a>, the team hypothesized that further analysis would
+identify additional causal factors and opportunities for design
+improvement not found <span id="id1987" data-type="indexterm" data-anchor=""></span><span id="id1988" data-type="indexterm" data-anchor=""></span>in the postmortem. In this case, they decided to do a CAST analysis.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-614a6e304056c95b" data-anchor=""><div id="id689" data-anchor="">
+<h2 id="block-ea8a65f7c165e279" data-anchor="">Applying CAST</h2>
+
+<p id="block-95188fcecd2a29d1" data-anchor="">This section analyzes <span id="gogmci_cast" data-type="indexterm" data-anchor=""></span><span id="cast_gmmnci_aproc" data-type="indexterm" data-anchor=""></span>the misnamed cities incident as a case
+study to demonstrate how each step in CAST is applied.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-d09cea966f71ea11" data-anchor=""><div id="ch12_step_1_assemble_basic_information" data-anchor="">
+<h3 id="block-074f17ba51cb0940" data-anchor="">Step 1: Assemble basic information</h3>
+
+<p id="block-25d40759d548ab4d" data-anchor="">The first step of CAST involves gathering basic information about the
+incident to establish the scope of the analysis. As with STPA, there are
+two key outputs:</p>
+<dl id="block-09a52f533572fd39" data-anchor="">
+<dt id="block-1a99577cc271e52a" data-anchor="">Losses</dt>
+<dd id="block-3136bc738a3db695" data-anchor="">
+<p id="block-eb5ba61be8a457ef" data-anchor="">Unacceptable outcomes realized during the incident</p>
+</dd>
+<dt id="block-6dc90129c7741f9c" data-anchor="">Hazards</dt>
+<dd id="block-5824f2f5f56daad1" data-anchor="">
+<p id="block-233d481daadb2518" data-anchor="">System states that can lead to losses under worst-case
+conditions</p>
+</dd>
+</dl>
+
+<p id="block-aef3c34aa5b2319f" data-anchor="">During this step, an initial chronological timeline of incident events is compiled and
+then used as the basis for asking general questions about the events.
+We avoid assigning responsibility.</p>
+
+<p id="block-c023d6edec95e6bd" data-anchor="">Similar to the postmortem, the CAST
+analysis produced a timeline of key incident events and several initial
+questions, such as:</p>
+
+<ul id="block-481402762435ae51" data-anchor="">
+<li id="block-2f2eae9ff9e0bb2d" data-anchor="">
+<p id="block-1b6662aff680a397" data-anchor="">Why evaluate only four states, and how were they chosen?</p>
+</li>
+<li id="block-bef3d3f005d703e8" data-anchor="">
+<p id="block-599fdc72f5675d0d" data-anchor="">Why was this problem not detected internally?</p>
+</li>
+<li id="block-987b3664043a5836" data-anchor="">
+<p id="block-295aa2a8812b4b35" data-anchor="">How confident were the responders that all incorrect city names were
+fixed?</p>
+</li>
+</ul>
+
+<p id="block-9e1572c6efc38c6e" data-anchor="">More detailed questions were developed in later
+stages.</p>
+
+<p id="block-b8958154d552568e" data-anchor="">In this incident, the hazard was the same as for the previous STPA
+example:</p>
+<blockquote id="block-d82cd6d9515c23b5" data-anchor="">
+<p id="block-4aa1a2ac975a1338" data-anchor="">The published map is inconsistent with the real world.</p></blockquote>
+
+<p id="block-fc1b149aed14e292" data-anchor="">As we’ll see, however, the causal factors for this incident were different.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-10e83611c912ed00" data-anchor=""><div id="ch12_step_2_model_the_control_structure" data-anchor="">
+<h3 id="block-f5f12f0e4902b7a5" data-anchor="">Step 2: Model the control structure</h3>
+
+<p id="block-09aa9c4afb684bca" data-anchor="">As we’ve seen, STAMP views complex incidents as a result of an
+ineffective control structure. In CAST, we model the system’s control
+structure at the time of the incident, focusing on the responsibilities
+of the controllers. Confusion or inconsistencies in these
+responsibilities often point to critical causal factors.</p>
+
+<p id="block-bcbdc272c16a2034" data-anchor="">The control structure at the time of the misnamed cities incident is
+shown in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig08" data-fragment="ch12_fig08">Figure 12-8</a>.</p>
+
+<figure id="ch12_fig08" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1208-2ebfe7d0a501.jpg" alt="Diagram illustrating the control structure during the misnamed cities incident, showing hierarchical relationships and control–feedback loops among the Dataset Import Team, Engineering, Geospatial Data Specialists, and Maps Database." id="block-91b0b64e3a87c653" data-anchor="">
+<figcaption id="block-4c4887475908c502" data-anchor=""><span class="label">Figure 12-8. </span>The control structure at the time of the misnamed cities incident</figcaption>
+</figure>
+
+<p id="block-816c5b016d144508" data-anchor="">Our STPA example showed one part of the associated control structure, a
+single control–feedback loop. Here you can see that a full control
+structure consists of several control–feedback loops and often multiple
+levels of hierarchy. In a control structure, authority increases as you
+move up, so the dataset import team and engineering controllers have
+the most authority.</p>
+
+<p id="block-b8bf1e80825f97ae" data-anchor="">In CAST, it’s important to specify the responsibilities of each
+controller that are relevant to the incident. Here’s what this looks like for the misnamed cities incident:</p>
+<dl id="block-a7c611d15c4e3173" data-anchor="">
+<dt id="block-3a5edcbbf4db3cf5" data-anchor="">Maps database</dt>
+<dd id="block-5200b5f68c83544e" data-anchor="">
+<p id="block-9b270859525df499" data-anchor="">The Google Maps model of the real world serves as the controlled
+process. Our analysis primarily investigated why this model was updated
+with incorrect city names, leading to a hazardous state. For this
+purpose, the Maps database is considered to contain all relevant city
+data, irrespective of its underlying storage mechanisms.</p>
+</dd>
+<dt id="block-a4d7c3ee0599c19c" data-anchor="">Geospatial data specialists</dt>
+<dd id="block-bf768915292a50dd" data-anchor="">
+<p id="block-663a01674fcc75b0" data-anchor="">The team of geospatial data specialists is responsible for identifying
+and reporting problems in candidate datasets before import into the Maps
+database, using its evaluation policies and tools.</p>
+</dd>
+<dt id="block-2616d67fd700b031" data-anchor="">Dataset import team</dt>
+<dd id="block-9756926944751acb" data-anchor="">
+<p id="block-cb6b0377bb30084c" data-anchor="">The dataset import team is responsible for setting the import policy.
+It owns the tools and authorizes dataset imports based on evaluations
+by the geospatial data specialists.</p>
+</dd>
+<dt id="block-6ab8f536ee478cdd" data-anchor="">Engineering</dt>
+<dd id="block-9dd397afb7cf788e" data-anchor="">
+<p id="block-4b8e5ad05bed5d0b" data-anchor="">The engineers are responsible for managing the data ingestion
+infrastructure and reverting datasets. They advised the dataset import
+team on data correction while the incident was ongoing.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-48a4c0dd7ca95f82" data-anchor=""><div id="ch12_step_3_analyze_contributions_of_each_controller" data-anchor="">
+<h3 id="block-803a0d521a3d8379" data-anchor="">Step 3: Analyze contributions of each controller</h3>
+
+<p id="block-ba801095555b6f9e" data-anchor="">We assume it made sense for each controller, whether human or software,
+to behave the way they or it did. This avoids hindsight bias and blame,
+which impedes learning. As Nancy Leveson famously said, “Blame is the enemy of
+safety.”<sup><a id="id1989-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1989" data-fragment="id1989" role="doc-noteref" data-anchor="">4</a></sup> Blaming human controllers, directing them to avoid mistakes, or replacing them with someone else are not effective ways to prevent a future incident; the same system that made
+the original decision seem reasonable will likely lead someone else to
+make the same choice.</p>
+
+<p id="block-f37bb5ad9c15f877" data-anchor="">Understanding the causal factors behind unsafe behavior allows us to
+create more effective recommendations. Rather than simply telling people
+to “stick to the instructions,” we can redesign the control
+structure—and therefore the system—to help them make safer decisions.</p>
+
+<p id="block-1de2cf7b412882b6" data-anchor="">The first part of the individual controller analysis establishes what happened by
+examining the controller’s responsibilities and how the controller’s actions or
+inactions contributed to the incident. The contributions are
+described neutrally, avoiding subjective or judgmental words like
+“should have” or “failed to,” which introduce hindsight bias.</p>
+
+<p id="block-1e97582849eb6f72" data-anchor="">The second part of the analysis explains why the behavior
+occurred, focusing on the mental model gaps and other contextual causal
+factors. The gaps in mental models, such as incorrect beliefs about the
+system, lead to unsafe decisions. These models are often shaped by
+contextual factors such as delayed feedback, misaligned incentives,
+ineffective training, limited resources, or conflicting goals.</p>
+
+<p id="block-dc390076476ff4aa" data-anchor="">When the controller is software, explaining its behavior requires
+examining the software’s design and the designers’ assumptions about how
+that design would ensure safe behavior, which in hindsight were
+incorrect.</p>
+
+<p id="block-3ab41e9354400816" data-anchor="">The CAST analysis of the misnamed cities incident provided a more
+complete explanation of the causal factors than the postmortem. The following sidebar shows some of the findings from the individual controller analysis
+of the dataset import team.</p>
+<aside data-type="sidebar" id="block-c9d850c083e57d8d" data-anchor=""><div id="ch12_sidebar_02" class="sidebar" data-anchor="">
+<h1 id="block-9b7bc151d8b05a45" data-anchor="">Dataset Import Team’s Contributions to the Incident 
+<span class="keep-together">and Their Causal Factors</span></h1>
+<p id="block-0893d300bb4b7617" data-anchor=""><strong>What happened</strong></p>
+
+<p id="block-d8538c281a6aa969" data-anchor="">Responsibilities:</p>
+
+<ul id="block-239763d76d1cc112" data-anchor="">
+<li id="block-96dd2eb856ef79a4" data-anchor="">
+<p id="block-d0714ebf3605a31a" data-anchor="">Manage the entire dataset import process, including prioritization,
+policy setting, and authorization.</p>
+</li>
+<li id="block-d7903ce39af0e9cd" data-anchor="">
+<p id="block-7a85b1dcf452ecf9" data-anchor="">Supervise the geospatial data specialists to ensure data and tooling
+issues are identified and addressed.</p>
+</li>
+<li id="block-42a210c7f6eedd45" data-anchor="">
+<p id="block-87c51651f0284593" data-anchor="">Oversee post-import reviews and handle escalations.</p>
+</li>
+</ul>
+
+<p id="block-65eafdded4fb0bb5" data-anchor="">Contributions to the incident:</p>
+
+<ul id="block-4ad6d52b453444e3" data-anchor="">
+<li id="block-8ff7aa083705bad2" data-anchor="">
+<p id="block-098401ca2beeec39" data-anchor="">Established a data import policy primarily focused on detecting
+large-scale problems in the US Census dataset</p>
+</li>
+<li id="block-3fc5b04782b1a327" data-anchor="">
+<p id="block-89dc298d6b8abdc5" data-anchor="">Imported the US Census dataset that contained the misnamed cities</p>
+</li>
+</ul>
+
+<p id="block-13e8bf8c4845d251" data-anchor=""><strong>Why? (Causal factors)</strong></p>
+
+<p id="block-9bfc0709c13e03a7" data-anchor="">Mental model gaps:</p>
+
+<ul id="block-d20bda2ca0d5b164" data-anchor="">
+<li id="block-69ae03db6e746ad9" data-anchor="">
+<p id="block-199e54608d2b6f88" data-anchor="">Believed the import policy the geospatial data specialists
+followed to evaluate the US Census dataset was effective</p>
+</li>
+<li id="block-34a855754bad0125" data-anchor="">
+<p id="block-d2f8adce098ffcd3" data-anchor="">Believed the dataset was ready to be imported</p>
+</li>
+</ul>
+
+<p id="block-0867e8ce84e6fac1" data-anchor="">Contextual factors:</p>
+
+<ul id="block-288bddbf600fc733" data-anchor="">
+<li id="block-5726dc4b284860d8" data-anchor="">
+<p id="block-9f62a1358f0fd8b1" data-anchor="">The US Census Bureau is a trusted data source, a belief strengthened
+by the team’s successful import of its past datasets.</p>
+</li>
+<li id="block-223c309b3c6ab1c6" data-anchor="">
+<p id="block-feec18646f3cbf47" data-anchor="">The team’s assumption that a small sample would be
+representative, based on a history of uniformly distributed problems,
+led to a sampling plan that missed all six states with misnamed
+cities. This resulted in the false conclusion that the entire dataset
+was problem-free.</p>
+</li>
+<li id="block-4f0896f70ad826c2" data-anchor="">
+<p id="block-20ee1e3014d73cc7" data-anchor="">The import policy’s evaluation tool detected only large-scale data
+problems, missing combined small-scale, high-impact issues.</p>
+</li>
+</ul>
+</div></aside>
+
+<p id="block-f1a6951b8c9d24a0" data-anchor="">Notice the findings on the dataset import team’s beliefs and assumptions
+at the time of the incident. This information, which wasn’t present in
+the postmortem, is crucial for learning and for proposing
+recommendations to truly address the systemic issues. Other causal
+factors not identified in the postmortem included:</p>
+
+<ul id="block-18348da156e41ff9" data-anchor="">
+<li id="block-a1dd3069d688f83b" data-anchor="">
+<p id="block-c2a33179aec10820" data-anchor="">The import policy lacked centralized documentation for optional tools,
+making it difficult for geospatial data specialists to know when to use
+them. They were unaware of a tool that could have detected
+the special character issue, since its use wasn’t part of the policy.</p>
+</li>
+<li id="block-ed515b7ba9074fad" data-anchor="">
+<p id="block-856b2e26de23b234" data-anchor="">Lack of tooling search support for cities with “(balanced)” in their
+names required creating ad hoc scripts during the incident response.</p>
+</li>
+</ul>
+
+<p id="block-c639cf471fdfcec4" data-anchor="">CAST is a teachable and repeatable method—many people have successfully
+used it to discover causal factors that are often missed in a
+traditional postmortem. While it’s possible that these causal factors
+could have been found in a traditional postmortem, the discovery relies
+heavily on the learned experience of the postmortem authors.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-9f340e140e1ad6e2" data-anchor=""><div id="ch12_step_4_identify_control_structure_flaws" data-anchor="">
+<h3 id="block-492d5200ef0920e5" data-anchor="">Step 4: Identify control structure flaws</h3>
+
+<p id="block-95558ebc2a2516ad" data-anchor="">The next step in CAST is to analyze the control structure as a whole.
+The goal in this step is to identify the <em>systemic factors</em> that
+influenced the behavior of <em>all</em> controllers, ultimately causing the
+system to enter the hazard state and resulting in a loss. This leads to stronger recommendations that go beyond individual unsafe
+controller behaviors. This analysis
+step can be guided by common categories of systemic factors.<sup><a id="id1990-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1990" data-fragment="id1990" role="doc-noteref" data-anchor="">5</a></sup> <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_table_02" data-fragment="ch12_table_02">Table 12-2</a> lists some of these
+factors and their descriptions.</p>
+<table id="ch12_table_02" data-anchor="">
+<caption id="block-e57b7245b9e51a95" data-anchor=""><span class="label">Table 12-2. </span>Some common categories of systemic factors</caption>
+<thead>
+<tr>
+<th id="block-cf5155a012571d5d" data-anchor="">Systemic factor</th>
+<th id="block-6b5c2e256bcf758d" data-anchor="">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-da10c30c0a915fbe" data-anchor=""><p id="block-bacd85acc4afd62f" data-anchor="">Safety culture</p></td>
+<td id="block-f5eced3ce55d039d" data-anchor=""><p id="block-cbf968e00e302fb2" data-anchor="">Examine underlying values and cultural assumptions from top management that influenced decisions contributing to the incident.</p></td>
+</tr>
+<tr>
+<td id="block-69680c1e25f19365" data-anchor=""><p id="block-0aaca8bb820363a7" data-anchor="">Communication and coordination</p></td>
+<td id="block-fcbb6b93cbc2e396" data-anchor=""><p id="block-911d26e606cf5061" data-anchor="">Analyze how the coordination and communication links among system components led to inconsistent, inadequate, or missing actions.</p></td>
+</tr>
+<tr>
+<td id="block-ebbb6b4fcb32663e" data-anchor=""><p id="block-88580f4b29972b80" data-anchor="">Management of change</p></td>
+<td id="block-8b0c16521211bf80" data-anchor=""><p id="block-21d4dfc91ebdff92" data-anchor="">Investigate why existing policies for planned changes were ineffective in preventing the incident.</p></td>
+</tr>
+<tr>
+<td id="block-f67b74c522ec5a27" data-anchor=""><p id="block-5d1c47f95482380e" data-anchor="">Safety information system</p></td>
+<td id="block-3fd33255fb8bd43f" data-anchor=""><p id="block-3daee3e9398c53fe" data-anchor="">Determine if controllers had complete and readily available safety-critical information required for their responsibilities.</p></td>
+</tr>
+<tr>
+<td id="block-eebf02fd897ca7ff" data-anchor=""><p id="block-9a41c213b97d7f8c" data-anchor="">Changes in the environment</p></td>
+<td id="block-d8bcc722ef966645" data-anchor=""><p id="block-228143ded8fc1d1a" data-anchor="">Evaluate uncontrolled environmental changes that contributed to the incident.</p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-8319f29f46af502d" data-anchor=""><a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig09" data-fragment="ch12_fig09">Figure 12-9</a> illustrates a layered incident model, highlighting the
+critical influence of systemic factors in incident occurrence.
+At its core, an incident begins with adverse events, which are encircled
+by the behaviors of all controllers—both human and software—that
+produced these events. Moving outward, the next layer encompasses the
+causal factors that shaped the behaviors of these controllers. Finally,
+the outermost layer reveals the systemic factors, which create the
+conditions for these causal factors to exist.</p>
+
+<figure id="ch12_fig09" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1209-c39138ba4703.jpg" alt="Diagram showing a layered incident model where adverse events are surrounded by controllers&#x27; behaviors, influenced by causal factors, with systemic factors forming the outer layer." id="block-03902a21178f8685" data-anchor="">
+<figcaption id="block-6b54be2a9a8adb5a" data-anchor=""><span class="label">Figure 12-9. </span>A layered model of incidents (adapted from Leveson, 
+Engineering a Safer World, 30)</figcaption>
+</figure>
+
+<p id="block-5a95e52ac0c6c422" data-anchor="">So far the CAST analysis has followed this layered model, starting with
+the incident events and then individual controller behaviors. However,
+analyzing each controller individually is insufficient. While that might
+prevent unsafe behavior in a single part of the system from causing an
+incident, systemic factors can adversely affect the behavior of all
+controllers at once.</p>
+
+<p id="block-bf457e6258b9bf0e" data-anchor="">By identifying these systemic factors, we gain a wider view of causality
+and can implement more effective measures that prevent a range of future
+incidents, not just the one being analyzed. For example, fixing a single
+causal factor—like reducing the technical debt in the part of the
+codebase where a bug was introduced—won’t address the systemic factor of
+prioritizing development speed over product stability. Systemic factors
+like this one can manifest in other unsafe behaviors across the
+organization, such as superficial design reviews or neglected testing.</p>
+
+<p id="block-fd05d2a8fd1c8ca1" data-anchor="">CAST’s focus on systemic factors is the reason it is particularly
+well suited to finding emergent flaws due to complex component
+interactions. Because postmortems often trace a chain of events, they
+rarely identify the top-level systemic factors that CAST is designed to
+uncover.</p>
+
+<p id="block-99d58ed9b12e6953" data-anchor="">The CAST analysis of the misnamed cities identified several systemic
+factors, with environmental changes being the most critical.</p>
+
+<p id="block-b766648bde192148" data-anchor="">Incidents often happen after a change. In this case, the primary
+systemic factor was an unplanned, gradual increase in the size of the
+external datasets the team received over several years. As the
+datasets grew, the control structure that had
+previously handled them effectively migrated to a higher-risk state,
+gradually rendering all the existing controls less effective and causing
+ripple effects across the entire system. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig10" data-fragment="ch12_fig10">Figure 12-10</a> illustrates this
+effect.</p>
+
+<figure id="ch12_fig10" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1210-f7b793391385.jpg" alt="Diagram showing how increased dataset sizes lead to data problems and ineffective import policies, impacting the dataset import team, geospatial data specialists, and engineering, with connections to a maps database." id="block-c638384a7aec1429" data-anchor="">
+<figcaption id="block-37d234c34e7e22b9" data-anchor=""><span class="label">Figure 12-10. </span>How a gradual environmental change (the increase in dataset sizes) rendered the control structure less effective and allowed unsafe behavior to occur</figcaption>
+</figure>
+
+<p id="block-2a61430a5794af00" data-anchor="">Here are two examples of how the existing controls became ineffective:</p>
+
+<ul id="block-bca7ffad4dbbfa04" data-anchor="">
+<li id="block-e1b54b3a2935febe" data-anchor="">
+<p id="block-e609efc18245c2a3" data-anchor="">Growing datasets outpaced the geospatial data specialists’ import
+policies, which lacked clear sampling rules. The large US Census dataset
+could not be fully evaluated, leading to a departure from established
+procedures and a reliance on error-prone manual inspections.</p>
+</li>
+<li id="block-cc87ec87a0dfe5bf" data-anchor="">
+<p id="block-5b9f860b3637b268" data-anchor="">Outdated requirements for the geospatial data specialists’ evaluation
+tools meant they could not effectively handle growing datasets during
+import policy execution. Splitting the US Census data into
+state-level datasets resulted in a tool designed for large-scale regressions
+incorrectly classifying each as “small.” A “large” classification
+would have triggered a side-by-side evaluation, which could have
+detected the city name issues.</p>
+</li>
+</ul>
+
+<p id="block-ad44ed0addd936be" data-anchor="">Over time, the assumption that the system design could handle datasets
+of any size was proven invalid. To prevent control degradation, design
+assumptions must be continuously monitored and revisited as the system
+and its environment change.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-6a72f1a621494bb7" data-anchor=""><div id="ch12_step_5_create_an_improvement_plan" data-anchor="">
+<h3 id="block-fb86c595bd2c2b33" data-anchor="">Step 5: Create an improvement plan</h3>
+
+<p id="block-4eaf53380fa457fc" data-anchor="">With a comprehensive understanding of the incident’s causal and systemic
+factors, the objective is to formulate recommendations for safe behavior
+at both the component and control structure levels. This approach
+provides several key benefits:</p>
+
+<ul id="block-1f6b189f95d6fe63" data-anchor="">
+<li id="block-b74a6f996e4eec93" data-anchor="">
+<p id="block-893d0213630a335d" data-anchor="">All identified factors are addressed by the recommendations.</p>
+</li>
+<li id="block-e822d8f788ee4843" data-anchor="">
+<p id="block-1575df523a673bd1" data-anchor="">Clear traceability is established from the implemented
+recommendations back to the causal and systemic factors.</p>
+</li>
+<li id="block-813f639530520586" data-anchor="">
+<p id="block-f99352f7cf95e456" data-anchor="">Recommendations can be prioritized based on the urgency of the factors
+they address or other criteria, such as cost.</p>
+</li>
+</ul>
+
+<p id="block-2a5953b427553612" data-anchor="">To prevent a class of incidents caused by the increasing external
+dataset size, CAST recommendations focused on the entire dataset import
+system (the control structure) rather than individual behaviors.
+Therefore, the CAST recommendations were more numerous and impactful
+than the postmortem recommendations, and each could be traced back to the causal and systemic factors it addressed. The recommendations included:</p>
+
+<ul id="block-b816f86e9c86cb30" data-anchor="">
+<li id="block-728fa9f5b07d9f90" data-anchor="">
+<p id="block-8a80f64654a10bc0" data-anchor="">Redesign data import policy to manage increasing volumes using
+structured sampling based on churn/change rates, rather than random
+sampling. This requires establishing methods to determine these rates.</p>
+</li>
+<li id="block-45472190ab7f8593" data-anchor="">
+<p id="block-43175a053602d1e6" data-anchor="">Create individual probe alerts for frequently rendered map entities
+(not just cities) to provide rapid notifications of changes in otherwise
+stable data.</p>
+</li>
+<li id="block-a918da72d392968f" data-anchor="">
+<p id="block-5528d7b9952ef18f" data-anchor="">Implement a policy to notify data providers (e.g., US Census Bureau)
+of incorrect data and recommend fixes. This, despite the initial cost,
+improves data quality and coverage for recurring imports like the US
+Census dataset, benefiting all <span id="id1991" data-type="indexterm" data-anchor=""></span><span id="id1992" data-type="indexterm" data-anchor=""></span>users of these public datasets.</p>
+</li>
+</ul>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-bdaff314dafdfafb" data-anchor=""><div id="ch12_why_systems_theory_and_safety_engineering_matters_for_sre" class="sect1" data-anchor="">
+<h1 id="block-23f85e86665bcbb0" data-anchor="">Why Systems Theory and Safety Engineering 
+<span class="keep-together">Matters for SRE</span></h1>
+
+<p id="block-3f8551445742d269" data-anchor="">As every SRE learns, we <span id="id1993" data-type="indexterm" data-anchor=""></span><span id="id1994" data-type="indexterm" data-anchor=""></span>are only as good as our last major incident. A corollary to this is that it is difficult to talk about the value of
+ensuring that nothing breaks. Successful SRE teams avoid purely reactive
+engagements. We don’t wait for things to happen before we do our jobs.
+At the same time, we have measures of reliability—for example,
+cumulative bad customer hours, or a count of the unique users that
+received an error during some time period—that provide a high-level view of system reliability from the user’s perspective. When we meet
+our goals for these measures of reliability, one of the hardest
+questions to answer is, “How do you know that you weren’t just lucky?”
+How can we connect the engineering work that SRE does back to the
+outcomes that the business cares about? As SREs, we are always happy to
+benefit from luck. But we also know that “hope is not a strategy.” We
+spend significant effort on careful and impactful engineering, designing
+our systems to prevent problems from ever reaching the user, and—where
+possible—to prevent problems from happening in the first place.</p>
+
+<p id="block-d5a920df38edf3ca" data-anchor="">The practical challenge of safety engineering—or, if you like,
+“proactive reliability engineering”—in production systems is their
+massive complexity. By the time SREs are involved, the system is
+likely to have anywhere from tens to thousands of engineers working on
+all parts of it. The design is constantly being updated. The operational
+environment is changing and evolving. Products are launching, customers
+are using them in unexpected ways, and engineers are redeploying all of
+it as fast as possible.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2560cfd3d3412e76" data-anchor=""><div id="ch12_why_stpa" data-anchor="">
+<h2 id="block-3e46d0bacc64a344" data-anchor="">Why STPA?</h2>
+
+<p id="block-a605d524763379be" data-anchor="">Imagine if you could travel to the future to explore the different kinds of incidents a system might experience, and then travel back to the present to prevent
+those failures. With a well-defined set of possible failure scenarios, you
+could redesign the system to eliminate most of them. The ones that
+remained would likely be unavoidable, due to conditions outside your control, but you would be able to design effective mitigations to limit the harm they might cause, along with feedback channels that would help humans
+and automation recognize exactly what mitigations were needed in
+context. You could ensure that if the system did start to fail in some
+way, all the subsequent actions would be designed to minimize the fallout from that failure. You would know exactly
+what to monitor, which alerts should fire and at what thresholds, and
+which tests to run to verify assumptions about how the system should
+behave.</p>
+
+<p id="block-e89ecb838c2676cf" data-anchor="">All that may sound like impossible science fiction. It is, however,
+close to what you get from a thorough <span id="haza_stpa_advs" data-type="indexterm" data-anchor=""></span><span id="stpa_advant" data-type="indexterm" data-anchor=""></span>hazard analysis with STPA. While
+no method is perfect, we’ve seen that STPA can identify significantly
+more system flaws than other methods—especially those involving complex
+system interactions.</p>
+
+<p id="block-427053e32f1a23a9" data-anchor="">Hazard analysis fills gaps that exist in the other techniques that
+SREs use to engineer reliability into the system. It is a useful
+complement to these techniques, not a replacement for them. In fact,
+using them in combination is immensely powerful. Take Disaster
+Resilience Testing<span id="id1995" data-type="indexterm" data-anchor=""></span> (see <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_training_and_practice" data-fragment="ch10_training_and_practice">“Training and Development”</a>), for example. A well-designed test provides actionable
+information about how a system responds when failures occur. SREs can
+see the repercussions of a violated assumption like “the database will
+always be available” or “the system will fail open when the quota
+manager is down.”</p>
+
+<p id="block-084f4af625e306cd" data-anchor="">The first limitation on DiRT test effectiveness is our imagination.
+Coming up with testable scenarios and knowing which ones to execute is
+more art than science. We often realize that a test would be useful in
+the aftermath of a bad incident—one in which our assumptions about how
+the system should behave were violated in a way that maximized surprise.
+Of course, the old maxim that “the best time to run a DiRT test is
+before the incident happens, and the next best time is right now” holds
+true. However, using a hazard analysis technique like STPA will <em>uncover
+the assumptions in the system design</em> and give you all the
+information you need to design and execute a DiRT test without the
+incident actually occurring. STPA produces the details you need to execute complex sequences of actions that could lead to failures, including
+multistep actions, coordination between multiple controllers,
+feedback-driven initiation, and <em>n</em>th-order indirect effects. This rich
+dataset replaces the open-ended imagination process in DiRT test design
+with something more rigorous and comprehensive.</p>
+
+<p id="block-c0fe975526ef8f34" data-anchor="">Another reason to add hazard analysis to the SRE discipline is
+that most other techniques can be applied only after a system has been built (or at least after the development process). There is no
+way to DiRT test a design document or to run fault injection on a
+design. In contrast, we can run STPA on a design that exists on
+paper, modeling the system as a control structure and looking for unsafe
+behavior just as we would in a fully implemented system.</p>
+
+<p id="block-b438f48b5146aa7f" data-anchor="">The cost-effectiveness<span id="id1996" data-type="indexterm" data-anchor=""></span> of catching problems during the design phase is
+obvious and well supported in the data. The cost of identifying and
+fixing a design flaw in the operational phase of a project—when the
+system is already running in production—is orders of magnitude higher
+than during the requirements or design phases. For example, a flaw that
+might take a team of engineers a full month to understand, fix, and
+deploy in a production system might take just one engineer one afternoon
+to fix in a design document. However, SRE has few tools that can be applied to
+design documents, aside from relying on experience to spot problems.</p>
+<aside data-type="sidebar" id="block-1390193a13efbaad" data-anchor=""><div id="id1997" class="sidebar" data-anchor="">
+<h1 id="block-ec875850da0bac74" data-anchor="">Replicating the Ability to Find Issues in Design Documents</h1>
+<p id="block-ec2ab0c786eae815" data-anchor="">A Googler relates this story:</p>
+<blockquote id="block-339d34598c4d78c3" data-anchor="">
+<p id="block-021b59dc8ad41ff3" data-anchor="">As lead of a Google Docs SRE team, I worked with a senior engineer who
+had incredible foresight with designs. Whenever a team had a large
+new design, they would ask this person to be included in the review
+process. Without fail, the engineer would spot some significant weakness
+in the design. They could see when a requirement had been missed, or
+when the design would fail in a way that thwarted easy mitigation. This
+skill was valuable and much sought after, and the engineer was
+constantly asked to teach the skill to other SREs. They tried
+again and again, in design doc reading clubs and
+trainings. In the end, no one could come close. STPA, on the other hand,
+is something that anyone can learn. It’s a repeatable method that can be
+taught and replicated across an entire organization. At Google, we’ve found that after we teach engineers how to do STPA, they use
+systems thinking to spot design issues even when they aren’t doing a
+formal analysis.</p></blockquote>
+</div></aside>
+
+<p id="block-001c7f57641b6418" data-anchor="">Another aspect of most SRE techniques that’s so obvious it’s easy to miss is that traditional techniques <em>all start with a failure</em>.
+Wheel of Misfortune trainings, fault injection, DiRT tests—these all
+start with something that fails or is in an abnormal state. This is so
+obvious that it hardly seems worth pointing out. However, if we really
+want to anticipate all the ways a system can fail, we have to include
+scenarios where no component fails but the system still can’t meet its
+goals. This is exactly how the Google Maps incident played out. No one component failure led to the problem—the people
+making the update followed established procedure, and the software ran as
+normal, but the incident occurred anyway. A good top-down hazard
+analysis technique like STPA can identify cases where components work as
+designed but interact in a way that results in a loss.</p>
+
+<p id="block-cfb3c662f6e8aa51" data-anchor="">Finally, SREs need techniques to analyze <span id="humact_hazana" data-type="indexterm" data-anchor=""></span>human actions.
+Humans are some of the most complex components in a system. As
+designers, we often try to push them out to the margins. It’s common to see an action item in a postmortem to replace a human’s
+manual action with automation. However, we have not fully removed humans
+from the loop in any of our system designs—at least, not yet! In
+mature production systems where we’ve gone through many years of
+automating manual interventions, the remaining human actions are all
+either highly abstracted (e.g., an engineer makes a tiny change to a high-level configuration, which gets transformed and expanded into a complex
+sequence of actions taken across the system) or exceptional (e.g., the
+system is in an abnormal state, and we involve humans to restore system
+function). In both cases, we put the humans under immense pressure:</p>
+
+<ul id="block-7c8c10019a66d1d0" data-anchor="">
+<li id="block-9bb456b823f94954" data-anchor="">
+<p id="block-9d991ce2edced0d0" data-anchor="">In the normal case (changing the high-level configuration), we ask
+people to reason about complex <em>n</em>th-order effects stemming from seemingly trivial
+changes. The system design has everything to do with how successful their actions will be.</p>
+</li>
+<li id="block-bcb82726cd2d1163" data-anchor="">
+<p id="block-40b1f70d365bb04c" data-anchor="">In the exceptional case (humans must fix an abnormal system state),
+we ask them to think fast about how to restore the system. Again, the system design will have everything to do with how successful
+they are.</p>
+</li>
+</ul>
+
+<p id="block-923f19839a8c6bc9" data-anchor="">We know observability is a key part of <span id="id1998" data-type="indexterm" data-anchor=""></span>good system design. What
+remains difficult is determining exactly what a human needs to know
+to operate the system safely. With STPA, we can methodically explore what people need to know about the state of the system in order to make
+safe decisions.</p>
+<aside data-type="sidebar" id="block-167dd074a9e9c2b6" data-anchor=""><div id="id1999" class="sidebar" data-anchor="">
+<h1 id="block-6a7126c98fec0ae3" data-anchor="">What “Obvious” Questions Don’t Get Asked?</h1>
+<p id="block-8b98754e42c51066" data-anchor="">We used STPA to analyze a design involving a significant change to
+Google’s Remote Procedure Call (RPC) <span id="id2000" data-type="indexterm" data-anchor=""></span><span id="id2001" data-type="indexterm" data-anchor=""></span>system. The change had not yet been
+implemented. One of the goals of the new design was to allow
+interoperability between all language runtimes, and between separate
+internal production environments. Early in the analysis, we came up with
+a key question: “What should happen if the system is in a state where
+it can’t maintain interoperability?” Perhaps a change to one of the
+runtime libraries or a networking change leads to some part of the
+interoperable mesh getting cut off. The design didn’t address this
+state. Continuing the STPA process, we raised the question of what
+observability channels and hedging actions needed to exist to
+restore full interoperability. While it might seem obvious now, as
+you’re reading about it, this question had not previously been asked in
+the design process.</p>
+</div></aside>
+
+<p id="block-53390a708dc29a8b" data-anchor="">STPA makes problems so obvious that they often seem like they would have
+been trivial to find without it. Yet we know from hard-earned production
+experience that we deploy <span id="id2002" data-type="indexterm" data-anchor=""></span><span id="id2003" data-type="indexterm" data-anchor=""></span>systems every day where the obvious questions
+haven’t been asked.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a639313165da8b23" data-anchor=""><div id="ch12_why_cast" data-anchor="">
+<h2 id="block-2675f088cdb70008" data-anchor="">Why CAST?</h2>
+
+<p id="block-85ddaf02b4e6c6df" data-anchor="">While retrospective<span id="castadvant" data-type="indexterm" data-anchor=""></span><span id="accana_cast_advant" data-type="indexterm" data-anchor=""></span> CAST is proven in traditional safety-critical
+industries for maximizing learning after major incidents, applying it to
+our extremely complex software systems was initially challenging. At the
+time of our internal evaluation, there was little external literature
+regarding its application to software-intensive systems. This left us without
+tailored guidance, despite the successful applications in other domains.</p>
+
+<p id="block-550633c126e4fca2" data-anchor="">However, after gaining experience using CAST to analyze several
+incidents, we’ve concluded the method is well suited to uncovering the
+causal factors underlying unexpected behavior in complex software
+systems like ours. The findings of CAST are consistently more complete than
+those of traditional postmortems due to two fundamental differences.</p>
+
+<p id="block-cdee2d0a7f986194" data-anchor="">First, traditional postmortems based on linear causality result in a
+superficial analysis focused on event chains and root causes. CAST,
+which is based on the underlying STAMP causality model, moves beyond
+this to examine the causal and systemic factors that shaped the
+decisions and led to those events.</p>
+
+<p id="block-60d56273c6f0b977" data-anchor="">Second, because of the focus on systemic factors, CAST-driven
+improvement plans directly reflect the systemic and organizational
+nature of the findings. It’s common to see recommendations that address
+decision making at the top of the control structure—the high-level
+design and policy decisions made by management and leadership, which
+provide the greatest leverage for controlling the system behavior.
+Examples of these may include:</p>
+
+<ul id="block-f5d251bdf1de17f5" data-anchor="">
+<li id="block-6d1e13678f5543fd" data-anchor="">
+<p id="block-d4c40f65d06cd986" data-anchor="">Completely overhauling an internal process. For example, the misnamed cities
+incident required a full redesign of the existing dataset evaluation
+process. Other examples include overhauling the end-to-end development
+lifecycle, improving how SRE and product development teams work
+together, or revising the hiring rubric.</p>
+</li>
+<li id="block-d640195fb5533e4f" data-anchor="">
+<p id="block-27fd740846c832e4" data-anchor="">Restaffing and clarification of team responsibilities. For example, CAST sometimes reveals
+that responsibilities were misaligned or inadequately fulfilled
+following a previous internal restructuring.</p>
+</li>
+<li id="block-1ab5b27e2a97bc84" data-anchor="">
+<p id="block-12f57309fe2e0287" data-anchor="">Measuring the impact and completeness of post-incident improvement plans
+across the company. For example, you might want to measure whether improvements are actually implemented and whether they are
+effective.</p>
+</li>
+</ul>
+
+<p id="block-c4b4fa4ddbad7bf3" data-anchor="">In contrast, traditional postmortems based on linear causality often
+produce recommendations focused narrowly on treating the symptoms of
+individual events. While these localized improvements are necessary,
+they are insufficient on their own because they fail to address the
+underlying systemic factors. Examples of such postmortem recommendations
+typically include:</p>
+
+<ul id="block-d8dca9ae04ff5529" data-anchor="">
+<li id="block-3292cafb615be847" data-anchor="">
+<p id="block-bc725a8aeafc6583" data-anchor="">Adding missing tests to prevent bug reintroduction—but what about the
+development practices that allowed the bug in the first place?</p>
+</li>
+<li id="block-6430538bb375b24f" data-anchor="">
+<p id="block-cdefa828bafccfde" data-anchor="">Transferring on-call support to a new team to ensure service availability
+
+<span class="keep-together">response—but</span> what about the company-level support model that allows
+understaffed teams to inherit business-critical services?</p>
+</li>
+<li id="block-e6ddd570e0d6efe5" data-anchor="">
+<p id="block-1385a2cca8bb8ba5" data-anchor="">Fixing the performance regression that increased API latency—but what
+about the production readiness evaluation that fails to enforce
+performance targets for a public API launch?</p>
+</li>
+</ul>
+
+<p id="block-f82412b7c7b7ea3f" data-anchor="">Incident postmortems allow you to inspect the spills and shattered glass
+on the table’s surface. The focus is on cleaning up the mess (fixing the
+events) and applying a fresh protective coat to that specific area,
+hoping the same mess won’t happen again.</p>
+
+<p id="block-e75f7bfd952b74e0" data-anchor="">CAST not only notes the spills and shattered glass of the surface, but it
+also forces you to look under the table and examine its structural
+foundation. CAST asks: “Why is the table wobbly? Why were
+the supporting legs (the control structure) misaligned? Why did we design a
+table where spills were inevitable?”</p>
+
+<p id="block-370cbd91fd8f02b2" data-anchor="">In short: postmortems often <span id="id2004" data-type="indexterm" data-anchor=""></span><span id="id2005" data-type="indexterm" data-anchor=""></span>only fix the symptoms of a wobbly table; CAST
+ensures a better design for the next table.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-99641622229b465d" data-anchor=""><div id="ch12_contrasting_traditional_sre_methods_with_stpa_cast" data-anchor="">
+<h2 id="block-02560312943ef31a" data-anchor="">Contrasting Traditional SRE Methods with STPA/CAST</h2>
+
+<p id="block-db2e6778e388a1de" data-anchor="">To conclude <span id="id2006" data-type="indexterm" data-anchor=""></span><span id="id2007" data-type="indexterm" data-anchor=""></span><span id="id2008" data-type="indexterm" data-anchor=""></span>this section, <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_table_03" data-fragment="ch12_table_03">Table 12-3</a> summarizes, based on our experience,
+how safety engineering, STPA, and CAST differ from traditional SRE
+methods.</p>
+<table id="ch12_table_03" data-anchor="">
+<caption id="block-0e958a555009fc15" data-anchor=""><span class="label">Table 12-3. </span>Traditional SRE methods versus safety engineering (STPA/CAST)</caption>
+<thead>
+<tr>
+<th id="block-122aa1bbe32781aa" data-anchor="">Traditional SRE methods</th>
+<th id="block-642ba3667527442f" data-anchor="">Safety engineering (STPA/CAST)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-cabbaa67d5e01251" data-anchor=""><p id="block-001b370ff94865e7" data-anchor="">Incidents are inevitable—invest in monitoring, tooling, and training to quickly detect and mitigate incidents when they happen.</p></td>
+<td id="block-9bd8b6b9b3c77524" data-anchor=""><p id="block-2a103c79a281100d" data-anchor="">Anticipate incidents by using STPA to identify system flaws, then prioritize and fix the worst flaws before they can cause incidents.</p></td>
+</tr>
+<tr>
+<td id="block-b446d9c86249b627" data-anchor=""><p id="block-a3d7d3f2ffd997a4" data-anchor="">Do postmortems and follow up on the findings—often, we are “treating the symptoms” (reactive).</p></td>
+<td id="block-5358dd567ac65484" data-anchor=""><p id="block-0d6872a2ade8e33f" data-anchor="">Look at the system as a whole, and identify and fix the causal factors that could lead to an incident before it happens (proactive).</p></td>
+</tr>
+<tr>
+<td id="block-bdcbba47b7622d24" data-anchor=""><p id="block-69dd56bc145029fc" data-anchor="">Design systems according to tried and true best practices and production principles, which we know from experience reduce incidents.</p></td>
+<td id="block-4c34a7e91da91a62" data-anchor=""><p id="block-64dcfbdcd2163463" data-anchor="">Perform hazard analysis on designs and identify missing requirements/gaps that must be addressed to ensure safe system behavior.</p></td>
+</tr>
+<tr>
+<td id="block-350126baa5cc99ef" data-anchor=""><p id="block-004808eb2fdc983c" data-anchor="">Identify problems from the bottom up, using discrete events to identify the general class of problem across a system.</p></td>
+<td id="block-9997c4990d038a11" data-anchor=""><p id="block-3b61adb8e1dadcd5" data-anchor="">Identify problems from the top down, starting with what must be true for the system to operate correctly and finding all aspects of system behavior where this is not the case.</p></td>
+</tr>
+<tr>
+<td id="block-a52feea11ca9a2cd" data-anchor=""><p id="block-c44dfe622e81b16d" data-anchor="">Address all the root causes identified in the postmortem—hopefully, this is sufficient to prevent recurrences of the incident.</p></td>
+<td id="block-fc569161a09a6f89" data-anchor=""><p id="block-0d08a3c5264c6ece" data-anchor="">Apply CAST to identify the causal factors and systemic factors that contributed to the decisions made in the incident—addressing those factors will prevent whole classes of incidents.</p></td>
+</tr>
+<tr>
+<td id="block-e39c4444b05ea4c5" data-anchor=""><p id="block-b190938ad425fb30" data-anchor="">A blameless postmortem culture establishes psychological safety and thus maximizes learning.</p></td>
+<td id="block-63694d5dbef5ebab" data-anchor=""><p id="block-b96b796df16ce446" data-anchor="">Implement an <em>effective</em> postmortem culture that is both blameless and analytical—don’t judge individuals for their actions, and use CAST to identify the factors that influenced their decisions.</p></td>
+</tr>
+</tbody>
+</table>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-e9ab7d7b75015d45" data-anchor=""><div id="ch12_driving_adoption_of_stpa_and_cast" class="sect1" data-anchor="">
+<h1 id="block-92ff8a33bde2341c" data-anchor="">Driving Adoption of STPA and CAST</h1>
+
+<p id="block-ca1567ce2aed79d7" data-anchor="">In this section, we present some lessons we’ve learned as we have introduced
+forward-looking STPA and retrospective CAST to Google SREs. More than
+just introducing techniques, this involves a fundamental shift to systems thinking that, in many cases, changes how engineers look at a
+production system or design—even if they only participate in a single analysis.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-00fb629c607eee16" data-anchor=""><div id="ch12_introducing_stpa_to_your_organization" data-anchor="">
+<h2 id="block-44d1463a61796abb" data-anchor="">Introducing STPA to Your Organization</h2>
+
+<p id="block-02aba0d2a193d19f" data-anchor="">Google has <span id="id2009" data-type="indexterm" data-anchor=""></span>seen significant benefit from applying STPA, even in a limited
+capacity. The Google Maps analysis after the incident in Japan is one of
+many success stories. Since introducing STPA at Google, we’ve worked to
+increase awareness, build training, find sponsors, and convince people
+that it is an effective tool for proactively anticipating software
+incidents, with high return on investment. We’ve also learned about
+challenges and effective strategies for STPA adoption from proponents in
+other industries and academia.</p>
+
+<p id="block-50108775dc5f18d2" data-anchor="">One of the biggest challenges with pitching STPA to your organization is
+that its value is not immediately clear or easy to grasp. The value of
+STPA is diverse and nuanced—it includes the new perspective gained from
+systems thinking, a new way to model software systems that enables
+deeper understanding, a method to thoroughly explore the space of
+unknown unknowns, and more. For someone involved in making decisions about
+resources and funding who sees many project proposals in a given
+planning period, a 15-minute pitch on STPA might initially make it sound like a
+miracle cure, leading to skepticism. We have encountered many industry stories of STPA advocates working for years to convince their
+organizations to adopt it—this is not an isolated challenge.</p>
+
+<p id="block-d324e86a7e54063b" data-anchor="">Starting from <span id="stpa_intorg_cst" data-type="indexterm" data-anchor=""></span>the top, one crucial selling point for adopting STPA is
+the immense return on investment achieved by applying it during the
+design phase. Leaders universally recognize that learning from incidents
+is inherently expensive, with costs manifesting in two ways:
+the direct impact cost (lost revenue, damaged customer trust, regulatory exposure) and the often more significant opportunity cost as engineering bandwidth is diverted from feature
+development to implementing postmortem remediation tasks. This
+illustrates the hidden cost of incidents: the cost of design flaws
+increases exponentially over time. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig11" data-fragment="ch12_fig11">Figure 12-11</a> visually confirms this
+principle, demonstrating qualitatively how the opportunity cost of fixes
+increases as flaw discovery shifts later in the development cycle.</p>
+
+<figure id="ch12_fig11" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1211-8fb5170d35a5.jpg" alt="Diagram illustrating how the cost and complexity of fixing design flaws increase as they are discovered later in the development cycle, emphasizing higher opportunity costs in production." id="block-a4c888f631a5f503" data-anchor="">
+<figcaption id="block-81a15e1a503cc2d1" data-anchor=""><span class="label">Figure 12-11. </span>The hidden cost of incidents (coarse approximation, adapted for Google from John Thomas’s “System Safety and STPA” class materials [2021] based on data from the 2018 SEI report “ROI Analysis of the System Architecture Virtual Integration Initiative”)</figcaption>
+</figure>
+
+<p id="block-29c346e02118da4f" data-anchor="">So here’s the challenge: if a postmortem teaches us where we have gaps
+or flaws in our system design, can we move that learning earlier in the
+product lifecycle so that it happens at the cheapest possible point? Or at the very least, can we move the learning up so that it occurs
+before an outage happens, allowing us to avoid the crisis engineering
+mode?</p>
+
+<p id="block-859285f040095648" data-anchor="">By leveraging STPA to anticipate incidents during the design
+phase, we minimize opportunity cost—a concept illustrated qualitatively
+in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig12" data-fragment="ch12_fig12">Figure 12-12</a>. We can demonstrate to leaders that the marginal
+investment in applying STPA during design (slightly increased opportunity
+cost) yields a substantial ROI over time. By preemptively preventing
+future incident costs, we ensure engineering resources (otherwise spent
+on postmortem fixes) are immediately redirected to core feature
+development. In the end, STPA allows us to <span id="id2010" data-type="indexterm" data-anchor=""></span>trade fewer incidents for
+more features.</p>
+
+<figure id="ch12_fig12" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1212-a19bcd6864d3.jpg" alt="Diagram illustrating how STPA shifts the discovery of design flaws to earlier stages in the software lifecycle, reducing the opportunity cost of production fixes." id="block-9e794448e92eda24" data-anchor="">
+<figcaption id="block-d47e229b03115885" data-anchor=""><span class="label">Figure 12-12. </span>By shifting design flaw discovery to the earliest stages of the software lifecycle, STPA minimizes the opportunity cost of production fixes</figcaption>
+</figure>
+
+<p id="block-8928b533657d939a" data-anchor="">In our <span id="id2011" data-type="indexterm" data-anchor=""></span>experience, we’ve also achieved success from the bottom up:
+working with individual contributors who see the value of STPA, are
+willing to try it out, and later promote its effectiveness to their
+peers and managers. Rather than pitching STPA and trying to explain how
+it works, we’ve had more success presenting a successful analysis and a
+significant finding that nobody had discovered previously. After the impact
+of this presentation, we then add, “By the way, we found this using a
+new technique that’s really good at anticipating incidents due to
+complex system interactions.” As more teams hear about STPA and run
+successful analyses, and the demand for STPA grows, it becomes easier to
+find sponsors. As you start introducing STPA to your organization,
+identify the innovators—people who immediately see value and potential,
+and want to learn more or try it out on their own systems.</p>
+
+<p id="block-06e2d4217eefd2c2" data-anchor="">As you talk to others about STPA, you’ll encounter people who have heard
+or read something about why it doesn’t work or is impractical. While
+there is certainly a learning curve and it takes effort to learn how to
+apply STPA successfully to software systems, you’ll also encounter some common
+misconceptions, and it helps to have some context when
+you hear these arguments. Importantly, many of these misconceptions are
+based on truths <em>in other industries</em>. Companies that design safety-critical systems, such as aircraft or manufacturing equipment, are often
+required by law to perform extensive safety engineering and fault
+analysis. These companies can afford to, for example, spend a year
+exhaustively analyzing and certifying an aircraft that will then be in
+service for many years. In contrast, the software industry is notorious
+for its fast pace of feature development and releases. The good news is
+that those of us in the software industry can still achieve tremendous
+benefit from applying STPA, even in a reduced fashion. With this
+background in mind, we present several<span id="stpa_intorg_misconcpt" data-type="indexterm" data-anchor=""></span> misconceptions and their
+associated clarifications:</p>
+<dl id="block-4777aeaa9d5c3279" data-anchor="">
+<dt id="block-9def61c3972db0a7" data-anchor="">Misconception: An STPA project requires weeks or months of investment from many engineers.</dt>
+<dd id="block-8e20d4a383367aac" data-anchor="">
+<p id="block-22115018a74c9c03" data-anchor="">This misconception likely comes from STPA’s original application to safety-critical systems, such as in the aerospace and nuclear power industries. In these industries, where design flaws can lead to loss of life, there are strict requirements for safety analysis, and months of exhaustive analysis are justified. Outside of these requirements, the duration of an STPA project is primarily governed by scope and SME availability. For noncritical software and human systems, you can reduce the time required to run STPA by narrowing the scope of the analysis—for example, by prioritizing only the most critical UCAs. At Google, thanks to investment in training a few STPA experts and increased efficiency through experience, we have successfully completed limited-scope STPAs in less than a week, with only one or two SMEs.</p>
+</dd>
+<dt id="block-304c08fc81a79d9b" data-anchor="">Misconception: STPA does not identify novel design flaws.</dt>
+<dd id="block-fbc80eb6431c2ea4" data-anchor="">
+<p id="block-8702ae058e42382c" data-anchor="">When we run STPA, domain experts outside the analysis
+often look at the results and say that the identified design flaws are
+obvious. This is another example of hindsight bias. Our experience shows
+that when SMEs participate in STPA and model their systems using
+control–feedback loops, they frequently find design problems that were
+previously unknown. This method is effective for two main reasons.
+First, it shifts the focus from data flow (what the system does to
+achieve its goals) to inadequate control (what the system is not doing
+to prevent incidents). This is a helpful contrast to traditional
+analyses that focus only on how data moves through the system. Second,
+STPA allows for the analysis of interactions between <em>people</em> and
+software, in contrast to traditional analyses that focus on just the
+software parts. These human factors analyses are a significant source of
+novel design flaw discoveries.</p>
+</dd>
+<dt id="block-ec21c741a4bd0ad1" data-anchor="">Misconception: If I run STPA, I’ll end up with a huge list of issues and vulnerabilities. My backlog is filled with fixes for things I already know about, so it will be difficult or impossible to justify addressing all those issues.</dt>
+<dd id="block-5cbdf7ed08b819fd" data-anchor="">
+<p id="block-4d81322ba1973f62" data-anchor="">Again, you don’t necessarily have to run an exhaustive STPA. You might end up with only a few findings, but those findings might involve significant risks! However, there’s a more subtle argument here: suppose you do end up with a long list of findings. While seeing so many vulnerabilities listed together might be scary, it’s also really powerful—you might realize that the known risk you’ve been spending significant resources to mitigate pales in comparison to a newly discovered risk. Even more impactful, we often discover patterns in STPA results where a single mitigation eliminates an entire class of vulnerabilities.</p>
+
+<p id="block-99ea19d829d08d9b" data-anchor="">Additionally, applying STPA during the design phase can produce a list of design flaws that are often simple to resolve, sometimes requiring only minor edits to the design document or diagrams. Making these simple fixes at this stage represents the most economical use of engineering resources, compared to more costly incident response and post-incident remediation efforts.</p>
+
+<p id="block-c068f8c6192d2d0c" data-anchor="">Finally, consider the core objective of your analysis: is the goal to maximize learning about the system, or merely to minimize the number of required mitigations? If the objective is learning, then a comprehensive list of causal factors and associated required mitigations is expected. Moreover, not all required mitigations need immediate action; some will be quick wins, while others will be long-term projects. Therefore, the outputs of STPA are useful for organizing your plans and allocating resources.</p>
+</dd>
+<dt id="block-671967aedb348440" data-anchor="">Misconception: To lead an analysis using STPA, you need years of formal training.</dt>
+<dd id="block-9e40bffe2b4ab43a" data-anchor="">
+<p id="block-a7b63e33c2f17b5f" data-anchor="">While it’s true that you can’t learn to run a maximally efficient and effective STPA process from a single tutorial or class, you can still achieve benefits from your first efforts to apply STPA. The Maps data updates approval STPA, described earlier in this chapter, is an example of an early STPA we ran. The Googlers running the analysis had little experience with STPA, and although it took longer than it might have with an experienced team, the analysis was still successful. When you’re in the early stages of learning STPA, it’s important to seek expert guidance (e.g., the courses and certification from the <a href="https://home.stamp-institute.com">STAMP Institute</a>) to ensure that you are following the methodology correctly. In our case, this initial success provided the momentum to keep going with additional STPA projects in other areas. Since these initial analyses, we have gained enough experience to run STPA on our own, and we are continually improving our efficiency and <span id="id2012" data-type="indexterm" data-anchor=""></span>effectiveness.</p>
+</dd>
+</dl>
+
+<p id="block-5b3676585cd943db" data-anchor="">You’ve seen some of the common<span id="id2013" data-type="indexterm" data-anchor=""></span> friction points and arguments against
+STPA, and you’re ready with counterarguments. Now you’re ready to try
+it for yourself to hopefully get some results you can use to convince
+others. There are two important points to keep in mind: choose the
+system to analyze wisely, and fail fast.</p>
+
+<p id="block-eb5ac65d20c49d49" data-anchor="">Choosing a system and scope for your first STPA analysis can mean the difference
+between impactful results and frustration. Here are a few suggestions
+based on our experience:</p>
+
+<ul id="block-1d206a1f83fb1f6c" data-anchor="">
+<li id="block-7d6532eb278c3404" data-anchor="">
+<p id="block-71c6cda8401f3e33" data-anchor="">Don’t choose a system that’s so simple and/or so well understood that
+the outcome of STPA (or any risk analysis, for that matter) will be
+obvious.</p>
+</li>
+<li id="block-127fa0e543faa5ee" data-anchor="">
+<p id="block-f6c32f8cd4174540" data-anchor="">Instead, choose a system that has previously demonstrated unexpected
+behavior or unanticipated complex interactions, and is likely to do so
+again—STPA excels at analyzing this kind of complexity.</p>
+</li>
+<li id="block-efdca88d0139fa7c" data-anchor="">
+<p id="block-a82f293ba3a5b45c" data-anchor="">To maximize impact, identify system areas of concern. Choose areas
+with high-consequence problems, like risky phases of operation, or
+systems where you suspect there are many “unknown unknowns.”</p>
+</li>
+<li id="block-1758b5c5a252d8f6" data-anchor="">
+<p id="block-5122749c81156192" data-anchor="">Choose a system that includes human interaction with automated
+controls—this often leads to interesting outcomes.</p>
+</li>
+<li id="block-b40648c1b5e8e888" data-anchor="">
+<p id="block-fc6a1b65f8c8e85b" data-anchor="">Optionally, choose a system in the conception or early design phase.
+STPA is a powerful tool for identifying safety risks and design issues
+before a system has been built, and it makes a big impression when you
+can eliminate incidents just by changing a few sentences in a design
+document!</p>
+</li>
+</ul>
+
+<p id="block-92ec99be2f1ca819" data-anchor="">When getting started with STPA, also keep the <span id="id2014" data-type="indexterm" data-anchor=""></span>principle of “fail fast” in mind.
+Start small, with a limited analysis and two or three participants. If
+the first analysis doesn’t produce interesting results, you can quickly
+run another one. Once you have gained experience and
+are consistently discovering new risks and system vulnerabilities,
+you can start running larger analyses. It’s better to fail fast after a
+day or two than to spend a few weeks running
+your first STPA with 10 or more engineers, only to have little to show for it—that
+kind of experience can significantly set back STPA adoption.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-32b826eb3ed06db6" data-anchor=""><div id="ch12_adopting_cast_overcoming_tradition" data-anchor="">
+<h2 id="block-82d9b865aec8f85e" data-anchor="">Adopting CAST: Overcoming Tradition</h2>
+
+<p id="block-e663bb6cc78d0686" data-anchor="">Having established the <span id="cast_introrg_demonst" data-type="indexterm" data-anchor=""></span>value of CAST over traditional postmortems, the
+next step is introducing it to an organization. This can be challenging
+in companies that have a long tradition of postmortems and because of the
+organizational costs of adopting a new analysis paradigm.</p>
+
+<p id="block-fc19f271937a8bd0" data-anchor="">One way to encourage the early adoption of CAST is by demonstrating the
+method’s value in three key areas: impact, scalability, and efficiency.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-15b7d9a1e8271a7c" data-anchor=""><div id="ch12_impact" data-anchor="">
+<h3 id="block-6b0140165ca0cd82" data-anchor="">Impact</h3>
+
+<p id="block-c822e1a219906a93" data-anchor="">There are two key ways to demonstrate that CAST produces more significant
+improvements than a traditional postmortem based on linear causality:</p>
+<dl id="block-c5b48b40fb67ed7d" data-anchor="">
+<dt id="block-01fdf620ce79d9af" data-anchor="">Tangible engineering projects</dt>
+<dd id="block-189fc8631aef5606" data-anchor="">
+<p id="block-24878446ed3cd1a7" data-anchor="">CAST analyses identify actionable
+engineering projects to reduce system risk. Leadership buy-in and
+resources are essential to implement recommendations, as insights are
+useless without action.</p>
+</dd>
+<dt id="block-8fbca82ef795cdf6" data-anchor="">Side-by-side comparisons</dt>
+<dd id="block-73ba1d5375a2e54a" data-anchor="">
+<p id="block-d6548b7487242e11" data-anchor="">Comparing CAST and postmortem results
+highlights CAST’s ability to reveal deeper insights and generate more
+impactful recommendations.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-15768ddfff5074e1" data-anchor=""><div id="ch12_scalability" data-anchor="">
+<h3 id="block-02d40926a9ac442a" data-anchor="">Scalability</h3>
+
+<p id="block-f4f809b3b666d2b5" data-anchor="">Leaders often question whether CAST is scalable enough for complex
+sociotechnical systems. We’ve demonstrated its scalability by
+successfully applying it to incidents involving hundreds of software and
+human components. We maintain a portfolio of these successful analyses
+as supporting evidence.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-d631e68e502fa385" data-anchor=""><div id="ch12_efficiency" data-anchor="">
+<h3 id="block-de8d98ab3b6c2c20" data-anchor="">Efficiency</h3>
+
+<p id="block-80b2de6c50a9bc73" data-anchor="">Leaders also want to know if CAST can be executed quickly in a
+fast-paced environment. Although CAST can take longer than a traditional
+postmortem, we mitigate this by sharing the findings and recommendations
+as they are produced. This provides rapid insights without waiting for
+a final report. We also provide descriptive statistics on the effort
+required for CAST and postmortems to illustrate the return on investment
+of both methods over time.</p>
+
+<p id="block-68b1d30040f507e2" data-anchor="">The CAST analysis of the misnamed cities incident described earlier
+showed that CAST is more expensive in terms of time, but it provides many
+more insights than a traditional postmortem (see <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_table_04" data-fragment="ch12_table_04">Table 12-4</a>). In addition, the insights from CAST are broader in scope
+than what we find when we look at the software components alone. CAST
+identified much deeper systemic issues that contributed to the incident, enabling us to see system-wide flaws and<span id="id2015" data-type="indexterm" data-anchor=""></span> longer-term
+issues.</p>
+<table id="ch12_table_04" data-anchor="">
+<caption id="block-2e2b2b84f5ebb003" data-anchor=""><span class="label">Table 12-4. </span>Resource cost-benefit comparison of CAST and postmortems</caption>
+<thead>
+<tr>
+<th id="block-fbd5c6f59968395b" data-anchor=""></th>
+<th id="block-fc7dcabd3ac8ccb4" data-anchor="">Postmortem</th>
+<th id="block-043886582e077f2b" data-anchor="">CAST</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-caf477f5e3e7a972" data-anchor=""><p id="block-4871ac62e700fd0b" data-anchor=""><strong>Number of people</strong></p></td>
+<td id="block-c825c2fd305c32d5" data-anchor=""><p id="block-8637c5b4b22af9a4" data-anchor="">3</p></td>
+<td id="block-302e5eb5b55dd736" data-anchor=""><p id="block-37707111d3bd649f" data-anchor="">5</p></td>
+</tr>
+<tr>
+<td id="block-1db740e5ccbb2667" data-anchor=""><p id="block-a53ee0b5d80f7f27" data-anchor=""><strong>Total hours</strong></p></td>
+<td id="block-0c01c1e11827aca5" data-anchor=""><p id="block-e139d700faad87fa" data-anchor="">16</p></td>
+<td id="block-fb54d8dfb065ad8a" data-anchor=""><p id="block-05f48c6f0ec5fc3b" data-anchor="">81</p></td>
+</tr>
+<tr>
+<td id="block-34d01ebff13da17a" data-anchor=""><p id="block-0a6bb996c7500bf2" data-anchor=""><strong>Number of findings</strong></p></td>
+<td id="block-64398ce4e3a34166" data-anchor=""><p id="block-43b81cd941743b38" data-anchor="">6</p></td>
+<td id="block-44e81213a4a78075" data-anchor=""><p id="block-4c9a9a3773c1b17f" data-anchor="">7</p></td>
+</tr>
+<tr>
+<td id="block-1989f4d2125279ae" data-anchor=""><p id="block-cb2fa9f613fbadc4" data-anchor=""><strong>Number of recommendations</strong></p></td>
+<td id="block-12e75418d66df5d9" data-anchor=""><p id="block-3e48e5a7c2bcc0c8" data-anchor="">8</p></td>
+<td id="block-86c0f6209affedb0" data-anchor=""><p id="block-cb94739bdae97669" data-anchor="">22</p></td>
+</tr>
+</tbody>
+</table>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4d7f14099a53cae4" data-anchor=""><div id="ch12_conclusion" class="sect1" data-anchor="">
+<h1 id="block-cced09778ef89589" data-anchor="">Conclusion</h1>
+
+<p id="block-fe402af66c61a68e" data-anchor="">This chapter provided an overview of how forward-looking STPA and retrospective
+CAST work, and why SREs should be interested. We showed the impact these methods can have through real-world examples, and we
+discussed some of the challenges to adopting STPA and CAST in an
+organization along with ways to address these challenges. We can’t
+teach you how to run STPA or CAST in a single chapter, but there are
+many online resources that can help you build knowledge and even achieve
+certification. For more information, see the
+<a href="https://oreil.ly/V6OrQ">MIT Partnership for Systems
+Approaches to Safety and Security</a>.</p>
+
+<p id="block-788f1e0ac5477175" data-anchor="">STPA and CAST have the potential to transform Site Reliability
+Engineering. As Ben Treynor Sloss discussed in
+<a href="https://sre.google/prodcast/#season3-episode3">season 3, episode 3 of
+<em>The Prodcast</em></a>, STPA shifts proactive reliability toward pure
+engineering:</p>
+<blockquote id="block-83ad3d74c9de91af" data-anchor="">The idea of, “I can tell you all of the outages that you’re going to
+have before they happen, and then you can decide how many of them you
+want to fix and how many of them you want to live with” as sort of an
+engineering choice, that’s incredibly interesting!</blockquote>
+
+<p id="block-7e2f8a62e4275a9d" data-anchor="">We encourage you to learn more about STPA and CAST and try them out—even
+starting small, you can make an impact through greater understanding of
+your complex systems and gaining the opportunity to fix system issues
+before they cause 
+<span class="keep-together">incidents</span>.</p>
+</div></section>
+<div data-type="footnotes" id="block-ff80c3e559eccfcc" data-anchor=""><p id="id1944" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1944-marker" data-fragment="id1944-marker">1</a></sup> Sidney Dekker, <em>The Field Guide to Understanding “Human Error”</em>, 3rd ed. (Ashgate, 2014).</p><p id="id1946" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1946-marker" data-fragment="id1946-marker">2</a></sup> Nancy G. Leveson, <a href="https://oreil.ly/PSOfw"><em>CAST Handbook: How to Learn More from Incidents and Accidents</em></a>, 2019.</p><p id="id1984" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1984-marker" data-fragment="id1984-marker">3</a></sup> Betsy Beyer et al., <em>Site Reliability Engineering: How Google Runs Production Systems</em>, 1st ed. (O’Reilly, 2016), 169.</p><p id="id1989" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1989-marker" data-fragment="id1989-marker">4</a></sup> Nancy G. Leveson, <em>Engineering a Safer World: Systems Thinking Applied to Safety</em> (MIT Press, 2011), 18.</p><p id="id1990" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1990-marker" data-fragment="id1990-marker">5</a></sup> Nancy G. Leveson, <em>An Introduction to System Safety Engineering</em> (MIT Press, 2023), 79.</p></div></div></section></article>

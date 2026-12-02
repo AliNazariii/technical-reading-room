@@ -1,0 +1,1461 @@
+<article><section data-type="chapter" id="block-b71394207965efa1" data-anchor=""><div id="ch16" class="chapter" data-anchor="">
+<h1 id="block-d22849058e9a826f" data-anchor=""><span class="label">فصل <bdi dir="ltr">16</bdi>. </span>مدیریت داده</h1>
+
+
+<p class="byline" id="block-f2ebf18e7b48bd21" data-anchor="">نوشتهٔ John Tobin و Victoria Wang<br>‏ <span class="keep-together">با همکاری Garrett Holthaus</span></p>
+
+<p id="block-2fdb7e23502d6eee" data-anchor="">مدیریت داده یعنی داده‌ای را که کاربر و شرکت به شما سپرده‌اند با رعایت اخلاق و قانون اداره کنید و در عین حال امکان ارائهٔ سرویس و ارزش به کاربران را فراهم کنید. داده از ارزشمندترین دارایی‌های شرکت است و باید با احترام و تدابیر حفاظتی متناسب با آن برخورد کرد.</p>
+
+<p id="block-7a94ad54718c14af" data-anchor="">بسیاری از شرکت‌ها تا وقتی مشکلی پیش نیاید به‌اندازهٔ کافی به مدیریت داده فکر نمی‌کنند. آن موقع مانند بستن در اصطبل پس از فرار اسب، دیر شده است. failure در مدیریت داده با انواع دیگر failure تفاوت اساسی دارد، چون Remediation بسیار دشوارتر و اغلب ناممکن است. بدون Backup سالم، Data Loss دائمی است. پس از خروج داده، Data Breach را هم نمی‌توان به عقب برگرداند. آسیب Data Loss یا Data Breach به اعتماد و اعتبار می‌تواند بسیار بزرگ باشد و برگشتن از آن سال‌ها طول بکشد، اگر اصلاً ممکن باشد. مثال‌های مدیریت ضعیف داده زیادند. اینجا به نمونهٔ شرکتی می‌پردازیم که آن را به‌شکلی استثنایی خوب انجام داد. در <bdi dir="ltr">9/11</bdi>، دفترهای Aon در World Trade Center از بین رفتند، ولی برنامهٔ عالی مدیریت داده به شرکت امکان داد ظرف چند ساعت و بدون Data Loss دوباره شروع به کار کند.</p>
+
+<p id="block-f8f13563be314642" data-anchor="">این فصل با تجربه‌های واقعی SREهای Google شرح می‌دهد راهبرد مقاوم داده را چطور بسازیم. شاید وسوسه شوید مستقیم سراغ جزئیات فنی بروید. مدیریت داده باید در درجهٔ اول در خدمت نیاز کسب‌وکار و الزامات حقوقی باشد. در ادامه این موضوع‌ها را پوشش می‌دهیم.</p>
+
+<ul id="block-56d185834686fab1" data-anchor="">
+<li id="block-bb30746be13df01f" data-anchor="">
+<p id="block-55e66d230bb61593" data-anchor="">هم‌راستاکردن مدیریت داده با الزامات سازمانی و قانونی</p>
+</li>
+<li id="block-c4a2042c9846a253" data-anchor="">
+<p id="block-44ac52a369c08d24" data-anchor="">دسته‌بندی داده برای به‌کارگیری راهبرد مدیریتی متناسب</p>
+</li>
+<li id="block-2f12e8f27df7ef27" data-anchor="">
+<p id="block-53f8f8865c255c7c" data-anchor="">محافظت از سلامت داده و ایمن‌کردن آن در برابر تهدیدها</p>
+</li>
+<li id="block-999479ed507cbb16" data-anchor="">
+<p id="block-09c7e68431c7c920" data-anchor="">شناسایی ریسک‌ها و فنون مهندسی برای Mitigation آن‌ها</p>
+</li>
+<li id="block-62b0ac91382eb067" data-anchor="">
+<p id="block-15e43f8461129efb" data-anchor="">تعریف Metricهای اصلی SRE برای سنجش موفقیت</p>
+</li>
+<li id="block-d2c8aad3beb6ee20" data-anchor="">
+<p id="block-1b0701af72a50aca" data-anchor="">استفاده از <bdi dir="ltr" lang="en">Replication</bdi>،‏ Backup و Restore برای دسترس‌پذیر نگه‌داشتن داده</p>
+</li>
+<li id="block-5c413999e6f8dcd2" data-anchor="">
+<p id="block-ede35bd413a73aa8" data-anchor="">تدوین برنامهٔ عملی Backup، فرایندهای بازیابی داده و Recovery Policy با کنترل هزینه</p>
+</li>
+</ul>
+
+<p id="block-3b4541835f8dbbc3" data-anchor="">این فصل را SREهایی نوشته‌اند که Bigtable را اداره می‌کنند. Bigtable یکی از بزرگ‌ترین سرویس‌های زیرساختی Google است، <bdi dir="ltr">10</bdi> اگزابایت داده ذخیره می‌کند و <bdi dir="ltr">7</bdi> میلیارد Query در ثانیه می‌گیرد. بنابراین هنگام بررسی جنبه‌های مدیریت داده به آن هم اشاره می‌کنیم.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-b887d3e87f046dc3" data-anchor=""><div id="ch16_legal_and_ethical_considerations" class="sect1" data-anchor="">
+<h1 id="block-b03caf3405e5905d" data-anchor="">ملاحظات حقوقی و اخلاقی</h1>
+
+<p id="block-068279fad77d985a" data-anchor="">در برخورد با داده اول نیازهای کسب‌وکار و الزامات حقوقی و اخلاقی را در نظر بگیرید. بعد از شناختشان دربارهٔ راهکار فنی تصمیم بگیرید. برخی دغدغه‌ها به صنعت، کشور یا منطقهٔ جهان بستگی دارند. برخی به حساسیت داده ربط دارند، مثلاً اینکه شامل Personally Identifiable Information (PII) باشد. ارزش‌ها و فرهنگ شرکت مستقیماً بر ملاحظات دیگر، به‌ویژه ملاحظات اخلاقی (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_ethical_concerns" data-fragment="ch16_ethical_concerns">«ملاحظات اخلاقی»</a>) اثر می‌گذارند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7f02ac3bfcf501b5" data-anchor=""><div id="ch16_legal_concerns" data-anchor="">
+<h2 id="block-85ae54591240205e" data-anchor="">ملاحظات حقوقی</h2>
+
+<p id="block-054d8dfe871872fa" data-anchor="">ما تخصص حقوقی نداریم. توصیه‌مان این است که الزامات قلمروهایی را که داده در آن‌ها تولید، به‌صورت فیزیکی ذخیره و پردازش می‌شود، بشناسید و رعایت کنید. الزامات این مکان‌ها اغلب فرق دارند. سازمان باید از مشاور حقوقی متخصص این حوزه کمک بگیرد. در ادامه به چند موضوع برای بررسی اشاره می‌کنیم. این فهرست جامع نیست.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-97e3721321789822" data-anchor=""><div id="ch16_age_of_your_users" data-anchor="">
+<h3 id="block-6df2705b8c146072" data-anchor="">سن کاربران شما</h3>
+
+<p id="block-34c37cff4621dde8" data-anchor="">بعضی حوزه‌های قضایی<span id="id2311" data-type="indexterm" data-anchor=""></span><span id="lgliss_datman" data-type="indexterm" data-anchor=""></span> الزام‌های متفاوتی برای دادهٔ کاربران کم‌سن و بزرگسال دارند. در بسیاری از حوزه‌ها باید جمع‌آوری دادهٔ کاربران زیر سن قانونی را به موارد ضروری برای سرویس محدود کنید، شرایط استفاده را با زبان روشن و ساده به آن‌ها ارائه دهید، پردازش داده‌هایشان را محدود کنید و از ساخت پروفایل رفتاری برایشان پرهیز کنید.</p>
+
+<p id="block-6d0b1c683bddeb75" data-anchor="">برای مثال در ایالات متحده، اگر وب‌سایت یا اپ شما به کودکان زیر <bdi dir="ltr">13</bdi> سال سرویس می‌دهد، Children’s Online Privacy Protection Act (COPPA) شامل آن می‌شود. پیش از اینکه شرکت داده‌ای از کودک زیر <bdi dir="ltr">13</bdi> سال جمع کند، باید رضایت قابل‌تأیید از یک بزرگسال بگیرد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-a94910dae5e64b0a" data-anchor=""><div id="ch16_data_retention" data-anchor="">
+<h3 id="block-0f2873b59f131888" data-anchor="">Data Retention</h3>
+
+<p id="block-6838a6777eb56a3a" data-anchor="">بسیاری از حوزه‌های قضایی<span id="id2312" data-type="indexterm" data-anchor=""></span> برای Data Retention قانون دارند، مثلاً داده پس از پردازش نباید نگه داشته شود یا پس از درخواست کاربر باید در مهلت معینی کامل حذف شود. برای تخصیص زمان کافی به حذف، لایه‌های پردازش و Storage داده را به‌خوبی بشناسید. حذف کامل شامل انقضای Backup نیز می‌شود و می‌تواند بیشترین مدت نگه‌داری Backup را محدود کند. باید سن داده و پیشرفت حذف در هر لایه را هم مانیتور کنید تا نقض مقررات دیده شود و وقت مهندسی برای بررسی و رفع علت‌های آن در نظر بگیرید. ممکن است برای رعایت کامل مقررات Data Retention لازم باشد خود محصول را تغییر دهید. برای نمونه اگر محصول قابلیت Share و Reshare دارد، وقتی کاربر دادهٔ Share‌شده را پاک می‌کند، دادهٔ Reshare‌شده هم حذف می‌شود؟ از تیم حقوقی بپرسید آیا لازم است. پاسخ می‌تواند به حوزهٔ قضایی بستگی داشته باشد. Audit، مخصوصاً برای شرکت کوچک، هزینه‌بر است. سیستم و فرایند را طوری طراحی کنید که اثبات Compliance برای Auditor تا حد ممکن آسان و کم‌هزینه باشد.</p>
+
+<p id="block-e3f69413266d5286" data-anchor="">چند روش مفید در ادامه آمده‌اند.</p>
+<dl id="block-3d85e93089e74bee" data-anchor="">
+<dt id="block-cd71743c0e82a156" data-anchor="">پشتیبانی از Soft Delete و Hard Delete</dt>
+<dd id="block-ed8d8dbe3cb032e0" data-anchor="">
+<p id="block-71ea32675d94457d" data-anchor="">بسته به نیازمندی‌ها و Data Retention Policy، شاید بخواهید دو گزینهٔ حذف داشته باشید. در Soft Delete، آیتم را حذف‌شده علامت می‌زنید تا در جست‌وجو برنگردد، ولی از نظر فیزیکی در Database یا سیستم Storage باقی می‌ماند. این کار Restore را در صورت نیاز بسیار آسان‌تر می‌کند. در Hard Delete همهٔ داده‌های مرتبط با آیتم برای همیشه از Storage پاک می‌شوند و Recovery ناممکن است.</p>
+</dd>
+<dt id="block-e71689aba87bcb3f" data-anchor="">تنظیم Time to Live (TTL)</dt>
+<dd id="block-16d008f9c2344dc7" data-anchor="">
+<p id="block-1fb1d2783d9a069d" data-anchor="">بعضی سیستم‌های Storage هنگام ایجاد یا به‌روزرسانی Object داده، امکان تعیین TTL جداگانه دارند تا پس از انقضای آن Object به‌صورت خودکار پاک شود. در حالت ایدئال Storage این کار را به‌صورت Soft Delete انجام می‌دهد تا اگر لازم شد آیتم قابل‌بازیابی باشد. مطمئن شوید می‌دانید چطور TTL را پاک یا تغییر دهید تا داده‌ای با TTL اشتباه حذف نشود. سازوکاری برای غیرفعال‌کردن کامل حذف بر اساس TTL هم مفید است. به‌موقع‌بودن حذف‌ها و اثرشان بر سرویس را بسنجید. Application شما به این داده وابسته است؟</p>
+</dd>
+</dl>
+
+<p id="block-19593403794c35ef" data-anchor="">یکی از مقررات مرتبط که شاید بشناسید <span id="id2313" data-type="indexterm" data-anchor=""></span><span id="id2314" data-type="indexterm" data-anchor=""></span>General Data Protection Regulation (GDPR) اتحادیهٔ اروپاست که می‌خواهد افراد کنترل بیشتری بر استفاده از دادهٔ شخصی‌شان داشته باشند. GDPR قواعد دقیقی برای جمع‌آوری، پردازش، ذخیره و اشتراک این داده توسط سازمان‌ها تعیین می‌کند. رعایت‌نکردن می‌تواند به جریمهٔ سنگینی تا <bdi dir="ltr">€20</bdi> میلیون یا <bdi dir="ltr">4%</bdi> از درآمد سالانهٔ جهانی سازمان، هرکدام بیشتر باشد، و آسیب به اعتبار بینجامد.</p>
+<aside data-type="sidebar" id="block-07344c3e26bfe0f8" data-anchor=""><div id="id2315" class="sidebar" data-anchor="">
+<h1 id="block-75a07dee89eb2cbb" data-anchor="">مطالعهٔ موردی: Data Retention در Bigtable گوگل</h1>
+<p id="block-cfec2bac80759061" data-anchor="">سرویس داخلی Bigtable در Google <span id="id2316" data-type="indexterm" data-anchor=""></span><span id="id2317" data-type="indexterm" data-anchor=""></span>دو SLO برای حذف داده دارد. SLO <em>سریع</em> همان است که در شرایط عادی انتظار می‌رود و SLO <em>نهایی</em> حتی هنگام اختلال تضمین می‌شود، مثلاً وقتی کاربر برای بار دریافتی Bigtable ظرفیت کمی Provision کرده باشد. برای برآوردن SLO نهایی، Bigtable باید حذف را بالاتر از ترافیک کاربر اولویت دهد. این تغییر رفتار مشخصاً برای GDPR Compliance پیاده شد. با این SLOها، توسعه‌دهندگان Application بالادست می‌توانند همان انتظارها را در محصولشان منظور کنند و به Compliance سرتاسری برسند. تیم SRE سرویس Bigtable با هماهنگی تیم‌های اداره‌کنندهٔ سیستم‌های Storage زیربنایی و ذی‌نفعان بزرگ‌ترین Applicationهای استفاده‌کننده از Bigtable این SLOها را تعیین کرد.</p>
+
+<p id="block-774083d016d68141" data-anchor="">در <a href="https://oreil.ly/CO1nc">طراحی اولیه</a>،‏ Bigtable بخشی از متن دادهٔ کاربر را در Metadata نگه می‌داشت. تغییرهای مهمی در ثبت و مدیریت داخلی Bigtable انجام شد تا این بخش از دادهٔ کاربر به‌موقع پاک شود.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-c01bf50806d83bb4" data-anchor=""><div id="ch16_data_residency" data-anchor="">
+<h3 id="block-bbf0072ecd7223ad" data-anchor="">Data Residency</h3>
+
+<p id="block-6b3f7c8982221599" data-anchor="">بسیاری از حوزه‌های قضایی <span id="id2318" data-type="indexterm" data-anchor=""></span>برای Data Residency قانون دارند. مشخص کنید داده از کجا آمده، کجا ذخیره و پردازش می‌شود و در وضعیت اضطراری چطور با آن برخورد می‌شود. Google Cloud برای رعایت تعهد Data Residency دربارهٔ داده‌ای که مشتریان مشمول قانون محل نگه‌داری دانسته‌اند، «Hurricane Policy» دارد. سیاست به SREها می‌گوید دادهٔ محدود به Region را جابه‌جا نکنند، چون این کار می‌تواند برای برخی مشتریان خلاف قانون باشد. آن‌ها Data Loss غیرقابل‌بازیابی را بر نقض قانون ترجیح می‌دهند و ما در این شرایط Compliance،‏ Data Loss را می‌پذیریم. دربارهٔ داده‌ای که به چنین الزام‌هایی مقید نیست، اگر جابه‌جایی برای ایمن‌ماندن لازم باشد، تمام تلاشمان را برای انجامش می‌کنیم. برای اهمیت حفاظت از داده به‌عنوان بخشی از مدیریت آن، نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_security" data-fragment="ch16_data_security">«امنیت داده»</a>.</p>
+
+<p id="block-02fa368dc5555638" data-anchor="">برای نمونه بعضی کشورهای پیشرو در خدمات دیجیتال مقرراتی دارند که خروج دادهٔ حساس دولتی از مرز را محدود می‌کنند. از دید زیرساخت، در دههٔ گذشته <span id="id2319" data-type="indexterm" data-anchor=""></span>حاکمیت دیجیتال اهمیت بیشتری پیدا کرده است. در اروپا کشورهایی مثل فرانسه، آلمان و ایتالیا شروع به راه‌اندازی Sovereign Cloudهایی کرده‌اند که کنترلشان در سطح کشور است. این کار ریسک ژئوپولیتیکی حاکمیت و کنترل داده را کم می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-a2dc22b59c0b0334" data-anchor=""><div id="ch16_restrictions_on_usage_of_data" data-anchor="">
+<h3 id="block-b28840bd744e8de7" data-anchor="">محدودیت‌های استفاده از داده‌ها</h3>
+
+<p id="block-e2d32017ab6b493f" data-anchor="">بسیاری از حوزه‌های قضایی<span id="datman_legiss_datus" data-type="indexterm" data-anchor=""></span> برای استفاده از دادهٔ کاربر با هدفی متفاوت از هدف اولیهٔ جمع‌آوری محدودیت دارند. اگر محصول‌هایتان تفاوت زیادی دارند، داده‌هایشان را جدا نگه دارید و هدف جمع‌آوری را ثبت کنید. بسته به ساختار داده، شاید لازم باشد آن را بازساخت و جدا کنید یا Applicationها را از دسترسی مستقیم به دسترسی از طریق Proxy منتقل کنید تا بر اساس Policy دربارهٔ مجازبودن دسترسی تصمیم بگیرد. سیستم‌های Storage و Database در Google Cloud و داخل Google هر دو Controls پیچیدهٔ مبتنی بر Policy برای Authorization دسترسی دارند. کاربران این Policyها را تعریف می‌کنند، چون داده‌ای را که ذخیره می‌کنند می‌شناسند.</p>
+
+<p id="block-267bcc8f2569f837" data-anchor="">یکی از بندهای <span id="id2320" data-type="indexterm" data-anchor=""></span><span id="id2321" data-type="indexterm" data-anchor=""></span>Digital Markets Act (DMA) اتحادیهٔ اروپا اشتراک داده میان بخش‌های مختلف یک شرکت را محدود می‌کند. کاربران YouTube Music علاقه‌های موسیقی خود را می‌دهند تا پیشنهاد بهتری بگیرند. Google Ads برای استفاده از آن‌ها به اجازهٔ صریح کاربر نیاز دارد. به همین ترتیب، Health Insurance Portability and Accountability Act (HIPAA) آمریکا برای دسترسی به دادهٔ بیمار، بدون مجوز <span id="id2322" data-type="indexterm" data-anchor=""></span><span id="id2323" data-type="indexterm" data-anchor=""></span>بیمار، محدودیت تعیین می‌کند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7add5d1394b28bc0" data-anchor=""><div id="ch16_ethical_concerns" data-anchor="">
+<h2 id="block-8b900d30591dc3cb" data-anchor="">ملاحظات اخلاقی</h2>
+
+<p id="block-5569c8187458b690" data-anchor="">شاید <span id="datman_eth" data-type="indexterm" data-anchor=""></span><span id="id2324" data-type="indexterm" data-anchor=""></span>دربارهٔ Character <bdi dir="ltr" lang="en">Alignment</bdi> در <em>Dungeons &amp; Dragons</em> شنیده باشید (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig01" data-fragment="ch16_fig01">شکل <bdi dir="ltr">16-1</bdi></a>). این ایده به قالب محبوب Meme با جدولی شبیه دوز تبدیل شده است. نگرش اخلاقی شخصیت روی دو محور دسته‌بندی می‌شود: خیر در برابر شر و قانون‌مدار در برابر آشوب‌طلب. برای مثال، شخصیتی که هیچ‌وقت قانون را زیر پا نمی‌گذارد می‌تواند <em>Lawful Good</em>،‏ <em>Lawful Neutral</em> یا <em>Lawful Evil</em> باشد.</p>
+
+<ul id="block-5b913517078232d3" data-anchor="">
+<li id="block-b94ec11cdc7040a1" data-anchor="">
+<p id="block-733217bf4c50867b" data-anchor="">شخصیت Lawful Good قانون را رعایت می‌کند، تصمیم‌های نوع‌دوستانه می‌گیرد و برای کمک به دیگران از نفع خودش می‌گذرد.</p>
+</li>
+<li id="block-e7732523bcafffef" data-anchor="">
+<p id="block-abe9e8dd8d233dd1" data-anchor="">شخصیت Lawful Neutral فعالانه از مردم سوءاستفاده نمی‌کند و فداکاری خاصی هم برای کمک به آن‌ها انجام نمی‌دهد.</p>
+</li>
+<li id="block-cdbf645128df521b" data-anchor="">
+<p id="block-d62a4b9d94dc159b" data-anchor="">شخصیت Lawful Evil قانون را رعایت می‌کند و همیشه چیزی را انتخاب می‌کند که به نفع خودش باشد، هر هزینه‌ای که برای دیگران داشته باشد.</p>
+</li>
+</ul>
+
+<figure id="ch16_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1601-78767f45ca44.jpg" alt="نمودار Alignment بازهٔ Lawful Good تا Chaotic Evil را نشان می‌دهد و تصمیم‌گیری اخلاقی را برجسته می‌کند." id="block-9439b2353615fec0" data-anchor="">
+<figcaption id="block-10263d64306f9388" data-anchor=""><span class="label">شکل <bdi dir="ltr">16-1</bdi>. </span>نمودار <bdi dir="ltr" lang="en">Alignment</bdi> از Dungeons &amp; Dragons (تصویر اقتباس‌شده از <a href="https://oreil.ly/mzysc">Wikimedia</a>)</figcaption>
+</figure>
+
+<p id="block-5bb61bd9b36ae4dd" data-anchor="">سعی کنید Lawful Good باشید و از رفتار Lawful Evil دوری کنید. احتمالاً برای دادهٔ سپرده‌شده به شما کاربردهایی وجود دارند که با وجود قانونی‌بودن، اخلاقی نیستند. اگر کاری خارج از درخواست صریح کاربر انجام دهید و فکر کنید برایش مفید است، ریسک بیشتر می‌شود. بهتر است اول از او بپرسید. اگر کاربر چیزی نخواسته و فقط شما از آن سود می‌برید، فکر کنید اگر بفهمد داده‌اش چطور استفاده شده چه واکنشی دارد. چنین وضعیت‌هایی به پوشش رسانه‌ای منفی، از دست رفتن اعتماد کاربر و آسیب به اعتبار برند انجامیده‌اند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9eeaf511a3d41e99" data-anchor=""><div id="ch16_data_classification" class="sect1" data-anchor="">
+<h1 id="block-edfaef172f2ac466" data-anchor="">طبقه‌بندی داده‌ها</h1>
+
+<p id="block-4f42f780f2595074" data-anchor="">داده <span id="id2325" data-type="indexterm" data-anchor=""></span><span id="id2326" data-type="indexterm" data-anchor=""></span>ممکن است کم‌اهمیت یا بسیار حساس باشد، مانند سابقهٔ مالی یا پزشکی. ارزش داده میزان مراقبت لازم را تعیین می‌کند. از دست رفتن امتیاز بازی کسی بسیار کمتر از دست رفتن دادهٔ مالی‌اش آسیب می‌زند. دومی می‌تواند پیامدهای جدی واقعی داشته باشد. ارزش واقعی داده را فقط مالک آن تعیین می‌کند، ولی می‌شود چند تعمیم معقول داد. دادهٔ مالی، Email و عکس برای مثال ذاتاً ارزش دارند. اگر تردید دارید، داده را ارزشمند فرض کنید تا فرصت طبقه‌بندی درست پیدا کنید.</p>
+
+<p id="block-04b2b4f1569fecbf" data-anchor="">داده‌ای را که مسئولش هستید می‌توانید در چند بُعد مستقل طبقه‌بندی کنید. هر بُعد بر نحوهٔ مدیریت اثر دارد. از دید کسب‌وکار، نوع‌های گوناگون داده نیازهای متفاوت دارند. برای هر نوع داده در شرکت این موارد را در نظر بگیرید.</p>
+
+<ul id="block-69a58a1faa06e829" data-anchor="">
+<li id="block-ee50d30149e18f5a" data-anchor="">
+<p id="block-0f7a9ac975e0a513" data-anchor="">داده چه مدت باید ذخیره شود؟</p>
+</li>
+<li id="block-8b819d9f9609082d" data-anchor="">
+<p id="block-d9a8bbcb5a260c28" data-anchor="">چه کسی می‌تواند به آن دسترسی داشته باشد؟</p>
+</li>
+<li id="block-b3fe7571e589ea80" data-anchor="">
+<p id="block-987fe13a29bea165" data-anchor="">راهبرد Backup چه باید باشد؟ (در ادامهٔ فصل با جزئیات به Backup،‏ <bdi dir="ltr" lang="en">Snapshot</bdi>،‏ <bdi dir="ltr" lang="en">Replication</bdi> و موارد دیگر می‌پردازیم.)</p>
+</li>
+<li id="block-09ba42c0e52ffe05" data-anchor="">
+<p id="block-058aa18a64df74fc" data-anchor="">رویه‌های Incident Response برای Restore داده چیست؟</p>
+</li>
+</ul>
+
+<p id="block-6db1b8fc06bc3a10" data-anchor="">چند دسته را بررسی کنیم. هدف آشنایی با Data <bdi dir="ltr" lang="en">Classification</bdi> و فکرکردن دربارهٔ آن است. فهرست موارد بیشتری هم می‌تواند داشته باشد.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-60a5589f6ccd1012" data-anchor=""><div id="ch16_original_data_vs_derived_data" data-anchor="">
+<h2 id="block-590712d1b32b0416" data-anchor="">داده‌های اولیه در برابر داده‌های مشتق‌شده</h2>
+
+<p id="block-f30db44940640699" data-anchor="">دادهٔ مشتق‌شده <span id="datman_datcls_odvdd" data-type="indexterm" data-anchor=""></span><span id="datcls_odvdd" data-type="indexterm" data-anchor=""></span>طی یک فرایند Transformation از دادهٔ اولیه ساخته می‌شود. رابطه شبیه Source Code و Binary است. Source Code دادهٔ اولیه است و Binary از آن به‌دست می‌آید. مراقبت از دادهٔ اولیه باید سخت‌گیرانه‌تر باشد، چون در صورت از دست رفتن، بازیابی‌پذیر نیست. Source Code نمونهٔ خوبی است، همین‌طور عکس، نظر کاربران، Email و به‌طور کلی محتوای تولیدشده توسط کاربر. تا وقتی نظر کاربران به‌عنوان ورودی موجود است، می‌توان امتیاز تجمیعی و پیشنهادهای حاصل را دوباره ساخت. Backup برای دادهٔ اولیه اهمیت ویژه دارد (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_backups_and_restores" data-fragment="ch16_backups_and_restores">«Backup و Restore»</a>).</p>
+
+<p id="block-e9af32f6ba0ddf43" data-anchor="">بعضی داده‌های مشتق‌شده از نظر فنی دوباره ساخته می‌شوند و هزینهٔ آن‌قدر زیادی دارند که باید شبیه دادهٔ اولیه مدیریت شوند. <bdi dir="ltr" lang="en">Index</bdi> سرویس Google Search نمونه‌ای از این مورد است. دادهٔ اولیه در دسترس است و <bdi dir="ltr" lang="en">Index</bdi> پیوسته به‌روز می‌شود، پس می‌توان آن را دوباره ساخت. بازسازی <bdi dir="ltr" lang="en">Index</bdi> زمان و منابع زیادی می‌خواهد و Google Search بخشی از آن زمان در دسترس نخواهد بود. به همین دلیل <span id="id2327" data-type="indexterm" data-anchor=""></span><span id="id2328" data-type="indexterm" data-anchor=""></span>با همان دقتِ دادهٔ اولیه از <bdi dir="ltr" lang="en">Index</bdi> مراقبت می‌شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5b6a7c857253ce1d" data-anchor=""><div id="ch16_identifiable_vs_non_identifiable_data" data-anchor="">
+<h2 id="block-57249a20a5df8fd7" data-anchor="">داده‌های قابل شناسایی در برابر داده‌های غیرقابل شناسایی</h2>
+
+<p id="block-fed43fa1eb8d4d53" data-anchor="">دادهٔ قابل شناسایی <span id="id2329" data-type="indexterm" data-anchor=""></span><span id="id2330" data-type="indexterm" data-anchor=""></span>داده‌ای است که بتوان آن را به فرد، کسب‌وکار، سازمان یا Entity مشخصی مرتبط کرد. دادهٔ غیرقابل شناسایی، دادهٔ قابل شناسایی‌ای است که ناشناس‌سازی شده باشد. معمولاً برای مدیریت دادهٔ قابل شناسایی الزام‌های حقوقی سخت‌گیرانه‌تری وجود دارد. انجام درست Anonymization بسیار دشوار است. روش‌های ظاهراً ساده مثل Hash کردن یا حذف شناسه کافی نیستند. شناسه‌های Hash‌شده همچنان امکان پیوند بخش‌های داده را می‌دهند. دادهٔ بدون شناسه هم اغلب با Join کردن منبع دیگری دوباره قابل شناسایی می‌شود. راهنمای کلی در Google این است: «برای ناشناس محسوب‌شدن، داده باید بین چند فرد موضوع داده تعمیم یافته باشد.» Google یک <a href="https://oreil.ly/55VLg">راهنمای</a> عمومی برای Data Anonymization دارد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3deeeb79966f204a" data-anchor=""><div id="ch16_high_value_personal_data" data-anchor="">
+<h2 id="block-303dfeae16dd89f3" data-anchor="">داده‌های شخصی باارزش</h2>
+
+<p id="block-e14dc6923707cd79" data-anchor="">بعضی داده‌های شخصی <span id="datman_datcls_hvpd" data-type="indexterm" data-anchor=""></span><span id="datcls_hvpd" data-type="indexterm" data-anchor=""></span>ذاتاً برای کاربر ارزش بیشتری دارند. نمونه‌های رایج در ادامه آمده‌اند.</p>
+
+<ul id="block-5cfe7f5ad8f6d910" data-anchor="">
+<li id="block-320a49b18c013699" data-anchor="">
+<p id="block-92aa87e0ba14cd5b" data-anchor="">Password،‏ Private Key و Passphrase</p>
+</li>
+<li id="block-2a72c582a4a21599" data-anchor="">
+<p id="block-a7c2ae5270700383" data-anchor="">تاریخ تولد، نشانی منزل و شناسه‌های دولتی مانند Social Security Number یا Taxpayer Identification Number</p>
+</li>
+<li id="block-4f4ebcaa73959bcf" data-anchor="">
+<p id="block-491e548d9a8a71bb" data-anchor="">اطلاعات شخصی حساس مانند قومیت، گرایش جنسی، وابستگی مذهبی و جنسیت</p>
+</li>
+</ul>
+
+<p id="block-78867e08fe4f972a" data-anchor="">قبل از جمع‌آوری اطلاعات شخصی باارزش از خود بپرسید آیا واقعاً به آن نیاز دارید. برای جمع‌آوری دادهٔ حساس کاربر توجیه روشنی دارید؟ تصور کنید داده دزدیده، فاش یا فروخته شود. تصمیم به جمع‌آوری و معماری Storage را چطور برای کاربر توضیح می‌دهید؟ مهم‌تر از آن، برای مشاور حقوقی چطور توضیح می‌دهید؟ Data Breach متأسفانه رایج و پرهزینه است.<sup><a id="id2331-marker" data-type="noteref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2331" data-fragment="id2331" role="doc-noteref" data-anchor="">1</a></sup></p>
+
+<p id="block-6bc0c8720633249f" data-anchor="">اگر به این نتیجه رسیده‌اید که دلیل مناسبی برای گرفتن و ذخیرهٔ این اطلاعات دارید، مشاورهٔ حقوقی بگیرید تا الزام‌های مدیریت آن را بفهمید. بعضی شرکت‌ها متخصص حریم خصوصی دارند. اگر شرکت شما هم دارد، برای Privacy Review از آن‌ها کمک بگیرید. ارزش کسب‌وکاری داشتن این اطلاعات شاید ریسک حقوقی یا کسب‌وکاری را توجیه نکند.</p>
+
+<p id="block-34dd09ba397ca09b" data-anchor="">اگر شرکت از قبل دادهٔ حساس یا باارزش دارد، قبل از استفاده در کاربرد تازه، Legal Review درخواست کنید. ببینید فایده‌ها ریسک برای کسب‌وکار و کاربر را توجیه می‌کنند، کاربر به این نوع استفاده رضایت داده و پردازش شما استانداردهای <span id="id2332" data-type="indexterm" data-anchor=""></span><span id="id2333" data-type="indexterm" data-anchor=""></span>لازم را برآورده می‌کند یا نه.</p>
+
+<p id="block-a3875fd33159aafd" data-anchor="">اینجا خطرهای جدی وجود دارند. با احتیاط بسیار عمل کنید.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-91dafed736850015" data-anchor=""><div id="ch16_hierarchy_of_data_management" class="sect1" data-anchor="">
+<h1 id="block-1cdb1f4c3713cb51" data-anchor="">سلسله‌مراتب نیازهای داده</h1>
+
+<p id="block-7cd41ae1d5537426" data-anchor="">حالا که <span id="id2334" data-type="indexterm" data-anchor=""></span>ملاحظات حقوقی و اخلاقی را بررسی و داده‌ها را طبقه‌بندی کرده‌اید، آمادهٔ مدیریت آن‌ها هستید.</p>
+
+<p id="block-e76ac734dbc5de5c" data-anchor="">شعار تیم Storage در Google این است: «شما و فقط شما همیشه می‌توانید دادهٔ خودتان را بخوانید.» این جملهٔ کوتاه چند نکته دارد.</p>
+
+<ul id="block-11290e3ebfeb556d" data-anchor="">
+<li id="block-45e430251450a1fa" data-anchor="">
+<p id="block-47107148bc847387" data-anchor="">«شما و فقط شما» جنبهٔ <span id="id2335" data-type="indexterm" data-anchor=""></span>امنیت داده است (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_security" data-fragment="ch16_data_security">«امنیت داده»</a>). داده فقط برای شما و کسانی که صریحاً با آن‌ها به اشتراک گذاشته‌اید قابل دسترسی باشد.</p>
+</li>
+<li id="block-dc275f065299ce29" data-anchor="">
+<p id="block-48eb03cb4d0fcbb4" data-anchor="">«همیشه می‌توانید دادهٔ خودتان را بخوانید» دو جنبه را پوشش می‌دهد: <span id="datint" data-type="indexterm" data-anchor=""></span>Data Integrity (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_integrity" data-fragment="ch16_data_integrity">«Data Integrity»</a>) و Data Availability (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_availability" data-fragment="ch16_data_availability">«Data Availability»</a>). داده نباید دچار Corruption شود. باید دقیقاً همان‌طور که نوشته شده به شما برگردد. هنگام تلاش برای دسترسی هم باید در دسترس باشد.</p>
+</li>
+</ul>
+
+<p id="block-5c2ee877cbd1e621" data-anchor="">شعار مستقیماً Data Efficiency را پوشش نمی‌دهد (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_efficiency" data-fragment="ch16_data_efficiency">«Data Efficiency»</a>). محصول‌های Storage در Google تضمین می‌کنند دسترسی به داده هزینهٔ معقولی دارد، چون هزینهٔ بالا استفادهٔ واقعی را محدود می‌کند.</p>
+
+<p id="block-f64f3ddd9ee463ab" data-anchor="">این چهار مؤلفه سلسله‌مراتب نیازهای داده را بر پایهٔ <a href="https://oreil.ly/l3QI9">سلسله‌مراتب مشهور نیازهای Maslow</a> تشکیل می‌دهند (<a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig02" data-fragment="ch16_fig02">شکل <bdi dir="ltr">16-2</bdi></a>).</p>
+
+<figure id="ch16_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1602-0127c35e3d95.jpg" alt="نمودار سلسله‌مراتب نیازهای داده را در چهار سطح Data Integrity،‏ Data Security،‏ Data Availability و Data Efficiency نشان می‌دهد." id="block-61c91694bbe201ed" data-anchor="">
+<figcaption id="block-dcc562ad3b6e07e2" data-anchor=""><span class="label">شکل <bdi dir="ltr">16-2</bdi>. </span>سلسله‌مراتب نیازهای داده</figcaption>
+</figure>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cda0efb2fd344b58" data-anchor=""><div id="ch16_data_integrity" data-anchor="">
+<h2 id="block-c1c66eb54aa36973" data-anchor="">Data Integrity</h2>
+
+<p id="block-b1c952c1ace2e8d4" data-anchor="">پایهٔ هرم Data Integrity است. تضمین بنیادی می‌دهد اطلاعات خوانده‌شده دقیقاً همان چیزی باشند که ابتدا نوشته شده و داده در طول زمان خراب یا گم نشود. معمولاً آن را با اصل «آنچه می‌خوانید همان چیزی است که نوشته‌اید» خلاصه می‌کنند. این اصل معیار مهمی برای دقت و دسترس‌پذیری Data Storeهای مورد استفادهٔ سرویس است. راهبرد مقاوم مدیریت داده برای حفظ این معیار چند سازوکار فنی را با هم هماهنگ می‌کند.</p>
+
+<ul id="block-cb8adfc33ab34100" data-anchor="">
+<li id="block-d850228001a064aa" data-anchor="">
+<p id="block-779de4e8a93a7b0e" data-anchor="">Data Resiliency با Storage Redundancy و <bdi dir="ltr" lang="en">Fault Tolerance</bdi> برای تحمل failure سخت‌افزاری</p>
+</li>
+<li id="block-de18eb66551eb68d" data-anchor="">
+<p id="block-af9026cc562abebe" data-anchor="">محاسبهٔ Checksum برای تشخیص پیش‌دستانهٔ Silent Data Corruption (SDC)</p>
+</li>
+<li id="block-23e5b0c4c7922576" data-anchor="">
+<p id="block-0814cfde5840fba7" data-anchor="">انتخاب‌های پیاده‌سازی مناسب مثل <bdi dir="ltr" lang="en">Append-Only</bdi> <bdi dir="ltr" lang="en">Log</bdi> و Multiversion <bdi dir="ltr" lang="en">Concurrency Control</bdi> (MVCC) برای کمینه‌کردن ریسک Corruption</p>
+</li>
+<li id="block-600717d6fe82c740" data-anchor="">
+<p id="block-d9dd8b1eabb1ae93" data-anchor="">فرایندهای Validation برای شناسایی و رفع ناسازگاری منطقی</p>
+</li>
+</ul>
+
+<p id="block-a713f9dd9a700c74" data-anchor="">این اجزای مرتبط کمک می‌کنند دادهٔ کاربر در سراسر <span id="id2336" data-type="indexterm" data-anchor=""></span>چرخهٔ عمر قابل‌اعتماد و سازگار بماند.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-5427977192cb8772" data-anchor=""><div id="ch16_data_resiliency" data-anchor="">
+<h3 id="block-bae58b239b8d4093" data-anchor="">Data Resiliency</h3>
+
+<p id="block-4fd43c54fc110183" data-anchor="">داده را باید طوری ذخیره کرد<span id="id2337" data-type="indexterm" data-anchor=""></span> که در برابر failure سخت‌افزار و نرم‌افزار مقاوم باشد. این کار به Redundancy در چند Failure Domain، از جمله چند دیسک یا SSD، چند سرور و چند Rack، نیاز دارد. با این حال داده هنوز در یک Region می‌ماند و در برابر failure منطقه‌ای آسیب‌پذیر است. <a href="https://oreil.ly/uzQly">قویاً توصیه می‌کنیم</a> نسخه‌های داده را در چند Region با رعایت الزام‌های حقوقی و مقررات نگه دارید تا در برابر از دسترس خارج‌شدن یا از دست رفتن یک Region کامل محافظت شود. Policyهای <bdi dir="ltr" lang="en">Replication</bdi> (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_replication" data-fragment="ch16_replication">«<bdi dir="ltr" lang="en">Replication</bdi>»</a>) را با دقت انتخاب کنید تا میان resilience و هزینه تعادل باشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-44b3b8fdeabf7c19" data-anchor=""><div id="ch16_consistency_checks" data-anchor="">
+<h3 id="block-1a28387eb67abd46" data-anchor="">بررسی <bdi dir="ltr" lang="en">Consistency</bdi></h3>
+
+<p id="block-4f7b5d1c784bcc00" data-anchor="">بررسی <bdi dir="ltr" lang="en">Consistency</bdi> داخلی <span id="id2338" data-type="indexterm" data-anchor=""></span>می‌تواند جلوی نوشتن دادهٔ بد را بگیرد. Databaseهای <bdi dir="ltr" lang="en">SQL</bdi> از <bdi dir="ltr" lang="en">Foreign Key</bdi> Constraint برای Referential Integrity، محدودیت <code translate="no" dir="ltr">UNIQUE</code> برای جلوگیری از دادهٔ تکراری و محدودیت <code translate="no" dir="ltr">CHECK</code> برای جلوگیری از نوشتن مقدار نامعتبر در Row استفاده می‌کنند. این محدودیت‌ها در برابر Bugهای سطح Application که ممکن است دادهٔ بد ذخیره کنند دفاع ارزشمندی هستند. Application باید خطاهای برگشتی Database را مدیریت کند. بعضی سیستم‌های Storage سطح بالاتر هم حفاظت مشابهی دارند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0517d9956763e8e0" data-anchor=""><div id="ch16_checksums" data-anchor="">
+<h3 id="block-fefb6c57291261dd" data-anchor="">Checksumها</h3>
+
+<p id="block-928acd9a16909289" data-anchor="">برای محافظت در برابر failure در <span id="datint_chksms" data-type="indexterm" data-anchor=""></span><span id="chksms" data-type="indexterm" data-anchor=""></span>Data Integrity،‏ Google در چند لایه Checksum به کار می‌برد: لایهٔ Application، همهٔ لایه‌های Storage زیر آن و لایه‌های RPC میان آن‌ها برای دادهٔ در حال انتقال. محاسبه و بررسی همهٔ این Checksumها هزینه دارد و راه تشخیص Corruption داده است.</p>
+
+<p id="block-75009c32d88a648f" data-anchor="">Silent Data Corruption (SDC)<span id="id2339" data-type="indexterm" data-anchor=""></span><span id="id2340" data-type="indexterm" data-anchor=""></span> در مقیاس مسئله‌ساز است. failure سخت‌افزار ممکن است به Bit Flip در RAM یا محاسبهٔ اشتباه CPU و در نتیجه Corruption داده منجر شود. این failureها نادرند و در مقیاس کافی روی می‌دهند. برای بیشترین شانس Remediation، باید SDC هرچه زودتر تشخیص داده شود. اگر RPC به‌خاطر تشخیص SDC بتواند Fail شود، فرستنده شاید عملیات را Retry کند. اگر SDC چند ساعت یا چند روز بعد کشف شود، احتمال بازیابی داده بسیار کمتر است.</p>
+<aside data-type="sidebar" id="block-03eb5c8cd3d027c1" data-anchor=""><div id="ch16_case_study_file_corrupted_during_replication" class="sidebar" data-anchor="">
+<h1 id="block-38bd42678ec98a69" data-anchor="">مطالعهٔ موردی: Corruption فایل هنگام <bdi dir="ltr" lang="en">Replication</bdi></h1>
+<p id="block-5769236f50b5b4ec" data-anchor="">چرا این‌همه <span id="fc_cs" data-type="indexterm" data-anchor=""></span><span id="chksms_cs" data-type="indexterm" data-anchor=""></span>Checksum داریم؟ هم به‌خاطر Collision و هم به این دلیل که Corruption می‌تواند در CPU یا RAM هر ماشینِ پردازش‌کننده یا روی شبکه هنگام انتقال اتفاق بیفتد. اگر فقط آخرین سرور زنجیره Checksum را حساب و بررسی کند و داده پیش از رسیدن خراب شود، سرور Checksum همان دادهٔ خراب را حساب می‌کند.</p>
+
+<p id="block-71bb37e118006e51" data-anchor="">روزی یک کاربر داخلی برای SREهای مسئول Google File System (GFS) درخواست کمک باز کرد. گزارش داد حدود یک بار از هر سه بار خواندن یک فایل، Checksum سطح Application پاس نمی‌شود. نشانه‌ها به Corruption یک Chunk می‌خورد، پس SRE رسیدگی‌کننده Checksum هر سه کپی Chunk را حساب کرد. (Data Corruption دلیل پذیرفتنی برای کار با دادهٔ کاربر است و SRE می‌تواند بررسی را بدون دیدن دادهٔ خام انجام دهد.) SRE نسخه‌ای از Chunk را که متفاوت بود حذف کرد و گذاشت GFS نبود Chunk را تشخیص دهد و دوباره Replicate کند.</p>
+
+<p id="block-8449527b18e53b5b" data-anchor=""><bdi dir="ltr" lang="en">client</bdi> گزارش داد مشکل ادامه دارد. وقتی SRE دوباره Checksum سه Chunk را مقایسه کرد، یکی با وجود کپی‌شدن از سرور سالم، دوباره متفاوت بود. مشکل دیگری برای ماشین گزارش نشده بود. Chunkهای دیگر را درست سرویس می‌داد و چند سرویس را هم درست اجرا می‌کرد. تیم عملیات سخت‌افزار محل وارد شد و RAM و CPUهای سرور مقصد، RAM و CPUهای سرورهای مبدأ و سوییچ‌های بینشان را عوض کرد. Chunk هنگام انتقال به سرور مقصد همچنان خراب می‌شد.</p>
+
+<p id="block-074be7ce0ac07310" data-anchor="">در نهایت کابل Cat5 بین سرور مقصد و سوییچ را عوض کردند و Chunk درست منتقل شد. کابل، داده را حین انتقال طوری خراب می‌کرد که Checksum لایه‌های TCP و RPC و GFS آن را می‌پذیرفتند و فقط Checksum لایهٔ Application تشخیصش می‌داد. این ماجرا دلیل وجود لایه‌های متعدد Checksum را نشان می‌دهد. در مقیاس کافی، رویداد یک‌در‌تریلیون هم بالاخره پیش می‌آید. این اتفاق نادر به شکل‌گیری فرهنگ Verification <span id="id2341" data-type="indexterm" data-anchor=""></span><span id="id2342" data-type="indexterm" data-anchor=""></span>داده در سراسر شرکت کمک کرد.</p>
+</div></aside>
+
+<p id="block-18ea39bab8114831" data-anchor=""><a href="https://oreil.ly/CO1nc">Bigtable</a> یکی از بزرگ‌ترین سرویس‌های زیرساختی Google است و برای پیشگیری و تشخیص SDC سرمایه‌گذاری زیادی کرده است. Checksum روش اصلی است. این استفادهٔ گسترده، نرخ SDC در Bigtable را به تقریباً یک رویداد کوچک در سال رسانده است، مثلاً یک فایل غیرقابل‌بازیابی که بر تعداد کمی Tablet اثر می‌گذارد. برای این رویدادها Data Recovery Policy (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_recovery_policy" data-fragment="ch16_data_recovery_policy">«تدوین سیاست Data Recovery»</a>) و ابزارهای <span id="id2343" data-type="indexterm" data-anchor=""></span><span id="id2344" data-type="indexterm" data-anchor=""></span>Data Recovery داریم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-02a97ec683cce031" data-anchor=""><div id="ch16_application_level_verification" data-anchor="">
+<h3 id="block-53b7c6bfef27ccf2" data-anchor="">اعتبارسنجی در سطح Application</h3>
+
+<p id="block-664a2bd0843cf146" data-anchor="">Verification در سطح Application <span id="datint_applvlverif" data-type="indexterm" data-anchor=""></span><span id="verfi_datint" data-type="indexterm" data-anchor=""></span>برای تشخیص Bugهایی بسیار مفید است که باعث ثبت دادهٔ ناسازگار می‌شوند. ناسازگاری ممکن است از چند راه ایجاد شود. موارد زیر بخشی از چیزهایی‌اند که باید <span id="id2345" data-type="indexterm" data-anchor=""></span>در نظر بگیرید.</p>
+
+<ul id="block-57209cc0392ecbf3" data-anchor="">
+<li id="block-f4c47f76a8ba8a56" data-anchor="">
+<p id="block-ce07d8211a713c3c" data-anchor="">داشتن دو Source of Truth برای داده‌ای که باید همگام بماند و هیچ‌یک از دیگری به دست نمی‌آید</p>
+</li>
+<li id="block-703e0c308b373ac8" data-anchor="">
+<p id="block-515be8ab6f19d067" data-anchor="">دادهٔ Denormalized برای بهبود Performance</p>
+</li>
+<li id="block-5a9dcfa5d69eb36e" data-anchor="">
+<p id="block-9d16ea9f80828950" data-anchor="">Race Condition میان Processهایی که مستقل روی دادهٔ یکسان عمل می‌کنند</p>
+</li>
+<li id="block-6a6f675ff7e1edca" data-anchor="">
+<p id="block-ed3e3ac78c23da84" data-anchor="">به‌روزرسانی در چند منبع داده که نمی‌توان آن را در یک <span class="keep-together"><bdi dir="ltr" lang="en">Transaction</bdi></span> واحد قرار داد</p>
+</li>
+<li id="block-c7f95dae59ca3a4f" data-anchor="">
+<p id="block-ad3d8b53345fc7ef" data-anchor="">Crash یک Task در میانهٔ به‌روزرسانی</p>
+</li>
+<li id="block-4932087fa8e524c8" data-anchor="">
+<p id="block-90edf60ff3c91734" data-anchor="">تصمیم‌گیری بر اساس به‌روزرسانی‌هایی که هنوز کامل Replicate نشده‌اند</p>
+</li>
+</ul>
+
+<p id="block-77cfa0f2136a4134" data-anchor="">گاهی این ناسازگاری‌ها و Reconciliation بعدی حاصل Trade-off مهندسی و مورد انتظارند. نمونه‌اش صف‌کردن تغییر برای اعمال در آینده بدون معطل‌کردن کاربر تا اجرای کامل است. برای جداکردن ناسازگاری مورد انتظار از غیرمنتظره، میان <em>Reconciliation</em> و <em>Repair</em> فرق می‌گذاریم. ناسازگاری مورد انتظار بخشی از طراحی است و نوع غیرمنتظره <span id="id2346" data-type="indexterm" data-anchor=""></span>Bugی است که باید رفع شود.</p>
+
+<p id="block-96ce9e99eb3339e5" data-anchor="">در حالت ایدئال، فرایند Repair ناسازگاری غیرمنتظره باید اطلاعات Debugging کافی ثبت کند تا توسعه‌دهندگان بتوانند Bug را بررسی، بازتولید و رفع کنند. حل بی‌صدای ناسازگاری ممکن است Bug را مدت زیادی پنهان کند. گاهی ناسازگاری آن‌قدر جمع می‌شود که دیگر تعمیرشدنی نیست. عملیات Repair را <bdi dir="ltr" lang="en">Log</bdi> و مانیتور کنید. وقتی تعداد از آستانه‌ای که کسب‌وکار تعیین می‌کند گذشت، Alert فعال شود. در بعضی موارد آستانه یک است، چون هر Repair نشانهٔ مشکل جدی است. جای دیگر ممکن است تعداد کم و ثابتی قابل قبول باشد و افزایش آن Alert بدهد، چون شاید Bug تازه‌ای وارد شده است.</p>
+
+<p id="block-9140690a26b525a2" data-anchor="">معماری Google Play برای جابه‌جایی کاربران بین گروه‌های خانوادگی را در نظر بگیرید. جابه‌جایی میان گروه‌ها تغییر کم‌تکراری است که روی چند سرویس Downstream اثر دارد. به همین دلیل پلتفرم ابتدا تغییر را ثبت و بعد <bdi dir="ltr" lang="en">Asynchronous</bdi> اعمال می‌کند. اگر به‌روزرسانی یک Dependency شکست بخورد، اجرای بعدی Reconciliation <bdi dir="ltr" lang="en">Pipeline</bdi> تغییر State جامانده را خودکار می‌یابد و اعمال می‌کند. تأخیر موقت یک Trade-off پذیرفته‌شده و تحت Monitoring است که Blast Radius کل سیستم <span id="id2347" data-type="indexterm" data-anchor=""></span><span id="id2348" data-type="indexterm" data-anchor=""></span>را کمینه می‌کند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cf537a7e0595cfb8" data-anchor=""><div id="ch16_data_security" data-anchor="">
+<h2 id="block-c8630beb1f84bff6" data-anchor="">امنیت داده</h2>
+
+<p id="block-3450e2aebf16cf60" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig02" data-fragment="ch16_fig02">شکل <bdi dir="ltr">16-2</bdi></a> می‌بینید، لایهٔ بعدی<span id="id2349" data-type="indexterm" data-anchor=""></span> هرم امنیت داده است و مانند Data Integrity اهمیت بنیادی دارد. برای کاربران مهم است داده‌شان در دسترس افراد یا Processهایی قرار نگیرد که به دسترسی‌شان رضایت نداده‌اند. (در <a href="https://oreil.ly/vZPVA">Consumer Privacy Survey سال <bdi dir="ltr">2024</bdi> از Cisco</a>،‏ <bdi dir="ltr">75%</bdi> پاسخ‌دهندگان گفتند «از سازمانی که برای داده‌هایم به آن اعتماد ندارم خرید نمی‌کنم».) این افراد شامل کارکنان شرکت ارائه‌دهندهٔ سرویس و کارکنان ارائه‌دهندگان زیرساخت آن می‌شوند. دسترسی به دادهٔ کاربر را تا جای ممکن کم و محدود کنید. اگر دسترسی استثنایی ضروری است، مثلاً برای Debug کردن سروری که هنگام بارگذاری داده Crash می‌کند، آن را به حداقل لازم محدود کنید: یک حساب، به‌مدت زمان مورد نیاز بررسی. همهٔ دسترسی‌های استثنایی را برای تحلیل بعدی <bdi dir="ltr" lang="en">Log</bdi> کنید. بهتر است سیستم ثبت از کنترل فردی که به داده دسترسی دارد بیرون باشد و نتوان Logging را رد کرد.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-4d5fc7dec58a40d6" data-anchor=""><div id="ch16_data_access" data-anchor="">
+<h3 id="block-8cf203b6552915b3" data-anchor="">دسترسی به داده</h3>
+
+<p id="block-c95ede00eed84bb2" data-anchor="">برای هر نوع داده‌ای که <span id="datsec_datacc" data-type="indexterm" data-anchor=""></span>ذخیره می‌کنید، بپرسید چه کسی و تا چه مدت می‌تواند به آن دسترسی داشته باشد. اصل امنیتی اصلی دسترسی <span id="id2350" data-type="indexterm" data-anchor=""></span><span id="id2351" data-type="indexterm" data-anchor=""></span>Principle of Least Access (PoLA) است. به هر کاربر، سرویس و سیستم حداقل مجوز لازم برای دسترسی به حداقل دادهٔ مورد نیاز را بدهید. اگر در Cloud ذخیره می‌کنید، Customer-Managed Encryption Key کمک می‌کند مطمئن شوید ارائه‌دهنده نمی‌تواند به داده دسترسی پیدا کند. برای محافظت در برابر اقدام بدخواهانهٔ یک فرد یا خطای سادهٔ انسانی، Multiparty Approval به کار ببرید تا فرد دیگری بررسی کند عملیات نتیجهٔ ناخواسته ندارد. داده‌ها و عملیات مختلف نیازهای متفاوت دارند. مثلاً نام افراد شاید به‌طور گسترده در دسترس باشد و نشانی محدود بماند.</p>
+
+<p id="block-9c79a536d304283f" data-anchor="">شاید دسته‌بندی‌هایی مثل <em>Confidential</em>،‏ <em>Internal-Only</em>،‏ <em>Public</em> و <em>PII</em> را دیده باشید. نمی‌خواهید وب‌سایت شرکت دادهٔ Internal-Only نمایش دهد. شاید به‌دلیل مسائل حقوقی نخواهید اطلاعات Confidential بین بخش‌ها Share شود. طبقه‌بندی داده و قاعده‌گذاری برای دسترسی مهم است تا داده‌ای که می‌خواهید Share کنید روی پلتفرم ناخواسته یا<span id="id2352" data-type="indexterm" data-anchor=""></span> با افراد نامربوط به اشتراک نرود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-c56b74fb54f3dad8" data-anchor=""><div id="ch16_test_data" data-anchor="">
+<h3 id="block-29f4f9915a4abdab" data-anchor="">دادهٔ تست</h3>
+
+<p id="block-e71690e6fbf9884b" data-anchor="">مهندسان برای Testing <span id="id2353" data-type="indexterm" data-anchor=""></span><span id="id2354" data-type="indexterm" data-anchor=""></span>داده لازم دارند و آسان‌ترین گزینه اغلب استفاده از دادهٔ production است. افراد معمولاً وقتی <bdi dir="ltr" lang="en">Dataset</bdi> زنده کوچک و آسان‌مدیریت است این‌طور شروع می‌کنند. در استارتاپ پرشتاب شاید فکر کنند برای ساخت و به‌روز نگه‌داشتن دادهٔ تست وقت نیست. این وضعیت قابل درک است و در بلندمدت قابل قبول یا پایدار نیست. بالاخره باید برای ساخت داده و محیط تست تلاش قابل‌توجهی کرد.<sup><a id="id2355-marker" data-type="noteref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2355" data-fragment="id2355" role="doc-noteref" data-anchor="">2</a></sup> در فرهنگ تیم هم نگه‌داری دادهٔ تست در طول تغییرها و ساخت دادهٔ تازه برای Feature جدید باید انتظار معمول باشد. در غیر این صورت مهندسان بیش از حد به دادهٔ کاربر دسترسی دارند و فقط یک Bug با اجرای اشتباهی <code translate="no" dir="ltr">delete from ...</code> فاصله دارید. متأسفانه موارد زیادی از Data Loss ناشی از اجرای اشتباهی کد یا دستور تست روی production توسط مهندس وجود دارد.</p>
+
+<p id="block-f22c17f51df1097f" data-anchor="">در Google، تیم‌های اختصاصی Storage و Database داده را مدیریت می‌کنند. این تیم‌ها Instanceهای تست کاملاً جداگانه‌ای دارند که اغلب «Crash» نامیده می‌شوند تا روشن باشد چه سطحی از پایداری و reliability باید انتظار داشت. مهندسان روی آن‌ها آزمایش می‌کنند و دادهٔ مهمی آنجا ذخیره نمی‌شود. در بدترین حالت می‌توان Instance را خاموش و از صفر دوباره ساخت، بدون اثر روی دادهٔ کاربر. بیشتر Crash Cellها دوره‌ای پاک می‌شوند. بیشتر سیستم‌های Storage و Database همچنین Instanceهای مشترک شبیه Sandbox برای آزمایش کاربران فراهم می‌کنند. نام‌هایشان عمداً با Instance استاندارد production فرق زیادی دارد تا کاربر اشتباه نکند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-46de3b6ee5780f40" data-anchor=""><div id="ch16_data_availability" data-anchor="">
+<h2 id="block-2a7d253f278490c2" data-anchor="">Data Availability</h2>
+
+<p id="block-c0982637c0ed77fc" data-anchor="">وقتی<span id="datman_dataval" data-type="indexterm" data-anchor=""></span> Data Integrity و امنیت را برقرار کردیم، به لایهٔ سوم هرم می‌رسیم. کاربر انتظار دارد هر وقت بخواهد، داده در دسترس باشد. Availability تضمین دسترسی کاربر هر وقت به داده نیاز دارد، بر اساس SLOهای مشخص Uptime و <bdi dir="ltr" lang="en">Latency</bdi> متناسب با <bdi dir="ltr" lang="en">Workflow</bdi>های اصلی کسب‌وکار است. از دید SRE، رسیدن به <bdi dir="ltr" lang="en">High Availability</bdi> به ترکیب <bdi dir="ltr" lang="en">Replication</bdi>،‏ Capacity Provisioning و نگه‌داری نیاز دارد. به این ترتیب، هنگام Downtime عملیاتی تجربهٔ کاربر دچار افت شدید <bdi dir="ltr" lang="en">Latency</bdi> نمی‌شود.</p>
+
+<p id="block-7fe860386cdf4252" data-anchor="">شاید ندانید داده‌ای که ذخیره می‌کنید چطور استفاده می‌شود. در Google Cloud Storage ممکن است Archiveهایی با دسترسی نادر یا محتوای Static یک وب‌سایت پرترافیک باشند. دفعات دسترسی جانشین دقیقی برای تخمین اثر در دسترس نبودن نیست. به‌راحتی می‌توان سناریویی تصور کرد که از دسترس خارج‌شدن دادهٔ کم‌مصرف اثر زیادی دارد. برای هر مشتری و طبقهٔ داده، الزامات <bdi dir="ltr" lang="en">Latency</bdi> و Availability را مشخص کنید.</p>
+
+<p id="block-224ae2edac48c008" data-anchor="">شرکت‌های مختلف برای <bdi dir="ltr" lang="en">Workflow</bdi> اصلی به سطح‌های متفاوت Availability نیاز دارند. شرکت مالی معمولاً <bdi dir="ltr" lang="en">Consistency</bdi> را اولویت می‌دهد، چون تراکنش‌ها باید همیشه به‌ترتیب درست ثبت شوند. از دست رفتن برداشت یا واریز می‌تواند مشکل مقرراتی و جابه‌جایی مشتری به بانک دیگر ایجاد کند. Ecommerce،‏ Availability و <bdi dir="ltr" lang="en">Latency</bdi> را اولویت می‌دهد، چون اگر فروشگاه آنلاین نباشد، کاربر نمی‌تواند محصول را بخرد و شاید از رقیب خرید کند. نتیجه از دست رفتن درآمد است.</p>
+
+<p id="block-7891182537dbd691" data-anchor="">نیازهای <bdi dir="ltr" lang="en">Latency</bdi> <span id="id2356" data-type="indexterm" data-anchor=""></span>بین Workloadها تفاوت زیادی دارند و <bdi dir="ltr" lang="en">Workflow</bdi>های یک شرکت هم می‌توانند نیازهای بسیار مختلفی داشته باشند. اگر Cron Job باید دادهٔ تحلیلی را به گزارش روزانهٔ تیم مالی تبدیل کند، شاید <bdi dir="ltr" lang="en">Latency</bdi> چندساعته قابل‌تحمل باشد. سیستم کاربرمحوری مانند Payment Processor به <bdi dir="ltr" lang="en">Latency</bdi> زیر یک ثانیه نیاز دارد تا مشتری بتواند خرید کند.<sup><a id="id2357-marker" data-type="noteref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2357" data-fragment="id2357" role="doc-noteref" data-anchor="">3</a></sup> راهبردهایی مثل Caching و Redundancy جغرافیایی می‌توانند بار کلی و هزینهٔ شبکه را کم کنند و هنگام انتخاب محل Storage باید در نظر گرفته شوند. چون تراکنش کاربرمحور باید Performance بالایی داشته باشد، سخت‌گیرانه تست و مانیتور کنید که سریع بماند. از دید Application یا کاربر، <bdi dir="ltr" lang="en">Timeout</bdi> یک درخواست معادل در دسترس نبودن داده برای مدتی کوتاه است. هنگام بررسی Availability،‏ <bdi dir="ltr" lang="en">Latency</bdi> را هم در نظر بگیرید.</p>
+
+<p id="block-4bd64784a3b70eb9" data-anchor="">روش‌های مختلفی می‌توانند Availability را بالا ببرند، از جمله موارد زیر.</p>
+
+<ul id="block-bd69a3cc2afb9ac3" data-anchor="">
+<li id="block-7cbcfe07676fe349" data-anchor="">
+<p id="block-739bb9af5ed245a9" data-anchor=""><bdi dir="ltr" lang="en">Replication</bdi> یا Redundancy برای فراهم‌کردن <bdi dir="ltr" lang="en">Replica</bdi>های اضافه جهت خواندن. طرح ساده Jobها را به‌صورت ثابت به <bdi dir="ltr" lang="en">Replica</bdi>های متفاوت می‌دهد. طرح پیشرفته‌تر بار را به‌صورت پویا بین <bdi dir="ltr" lang="en">Replica</bdi>ها پخش می‌کند.</p>
+</li>
+<li id="block-1471af11439c24b1" data-anchor="">
+<p id="block-c3e1a23bf7e3cf39" data-anchor="">Provisioning به‌اندازه‌ای که اوج مصرف سیستم Storage را دچار overload نکند.</p>
+</li>
+<li id="block-e069102646df4b0b" data-anchor="">
+<p id="block-5b201f6f54aae0eb" data-anchor="">طراحی سیستمی که <bdi dir="ltr" lang="en">Replica</bdi>ها بتوانند نگه‌داری معمول نرم‌افزار یا سخت‌افزار را بدون تضعیف Data Availability تحمل کنند. همهٔ <bdi dir="ltr" lang="en">Replica</bdi>های یک داده نباید هم‌زمان آفلاین شوند.</p>
+</li>
+</ul>
+
+<p id="block-b7fdd2e6780b4bf5" data-anchor="">پس از شناخت داده و نیازهای کسب‌وکار، راهکار Storage متناسب با آن‌ها را انتخاب کنید. هم برای Availability و هم برای <bdi dir="ltr" lang="en">Latency</bdi> به SLO نیاز دارید. برای <span id="id2358" data-type="indexterm" data-anchor=""></span>جزئیات بیشتر، نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_slos" data-fragment="ch16_slos">«SLOها»</a>.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-eeef570fa4e788b9" data-anchor=""><div id="ch16_data_efficiency" data-anchor="">
+<h2 id="block-d84f22b387df4657" data-anchor="">Data Efficiency</h2>
+
+<p id="block-5445e1a81be4ab64" data-anchor=""><span id="datman_dateff" data-type="indexterm" data-anchor=""></span>سه لایهٔ اول سلسله‌مراتب نیازهای داده را بررسی کردیم و به بخش پایانی، Data Efficiency، رسیده‌ایم. اگر کل <bdi dir="ltr" lang="en">Dataset</bdi> روی هر ماشین یک Region ذخیره شود و <bdi dir="ltr" lang="en">client</bdi>ها برای <bdi dir="ltr" lang="en">High Availability</bdi> و <bdi dir="ltr" lang="en">Latency</bdi> کم از چند منبع بخوانند، سیستم Storage سریع و دارای resilience خواهد بود. هزینهٔ آن هم بسیار بالا می‌رود و <bdi dir="ltr" lang="en">Latency</bdi> نوشتن با تعداد ماشین بیشتر می‌شود. خرج‌کردن بیشتر برای Storage<span id="strgsys_ftrs" data-type="indexterm" data-anchor=""></span> شاید آسان‌ترین راه رسیدن به resilience و سرعت به نظر برسد، ولی در مقیاس پایدار نیست. بخشی از وظیفهٔ شما ذخیرهٔ کارآمد داده در کنار تأمین resilience و Performance است. باید میان سرعت، هزینه و کیفیت تعادل برقرار کنید. این کار آسان نیست و تصمیم‌های مهندسی مهمی می‌خواهد، از جمله خرید سخت‌افزار و نرم‌افزار مناسب و انتخاب Trade-off بر اساس نیازهای خاص شما.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-16f35178145b4d59" data-anchor=""><div id="ch16_storage_costs" data-anchor="">
+<h3 id="block-c3fa1bffd1e30384" data-anchor="">هزینه‌های Storage</h3>
+
+<p id="block-4917be8091517fbc" data-anchor="">هنگام ساخت یا خرید سیستم Storage، چند <span id="id2359" data-type="indexterm" data-anchor=""></span>هزینه را در نظر بگیرید: ذخیرهٔ داده روی HDD یا SSD،‏ CPU و RAM لازم برای سرویس‌دهی و نگه‌داری و پهنای باند شبکه برای کپی یا جابه‌جایی داده میان Regionها. این هزینه‌ها را در برابر Performance بسنجید، که به شناخت نیازهای عملکرد و گزینه‌ها بستگی دارد. ذخیرهٔ Hot Data روی SSD و Cold Data روی HDD، استفاده از File System حافظه‌محور برای Storage موقت و نوشتن روی Ferroelectric RAM (FRAM) برای <bdi dir="ltr" lang="en">Latency</bdi> کمتر همگی روش‌های آزموده‌شده‌اند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-7345c7ceaf581c80" data-anchor=""><div id="ch16_striping_data_across_regions" data-anchor="">
+<h3 id="block-e5ad70eeed7b074f" data-anchor="">Striping داده در چند Region</h3>
+
+<p id="block-bdd4b0ec5d1bc065" data-anchor="">یکی از کاربران بزرگ <span id="id2360" data-type="indexterm" data-anchor=""></span>Storage داخل Google از <bdi dir="ltr" lang="en">Replication</bdi> همهٔ داده در چند Region به پیاده‌سازی آرایشی شبیه Redundant Array of Independent Disks (RAID) میان Regionها رسیده است. هر Region مانند دیسک در آرایهٔ RAID بخشی از داده را ذخیره می‌کند. توزیع زیرمجموعه‌ها طوری است که از دست رفتن هر Region قابل‌بازیابی باشد، مثل از دست رفتن یکی از دیسک‌های RAID. ذخیرهٔ دو کپی داده <bdi dir="ltr">100%</bdi> سربار دارد. در این روش نیمی از داده در Region اول، نیم دیگر در Region دوم و یک Code Block به‌اندازهٔ نصف داده در Region سوم ذخیره می‌شود. سربار <bdi dir="ltr">50%</bdi> و هزینهٔ Storage به‌اندازهٔ <bdi dir="ltr">25%</bdi> کمتر است. لایهٔ Storage داده در هر Region از <a href="https://oreil.ly/IpEhG">Colossus</a> استفاده می‌کند که خودش Encoding شبیه RAID بین چند ماشین دارد.</p>
+
+<p id="block-9dfb4a654e3e35ba" data-anchor="">تا اینجا قابلیت‌هایی را شرح دادیم که سیستم Storage باید ارائه و تضمین کند. حالا ببینیم چه نوع failureهایی ممکن است رخ دهند و چطور می‌توانیم از آن‌ها <span id="id2361" data-type="indexterm" data-anchor=""></span><span id="id2362" data-type="indexterm" data-anchor=""></span>پیشگیری کنیم یا اثرشان را کم کنیم.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-570ae3b57ffa7a79" data-anchor=""><div id="ch16_what_failure_scenarios_do_you_need_to_consider" class="sect1" data-anchor="">
+<h1 id="block-3750e228be399fa1" data-anchor="">چه سناریوهای failure را باید در نظر بگیرید؟</h1>
+
+<p id="block-d76ce5db159c5427" data-anchor="">کاربر معمولاً <span id="id2363" data-type="indexterm" data-anchor=""></span>failure مدیریت داده را نمی‌بخشد. شرکت‌ها اغلب سخت‌گیرتر از افرادند و اگر failure زیاد یا به‌اندازهٔ کافی شدید باشد، تأمین‌کنندهٔ دیگری انتخاب می‌کنند. failure به پوشش رسانه‌ای منفی، از دست رفتن اعتماد و از دست رفتن درآمد منجر می‌شود. گاهی اگر SLA نقض شود باید خسارت پرداخت شود.</p>
+
+<p id="block-ad07e998ef25544a" data-anchor="">پیاده‌سازی Backup بدون توجه به سناریوهای failure که باید از آن‌ها Recovery کنید، به پوشش ناقص یا هزینهٔ غیرضروری می‌انجامد. در ادامه بخشی از سناریوهای مهم را می‌آوریم.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f390a0aa3e2a1e2e" data-anchor=""><div id="ch16_operator_error_or_malicious_action" data-anchor="">
+<h2 id="block-b0299582d7cbcdde" data-anchor="">خطا یا اقدام عمدی زیان‌بار اپراتور</h2>
+
+<p id="block-810573b7eb6e9c62" data-anchor="">اپراتور انسانی، سیستم Configuration<span id="id2364" data-type="indexterm" data-anchor=""></span> Management و <bdi dir="ltr" lang="en">AI Agent</bdi> خودمختار همگی مستعد اشتباه‌اند و خطا خواهند کرد. انسان ممکن است داده را عمداً و با قصد زیان حذف کند. راه‌های دفاع در ادامه آمده‌اند.</p>
+
+<ul id="block-d756506fbbcd4975" data-anchor="">
+<li id="block-b19c75c02a292b7c" data-anchor="">
+<p id="block-2ce4fa4d6eb8cdd4" data-anchor=""><bdi dir="ltr" lang="en">Snapshot</bdi>،‏ Backup یا هر دو را تنظیم کنید. هنگام Restore، هر Write بین آخرین Recovery Point سالم، که یافتنش ممکن است دشوار باشد، و زمان خطای اپراتور یا اقدام بدخواهانه احتمالاً از دست می‌رود. <bdi dir="ltr" lang="en">Snapshot</bdi> و دادهٔ زنده Shared Fate دارند، پس رویدادی که دادهٔ زنده را تحت تأثیر می‌گذارد شاید <bdi dir="ltr" lang="en">Snapshot</bdi> را هم تحت تأثیر قرار دهد. Backup کپی جداگانه‌ای است و کمتر تحت تأثیر قرار می‌گیرد.</p>
+</li>
+<li id="block-fa704e4415424883" data-anchor="">
+<p id="block-fa05e896deb908c9" data-anchor="">دسترسی انسانی به داده، و به‌ویژه دسترسی یک‌نفره، را به حداقل برسانید تا ریسک خطای اپراتور یا اقدام بدخواهانه کم شود.</p>
+</li>
+</ul>
+<div data-type="note" id="block-9037210d91ab4f89" data-anchor=""><h6 id="block-ab3c2ab63267cb72" data-anchor="">نکته</h6>
+<p id="block-a79da548e5a248d6" data-anchor="">در <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_backups_and_restores" data-fragment="ch16_backups_and_restores">«Backup و Restore»</a> مفصل به <bdi dir="ltr" lang="en">Snapshot</bdi> و Backup می‌پردازیم. خلاصه اینکه <bdi dir="ltr" lang="en">Snapshot</bdi> فقط عملیات Metadata است. ارجاع‌های بیشتری به دادهٔ زیرین اضافه می‌کند که داده را Pin می‌کنند تا بازنویسی یا Garbage Collection نشود. Backup کپی کاملاً جداگانه‌ای از داده و Metadata زیرین است.</p>
+</div>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5daf608d0ec3a286" data-anchor=""><div id="ch16_bad_data_written_by_applications" data-anchor="">
+<h2 id="block-ed2208fb71e17f99" data-anchor="">دادهٔ نامعتبر نوشته‌شده توسط Applicationها</h2>
+
+<p id="block-31e9b44ba490be5d" data-anchor="">همهٔ نرم‌افزارها Bug دارند، پس <span id="id2365" data-type="indexterm" data-anchor=""></span>ممکن است Application دادهٔ بد بنویسد. گزینه‌های دفاعی در ادامه آمده‌اند.</p>
+
+<ul id="block-f0680902f262328b" data-anchor="">
+<li id="block-2e62242a8e7513e2" data-anchor="">
+<p id="block-65d5b609331ccb52" data-anchor="">پیکربندی <bdi dir="ltr" lang="en">Snapshot</bdi>،‏ <bdi dir="ltr" lang="en">Transaction</bdi> <bdi dir="ltr" lang="en">Log</bdi> برای Replay کردن Write پس از رفع Bug، یا Backup</p>
+</li>
+<li id="block-c28db41edfb27a24" data-anchor="">
+<p id="block-e919748a25773e5d" data-anchor="">افزودن بررسی در سطح Application برای شناسایی دادهٔ بد، مثلاً Checksum برای تشخیص Corruption سخت‌افزاری یا بررسی <bdi dir="ltr" lang="en">Invariant</bdi> برای تشخیص Bug</p>
+</li>
+<li id="block-2594c4dc74800a97" data-anchor="">
+<p id="block-c27be3df29d0d413" data-anchor="">افزودن Reconciliation <bdi dir="ltr" lang="en">Pipeline</bdi> برای شناسایی و اصلاح دادهٔ بد</p>
+</li>
+</ul>
+
+<p id="block-706369b9df414aa4" data-anchor=""><bdi dir="ltr" lang="en">Replication</bdi> این ریسک را کم نمی‌کند، چون دادهٔ خراب را خودکار به همهٔ <bdi dir="ltr" lang="en">Replica</bdi>ها می‌رساند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-59e4d185b3c91513" data-anchor=""><div id="ch16_data_destroyed_or_corrupted_by_a_storage_system" data-anchor="">
+<h2 id="block-94404ec0bdc9d99f" data-anchor="">از بین رفتن یا خراب‌شدن داده بر اثر عملکرد سیستم Storage</h2>
+
+<p id="block-76010a94b0d805c1" data-anchor="">بعید است ولی <span id="id2366" data-type="indexterm" data-anchor=""></span>ممکن است Bug در سیستم Storage داده را در حالت ذخیره یا حین Write از بین ببرد، مثلاً Table را حذف کند یا بخشی از داده را بنویسد. failure سخت‌افزار هر چند وقت یک بار باعث Corruption می‌شود؟ پژوهش روی RocksDB، موتور Key-Value Storage در Facebook، نشان داد به‌ازای هر <bdi dir="ltr">100</bdi> پتابایت داده تقریباً هر سه ماه یک Corruption ایجاد می‌شود. در <bdi dir="ltr">40%</bdi> موارد مشخص شد Corruption از قبل به <bdi dir="ltr" lang="en">Replica</bdi>های دیگر رسیده است.<sup><a id="id2367-marker" data-type="noteref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2367" data-fragment="id2367" role="doc-noteref" data-anchor="">4</a></sup></p>
+
+<p id="block-277646fa50d84553" data-anchor="">گزینه‌های دفاعی در ادامه آمده‌اند.</p>
+
+<ul id="block-72e61a31a74b47fe" data-anchor="">
+<li id="block-07c5d9e348c156ef" data-anchor="">
+<p id="block-9b2f08f506d70d75" data-anchor="">پیکربندی <bdi dir="ltr" lang="en">Snapshot</bdi>،‏ Backup یا هر دو. <bdi dir="ltr" lang="en">Snapshot</bdi> با دادهٔ زنده Shared Fate دارد، پس Bugی که روی دادهٔ زنده اثر می‌گذارد ممکن است به <bdi dir="ltr" lang="en">Snapshot</bdi> نیز برسد. Backup کپی جداگانه است و کمتر تحت تأثیر قرار می‌گیرد.</p>
+</li>
+<li id="block-f92a44c2371a0520" data-anchor="">
+<p id="block-5498a6197641e094" data-anchor="">نوشتن موازی در دو سیستم Storage یا بیشتر. آن‌ها باید در Failure Domainهای متفاوت، مثلاً Regionهای جداگانه، باشند تا در سناریوهای دیگر failure،‏ Shared Fate کم شود.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b1ab2c90c3dd25b0" data-anchor=""><div id="ch16_data_unavailability_or_loss_due_to_hardware_failure" data-anchor="">
+<h2 id="block-2091f78651324066" data-anchor="">خارج‌شدن داده از دسترس یا از دست رفتن آن بر اثر failure سخت‌افزار</h2>
+
+<p id="block-f04d16d25d3fce96" data-anchor="">ممکن است دادهٔ سالمی که <span id="datman_fsdef_hdf" data-type="indexterm" data-anchor=""></span>Application نوشته به‌خاطر failure سخت‌افزار خراب شود. معمولاً فقط هنگام خواندن دوباره و Fail شدن Validation دیده می‌شود. به همین دلیل Google از Checksum به‌طور گسترده استفاده می‌کند (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_checksums" data-fragment="ch16_checksums">«Checksumها»</a>). failure ترکیب حساسی از ماشین‌ها یا دیسک‌ها داده را در سیستم Storage موقتاً از دسترس خارج می‌کند یا برای همیشه از بین می‌برد، شبیه از دست رفتن چند دیسک در آرایهٔ RAID. گزینه‌های دفاعی در ادامه آمده‌اند.</p>
+
+<ul id="block-7125303ab72c059d" data-anchor="">
+<li id="block-ad82e237c4b39fa1" data-anchor="">
+<p id="block-92c9fc334baf3667" data-anchor="">تغییر Encoding داده برای تحمل failureهای بیشتر، مثلاً گذار از RAID5 به RAID6، که <bdi dir="ltr" lang="en">Durability</bdi> بالا را با هزینهٔ Storage کمتر از <bdi dir="ltr" lang="en">Replication</bdi> ممکن می‌کند. همهٔ سیستم‌های Storage پشتیبانی‌اش نمی‌کنند.</p>
+</li>
+<li id="block-e3a920aafd913ef6" data-anchor="">
+<p id="block-137e6926100f401e" data-anchor="">پیکربندی Backup. چون <bdi dir="ltr" lang="en">Snapshot</bdi> با دادهٔ زنده Shared Fate دارد، در این سناریو مؤثر نیست.</p>
+</li>
+<li id="block-167d40725683cf6a" data-anchor="">
+<p id="block-29c6ee30744d7b15" data-anchor=""><bdi dir="ltr" lang="en">Replication</bdi> داده. تا زمان بازگرداندن سخت‌افزار می‌توانید از Failure Domain جداگانه سرویس دهید. داده‌ای که پیش از <span id="id2368" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Replication</bdi> خراب شده همچنان در معرض از دست رفتن است.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-965f542eb0f46e5e" data-anchor=""><div id="ch16_data_unavailability_or_loss_due_to_region_failure" data-anchor="">
+<h2 id="block-e608e62f49c1adee" data-anchor="">خارج‌شدن داده از دسترس یا از دست رفتن آن بر اثر failure در Region</h2>
+
+<p id="block-5cf506530c323316" data-anchor="">در موارد شدید، مانند <span id="id2369" data-type="indexterm" data-anchor=""></span>آتش‌سوزی دیتاسنتر، ممکن است یک Region کامل از دست برود. گزینه‌های دفاعی برای این سناریو در ادامه آمده‌اند.</p>
+
+<ul id="block-609e55fc1a8fe922" data-anchor="">
+<li id="block-eb9f0ac5dd0b6c34" data-anchor="">
+<p id="block-ca7dfd8a58ffd430" data-anchor="">پیکربندی Backup با مقصدی در Region دیگر یا آفلاین در تأسیسات Storage دوردست</p>
+</li>
+<li id="block-e55bd5e0226081ff" data-anchor="">
+<p id="block-325c194bd4af12b3" data-anchor=""><bdi dir="ltr" lang="en">Replication</bdi> داده به Region دیگر</p>
+</li>
+</ul>
+
+<p id="block-9629c581a6eba131" data-anchor="">هنگام ارزیابی ریسک، راهبرد Placement جغرافیایی طراحی کنید تا Backup و <bdi dir="ltr" lang="en">Replica</bdi> بیرون از Blast Radius محل اصلی باشند. <bdi dir="ltr" lang="en">Replication</bdi> هم‌زمان Database به Write و <bdi dir="ltr" lang="en">Transaction</bdi>،‏ <bdi dir="ltr" lang="en">Latency</bdi> اضافه می‌کند و تضمین قوی در برابر failure یک Region می‌دهد. <bdi dir="ltr" lang="en">Replication</bdi> فایل یا Blob معمولاً <bdi dir="ltr" lang="en">Asynchronous</bdi> است و شاید چند ساعت طول بکشد. هزینهٔ اضافی Storage، پردازش و شبکه را در برابر افزایش reliability بسنجید، به‌ویژه برای داده با نرخ تغییر بالا.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-538106eaf51b6371" data-anchor=""><div id="ch16_slos" class="sect1" data-anchor="">
+<h1 id="block-01486151b56ebe1a" data-anchor="">SLOها</h1>
+
+<p id="block-16e147b54f221dec" data-anchor="">برای بحث مفصل <span id="slo_datman" data-type="indexterm" data-anchor=""></span><span id="datman_slo" data-type="indexterm" data-anchor=""></span>دربارهٔ SLOها، نگاه کنید به <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08" data-fragment="ch08">فصل <bdi dir="ltr">8</bdi></a>. این بخش به SLOهای مربوط به مدیریت داده می‌پردازد.</p>
+
+<p id="block-08713aa9bd9133f3" data-anchor="">در طراحی سیستم Storage داده، سه هدف اصلی را لحاظ کنید.</p>
+<dl id="block-f4174310461493c1" data-anchor="">
+<dt id="block-959ad1542242cf33" data-anchor="">Recovery Point Objective (RPO)</dt>
+<dd id="block-055fb51677005b65" data-anchor="">
+<p id="block-32ba37c6468f60f0" data-anchor="">حداکثر قدمت قابل‌قبول داده هنگام Restore از Backup</p>
+</dd>
+<dt id="block-c8603c62698ce270" data-anchor="">Restore Time Objective (RTO)</dt>
+<dd id="block-7969d68525fe7017" data-anchor="">
+<p id="block-f868e958b9efec68" data-anchor="">بیشترین زمان قابل‌قبول برای Restore کامل داده پس از failure</p>
+</dd>
+<dt id="block-3b45968e1522623e" data-anchor="">Restore Window Objective (RWO)</dt>
+<dd id="block-19a22d8296e904bd" data-anchor="">
+<p id="block-75c137027a30869b" data-anchor="">تا چه زمانی در گذشته باید بتوانید داده را Restore کنید</p>
+</dd>
+</dl>
+
+<p id="block-5b8a60b83e316b8c" data-anchor=""><a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig03" data-fragment="ch16_fig03">شکل <bdi dir="ltr">16-3</bdi></a> نشان می‌دهد هرکدام در کجای برنامهٔ Backup کاربرد دارند.</p>
+
+<figure id="ch16_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1603-237e7993341e.jpg" alt="نمودار نقش Restore Window Objective (RWO)،‏ Recovery Point Objective (RPO) و Restore Time Objective (RTO) را در تعیین راهبرد Backup نشان می‌دهد، از قدیمی‌ترین Backup نگه‌داشته‌شده تا Restore کامل پس از incident." id="block-dc253d1c06d41bf5" data-anchor="">
+<figcaption id="block-010af3ee6d29b2d6" data-anchor=""><span class="label">شکل <bdi dir="ltr">16-3</bdi>. </span>جای هر هدف در برنامهٔ Backup</figcaption>
+</figure>
+
+<p id="block-49929179bb0a6f94" data-anchor="">SLOها را بر همین هدف‌ها می‌سازید. برای نمونه، «Backup مربوط به <bdi dir="ltr">99%</bdi> منابع داده در <bdi dir="ltr">99%</bdi> مواقع در محدودهٔ RPO است.» ممکن است ابتدا قابلیت‌های سیستم‌های Storage موجود را بسنجید و سپس برنامهٔ Backup را برای هدف‌های RPO،‏ RTO و RWO ظاهراً شدنی با محدودیت‌های فعلی بسازید. از این دام پرهیز کنید. ابتدا RPO،‏ RTO و RWO را تعیین کنید و طراحی راهبرد Backup را بر اساس آن‌ها پیش ببرید. در بسیاری از موارد این اهداف <span id="id2370" data-type="indexterm" data-anchor=""></span>طراحی و پیاده‌سازی راهبرد Storage را هم شکل می‌دهند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bdef0d22623e2c51" data-anchor=""><div id="ch16_recovery_point_objective_rpo" data-anchor="">
+<h2 id="block-ee6ad525c07ac5af" data-anchor="">Recovery Point Objective</h2>
+
+<p id="block-1b779c57ef82425f" data-anchor="">هنگام Restore، <span id="id2371" data-type="indexterm" data-anchor=""></span><span id="id2372" data-type="indexterm" data-anchor=""></span>داده باید چقدر تازه باشد؟ از دید دیگر، از دست دادن چه میزان دادهٔ کسب‌وکار یا کاربر قابل تحمل است؟ RPO بیشترین فاصلهٔ زمانی میان Backupها و در نتیجه مقدار قابل‌تحمل Data Loss را تعیین می‌کند. برای سیستم گزارش‌گیری ثانویه که دادهٔ منابع دیگر را تجمیع می‌کند، RPO‏ <bdi dir="ltr">24</bdi> ساعته شاید کاملاً مناسب باشد. برای Application بانکی، هدف ممکن است صفر ثانیه باشد، چون هیچ مقدار Data Loss پذیرفتنی نیست، حتی اگر هدف <bdi dir="ltr">100%</bdi> قابل‌دستیابی نباشد.</p>
+
+<p id="block-40b15dea7542e194" data-anchor="">انتخاب RPO مشخص می‌کند چند وقت یک بار Backup بگیرید و بنابراین هر Backup حداکثر چقدر می‌تواند طول بکشد. محدودیت زمان هر Backup، انتخاب سیستم Backup را محدود می‌کند و ممکن است سقفی برای مقدار دادهٔ یک Instance تعیین کند. محدودیت اندازهٔ Instance شاید شما را ناچار به <bdi dir="ltr" lang="en">Sharding</bdi> در Storage و سپس تغییر عمدهٔ Application کند. به همین دلیل بهتر است RPO را هرچه زودتر مشخص کنید. این تصمیم بخش‌های دیگر سیستم را به‌شدت تحت تأثیر قرار و گزینه‌های پیاده‌سازی را محدود می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ad58709d3609477d" data-anchor=""><div id="ch16_restore_time_objective_rto" data-anchor="">
+<h2 id="block-9e4c929e4a01f6ef" data-anchor="">Restore Time Objective</h2>
+
+<p id="block-958f80cecd4c2c40" data-anchor="">Restore داده <span id="id2373" data-type="indexterm" data-anchor=""></span><span id="rto_datmanslo" data-type="indexterm" data-anchor=""></span>چقدر باید سریع انجام شود؟ سقف زمان قابل‌قبول Restore همان RTO است. RTO یک Metric تجمعی است و زمان Detection، زمان تا اقدام و زمان Restore را شامل می‌شود. در نهایت تصمیمی کسب‌وکاری است که از نیازهای کسب‌وکار می‌آید. RTO هدف گزینه‌های پیاده‌سازی را هم محدود می‌کند. مثلاً Restore از Backup شاید بیش از حد طول بکشد و <bdi dir="ltr" lang="en">Snapshot</bdi> یا Hot Spare لازم شود. تعریف RTO کمک می‌کند سخت‌افزار کافی Provision کنید. برای Restore کامل در مهلت RTO ظرفیت اضافی لازم است. Restore‏ <bdi dir="ltr">100</bdi> ترابایت به پهنای باند زیادی برای Read،‏ Write و شبکه نیاز دارد. سیستم شما این ظرفیت را دارد؟</p>
+
+<p id="block-38e92c655c9caa22" data-anchor="">Restore از <bdi dir="ltr" lang="en">Snapshot</bdi> ذاتاً از Backup سریع‌تر است، چون فقط Metadata تغییر می‌کند و خود داده جابه‌جا نمی‌شود. به Shared Fate در <bdi dir="ltr" lang="en">Snapshot</bdi> توجه کنید. اگر Failure Mode هم دادهٔ زنده و هم <bdi dir="ltr" lang="en">Snapshot</bdi> انتخابی را تحت تأثیر قرار دهد، آن <bdi dir="ltr" lang="en">Snapshot</bdi> گزینهٔ کامل Restore نیست. می‌توانید Restore از <bdi dir="ltr" lang="en">Snapshot</bdi> را برای بیشتر داده‌ها با Backup Restore هدفمند برای قسمت‌های خراب ترکیب کنید. بررسی کنید آیا می‌توانید دادهٔ خراب یا گم‌شده را به‌اندازهٔ کافی دقیق پیدا کنید، سیستم Backup از Restore زیرمجموعه پشتیبانی می‌کند و Restore زیرمجموعه مرتب بسیار سریع‌تر از Restore کامل پایان می‌یابد. به چند دلیل ممکن است چنین نباشد.</p>
+<dl id="block-50ac6c377d11cee8" data-anchor="">
+<dt id="block-8e6aea2c4039079f" data-anchor="">محدودیت رسانهٔ ترتیبی</dt>
+<dd id="block-3025a46a91d3680b" data-anchor="">
+<p id="block-db7315efc5712d3e" data-anchor="">برای Restore از Backup روی Tape باید Tape را اسکن کنید تا فایل‌ها پیدا شوند. زمان Restore به محل داده روی Tape بستگی دارد. اگر داده ابتدای Tape باشد سریع‌تر است و اگر نزدیک انتها باشد، شاید به‌اندازهٔ خواندن کل Tape زمان ببرد. انتقال Tape از مرکز بیرونی هم شاید لازم شود و تأخیر را بیشتر کند.</p>
+</dd>
+<dt id="block-e94f3d0bdf1e89a4" data-anchor="">محدودیت Granularity</dt>
+<dd id="block-bd11b79a66e129a2" data-anchor="">
+<p id="block-bdc8a8c341619b19" data-anchor="">اگر از کل <bdi dir="ltr" lang="en">SQL</bdi> Database پشتیبان می‌گیرید، کوچک‌ترین واحد قابل Restore احتمالاً Table کامل است، حتی اگر فقط به یک Row نیاز داشته باشید.</p>
+</dd>
+<dt id="block-7c4be9a53851fbdb" data-anchor="">چیدمان Archive</dt>
+<dd id="block-cc205e7f1ed48778" data-anchor="">
+<p id="block-e07b86814027ebb6" data-anchor="">اگر چند فایل را با tar بسته‌بندی و فایل tar حاصل را Archive کنید، باید تا رسیدن به فایل خواسته‌شده آن را به‌ترتیب بخوانید. ZIP از Seek به فایل هدف پشتیبانی می‌کند، اما اگر ZIP در Cloud Storage باشد <span id="id2374" data-type="indexterm" data-anchor=""></span>احتمالاً باز هم باید کل فایل را به Storage محلی منتقل کنید.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e6fc0f04c68a96a3" data-anchor=""><div id="ch16_restore_window_objective_rwo" data-anchor="">
+<h2 id="block-fa9f986e92249c0e" data-anchor="">Restore Window Objective (RWO)</h2>
+
+<p id="block-9a913ed9f1f7eb3f" data-anchor="">تا چه زمانی در <span id="slo_datman_rwo" data-type="indexterm" data-anchor=""></span><span id="datman_slo_rwo" data-type="indexterm" data-anchor=""></span><span id="rwo_datmanslo" data-type="indexterm" data-anchor=""></span>گذشته باید بتوانید داده را Restore کنید؟ این پنجرهٔ نقاط Restore همان RWO است. Data Loss و به‌ویژه Data Corruption اغلب تا وقتی چیزی تلاش کند داده را بخواند و Fail شود تشخیص داده نمی‌شوند. اگر هر روز Backup بگیرید و فقط دو Backup نگه دارید، Corruption سه روز پیش قابل Recovery نیست. سیاست نگه‌داری <bdi dir="ltr">14</bdi> روزه اجازه می‌دهد از هر روز در آن بازه Recovery کنید، به شرط پذیرش اینکه ممکن است تا <bdi dir="ltr">24</bdi> ساعت داده از دست برود. چرا <bdi dir="ltr">24</bdi> ساعت؟ اگر نیمه‌شب Backup بگیرید و دادهٔ خراب ساعت <bdi dir="ltr">23:50</bdi> نوشته شود، آخرین Backup سالم تقریباً <bdi dir="ltr">24</bdi> ساعت قدمت دارد.</p>
+
+<p id="block-544420f040f954ab" data-anchor="">RWO باید برای نیاز کسب‌وکار به‌اندازهٔ کافی بلند باشد و برای رعایت Data Retention و حذف (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_legal_and_ethical_considerations" data-fragment="ch16_legal_and_ethical_considerations">«ملاحظات حقوقی و اخلاقی»</a>) و کنترل هزینه بیش از حد طولانی نشود. بعضی Workloadها در روند عادی همهٔ داده‌های <bdi dir="ltr" lang="en">Dataset</bdi> را می‌خوانند و سریع Data Loss یا Corruption را <span id="id2375" data-type="indexterm" data-anchor=""></span><span id="id2376" data-type="indexterm" data-anchor=""></span><span id="id2377" data-type="indexterm" data-anchor=""></span>تشخیص می‌دهند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-0ddac40c4d15220e" data-anchor=""><div id="ch16_replication" class="sect1" data-anchor="">
+<h1 id="block-75b4295083df5469" data-anchor=""><bdi dir="ltr" lang="en">Replication</bdi></h1>
+
+<p id="block-774a321201fac68d" data-anchor="">Data <bdi dir="ltr" lang="en">Replication</bdi> تصمیم <span id="id2378" data-type="indexterm" data-anchor=""></span>راهبردی کسب‌وکار برای برقراری تعادل میان هزینه، بهبود Performance و Availability است. سرویس می‌تواند از چند Region پاسخ دهد و از دست رفتن یک Region را تحمل کند. دو Failure Mode شناخته‌شده اجازه نمی‌دهند <bdi dir="ltr" lang="en">Replication</bdi> تنها سازوکار Recovery باشد.</p>
+<dl id="block-6edbfd68da59f0c4" data-anchor="">
+<dt id="block-57af595a58b1cb29" data-anchor="">انتشار Corruption</dt>
+<dd id="block-b1782ee66618312e" data-anchor="">
+<p id="block-07ac3d2cc05c2b19" data-anchor="">وقتی دادهٔ خراب در Primary Instance نوشته شود، فوراً به کپی‌های Downstream می‌رسد و State دست‌نخورده‌ای برای Restore نمی‌ماند.</p>
+</dd>
+<dt id="block-c5f037add878b484" data-anchor=""><bdi dir="ltr" lang="en">Replication</bdi> تغییر State</dt>
+<dd id="block-988f79acdabf5cf0" data-anchor="">
+<p id="block-cac2c9ebc12fd72a" data-anchor=""><bdi dir="ltr" lang="en">Replication</bdi> در برابر خطای اتفاقی انسان، Bug در Application یا حذف عمدی محافظتی نمی‌دهد، چون دستور Delete هم به همه‌جا Replicate می‌شود.</p>
+</dd>
+</dl>
+
+<p id="block-2ebeed6c2734a2a4" data-anchor="">برای Recovery باید بتوانید دادهٔ خراب را به‌طور کامل یا جزئی به State سالم شناخته‌شده برگردانید. <bdi dir="ltr" lang="en">Snapshot</bdi> یا Backup برای این کار لازم است. اگر Job تحلیل داده روی دادهٔ میانی اجرا می‌شود، می‌توان دادهٔ میانی گم‌شده را دوباره ساخت و شاید یک کپی کافی باشد. اگر دادهٔ تراکنش کارت بانکی ذخیره می‌کنید، به دلیل مقررات و اعتماد مشتری نمی‌توانید از دستش بدهید.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-efac2c9fffd20476" data-anchor=""><div id="id548" data-anchor="">
+<h2 id="block-aa884e9a642dbaee" data-anchor="">ملاحظات انتخاب <bdi dir="ltr" lang="en">Replication</bdi></h2>
+
+<p id="block-bd060aa8a7abafab" data-anchor="">اگر تصمیم گرفتید از <span id="datrep_impcons" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Replication</bdi> استفاده کنید، RPO،‏ RTO و RWO را طبق <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_slos" data-fragment="ch16_slos">«SLOها»</a> در نظر بگیرید. تعداد <bdi dir="ltr" lang="en">Replica</bdi>های لازم فقط گام اول است. بیشترین تأخیر <bdi dir="ltr" lang="en">Replication</bdi> قابل‌قبول برای کسب‌وکار را هم مشخص کنید. <bdi dir="ltr" lang="en">Synchronous Replication</bdi>،‏ Recovery را ساده‌تر می‌کند، ولی برای <bdi dir="ltr" lang="en">Consistency</bdi>،‏ Write <bdi dir="ltr" lang="en">Latency</bdi> اضافه می‌کند و دادهٔ بد را هم <bdi dir="ltr" lang="en">Synchronous</bdi> منتقل می‌کند. <bdi dir="ltr" lang="en">Asynchronous Replication</bdi> سریع است، اما ممکن است به‌خصوص برای Hot Data مدت زیادی عقب بماند. این مسئله در <bdi dir="ltr" lang="en">Failover</bdi> اهمیت خاصی دارد. اگر <bdi dir="ltr" lang="en">Replica</bdi> پنج دقیقه عقب است، <bdi dir="ltr" lang="en">Failover</bdi> عملاً Hard Reset به وضعیت پنج دقیقهٔ پیش است. اگر چنین Data Lossی قابل‌قبول نیست، <bdi dir="ltr" lang="en">Replica</bdi>ها در عمل فقط اطمینان ظاهری پرهزینه‌ای می‌دهند و باید راهبرد <bdi dir="ltr" lang="en">Replication</bdi> با Strong <bdi dir="ltr" lang="en">Consistency</bdi> را بررسی کنید.</p>
+
+<p id="block-3035dad682c10c3c" data-anchor="">در بیشتر سیستم‌های Storage حیاتی، روش رایج صنعت ذخیرهٔ سه <bdi dir="ltr" lang="en">Replica</bdi> از داده است، معمولاً دست‌کم در دیتاسنترهای متفاوت و ترجیحاً در Regionهای Cloud جداگانه، تا در برابر بلای طبیعی، failure خدمات زیرساختی، مسائل ژئوپولیتیکی و مانند آن محافظت شوید. اگر یک دیتاسنتر آفلاین شود، کسب‌وکار با RPO نزدیک به صفر به کار ادامه می‌دهد.</p>
+
+<p id="block-6f637e3f36b765c6" data-anchor="">بسیاری از Workloadها مانند خرید آنلاین Read بسیار بیشتری از Write دارند. در این صورت <bdi dir="ltr" lang="en">Read-Only</bdi> <bdi dir="ltr" lang="en">Replica</bdi>ها بار <bdi dir="ltr" lang="en">Replica</bdi>های قابل نوشتن را کم می‌کنند. می‌توانید آن‌ها را نزدیک‌تر به کاربر Deploy کنید تا Read محلی سرویس بگیرد و فقط Write به Region دیگر برود.</p>
+
+<p id="block-1b13e8a01e2a5865" data-anchor="">پیش از Deployment دقیق بفهمید سیستم Storage با هر <bdi dir="ltr" lang="en">Replica</bdi> اضافه چطور مقیاس می‌گیرد تا در دوره‌های رشد بالا به افت ناگهانی Performance نخورید.</p>
+
+<p id="block-2659a4c88ee6f415" data-anchor="">ارزیابی <span id="id2379" data-type="indexterm" data-anchor=""></span>پلتفرم Storage نیاز دارد معماری <bdi dir="ltr" lang="en">Replication</bdi> آن را تحلیل و رفتارش را زیر Workload واقع‌گرایانهٔ production مشاهده کنید. دو Configuration اصلی وجود دارد.</p>
+<dl id="block-81bfad3be5163b4d" data-anchor="">
+<dt id="block-e7170f3e1d7b11dc" data-anchor="">توپولوژی‌های Single-<bdi dir="ltr" lang="en">Leader</bdi></dt>
+<dd id="block-26b5f300c1fb34a9" data-anchor="">
+<p id="block-8fe81f0171be2368" data-anchor="">ساده‌ترین <span id="id2380" data-type="indexterm" data-anchor=""></span>مدل <bdi dir="ltr" lang="en">Replication</bdi> یک Primary و چند <bdi dir="ltr" lang="en">Follower</bdi> دارد. چون همهٔ Writeها از <bdi dir="ltr" lang="en">Leader</bdi> واحد عبور می‌کنند، سیستم محدودیت‌های Ordering دقیق را از ابتدا اعمال می‌کند.</p>
+</dd>
+<dt id="block-552704d379f874c5" data-anchor="">توپولوژی‌های Multileader</dt>
+<dd id="block-9903089027bf758f" data-anchor="">
+<p id="block-841531c24934597e" data-anchor="">Configuration <span id="id2381" data-type="indexterm" data-anchor=""></span>انعطاف‌پذیرتر، دارای resilience بیشتر و مقیاس‌پذیرتر با چند Primary و احتمالاً چند <bdi dir="ltr" lang="en">Follower</bdi>. برای Deployment جغرافیایی توزیع‌شده مناسب است، چون <bdi dir="ltr" lang="en">client</bdi> می‌تواند مستقیم روی <bdi dir="ltr" lang="en">Replica</bdi> محلی Write کند.</p>
+</dd>
+</dl>
+
+<p id="block-1d66c1eb463d790a" data-anchor="">توپولوژی Multileader برای Writeهای هم‌پوشان روی <bdi dir="ltr" lang="en">Leader</bdi>های مختلف به روش Conflict Resolution نیاز دارد. وجود Conflict همیشه به Writer گزارش نمی‌شود و Semantics مربوط به Last Write Wins شاید برای Application شما مناسب نباشد. مطمئن شوید شما و توسعه‌دهندگان Application،‏ Semantics مربوط به Conflict Resolution را می‌شناسید.</p>
+
+<p id="block-1f21de64fe651c59" data-anchor="">عامل مهم دیگر انتخاب <bdi dir="ltr" lang="en">Replication</bdi> به‌شکل <bdi dir="ltr" lang="en">Synchronous</bdi> یا <bdi dir="ltr" lang="en">Asynchronous</bdi> است. استدلال دربارهٔ <bdi dir="ltr" lang="en">Replication</bdi> <span id="id2382" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Synchronous</bdi> بسیار ساده‌تر است، چون Write موفق روی <bdi dir="ltr" lang="en">Replica</bdi>های دیگر دیده می‌شود. در مقابل Write <bdi dir="ltr" lang="en">Latency</bdi> بالاتر است. <bdi dir="ltr" lang="en">Asynchronous Replication</bdi>،‏ Write <bdi dir="ltr" lang="en">Latency</bdi> بسیار کمتری دارد و <bdi dir="ltr" lang="en">Consistency</bdi> پیچیده‌تری می‌سازد، چون Write موفق شاید بلافاصله همه‌جا دیده نشود.</p>
+
+<p id="block-66f25039082ec421" data-anchor="">برای <span id="id2383" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">Asynchronous Replication</bdi> تعیین سقف <bdi dir="ltr" lang="en">Latency</bdi> مهم است. حداکثر <bdi dir="ltr" lang="en">Replication</bdi> <bdi dir="ltr" lang="en">Latency</bdi> که نیاز Application را برآورده می‌کند چقدر است و چطور مطمئن می‌شوید از حد نمی‌گذرد؟ اگر <bdi dir="ltr" lang="en">Leader</bdi> سیستم Storage داده <bdi dir="ltr" lang="en">Shard</bdi> شده و <bdi dir="ltr" lang="en">Replication</bdi> شما <bdi dir="ltr" lang="en">Asynchronous</bdi> است، به Telemetry مربوط به <bdi dir="ltr" lang="en">Replication</bdi> <bdi dir="ltr" lang="en">Latency</bdi> در <bdi dir="ltr" lang="en">Shard</bdi>های مختلف <bdi dir="ltr" lang="en">Follower</bdi> نیاز دارید. شاید Application بسته به <bdi dir="ltr" lang="en">Shard</bdi> تأخیرهای متفاوتی را مدیریت کند.</p>
+
+<p id="block-8dc259363ab94da1" data-anchor=""><bdi dir="ltr" lang="en">Replication</bdi> تضمین‌شده است یا Best Effort؟ در مدل Best Effort، سیستم تلاش می‌کند داده را Replicate کند و اگر موفق نشد از آن می‌گذرد. بنابراین ممکن است داده از دست برود. اگر Semantics شما Best Effort است، برای مدیریت <bdi dir="ltr" lang="en">Replica</bdi>های واگرا فرایند لازم دارید. تشخیص واگرایی دشوار و رفع آن بسیار مشکل است، مخصوصاً وقتی اثر آن به لایهٔ Application برسد.</p>
+
+<p id="block-de0cfcd23023d9f0" data-anchor="">در نهایت، هنگام تغییر راهبرد <bdi dir="ltr" lang="en">Replication</bdi> برای نیاز اضافهٔ Compute، شبکه و Storage برنامه‌ریزی کنید، چون ممکن است روی <span id="id2384" data-type="indexterm" data-anchor=""></span>Performance مربوط به <bdi dir="ltr" lang="en">Replication</bdi> اثر بگذارند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-02c03f1918d56b36" data-anchor=""><div id="ch16_dealing_with_the_loss_of_a_replica" data-anchor="">
+<h2 id="block-0cc08ec8ef18cba9" data-anchor="">رسیدگی به از دست رفتن <bdi dir="ltr" lang="en">Replica</bdi></h2>
+
+<p id="block-88bf6830840f7a5d" data-anchor="">از دست رفتن <bdi dir="ltr" lang="en">Replica</bdi> بالاخره پیش می‌آید و باید برای شکل‌های مختلف بروز آن برنامه داشت. در دو توپولوژی اصلی Single-<bdi dir="ltr" lang="en">Leader</bdi> و Multileader ممکن است <bdi dir="ltr" lang="en">Follower</bdi> یا <bdi dir="ltr" lang="en">Leader</bdi> را از دست بدهید. توپولوژی Leaderless مانند Cassandra از دست رفتن <bdi dir="ltr" lang="en">Replica</bdi> را به‌شکل شفاف مدیریت می‌کند.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-5ddd7aa801329cca" data-anchor=""><div id="ch16_single_leader" data-anchor="">
+<h3 id="block-53c89685321f5f57" data-anchor="">توپولوژی‌های Single-<bdi dir="ltr" lang="en">Leader</bdi></h3>
+
+<p id="block-d43fa06844e715e3" data-anchor="">اگر <bdi dir="ltr" lang="en">Follower</bdi> در توپولوژی <span id="adtrep_replos_sinldr" data-type="indexterm" data-anchor=""></span>Single-<bdi dir="ltr" lang="en">Leader</bdi> موقتاً در دسترس نیست و قرار است برگردد، صبرکردن گزینه‌ای عملی است. <bdi dir="ltr" lang="en">Leader</bdi> به Storage کافی برای Backlog روبه‌رشدِ دادهٔ در انتظار <bdi dir="ltr" lang="en">Replication</bdi> نیاز دارد و وقتی <bdi dir="ltr" lang="en">Replica</bdi> برمی‌گردد بار زیادی می‌گیرد.</p>
+
+<p id="block-19af70b532d3f22e" data-anchor="">اگر <bdi dir="ltr" lang="en">Follower</bdi> برای همیشه از دست رفت، فرایند جایگزینی باید به‌خوبی مستند شده باشد. در بسیاری از سیستم‌ها این کار خودکارشدنی است. قبل از فعال‌سازی، چند نکته را در نظر بگیرید.</p>
+
+<ul id="block-2d564917f16c91f9" data-anchor="">
+<li id="block-f2fbc7cbe3684f26" data-anchor="">
+<p id="block-55df4734069f2a78" data-anchor="">مطمئن شوید Applicationها خودکار به <bdi dir="ltr" lang="en">Follower</bdi> تازه منتقل می‌شوند و همهٔ Nodeها ظرفیت کافی دارند تا مدتی طولانی بدون یک <bdi dir="ltr" lang="en">Replica</bdi> کار کنند. در <bdi dir="ltr" lang="en">Asynchronous Replication</bdi> ممکن است هنگام <bdi dir="ltr" lang="en">Failover</bdi> شکاف داده به وجود بیاید. بررسی کنید Application می‌تواند دادهٔ جامانده یا دیررس را مدیریت کند.</p>
+</li>
+<li id="block-514919283e504873" data-anchor="">
+<p id="block-e3bbbf630437fd37" data-anchor="">اگر فقط یک <bdi dir="ltr" lang="en">Follower</bdi> دارید، که در Databaseهای <bdi dir="ltr" lang="en">Leader</bdi>–<bdi dir="ltr" lang="en">Follower</bdi> رایج است، در صورت از دست رفتن آن، بهتر است Applicationهایی که از آن می‌خوانند به <bdi dir="ltr" lang="en">Leader</bdi> منتقل شوند یا برای جلوگیری از بار اضافهٔ <bdi dir="ltr" lang="en">Leader</bdi> تا رسیدن <bdi dir="ltr" lang="en">Follower</bdi> تازه منتظر بمانند؟ مطمئن شوید <bdi dir="ltr" lang="en">Leader</bdi> از پس ترافیک اضافه برمی‌آید. SREها باید Load Shedding داشته باشند تا <bdi dir="ltr" lang="en">client</bdi>های کم‌اولویت در دورهٔ اوج محدود شوند.</p>
+</li>
+</ul>
+
+<p id="block-511309cb2107cdce" data-anchor="">اگر <bdi dir="ltr" lang="en">Leader</bdi> را از دست بدهید، چون Write ممکن نیست، صبرکردن بعید است عملی باشد. Promotion یک <bdi dir="ltr" lang="en">Follower</bdi> به <bdi dir="ltr" lang="en">Leader</bdi> را خودکار کنید یا روش دستیِ کاملاً مستند و تست‌شده داشته باشید.</p>
+
+<p id="block-0ae94864142fa738" data-anchor="">اگر <bdi dir="ltr" lang="en">Replication</bdi> به‌شکل <bdi dir="ltr" lang="en">Synchronous</bdi> است، بعید است Write از دست رفته باشد. در <bdi dir="ltr" lang="en">Asynchronous Replication</bdi> شاید برخی Writeها هنوز Replicate نشده باشند. موارد زیر را در نظر بگیرید.</p>
+
+<ul id="block-7b8687e93d4ae0a8" data-anchor="">
+<li id="block-2d083ef53db509b9" data-anchor="">
+<p id="block-d835a275d6fabefd" data-anchor="">آیا می‌دانید <bdi dir="ltr" lang="en">Replication</bdi> چقدر عقب بوده تا سقف Writeهای از دست رفته را حساب کنید؟</p>
+</li>
+<li id="block-857d634f42b2ffe5" data-anchor="">
+<p id="block-451b8ed41c59cf77" data-anchor="">آیا می‌توان Writeهای از دست رفته را از <bdi dir="ltr" lang="en">Log</bdi>های Application یا منبع دیگری Replay کرد؟</p>
+</li>
+<li id="block-bff397d57fe185a2" data-anchor="">
+<p id="block-435a68230baec848" data-anchor="">Applicationها Writeهای از دست رفته را چطور مدیریت می‌کنند؟</p>
+</li>
+<li id="block-a91b60794b1c2fd0" data-anchor="">
+<p id="block-945a5f069ff167f6" data-anchor="">Promotion خودکار <bdi dir="ltr" lang="en">Follower</bdi> به <bdi dir="ltr" lang="en">Leader</bdi> ممکن است؟ اگر بله، Application پس از Promotion خودکار به <bdi dir="ltr" lang="en">Leader</bdi> تازه منتقل می‌شود یا به <span id="id2385" data-type="indexterm" data-anchor=""></span>Configuration دوباره یا Restart نیاز دارد؟</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-5ebf06de74fd0950" data-anchor=""><div id="ch16_multiple_leader" data-anchor="">
+<h3 id="block-c656a1b1c52fe0b5" data-anchor="">توپولوژی‌های Multileader</h3>
+
+<p id="block-117c046b32bdeb6e" data-anchor="">ملاحظات از دست رفتن <bdi dir="ltr" lang="en">Follower</bdi> در توپولوژی Multileader همان ملاحظات Single-<bdi dir="ltr" lang="en">Leader</bdi> است. وضعیت از دست رفتن <bdi dir="ltr" lang="en">Leader</bdi> فرق دارد. معمولاً جایگزین‌کردن <bdi dir="ltr" lang="en">Leader</bdi> کمتر فوری است، چون <bdi dir="ltr" lang="en">Leader</bdi>های باقی‌مانده می‌توانند Write بپذیرند. در سیستم <bdi dir="ltr" lang="en">Asynchronous</bdi>، فهم اینکه Write از دست رفته دشوارتر می‌شود، چون تأخیر <bdi dir="ltr" lang="en">Replication</bdi> ممکن است بسیار متغیر باشد و شاید با گراف کاملِ دارای <span class="keep-together"><em>N</em> گره روبه‌رو باشید.</span></p>
+
+<p id="block-5db149a1c137974d" data-anchor="">اگر Writeها فقط به بخشی از <bdi dir="ltr" lang="en">Leader</bdi>ها رسیده‌اند، شاید بتوان آن‌ها را روی <bdi dir="ltr" lang="en">Leader</bdi>هایی که ندارند Restore کرد. مراقب <bdi dir="ltr" lang="en">Split Brain</bdi> ناشی از وضعیتی مثل قطع لینک شبکه باشید. شاید لازم شود دستی تعیین کنید کدام Write را نگه دارید. بهتر است نرم‌افزار ابزاری برای این کار داشته باشد، چون پیچیده است. فرایند باید روی <bdi dir="ltr" lang="en">Replica</bdi> مشخص بنویسد و همان Write به همهٔ <bdi dir="ltr" lang="en">Replica</bdi>های دیگر Replicate نشود.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-358b7bfb015f9a40" data-anchor=""><div id="ch16_backups_and_restores" class="sect1" data-anchor="">
+<h1 id="block-be492b3b157bee43" data-anchor="">Backup و Restore</h1>
+
+<p id="block-1059ac68fc2be66c" data-anchor="">افراد اغلب روی Backup تمرکز می‌کنند و برای Restore به‌اندازهٔ کافی فکر نمی‌کنند. روزی که به Restore داده و برگرداندن سرویس به کاربران نیاز باشد، همه به آن اهمیت می‌دهند. با این حال فرایند و نتیجه اغلب تست نشده‌اند. برای Backup، برنامهٔ زمانی و فرایند مناسب تعیین کنید و مطمئن شوید Backup با داده Shared Fate ندارد.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4fe117303c5758f1" data-anchor=""><div id="ch16_snapshots_vs_backups" data-anchor="">
+<h2 id="block-28a3abaf561fb41c" data-anchor=""><bdi dir="ltr" lang="en">Snapshot</bdi> در برابر Backup</h2>
+
+<p id="block-2ff2874090ff6b6b" data-anchor="">مهم است <span id="datman_snpsts_bcup" data-type="indexterm" data-anchor=""></span><span id="snpsts_vbckups" data-type="indexterm" data-anchor=""></span><span id="bck_csnpshts" data-type="indexterm" data-anchor=""></span>تفاوت <em><bdi dir="ltr" lang="en">Snapshot</bdi></em> و <em>Backup</em> را بفهمید. بسیاری از سیستم‌های Storage و Database،‏ <em>Copy-on-Write <bdi dir="ltr" lang="en">Snapshot</bdi></em> دارند. معمولاً فقط Metadata تغییر می‌کند تا داده همان‌طور که در لحظه‌ای مشخص بوده حفظ شود.</p>
+
+<p id="block-2f05097402d9aedb" data-anchor=""><bdi dir="ltr" lang="en">Snapshot</bdi> تا حدی با داده‌ای که از آن گرفته شده Shared Fate دارد. اگر فایل زنده در اثر Data Corruption از دست برود، در همهٔ <bdi dir="ltr" lang="en">Snapshot</bdi>های حاوی آن هم از دست می‌رود. بعضی failureهای دیگر، مثل Bug در Application که دادهٔ نامعتبر می‌نویسد یا خطای اپراتور که فایل یا دایرکتوری را حذف می‌کند، روی <bdi dir="ltr" lang="en">Snapshot</bdi> اثر ندارند. <bdi dir="ltr" lang="en">Snapshot</bdi> کم‌هزینه است و تیم می‌تواند مرتب آن را بگیرد. به‌خصوص قبل از تغییر پرریسک مفید است، چون می‌توانید سریع و راحت به <bdi dir="ltr" lang="en">Snapshot</bdi> برگردید. تغییرهای پس از گرفتن <bdi dir="ltr" lang="en">Snapshot</bdi> از دست می‌روند، ولی این بهتر از از دست رفتن کل داده است.</p>
+
+<p id="block-838bea82b46396db" data-anchor="">Backup کپی فیزیکی جداگانهٔ داده است. <bdi dir="ltr" lang="en">Snapshot</bdi> کپی منطقی است. Backup درست نباید با دادهٔ اصلی Shared Fate داشته باشد. Backup گرفتن هزینهٔ زیادی دارد. باید داده را از محل اصلی خواند، از طریق شبکه انتقال داد و در محل تازه نوشت. (برای توازن هزینهٔ Backup با Performance و reliability در Restore، نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_full_incremental_or_differential" data-fragment="ch16_full_incremental_or_differential">«Full،‏ Incremental یا Differential؟»</a>.)</p>
+
+<p id="block-ff1eba89d24bc206" data-anchor="">هرچه نسخهٔ اصلی و Backup مستقل‌تر باشند بهتر است. Backup روی همان دیسک در برابر بازنویسی دادهٔ اصلی کمک می‌کند و در صورت failure دیسک از دست می‌رود. راهبرد Backup‏ «<bdi dir="ltr">3-2-1</bdi>»<span id="id2386" data-type="indexterm" data-anchor=""></span><span id="id2387" data-type="indexterm" data-anchor=""></span> <span class="keep-together">توصیه می‌شود</span>.</p>
+<dl id="block-473c235cef479f71" data-anchor="">
+<dt id="block-2dc17dc5ee5ce957" data-anchor=""><bdi dir="ltr">3</bdi> کپی</dt>
+<dd id="block-14e04bc30caf7210" data-anchor="">
+<p id="block-ffb2841b4b6638fb" data-anchor="">سه نسخهٔ مستقل از داده داشته باشید، یک نسخهٔ اصلی production و دست‌کم دو Backup.</p>
+</dd>
+<dt id="block-33ace8a4b0b94d86" data-anchor=""><bdi dir="ltr">2</bdi> نوع رسانه</dt>
+<dd id="block-50ff7bc4a071dce7" data-anchor="">
+<p id="block-e63dfb696ab2279f" data-anchor="">Backupها را روی دو نوع رسانهٔ فیزیکی متفاوت ذخیره کنید تا در برابر نقص گستردهٔ سخت‌افزار محافظت شوند.</p>
+</dd>
+<dt id="block-a8693356a7152b77" data-anchor=""><bdi dir="ltr">1</bdi> محل خارج از سایت</dt>
+<dd id="block-5f294953f986ee24" data-anchor="">
+<p id="block-65c79c486740994a" data-anchor="">دست‌کم یک Backup را خارج از محل اصلی یا روی سرویس Cloud در منطقهٔ جغرافیایی متفاوت نگه دارید. Data Residency و الزامات مقررات محلی را لحاظ کنید.</p>
+</dd>
+</dl>
+
+<p id="block-87e778dcbac3c424" data-anchor="">Credential لازم برای تغییر یا حذف Backup باید بسیار محدود باشد. در حالت ایدئال، چیزی که می‌تواند روی دادهٔ زنده بنویسد هیچ دسترسی مدیریتی به Backup ندارد تا همان Bug یا اقدام بدخواهانه به Backup هم نرسد.</p>
+
+<p id="block-9f6d0aad405e527d" data-anchor="">در عمل، مؤثرترین راهبردهای <span id="id2388" data-type="indexterm" data-anchor=""></span>Disaster Recovery معمولاً هر دو سازوکار را ترکیب می‌کنند تا مزایای هرکدام را داشته باشند. گرفتن <bdi dir="ltr" lang="en">Snapshot</bdi> سریع و ارزان است، پس می‌توانید تعداد زیادی داشته باشید. Restore هم سریع است و RTO کوتاه را ممکن می‌کند. ساخت و Restore کردن Backup گران‌تر و کندتر است، ولی با دادهٔ اصلی Shared Fate ندارد. با هر دو می‌توانید اگر برای Data Loss مناسب است، <bdi dir="ltr" lang="en">Snapshot</bdi> تازه را سریع Restore کنید. در صورت نیاز هم از Backupی Restore می‌کنید که بعید است به همان Data Loss دچار شده باشد. ترکیب مناسب <bdi dir="ltr" lang="en">Snapshot</bdi> و Backup را RPO،‏ RTO،‏ RWO و<span id="id2389" data-type="indexterm" data-anchor=""></span><span id="id2390" data-type="indexterm" data-anchor=""></span><span id="id2391" data-type="indexterm" data-anchor=""></span> SLOهای مربوط به آن‌ها تعیین می‌کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9e92aa4aeee69bb8" data-anchor=""><div id="ch16_point_in_time_recovery" data-anchor="">
+<h2 id="block-ca1a07ad177011c1" data-anchor="">Point-in-Time Recovery</h2>
+
+<p id="block-67c958731e9d3980" data-anchor="">Point-in-Time Recovery (PITR) <span id="id2392" data-type="indexterm" data-anchor=""></span><span id="id2393" data-type="indexterm" data-anchor=""></span><span id="id2394" data-type="indexterm" data-anchor=""></span>به شما اجازه می‌دهد سیستم را به لحظه‌ای دلخواه برگردانید. انتخاب فقط به زمان آخرین <bdi dir="ltr" lang="en">Snapshot</bdi> یا Backup محدود نیست. معمولاً یک Backup می‌گیرند و بعد <bdi dir="ltr" lang="en">Log</bdi> همهٔ Writeهای پس از آن را ذخیره می‌کنند. برای Recovery،‏ Backup را Restore و <bdi dir="ltr" lang="en">Log</bdi> مربوط به Writeها را تا زمان مشخص Replay کنید. این کار RPO بسیار کوچکی می‌دهد.</p>
+
+<p id="block-62280228424c1244" data-anchor="">ذخیرهٔ Write <bdi dir="ltr" lang="en">Log</bdi> پرهزینه است، مخصوصاً اگر Hot Data مرتب بازنویسی شود، چون هر Write نگه داشته می‌شود. Restore هم می‌تواند گران و کند باشد، چون Writeها دوباره اجرا می‌شوند. اگر سازمان هزینهٔ Storage و <bdi dir="ltr" lang="en">Latency</bdi> بالاتر Restore را تحمل کند، PITR حفاظت بسیار خوبی برای دادهٔ حیاتی مثل دادهٔ مالی است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-679781810fab4475" data-anchor=""><div id="ch16_full_incremental_or_differential" data-anchor="">
+<h2 id="block-1742c9bb4115a3f8" data-anchor="">Full،‏ Incremental یا Differential؟</h2>
+
+<p id="block-a781beb1aae863c7" data-anchor="">بسته به سیستمی که از آن Backup می‌گیرید، ممکن است Full Backup،‏ Incremental Backup یا Differential Backup داشته باشید. مزایا و معایب هرکدام را بررسی می‌کنیم تا آگاهانه انتخاب کنید.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-f89e248b23f6b067" data-anchor=""><div id="ch16_full_backups" data-anchor="">
+<h3 id="block-35ddd8c6aabd3d55" data-anchor="">Full Backupها</h3>
+
+<p id="block-a8129790b58bd8d3" data-anchor="">در <span id="datman_bckups_typ" data-type="indexterm" data-anchor=""></span><span id="bkup_typs" data-type="indexterm" data-anchor=""></span><span id="id2395" data-type="indexterm" data-anchor=""></span>Full Backup، هر بار یک کپی کامل و تازه از دادهٔ اصلی تهیه می‌کنید.</p>
+
+<p id="block-e60c8503297fde33" data-anchor="">مزایا</p>
+
+<ul id="block-1dbbb5297c83d92e" data-anchor="">
+<li id="block-05b1d517c8f37fc2" data-anchor="">
+<p id="block-985da40a9395f650" data-anchor="">بسیار ساده است.</p>
+</li>
+<li id="block-2cf77dc1220b975f" data-anchor="">
+<p id="block-31249a9a4c495689" data-anchor="">برای Restore فقط یک Backup Archive لازم است. Incremental Backup و Differential Backup معمولاً به بیش از یک Archive نیاز دارند.</p>
+</li>
+<li id="block-194d1f69dc4105ac" data-anchor="">
+<p id="block-c7699aa545c65e1d" data-anchor="">هر Backup Archive کاملاً مستقل از بقیه است. داده‌ای مشترک نیست، پس خرابی یا از دست رفتن یک Backup روی بقیه اثر ندارد.</p>
+</li>
+</ul>
+
+<p id="block-db4b0ac2011cabd2" data-anchor="">معایب</p>
+
+<ul id="block-ae9993e757da0380" data-anchor="">
+<li id="block-756a4b11cca4241d" data-anchor="">
+<p id="block-cd9481d7035d3850" data-anchor="">سربار بسیار زیاد Storage. علاوه بر Compute،‏ I/O و شبکهٔ کافی برای گرفتن Backup، برای ذخیرهٔ <em>N</em> نسخه به <em>N</em> برابر ظرفیت ذخیرهٔ دادهٔ اصلی نیاز دارید.</p>
+</li>
+<li id="block-0b6689867f29d30b" data-anchor="">
+<p id="block-55fc9d764a824b7b" data-anchor="">سرعت پایین. Full Backup به‌خاطر حجم زیاد دادهٔ کپی‌شده کند است. شاید تعداد دفعات Backup را محدود کند و در نتیجه روی RPO،‏ RTO و RWO اثر بگذارد.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-271b271db0f71b0b" data-anchor=""><div id="ch16_incremental_backups" data-anchor="">
+<h3 id="block-547cd7d999d316b5" data-anchor="">Incremental Backupها</h3>
+
+<p id="block-b4250112853c3e50" data-anchor="">در روش <span id="id2396" data-type="indexterm" data-anchor=""></span>Incremental، دوره‌ای یک Full Backup می‌گیرید و بعد <em>N</em> نسخهٔ Incremental می‌گیرید که هرکدام فقط تغییرهای پس از Full یا Incremental Backup قبلی را دارد. مفهومش به Version Control شبیه است که از فایل خالی شروع می‌کنید و Diff هر نسخه را Commit می‌کنید.</p>
+
+<p id="block-9dfe0c0e3b6afdd3" data-anchor="">مزایا</p>
+
+<ul id="block-fcbb34167265681d" data-anchor="">
+<li id="block-cd06570955c84f04" data-anchor="">
+<p id="block-83188a8f7a89be40" data-anchor="">این گزینهٔ Backup کمترین سربار را دارد، چون فقط تغییرهای پس از Backup قبلی را ثبت می‌کنید. Storage،‏ I/O، شبکه و Compute کمتری می‌خواهد، به‌شرط آنکه راه کارآمدی برای یافتن تغییرهای لازم داشته باشید (نگاه کنید به معایب).</p>
+</li>
+<li id="block-4617e3e0e127e832" data-anchor="">
+<p id="block-4b969f327a944fe9" data-anchor="">Incremental Backup پس از نسخهٔ اولیه سریع‌تر است، پس می‌توانید دفعات بیشتری Backup بگیرید و به RPO کوتاه‌تری برسید.</p>
+</li>
+</ul>
+
+<p id="block-05eb7b21ae825a87" data-anchor="">معایب</p>
+
+<ul id="block-012db033c287f4dc" data-anchor="">
+<li id="block-b97c530d894e158b" data-anchor="">
+<p id="block-cc772e19f28e25f3" data-anchor="">Restore بسیار دشوارتر و کندتر است، چون آخرین Full Backup و همهٔ Incremental Backupهای بعد از آن را لازم دارید.</p>
+</li>
+<li id="block-b8e892e8953ef2fa" data-anchor="">
+<p id="block-7dbe4f70ad13910f" data-anchor="">از دست رفتن یا خرابی یک Incremental Backup تا Full Backup بعدی روی تمام Backupهای بعد از آن اثر می‌گذارد.</p>
+</li>
+<li id="block-838cc339e3919eae" data-anchor="">
+<p id="block-005a2bace9957ae6" data-anchor="">همهٔ سیستم‌ها روش کارآمدی برای یافتن تغییرهای نیازمند Backup ندارند. برای مثال، Incremental Backup در File Systemهای Unix خوب کار می‌کند، چون زمان آخرین تغییر نشان می‌دهد باید از فایل Backup گرفت یا نه. در Database سنتی معمولاً Timestamp داخلی برای شناسایی Rowهای تغییریافته وجود ندارد و این روش کمتر مؤثر است.</p>
+</li>
+<li id="block-3cce5ca9a1fd2111" data-anchor="">
+<p id="block-f6433514e35216d4" data-anchor="">Incremental Backup سریع و ارزان است، ولی باید برای Full Backup دوره‌ای منابع کافی تخصیص دهید. مقصد باید برای یک نسخهٔ کامل، همهٔ نسخه‌های Incremental و Full <span class="keep-together">Backup تازه یا</span> بسته به RPO برای بیشتر از آن جا داشته باشد.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-ec90e99381d85f99" data-anchor=""><div id="ch16_differential_backups" data-anchor="">
+<h3 id="block-c49c4145a956db48" data-anchor="">Differential Backupها</h3>
+
+<p id="block-46d6802af8638608" data-anchor="">در این روش، <span id="id2397" data-type="indexterm" data-anchor=""></span>دوره‌ای یک Full Backup می‌گیرید و هر Differential Backup بعدی تمام تغییرهای پس از آخرین Full Backup را دارد. <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig04" data-fragment="ch16_fig04">شکل <bdi dir="ltr">16-4</bdi></a> آن را با Incremental مقایسه می‌کند.</p>
+
+<figure id="ch16_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1604-c96d429c6e39.jpg" alt="نمودار Incremental Backup و Differential Backup را مقایسه می‌کند و نشان می‌دهد تغییرها چطور نسبت به آخرین Backup یا آخرین Full Backup ثبت می‌شوند. تفاوت Efficiency و اندازه هم مشخص است." id="block-836dc6f96cb00ecd" data-anchor="">
+<figcaption id="block-1effd32aef5ac53a" data-anchor=""><span class="label">شکل <bdi dir="ltr">16-4</bdi>. </span>تفاوت‌های Incremental Backup و Differential Backup</figcaption>
+</figure>
+
+<p id="block-15361481c2343a1d" data-anchor="">مزایا</p>
+
+<ul id="block-a8f65f7fc07a7a90" data-anchor="">
+<li id="block-f80e008f2f513a59" data-anchor="">
+<p id="block-2218227d2bd9fb4b" data-anchor="">سربار کمتر Compute، شبکه و Storage در مقایسه با Full Backup.</p>
+</li>
+<li id="block-1a793b7423878d8d" data-anchor="">
+<p id="block-2d8a04227d3d5a04" data-anchor="">Restore فقط Full Backup و یک Differential Backup می‌خواهد. این کار از روش Incremental ساده‌تر و ارزان‌تر است و ریسک Shared Fate را کم می‌کند. از دست رفتن Differential Backup فقط امکان Restore همان نسخه را از بین می‌برد. Restore از Backup بعدی همچنان ممکن است.</p>
+</li>
+<li id="block-7da9656de773fc42" data-anchor="">
+<p id="block-89c4e371ca15ef17" data-anchor="">می‌توانید Differential Backup را با دفعات بیشتری از Full Backup بگیرید.</p>
+</li>
+</ul>
+
+<p id="block-690d2d9055a0ef45" data-anchor="">معایب</p>
+
+<ul id="block-17346a934eb14140" data-anchor="">
+<li id="block-fb11ccaeb779e54f" data-anchor="">
+<p id="block-b50072836b57c283" data-anchor="">Provisioning شبیه Incremental Backup است. با این تفاوت که هر Differential Backup پرهزینه‌تر از نسخهٔ قبلی خواهد بود تا با Full Backup چرخه را از نو شروع کنید. وقتی داده زیاد تغییر می‌کند، Differential Backup می‌تواند تقریباً هم‌اندازهٔ Full Backup شود.</p>
+</li>
+<li id="block-62008454b8c3207e" data-anchor="">
+<p id="block-83631d171dd633a4" data-anchor="">همهٔ سیستم‌ها راه <span id="id2398" data-type="indexterm" data-anchor=""></span><span id="id2399" data-type="indexterm" data-anchor=""></span>کارآمدی برای شناسایی تغییرهایی که باید Backup شوند ندارند.</p>
+</li>
+</ul>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9a98267212d32d4f" data-anchor=""><div id="ch16_smart_or_simple" data-anchor="">
+<h2 id="block-c244dcfa729cd3d4" data-anchor="">هوشمند یا ساده؟</h2>
+
+<p id="block-6852a7b54b4634b0" data-anchor="">مسئلهٔ دیگر این است که <span id="datman_smrtvsimp" data-type="indexterm" data-anchor=""></span><span id="bckups_smrtvsimp" data-type="indexterm" data-anchor=""></span><span id="smrtvsimp" data-type="indexterm" data-anchor=""></span><span id="simpbckvsmrt" data-type="indexterm" data-anchor=""></span>Backup ساده انتخاب کنید که شاید قابل‌اتکاتر و گران‌تر باشد یا Backup هوشمند که شاید ارزان‌تر و کم‌اطمینان‌تر باشد.</p>
+
+<p id="block-b438aad80491bae6" data-anchor="">Backup هوشمند بازهٔ دریافت داده و سربار Storage را به حداقل می‌رساند. ممکن است reliability کمتر باشد، چون با هوشمندترشدن Backup، احتمال خطا و Restore نشدن بالا می‌رود. حتی وقتی Backup درست انجام شده است هم در Restore باید مراحل بیشتری درست پیش بروند.</p>
+
+<p id="block-a43359e2f7c10587" data-anchor="">دو راه Backup از <bdi dir="ltr" lang="en">SQL</bdi> Database را مقایسه کنید: کپی فایل خام Database و Export کل Table با <bdi dir="ltr" lang="en">SQL</bdi> Query. روش اول هوشمندتر است، چون بار جهشی به Database نمی‌دهد و به Storage میانی نیاز ندارد. روش دوم ساده‌تر تحلیل می‌شود، چون خطر کپی دادهٔ ناسازگار در حین نوشتن Database به فایل‌ها را ندارد. عیب آن جهش بار چشمگیر روی Database است.</p>
+
+<p id="block-48e569cddfa07aa7" data-anchor="">در Restore، روش کپی Failure Modeهای بیشتری دارد. اگر فایل Database خراب باشد، احتمالاً کل Backup رفته است. ممکن است فایل‌ها فقط با همان نرم‌افزار یا حتی همان نسخهٔ Database کار کنند. Restore از <bdi dir="ltr" lang="en">SQL</bdi> Export قابل‌اتکاتر است. اگر مشکلی در Backup باشد، می‌توانید آن را Edit کنید، به Chunk تقسیم کنید یا در صورت نیاز با نرم‌افزار Database دیگری Restore کنید.</p>
+
+<p id="block-94680fd101277847" data-anchor="">در طراحی Backup شاید وسوسه شوید از جدیدترین قابلیت استفاده کنید. Failure Modeهای تازه و روش Recovery از آن‌ها را در نظر بگیرید و مشخص کنید Recovery در اصل شدنی است یا نه. قابلیت تازه را سنجیده انتخاب کنید و<span id="id2400" data-type="indexterm" data-anchor=""></span><span id="id2401" data-type="indexterm" data-anchor=""></span><span id="id2402" data-type="indexterm" data-anchor=""></span><span id="id2403" data-type="indexterm" data-anchor=""></span> مرتب آن را تست کنید.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8f0414337739b066" data-anchor=""><div id="ch16_restore_testing" data-anchor="">
+<h2 id="block-5e5f1ef7935182af" data-anchor="">تست Restore</h2>
+
+<p id="block-e2cb6c3aae78190b" data-anchor="">تیم‌ها <span id="datman_rest_tst" data-type="indexterm" data-anchor=""></span><span id="rest_tst" data-type="indexterm" data-anchor=""></span><span id="tst_rest" data-type="indexterm" data-anchor=""></span>بسیار وقت‌ها Restore را تست نمی‌کنند و در دل بحران می‌فهمند مسیر Recovery خراب است، منابع زیرساختی کافی نیستند یا Operational Drift رویه‌های قبلی را منسوخ کرده است. راه‌حل، تست منظم Restore و ترجیحاً خودکار است. هدف این باشد که Restore دستی فقط با اجرای همان فرایند خودکار و چند Flag متفاوت انجام شود. احتمالاً منابع ماشینی اضافه لازم است. اگر منابع برای Restore آزمایشی ندارید، برای Restore واقعی دارید؟ <bdi dir="ltr" lang="en">Sharding</bdi> در Backup منابع لازم تست را کم می‌کند و مزیت دیگری هم دارد. Restore واقعی در صورت نیاز سریع‌تر می‌شود. تست خودکار Restore با Monitoring و Alerting درست کمک می‌کند به RTO برسید و Regression را پیدا کنید (نگاه کنید به <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14" data-fragment="ch14">فصل <bdi dir="ltr">14</bdi></a>).</p>
+
+<p id="block-8fe544843bd3cce3" data-anchor="">انواع Restore را در نظر بگیرید و مطمئن شوید فرایند و تست تمام نوع‌ها را پوشش می‌دهند. موارد زیر نمونه‌اند.</p>
+
+<ul id="block-32829c2d2e4220f0" data-anchor="">
+<li id="block-2f023d41d9a08c3b" data-anchor="">
+<p id="block-681444032538752c" data-anchor="">Restore در عملیات عادی کسب‌وکار، مانند Restore کردن Backup شبانه روی Instance جداگانه برای گزارش‌گیری تا بار اضافی روی سرویس‌دهی به درخواست‌های کاربر اثر نگذارد</p>
+</li>
+<li id="block-5474a4ce5fc003e7" data-anchor="">
+<p id="block-af01e798f697d8f3" data-anchor="">Restore جزئی به درخواست کاربر، مانند <em>همهٔ Emailهایم را پاک کردم. می‌شود برشان گردانید؟</em></p>
+</li>
+<li id="block-70abc06b1ae322bb" data-anchor="">
+<p id="block-6224f75faea4e181" data-anchor="">Restore جزئی یا کامل در پاسخ به نوشتن دادهٔ بد توسط Application</p>
+</li>
+<li id="block-57afd6c603c84cc5" data-anchor="">
+<p id="block-a3d7a0c4197e097f" data-anchor="">Restore جزئی یا کامل در پاسخ به failure سخت‌افزار، از خرابی یک دیسک تا از دست رفتن کل دیتاسنتر.</p>
+</li>
+</ul>
+
+<p id="block-7e05e4098dacc978" data-anchor="">علاوه بر Restore خودکار، اقدام‌های دستی لازم برای شروع Restore را مستند، تست و تمرین کنید، در همان سطحی که Incident Responseهای دیگر را تمرین می‌کنید. Restore Testing بخش مهم برنامهٔ Backup است که در بخش بعد بررسی می‌شود.</p>
+
+<p id="block-73c6b9b006a1e0bc" data-anchor="">یک راهبرد فرضی Backup برای YouTube در نظر بگیریم.</p>
+<ol id="block-0ef002a0179f274a" data-anchor="">
+<li id="block-6d4dc0f9feee629c" data-anchor="">
+<p id="block-9a039384ee3aac3d" data-anchor="">فهرستی از همهٔ ویدئوها بسازید.</p>
+</li>
+<li id="block-57132464f14c3324" data-anchor="">
+<p id="block-9e46d0527286ae4b" data-anchor="">فایل‌های ویدئو را کپی کنید.</p>
+</li>
+<li id="block-d0aed434bed000cb" data-anchor="">
+<p id="block-e12c4cb2fbbe06ea" data-anchor="">همهٔ Video Metadata را کپی کنید.</p>
+</li>
+
+</ol>
+
+<p id="block-2a0877b59c9d437e" data-anchor="">این روش منطقی به نظر می‌رسد و Race Condition ذاتی دارد. از ویدئویی که بین گام‌های <bdi dir="ltr">1</bdi> و <bdi dir="ltr">3</bdi> آپلود شده Backup مربوط به Metadata گرفته می‌شود، اما فایل ویدئو در فهرست کپی نبوده و Backup ندارد. اگر این Backup را Restore کنیم، بعضی ویدئوها Metadata دارند و فایل لازم برای پخش ندارند. Bug این است که همهٔ Metadata را Backup می‌گیریم. باید آن را مطابق فایل‌های ویدئویی که Backup می‌شوند Filter کنیم.</p>
+
+<p id="block-0620e6fbf8c8307b" data-anchor="">دو راه برای شناسایی این Bugها وجود دارد و هر دو مهم‌اند. راه اول تحلیل انسانی برای یافتن و اصلاح ایرادهای طراحی است. Google SRE برای این کار از STPA استفاده می‌کند (نگاه کنید به <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">فصل <bdi dir="ltr">12</bdi></a>). راه دوم این است که Application دادهٔ Restoreشده را اعتبارسنجی، مغایرت را برای بررسی علامت‌گذاری و این Validation را در Restore Testing خودکار اجرا کند. در نمونهٔ YouTube، داشتن فرایندی برای بررسی Video Metadata و فایل‌های پخش در هر صورت مفید است. اتصال آن به Restore آزمایشی تلاش کمی می‌خواهد و مزایای زیادی دارد. Validation در سطح Application علاوه بر بهبود فرایند Backup و Restore، فرصت بهبود خود Application برای کاهش ناسازگاری داخلی، حتی ناسازگاری موقت، را آشکار می‌کند.</p>
+
+<p id="block-de9857a8be4c858c" data-anchor="">Restore بخش اصلی Disaster Recovery و برای برنامهٔ عملی Business Continuity<span id="id2404" data-type="indexterm" data-anchor=""></span><span id="id2405" data-type="indexterm" data-anchor=""></span> ضروری است. برایش وقت و توجه کافی بگذارید.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-6e0412814eb6ad33" data-anchor=""><div id="ch16_backup_plan" class="sect1" data-anchor="">
+<h1 id="block-6f59e4004b2ef5a9" data-anchor="">تدوین برنامهٔ Backup</h1>
+
+<p id="block-e2148292b50ac3d6" data-anchor="">خیلی‌ها <span id="id2406" data-type="indexterm" data-anchor=""></span><span id="id2407" data-type="indexterm" data-anchor=""></span>Backup را موردی راه می‌اندازند و از قبل برنامه نمی‌ریزند. این از نداشتن Backup بهتر است و رویکرد موردی به‌راحتی بخش‌هایی را بی‌پوشش می‌گذارد. مثلاً ممکن است کل یک <bdi dir="ltr" lang="en">Dataset</bdi> جا بماند یا <bdi dir="ltr" lang="en">Snapshot</bdi> داشته باشید و Backup آفلاین نداشته باشید. برنامه‌ریزی مناسب این خلأها را کم می‌کند. جلوی Backup بیش از حد را هم می‌گیرد، مانند ارسال به سیستم‌های متعدد بدون فایدهٔ اضافه، گرفتن نسخه‌های بیش از حد مکرر یا نگه‌داری طولانی. بسته به نیاز کسب‌وکار، شاید Backup یک سال قبل مفید نباشد. برنامه‌ریزی مناسب Backup را کارآمد و Provisioning آن را متناسب نگه می‌دارد. این بخش روش نوشتن برنامه و چند نکته دربارهٔ پیاده‌سازی را توضیح می‌دهد.</p>
+<div data-type="note" id="block-561aad6d366a461d" data-anchor=""><h6 id="block-ce0b6b6430696762" data-anchor="">نکته</h6>
+<p id="block-575d16b64b5baecf" data-anchor="">برای کم‌کردن تکرار، در این بخش واژهٔ <em>Backup</em> را برای Backup فیزیکی،‏ <bdi dir="ltr" lang="en">Snapshot</bdi>،‏ PITR،‏ <bdi dir="ltr" lang="en">Replication</bdi> و دیگر سازوکارهای Recovery این فصل به‌صورت کلی به کار می‌بریم.</p>
+</div>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-943fb8d35ca5b87f" data-anchor=""><div id="ch16_the_planning_framework" data-anchor="">
+<h2 id="block-c80ffdbf0cb94612" data-anchor="">چارچوب برنامه‌ریزی</h2>
+
+<p id="block-4085cca1483f48d8" data-anchor="">تدوین<span id="id2408" data-type="indexterm" data-anchor=""></span><span id="id2409" data-type="indexterm" data-anchor=""></span> راهبرد Recovery دارای resilience نیازمند چرخه‌ای ساختارمند با پنج مرحله است.</p>
+<dl id="block-dc2d66f166782e41" data-anchor="">
+<dt id="block-9413f175132e3d24" data-anchor="">شناسایی و طبقه‌بندی داده</dt>
+<dd id="block-d53ce40067fda3b9" data-anchor="">
+<p id="block-895fba7ef25da913" data-anchor="">همهٔ دارایی‌های دادهٔ سازمان را شناسایی کنید و بر اساس Criticality برای کسب‌وکار دسته‌بندی کنید.</p>
+</dd>
+<dt id="block-08f2a393db00d3ea" data-anchor="">تعریف SLO</dt>
+<dd id="block-b048b221821beebf" data-anchor="">
+<p id="block-14227c07ee5ee7b0" data-anchor="">برای هر طبقهٔ داده،‏ RTO،‏ RPO،‏ RWO و SLOهای مربوط را مشخص کنید.</p>
+</dd>
+<dt id="block-6e7c487d402cbb4b" data-anchor="">معماری</dt>
+<dd id="block-df857e4f479bbc1f" data-anchor="">
+<p id="block-7a9a449c9cf76bbe" data-anchor="">معماری فنی Recovery مناسب هر Tier را بر اساس SLOهای آن تعیین کنید.</p>
+</dd>
+<dt id="block-96cea0d569426492" data-anchor="">طراحی Validation</dt>
+<dd id="block-2b2db2c28aa7065a" data-anchor="">
+<p id="block-e26f6d381eeab16c" data-anchor="">Restore Testing خودکار و <bdi dir="ltr" lang="en">Pipeline</bdi>های Verification را روی همهٔ <bdi dir="ltr" lang="en">Dataset</bdi>ها و سیستم‌های Storage طراحی و پیاده کنید.</p>
+</dd>
+<dt id="block-449a9ff3008c8344" data-anchor="">حاکمیت</dt>
+<dd id="block-7d49b744c765d768" data-anchor="">
+<p id="block-66468f5b3da85892" data-anchor="">راهبرد کلی را مستند کنید و تأیید رسمی ذی‌نفعان اصلی سازمان، مثل CTO،‏ CFO و COO، را بگیرید.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-237c7cc56120546a" data-anchor=""><div id="ch16_keep_business_needs_in_mind_at_all_times" data-anchor="">
+<h2 id="block-efbc412eb5347d8e" data-anchor="">همیشه نیازهای کسب‌وکار را در نظر داشته باشید</h2>
+
+<p id="block-4b70a6e127a7da9d" data-anchor="">کار شما طراحی و پیاده‌سازی راهبرد Backupی است که نیاز کسب‌وکار را برآورده کند و به اهداف Business Continuity کمک کند. راهبرد ناکافی، کسب‌وکار را در معرض ریسک می‌گذارد. Backup بیش از حد مکرر، هزینهٔ غیرضروری دارد. نگه‌داری بیش از حد طولانی می‌تواند ریسک حقوقی ایجاد کند. اگر عملی باشد، بعضی داده‌ها مثل Source Code یا اسناد حقوقی باید نامحدود بمانند. بخشی از داده جایگزین‌ناپذیر و بخشی به‌آسانی قابل بازتولید است. بیشتر داده‌ها بین این دو قرار می‌گیرند. میان نیازهای رقیب توازن برقرار کنید و راهبرد Backup را مرتب بازبینی کنید تا همچنان نیازها را پوشش دهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e5fa29c185f4a189" data-anchor=""><div id="ch16_classify_your_data_sources" data-anchor="">
+<h2 id="block-1862e6489368f31b" data-anchor="">منابع داده را طبقه‌بندی کنید</h2>
+
+<p id="block-badf87ac3acb96a3" data-anchor="">ساده‌ترین<span id="id2410" data-type="indexterm" data-anchor=""></span><span id="id2411" data-type="indexterm" data-anchor=""></span> راه پیاده‌سازی Backup، یک روش برای همه است. این کار تقریباً همیشه باعث می‌شود از بعضی منابع با دفعات نادرست یا روش نامناسب Backup بگیرید. در سوی دیگر برای هر منبع یک Configuration سفارشی دارید. برای چند منبع قابل مدیریت است و با بیشترشدن تعداد به‌سرعت دشوار یا ناممکن می‌شود. بهترین نقطه جایی در میانه است. اغلب می‌توانید منابع داده را دسته‌بندی کنید و برای همهٔ منابع در یک دسته، همان Backup Configuration را به کار ببرید.</p>
+
+<p id="block-72853408cfa1cad2" data-anchor="">برای تعیین دسته‌ها، کاتالوگی از منابع داده بسازید. این کاتالوگ استفاده‌های دیگری مثل Compliance Audit دارد و شاید از قبل به دلیل دیگری موجود باشد. با Data <bdi dir="ltr" lang="en">Classification</bdi> (نگاه کنید به <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_classification" data-fragment="ch16_data_classification">«طبقه‌بندی داده‌ها»</a>) هم‌پوشانی دارد و معمولاً شروع از آن مفید است. اگر ابتدا دسته‌ها را تعریف و بعد <bdi dir="ltr" lang="en">Dataset</bdi>ها را در آن‌ها جا دهید شاید بهترین دسته‌بندی به دست نیاید. رویکرد بهتر گروه‌کردن داده‌های مشابه و تعیین طبقهٔ مناسب برای آن‌هاست. وقتی کاتالوگ را دارید، به هر منبع بر اساس نیاز کسب‌وکار Label بدهید. مثال‌ها <em>ارائه‌شده توسط کاربر</em>،‏ <em>با به‌روزرسانی مکرر</em>،‏ <em>مشتق‌شده</em>،‏ <em>حساس از نظر حقوقی یا قابل شناسایی شخصی</em> و <em>کم‌ارزش</em> هستند. (کم‌ارزش؟ بله. بعضی داده‌ها در مقایسه با بقیه احتمالاً ارزش کمتری دارند و این را در برنامهٔ Backup در نظر بگیرید.) با Labelها منابع را دسته‌بندی کنید. بسته به تعداد دسته‌ها، شاید برای مدیریت آسان‌تر لازم باشد چند دسته را ادغام کنید.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e9bd0de577d5548b" data-anchor=""><div id="ch16_set_the_objectives_for_each_bucket" data-anchor="">
+<h2 id="block-4d14bc4327a95471" data-anchor="">تعیین هدف‌های هر دسته</h2>
+
+<p id="block-947592325f87bd3c" data-anchor="">حالا که <span id="id2412" data-type="indexterm" data-anchor=""></span><span id="id2413" data-type="indexterm" data-anchor=""></span>دسته‌ها را دارید، برای هر کدام RPO،‏ RTO و RWO مشخص کنید. این‌ها هدف Backup Configuration را تعیین می‌کنند. برای مثال، دو نیاز زیر به Configurationهای بسیار متفاوتی می‌رسند.</p>
+
+<ul id="block-cc5ca5dfdf21bc2e" data-anchor="">
+<li id="block-3e8faaf7ed41124d" data-anchor="">
+<p id="block-a4cb1e8f6ce9ba30" data-anchor="">از دست رفتن تا <bdi dir="ltr">24</bdi> ساعت داده قابل‌تحمل است و اگر ظرف <bdi dir="ltr">12</bdi> ساعت Restore کنیم، کسب‌وکار مشکلی ندارد.</p>
+</li>
+<li id="block-8ba29f1484fd7f09" data-anchor="">
+<p id="block-5764318c689e3592" data-anchor="">از دست رفتن بیش از <bdi dir="ltr">5</bdi> دقیقه داده قابل‌تحمل نیست، چون <bdi dir="ltr">10</bdi> دقیقه داده را برای Replay در Buffer نگه می‌داریم. Restore باید در <bdi dir="ltr">3</bdi> دقیقه انجام شود تا <bdi dir="ltr">2</bdi> دقیقه برای Replay کردن Buffer پیش از حذف محتویاتش داشته باشیم.</p>
+</li>
+</ul>
+
+<p id="block-1a7fd0c8677b9f6d" data-anchor="">شیوهٔ پاسخ در این دو سناریو بسیار فرق می‌کند. پاسخ دستی برای اولی کافی است. در دومی نرم‌افزار حتماً باید پاسخ را شروع و اجرا کند، چون انسان برای پیشگیری از Data Loss به‌اندازهٔ کافی سریع عمل نمی‌کند.</p>
+
+<p id="block-f988e7b18c94b4d1" data-anchor="">بعضی داده‌ها ارزش Backup گرفتن ندارند. ممکن است ارزش کسب‌وکاری پایین باشد یا بازتولیدشان ارزان‌تر از Backup باشد. برای دادهٔ بدون Backup حتماً SLO صریح داشته باشید.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f0ed303d3825bd44" data-anchor=""><div id="ch16_decide_on_the_backup_configuration_for_each_bucket" data-anchor="">
+<h2 id="block-f36317bc0274cd52" data-anchor="">تعیین Backup Configuration هر دسته</h2>
+
+<p id="block-1a3612b0aa6cd9ab" data-anchor="">بحث <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_backups_and_restores" data-fragment="ch16_backups_and_restores">«Backup و Restore»</a> در تصمیم دربارهٔ <span id="id2414" data-type="indexterm" data-anchor=""></span><span id="id2415" data-type="indexterm" data-anchor=""></span>Backup Configuration کمک می‌کند. چند تصمیم اصلی در ادامه آمده است.</p>
+<dl id="block-da65f0b7f7525784" data-anchor="">
+<dt id="block-8ea90967ce4b8620" data-anchor=""><bdi dir="ltr" lang="en">Snapshot</bdi> یا Backup؟</dt>
+<dd id="block-229dd01fceddc096" data-anchor="">
+<p id="block-7feb1ef3723626d0" data-anchor=""><bdi dir="ltr" lang="en">Snapshot</bdi> سریع و سبک است و می‌توان آن را مرتب گرفت، ولی در برابر همهٔ failureها محافظت نمی‌کند. Backup کند است و بار چشمگیری به سیستم Storage اضافه می‌کند، ولی در برابر چند نوع failure محافظت می‌کند. احتمالاً به هر دو نیاز دارید.</p>
+</dd>
+<dt id="block-2960bde48518287b" data-anchor="">Full،‏ Incremental یا Differential؟</dt>
+<dd id="block-211198d0b3164981" data-anchor="">
+<p id="block-1baa9d339bce36fb" data-anchor="">اگر سیستم Storage از همهٔ گزینه‌ها پشتیبانی می‌کند، Trade-offها را بسنجید و گزینهٔ متناسب با نیازتان را انتخاب کنید. PITR Backup را هم در نظر بگیرید.</p>
+</dd>
+<dt id="block-0279448d7a8334c9" data-anchor="">هوشمند یا ساده؟</dt>
+<dd id="block-3ac2d6435a750ec4" data-anchor="">
+<p id="block-4234c3fb14b8ade9" data-anchor="">بررسی کنید فرایند Backup چطور می‌تواند Fail شود و آیا مزایا ارزش این ریسک را دارند. به‌خصوص ببینید آیا failure هم‌بسته‌ای ممکن است هم Backup و هم دادهٔ زنده را تحت تأثیر قرار دهد.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8ba82223758c0121" data-anchor=""><div id="ch16_decide_how_you_will_perform_restore_testing" data-anchor="">
+<h2 id="block-b7afcd10a40b59d9" data-anchor="">انتخاب روش تست Restore</h2>
+
+<p id="block-e86a4d1ccc583d14" data-anchor="">قبلاً <span id="id2416" data-type="indexterm" data-anchor=""></span><span id="id2417" data-type="indexterm" data-anchor=""></span><span id="id2418" data-type="indexterm" data-anchor=""></span>دربارهٔ Restore Testing گفتیم. Backup به‌تنهایی ارزش کسب‌وکاری ندارد. ارزش از Restore به‌عنوان بخشی از Recovery سرویس می‌آید. بنابراین Restore Testing ضروری و یکی از بخش‌های اصلی هر برنامهٔ Backup و Recovery است. گاهی تغییر سیستم Storage یا Application لازم است تا Restore Testing عملی شود. به‌احتمال زیاد باید از نیاز به این تغییرها دفاع و دیگران را به ضرورت سرمایه‌گذاری روی تست قانع کنید.</p>
+
+<p id="block-a380dfaa181842f5" data-anchor="">Restore Testing دستی از نداشتن تست بهتر است. روش مطلوب، Restore Testing خودکار همراه با Alert برای Fail شدن Restore یا نرسیدن به RTO و Validation خودکارِ درست‌کارکردن و <bdi dir="ltr" lang="en">Consistency</bdi> سرویس بازیابی‌شده است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-c4443e2ac54be1d1" data-anchor=""><div id="ch16_write_the_backup_plan" data-anchor="">
+<h2 id="block-551ffcb33a363da8" data-anchor="">نوشتن برنامهٔ Backup</h2>
+
+<p id="block-052c0ed2157d521e" data-anchor="">بسیار مهم است <span id="bckp_wrt" data-type="indexterm" data-anchor=""></span><span id="datman_bkpn_wrt" data-type="indexterm" data-anchor=""></span>همهٔ ذی‌نفعان، از جمله مدیران، تیم حقوقی و همکاران مهندسی، فرصت بررسی و فهم برنامهٔ Backup را داشته باشند. همهٔ جنبه‌های مرتبط برنامه و دلیل هر تصمیم مهم را مستند کنید تا برای همه روشن باشد. افزون بر آن، برنامه را مرتب به‌روز کنید تا با تغییر شرایط همچنان نیاز کسب‌وکار را پوشش دهد.</p>
+
+<p id="block-83a1aea8062d51e9" data-anchor="">بهتر است برنامهٔ Backup و SLO را همراه منبع داده ثبت کنید تا کاربر بداند چه انتظاری داشته باشد. به‌ویژه باید بتوان به‌آسانی فهمید SLO برای کاربرد تازهٔ هر <span id="id2419" data-type="indexterm" data-anchor=""></span><span id="id2420" data-type="indexterm" data-anchor=""></span>داده کافی است یا نه.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-86d1165547c67e62" data-anchor=""><div id="ch16_how_do_i_implement_a_backup_plan" data-anchor="">
+<h2 id="block-459662a5ba64689c" data-anchor="">پیاده‌سازی برنامهٔ Backup</h2>
+
+<p id="block-8bd671be140c0251" data-anchor="">وقتی Policyهای <span id="id2421" data-type="indexterm" data-anchor=""></span><span id="id2422" data-type="indexterm" data-anchor=""></span>Backup تأیید شد، آن‌ها را روی منابع داده اعمال کنید. این تغییر بزرگی در محیط عملیاتی است، چون هم سیستم Storage و هم سیستم Backup منابع مصرف می‌کنند. شاید وسوسه شوید از همه‌چیز یک‌باره Backup بگیرید. سیستم Backup احتمالاً برای این بار Provision نشده و بار اضافی روی Storage ممکن است outage ایجاد کند. بهتر است ابتدا Backupها را تست و Deployment کامل را مرحله‌بندی کنید، مثل Deploymentهای دیگر (نگاه کنید به <a data-type="xref" data-chapter="ch17" href="#/read/site-reliability-engineering/ch17/ch17_change_management" data-fragment="ch17_change_management">«Change Management»</a>). در عملیات عادی هم زمان‌بندی Backupها را پخش کنید. Antipattern رایج اجرای همهٔ Backupها نیمه‌شب است که مبدأها یا مقصدها را دچار overload می‌کند.</p>
+
+<p id="block-a0daed7f949c6238" data-anchor="">Failure Mode رایج دیگر این است که هنگام راه‌اندازی Backup یک‌بار همهٔ منابع موجود را بررسی کنید و برای منابع تازه Backup نگذارید. ممکن است کاربران مجاز به ساخت منبع داده باشند و فرایند استاندارد ایجاد، Backup Configuration را شامل نشود. اگر راهنمای کافی برای انتخاب راهبرد درست Backup وجود ندارد، کاربر شاید تصمیم را مدت زیادی عقب بیندازد یا گزینه‌ای انتخاب کند که نیازش را برآورده نکند. پیکربندی Backup و Provision کردن منابع Backup برای منبع تازه باید بخشی استاندارد یا خودکار از راه‌اندازی باشد. اغلب از کاربران داخلی، از جمله خودتان، Metadata لازم برای طبقه‌بندی هر منبع را می‌خواهید. بهتر است فرایند ساخت منبع تازه این Metadata را بگیرد یا دستهٔ Backup را مستقیماً تنظیم کند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9268ab71e210d29d" data-anchor=""><div id="ch16_data_recovery_policy" class="sect1" data-anchor="">
+<h1 id="block-539368bf45037b9c" data-anchor="">تدوین سیاست Data Recovery</h1>
+
+<p id="block-77c4aeac5ff3c872" data-anchor="">با وجود بهترین <span id="datman_restpol_creat" data-type="indexterm" data-anchor=""></span><span id="restpln_creat" data-type="indexterm" data-anchor=""></span>تدابیر، بالاخره باید داده‌ای را Restore یا Recover کرد. شاید Bug در نرم‌افزار دادهٔ بد بنویسد، اپراتور اشتباه کند، هرچند در حالت ایدئال سیستم باید در برابر آن مقاوم باشد، یا failure سخت‌افزار داده را از بین ببرد یا خراب کند. اگر Restore را تست کرده باشید، باید کار کند و برای بیشتر رویدادهای Data Loss کافی باشد. اگر Restore کافی نباشد، سراغ Recovery می‌روید. Policy شما باید Data Restore،‏ Data Recovery و Data Loss را پوشش دهد. آن را مدت‌ها قبل از رویداد بنویسید، بررسی و تأیید مدیریت را بگیرید و به کاربر اطلاع دهید تا بداند چه انتظاری داشته باشد. تنظیم انتظار مهم است. اگر کاربران بدانند در بعضی سناریوها Data Loss اعلام می‌شود، به‌احتمال بیشتری در سطح Application حفاظت می‌سازند و منتظر اقدام خارق‌العاده از شما نمی‌مانند.</p>
+<aside data-type="sidebar" id="block-fd157f13735b5c87" data-anchor=""><div id="id2423" class="sidebar" data-anchor="">
+<h1 id="block-0347f4992636c228" data-anchor="">فرایند Data Recovery</h1>
+<p id="block-d2cd995678c5578b" data-anchor="">failure بالاخره رخ می‌دهد، حتی اگر احتمالش بسیار کوچک باشد. <em>Data Restore</em> فرایند معمول و تمرین‌شدهٔ بازگرداندن مستقیم داده از Backup برای رفع incident عملیاتی معمول است. <em>Data Recovery</em> به راهکارهای ویژهٔ نجات یا بازسازی اشاره دارد که وقتی Restore استاندارد شکست خورده یا کافی نیست به کار می‌روند. محصول باید از پیش فرایند Data Recovery داشته باشد تا اولین بار وسط نیاز مجبور به ساختنش نشوید. شاید فقط لازم باشد <bdi dir="ltr" lang="en">Replica</bdi> را کنار بگذارید و دوباره Replicate کنید یا ابزاری به کار ببرید که داده را از منبع دیگری بازسازی کند. گاهی برای Restore وقت دارید و گاهی Deadline سخت است. مثلاً ساعت <bdi dir="ltr">11:10</bdi> شب است و داده را برای <bdi dir="ltr" lang="en">Pipeline</bdi>های روزانه‌ای که نیمه‌شب شروع می‌شوند لازم دارید. طبقه‌بندی داده به پاسخ‌دهندگان می‌گوید داده چقدر مهم است، Restore چقدر فوریت دارد و آیا بهترین تصمیم اعلام Data Loss است.</p>
+</div></aside>
+
+<p id="block-005c04cf95ca0ef7" data-anchor="">سرویس داخلی Bigtable در Google از Data Recovery Policy زیر استفاده می‌کند.</p>
+<blockquote id="block-eaf8be983363f622" data-anchor="">Infra Bigtable <span id="id2424" data-type="indexterm" data-anchor=""></span>پیش از اعلام Data Loss،‏ Data Recovery را تا جای ممکن انجام می‌دهد. Data Integrity اولویت بالاتری دارد، پس اقدامی که آن را نقض کند انجام نمی‌دهیم. پس از پایان Recovery باید بتوانیم تضمین کنیم کسی درستی دادهٔ کاربران را مختل نکرده است. Infra Bigtable نمی‌تواند به‌تنهایی استثنایی در سیاست ایجاد کند. تأییدهای لازم به شرایط بستگی دارند، مثلاً تأیید معاون Dev یا SRE، مشتری یا تیم حقوقی.</blockquote>
+
+<p id="block-ec49700827a63118" data-anchor="">سپس توضیح مفصل‌تری دربارهٔ معنای سیاست برای Infra Bigtable SRE و Dev و برای کاربران آمده است. جملهٔ مربوط به مختل‌نکردن داده از سوی انسان هم در توضیح طولانی باز می‌شود. در خلاصه، Source Code از Peer Review می‌گذرد و نرم‌افزار به‌شکل قابل‌تأیید Build و Deploy می‌شود. بنابراین می‌توانیم دربارهٔ Data Integrity و Provenance تضمین قوی بدهیم. تغییر دستی داده هنگام Recovery این تضمین‌ها را از بین می‌برد. به همین دلیل تغییر دستی داده را حتی به بهای از دست رفتن آن ممنوع می‌کنیم، مگر کسانی که اختیار این تصمیم و Trade-off را دارند رسماً تأیید کنند.</p>
+
+<p id="block-540f419a2b5a2378" data-anchor="">هنگام نوشتن Policy، موارد زیر را در نظر بگیرید.</p>
+
+<ul id="block-bab39380668af239" data-anchor="">
+<li id="block-bbd487126f18bff4" data-anchor="">
+<p id="block-eae20c7767fd920b" data-anchor="">می‌توانید داده را Repair کنید؟ مثلاً <bdi dir="ltr" lang="en">Pipeline</bdi> را دوباره اجرا کنید یا ابزار ویژهٔ Repair به کار ببرید. SLOها برای انتخاب پاسخ بهتر بین Repair و Restore تعیین‌کننده‌اند.</p>
+</li>
+<li id="block-5805880d64c4ee43" data-anchor="">
+<p id="block-b57849e29020c11d" data-anchor="">می‌توانید Partial Restore انجام دهید؟</p>
+</li>
+</ul>
+
+<ul id="block-10eaa8fdfb2f146b" data-anchor="">
+<li id="block-fe02a6d0bfb803de" data-anchor="">
+<p id="block-8a266558925277c8" data-anchor="">می‌توانید از دست رفتن دادهٔ نوشته‌شده بعد از آخرین Backup را کمینه کنید؟ اگر Bit Flip بخشی از فایل را خراب کرده، دادهٔ قبل و بعد آن قابل استخراج است؟ Google برای هر Record داخل فایل Checksum می‌گیرد تا بتوان Recordهای سالم را از فایل خراب بیرون کشید.</p>
+</li>
+<li id="block-e6f1a0fb36eb3e15" data-anchor="">
+<p id="block-761fbe875026ce24" data-anchor="">اگر مقداری Data Loss اجتناب‌ناپذیر است، چگونه تصمیم می‌گیرید کدام داده از دست برود؟ اگر انتخاب میان ازدست‌دادن کامل چند Row در Database و برگرداندن کل Database به آخرین Backup باشد، چه کسی تصمیم می‌گیرد و برای تصمیم آگاهانه چه اطلاعاتی لازم دارد؟</p>
+</li>
+<li id="block-10e56e066da3761d" data-anchor="">
+<p id="block-077a3414c23f70f3" data-anchor="">برای Restore از Backup باید منبع داده را در طول کار آفلاین کرد؟ این Downtime قابل‌قبول است؟</p>
+</li>
+<li id="block-191286cf2fb2890c" data-anchor="">
+<p id="block-eadc77b99947ff98" data-anchor="">آیا Restore داده از حفظ امنیت آن مهم‌تر است؟ مثلاً می‌توان به مهندسان اجازه داد برای فهم نوع Corruption محتوای خراب را بررسی کنند؟</p>
+</li>
+<li id="block-7653c9ab73804873" data-anchor="">
+<p id="block-4e52783f8e6524cf" data-anchor="">می‌توانید Corruption را بدون نقض قانون یا قرارداد Debug و Repair کنید؟ مثلاً اگر لازم است داده برای Repair به Workstation کسی منتقل شود، تضمین Data Locality یا Data Provenance نقض می‌شود؟</p>
+</li>
+<li id="block-03e48606647a21e2" data-anchor="">
+<p id="block-32499889a78d4358" data-anchor="">بالاخره کسی می‌خواهد در Policy استثنا ایجاد کند و معمولاً دلیل خوبی دارد، مثلاً ارزش داده‌ای که از دست می‌رود از هزینهٔ حقوقی یا هزینه‌های دیگر Restore بیشتر است. چه کسی اختیار تصمیم دارد؟ مالک داده می‌تواند با استثنا موافقت کند یا تأیید Legal و VP یا سمتی مشابه لازم است؟ خارج از ساعت کاری چه کسی برای تأیید در دسترس است؟ مسئول گرفتن تأیید مالک داده است، تیم اداره‌کنندهٔ سرویس Storage یا فرد دیگری؟</p>
+</li>
+<li id="block-2993b5f86d621f7b" data-anchor="">
+<p id="block-57f3c71cfe555436" data-anchor="">گرفتن کمک بیرونی، مثل متخصص Data Recovery، پذیرفتنی و عملی است؟ اگر بله، روی نحوهٔ رسیدگی به رویداد اثر می‌گذارد؟ مثلاً Writeها را کم می‌کنید تا ریسک بازنویسی داده روی دیسک پایین بماند؟</p>
+</li>
+<li id="block-f57d06ad493ed5c5" data-anchor="">
+<p id="block-c69205cf0acba5dd" data-anchor="">آیا ابزار Data Recovery آن‌قدر خوب است که <span id="id2425" data-type="indexterm" data-anchor=""></span><span id="id2426" data-type="indexterm" data-anchor=""></span>با صداقت به کاربر بگویید <em>هر کاری از دستمان برمی‌آمد انجام دادیم</em>، یا ابزار به بهبود نیاز دارد؟</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-eff99936366a7f13" data-anchor=""><div id="ch16_conclusion" class="sect1" data-anchor="">
+<h1 id="block-b42c9bfdbf4ed4d0" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-f5f123f7345eda79" data-anchor="">مدیریت داده حوزهٔ پیچیده‌ای است و لایه‌های معماری، راهبرد و انضباط بیشتری از آنچه ابتدا به نظر می‌رسد لازم دارد. مدیریت مؤثر داده تعهد بنیادی به کاربرانی است که حساس‌ترین اطلاعاتشان را به سیستم‌های ما می‌سپارند. همان‌طور که در فصل دیدیم، مسئولیت از مدیریت قلمروهای حقوقی پیچیده تا مهندسی سیستم‌های برآورده‌کنندهٔ پایه‌های سلسله‌مراتب نیاز داده گسترده است: Integrity،‏ Security،‏ Availability و Efficiency. گنجاندن این نیازها در طراحی هزینهٔ Remediation را کم می‌کند. کسی که با کشتی از ایرلند به نیویورک می‌رود می‌خواهد انحراف از مسیر را هرچه زودتر بفهمد. کشف آن پس از رسیدن به فلوریدا دیر است.</p>
+
+<p id="block-4bdbaf24d9191263" data-anchor="">انتخاب سیستم Storage اثر زیادی بر پیاده‌سازی نرم‌افزار مصرف‌کننده دارد و عوض‌کردن آن زمان‌بر و پرهزینه است. سیستم Storage باید برای نیاز کسب‌وکار مناسب باشد و خودش با رشد مقیاس بگیرد یا مسیر روشن و پشتیبانی‌شدهٔ Migration به سیستمی مقیاس‌پذیر داشته باشد. راهبردهای Backup،‏ <bdi dir="ltr" lang="en">Replication</bdi> و Recovery که سیستم پشتیبانی می‌کند، از معیارهای اصلی ارزیابی آن‌اند.</p>
+
+<p id="block-1164609c53b8ef73" data-anchor="">هستهٔ راهبرد مقاوم، گذار از اقدام واکنشی و موردی به برنامه‌ریزی پیش‌دستانهٔ مبتنی بر SLO است. با تعریف Recovery Point Objective،‏ Restore Time Objective و Restore Window Objective روشن، تیم می‌تواند معماری را بر اساس نیاز واقعی کسب‌وکار طراحی کند و به محدودیت فنی دلخواه تکیه نکند.</p>
+
+<p id="block-179f221a3fb98f17" data-anchor="">طراحی این سیستم‌ها به توازن بین Efficiency روزمرهٔ Backup بهینه و «هوشمند» و سادگیِ مورد نیاز برای Restore زیر فشار احتیاج دارد. در عملیات هم برای Restore عادی و خودکار و هم برای راهکارهای ویژهٔ مهندسی در Data Recovery، وقتی سازوکارهای معمول جواب نمی‌دهند، آماده باشید. پیشرفته‌ترین برنامهٔ Backup هم فقط به‌اندازهٔ آخرین تست موفقش قابل‌اتکاست.</p>
+
+<p id="block-694ae31dc8a11170" data-anchor="">در مقیاس بالا، failure از نظر آماری حتمی است. در برابر Silent Data Corruption، خطای اپراتور یا failure فاجعه‌بار یک Region،‏ resilience سرویس به راهبرد Data Recovery مستند و مورد تأیید مدیریت بستگی دارد. اگر از ابتدا مدیریت داده را بخشی بنیادی از طراحی سیستم بدانید، می‌توانید دارایی‌های ارزشمند سازمان و اعتماد کاربر را حفظ کنید و مجبور نشوید بعد از فرار اسب تازه در اصطبل را ببندید.</p>
+</div></section>
+<div data-type="footnotes" id="block-afc7fad0e075ed19" data-anchor=""><p id="id2331" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2331-marker" data-fragment="id2331-marker">1</a></sup> برای تحلیل هزینهٔ Data Breach، نگاه کنید به Estefania Vergara Cobos و Selcen Cakir،‏ <a href="https://oreil.ly/BKF-2"><em>A Review of the Economic Costs of Cyber Incidents</em></a> (World Bank،‏ <bdi dir="ltr">2024</bdi>). برای اطلاعات دربارهٔ فراوانی Data Breach، نمونه‌ای از منابع <a href="https://oreil.ly/VQB9z">Data Breach Investigations Reports از Verizon</a> است.</p><p id="id2355" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2355-marker" data-fragment="id2355-marker">2</a></sup> <bdi dir="ltr" lang="en">AI</bdi> کار تولید دادهٔ تست، از جمله تصویر و ویدئو، را به‌شدت آسان‌تر کرده است.</p><p id="id2357" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2357-marker" data-fragment="id2357-marker">3</a></sup> Deloitte Digital،‏ <a href="https://oreil.ly/Ookrt">«Milliseconds Make Millions»</a>،‏ <bdi dir="ltr">2020</bdi>.</p><p id="id2367" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2367-marker" data-fragment="id2367-marker">4</a></sup> Siying Dong و همکاران، <a href="https://oreil.ly/iIlsk">«Evolution of Development Priorities in <bdi dir="ltr" lang="en">Key-Value Stores</bdi> Serving Large-Scale Applications: The RocksDB Experience»</a>، در <em>Proceedings of the 19th USENIX Conference on File and Storage Technologies</em> (<bdi dir="ltr">2021</bdi>).</p></div></div></section></article>

@@ -1,0 +1,1120 @@
+<article><section data-type="chapter" id="block-d8f052afb2331246" data-anchor=""><div id="ch15" class="chapter" data-anchor="">
+<h1 id="block-0f306bde13ef3156" data-anchor=""><span class="label">فصل <bdi dir="ltr">15</bdi>. </span>Capacity Planning</h1>
+
+
+<p class="byline" id="block-250b68bedb0fea85" data-anchor="">نوشتهٔ Andy Gordon،‏ Chris Kirby،‏ David Hixson،‏ <span class="keep-together">Dice Ephemera،</span>‏ Frank Szczerba،‏ Jessica McCarthy،‏ Katie Poskaitis،‏ <span class="keep-together">Nick Soda،</span>‏ Rob Whitaker،‏ Samantha Schaevitz،‏ Sierra Ventuleth،‏ <span class="keep-together">Stephanie Yan،‏ Thais Melo و Thomas Voß</span><br>‏ <span class="keep-together">با همکاری Carmela Quinito</span></p>
+
+<p id="block-f7e8eae3b0102e07" data-anchor="">Capacity Planning <span id="capplnng" data-type="indexterm" data-anchor=""></span>یعنی پیش‌بینی تقاضای آینده و Provisioning منابعی که آن را برآورده کنند. برای مقیاس‌دادن موفق زیرساخت، باید میان Performance، هزینه و reliability تعادل برقرار کنید و این تعادل را به اهداف اصلی کسب‌وکار گره بزنید.</p>
+
+<p id="block-140ef66133f2a912" data-anchor="">Capacity Planning شباهت زیادی به Error Budget دارد. همان‌طور که Uptime‏ <bdi dir="ltr">100%</bdi> هدف مناسبی برای reliability نیست، Provisioning برای هر Edge Case آماری هم هدف مناسبی برای ظرفیت نیست. بر اساس میزان تحمل ریسکِ صریح و مشخص، آگاهانه تصمیم بگیرید.</p>
+
+<p id="block-68a218d33f8f6ae7" data-anchor="">این فصل با جزئیات شرح می‌دهد Google چطور Capacity Planning عملیاتی و میان‌مدت را انجام می‌دهد. مدیریت این پیچیدگی، به‌ویژه در مقیاس‌دادن زیرساخت برای پاسخ به افزایش جهشی نیازهای <bdi dir="ltr" lang="en">AI</bdi>، بیش از هر زمان اهمیت دارد. هم‌سو با اصول SRE، راه‌های کاهش یا حذف نیاز به Capacity Planning با راهکارهای Cloud-Native Scaling و Elasticity را هم بررسی می‌کنیم.</p>
+
+<p id="block-653131e26ec51b93" data-anchor="">نخستین تصمیم Capacity Planning این است که آیا واقعاً به فرایند دقیق و پرهزینهٔ این فصل نیاز دارید. سرویس شما آن‌قدر بزرگ، پرشتاب یا حیاتی است که چنین سرمایه‌گذاری‌ای را توجیه کند؟</p>
+
+<p id="block-abe4f36a45e864f4" data-anchor="">سازمان‌ها باید <em>آگاهانه</em> تصمیم بگیرند نسبت به ارزشی که شناخت ریسک‌ها دارد چقدر روی Capacity Planning وقت بگذارند. بدون هدف روشن و تصمیم آگاهانه، کسب‌وکار ریسک نامشخصی می‌پذیرد و ممکن است حین incident از میزان واقعی آسیب‌پذیری‌اش غافلگیر شود.</p>
+
+<p id="block-06da438dae8e089f" data-anchor="">برای ساده‌کردن بحث، بیشتر فصل روی سرویس‌هایی تمرکز دارد که آن‌قدر بزرگ‌اند که پیچیدگی و ریسک بسازند. مثال‌ها از محیط Hyperscaler می‌آیند، ولی اصول اصلی در همهٔ محیط‌های Deployment، از On-Premises و Hybrid تا Cloud و Hyperscaler، کاربرد دارند. باید آن‌ها را با مقیاس خود سازگار کنید.</p>
+
+<p id="block-44aa2701a5186aaf" data-anchor="">این فصل با تجربه‌های واقعی SREهای Google شرح می‌دهد چطور در سازمان خود روش منسجمی برای مدیریت ظرفیت ایجاد کنید. موضوع‌های فصل در ادامه آمده‌اند.</p>
+
+<ul id="block-743422cf49e47539" data-anchor="">
+<li id="block-185038e253b532fa" data-anchor="">
+<p id="block-87a8ec47933576bd" data-anchor="">حذف toil دستی عملیاتی با طراحی Elasticity ذاتی Cloud-Native از روز اول</p>
+</li>
+<li id="block-681699a25be12dd7" data-anchor="">
+<p id="block-9f0b978a16e70dda" data-anchor="">برپایی پایه‌های مدیریت زیرساخت با مدل‌سازی رشد آیندهٔ Workload و تخصیص منابع فیزیکی متناسب</p>
+</li>
+<li id="block-8a9d0c9fb9385c5c" data-anchor="">
+<p id="block-923a513c4f4da258" data-anchor="">طراحی رفتارهای ایمن سیستم برای زمانی که تقاضا از منابع موجود بیشتر می‌شود، با تمرکز بر Overload Mitigation،‏ Demand Shaping و Capacity <bdi dir="ltr" lang="en">Isolation</bdi></p>
+</li>
+<li id="block-5c6203063e268d54" data-anchor="">
+<p id="block-826ce282f3c59f36" data-anchor="">به حداکثر رساندن Utilization و reliability با کمترین هزینه از طریق Resource Pooling،‏ Traffic Routing و Load Balancing، همراه با نگاهی از درون به Flex، زیرساخت Compute مشترک Google.</p>
+</li>
+</ul>
+
+<p id="block-496d1582dc214ecf" data-anchor="">مطالعه‌های موردی production را هم بررسی می‌کنیم، از رشد سریع Google Meet در همه‌گیری COVID-<bdi dir="ltr">19</bdi> تا نیازهای زیرساختی امروز <bdi dir="ltr" lang="en">AI</bdi>. فصل با چارچوب بهبود <span id="id2247" data-type="indexterm" data-anchor=""></span>مستمر برای همکاری میان تیم‌ها پایان می‌یابد.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-7531160c1693ca10" data-anchor=""><div id="ch15_engineering_ourselves_out_of_capacity_planning" class="sect1" data-anchor="">
+<h1 id="block-71647f55acb648aa" data-anchor="">کاهش نیاز به Capacity Planning با مهندسی</h1>
+
+<p id="block-46d9c1a176f2bfe8" data-anchor="">برای بیشتر <span id="cappln_rednedf" data-type="indexterm" data-anchor=""></span>سرویس‌ها، <a href="https://oreil.ly/qH-HI">Cloud Scaling و Elasticity</a> عملیات را بسیار ساده می‌کنند و نیاز به Capacity Planning را به‌طور چشمگیری کم یا کاملاً حذف می‌کنند. پلتفرم‌های Orchestration امروزی امکان افزایش یا کاهش خودکار Deployment و تعریف زیرساخت ساده و Rule-Based را می‌دهند.</p>
+
+<p id="block-dca2b2fbd3b495dc" data-anchor="">می‌توانید قواعدی مانند موارد زیر داشته باشید.</p>
+
+<ul id="block-736643f30153186b" data-anchor="">
+<li id="block-26429820bf2385d1" data-anchor="">
+<p id="block-2cd01abf387ccceb" data-anchor="">اگر میانگین CPU Utilization بیش از پنج دقیقه بالاتر از <bdi dir="ltr">70%</bdi> بماند، دو Instance اضافی راه‌اندازی کن.</p>
+</li>
+<li id="block-123e492bf4d6a664" data-anchor="">
+<p id="block-7896cf2d7a019e99" data-anchor="">اگر میانگین CPU Utilization کمتر از <bdi dir="ltr">40%</bdi> است، یک Instance حذف کن و همیشه دست‌کم پنج Instance نگه دار.</p>
+</li>
+</ul>
+
+<p id="block-2253d12f2e6379e3" data-anchor="">این تنظیم جلوی پرداخت هزینه برای ظرفیت کم‌استفاده در زمان ترافیک پایین را می‌گیرد و به اوج ناگهانی بار هم سریع پاسخ می‌دهد. زیرساخت به‌صورت پویا خودش را با الگوی Utilization سازگار می‌کند.</p>
+
+<p id="block-e7c605355e8db07b" data-anchor="">اگر سرویس می‌تواند failure گاه‌به‌گاه را تحمل کند، از Autoscaling ارائه‌دهندهٔ Cloud بهره بگیرد یا به روش دیگری کمبود ظرفیت را به‌آسانی مدیریت کند، روی <span class="keep-together">توسعهٔ Feature</span>، رشد کاربر یا حفظ وضع موجود تمرکز کنید. برای Workload کوچک، Overprovisioning ساده اغلب بهترین راهبرد است، چون منابع Compute در مقایسه با زمان مهندسی بسیار ارزان‌اند.</p>
+
+<p id="block-0ddc97af970f524c" data-anchor="">دقت در برنامه‌ریزی به‌اندازه‌ای ارزش دارد که در مقایسه با دیگر مسئله‌ها و فرصت‌های مهندسی شما اهمیت داشته باشد. پیش از صرف چند روز برای تنظیم اعداد در Spreadsheet این را در نظر بگیرید (برای Trade-offهای مدیریت ریسک، نگاه کنید به <a data-type="xref" data-chapter="ch17" href="#/read/site-reliability-engineering/ch17/ch17_risk_management" data-fragment="ch17_risk_management">«مدیریت ریسک»</a>).</p>
+
+<p id="block-aebd5a2d8fa07638" data-anchor="">اگر زیرساخت خودتان را اداره می‌کنید یا سرویس آن‌قدر بزرگ است که به سقف بودجه یا محدودیت Scaling ارائه‌دهندهٔ Cloud می‌رسد، مطالعهٔ باقی فصل <span id="id2248" data-type="indexterm" data-anchor=""></span>ضروری است.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-3f8096bf4f0e06ad" data-anchor=""><div id="ch15_introduction_to_core_concepts" class="sect1" data-anchor="">
+<h1 id="block-c47ba257592c5c39" data-anchor="">آشنایی با مفاهیم اصلی</h1>
+
+<p id="block-0633a36cdb825a01" data-anchor="">در اصل، Capacity<span id="id2249" data-type="indexterm" data-anchor=""></span> Planning یعنی پیش‌بینی نیازهای آینده (<em>Demand Forecasting</em>) و مدیریت منابع در دسترس (<em>Supply Planning</em>). این فرایند به مدیریت کشمکش همیشگی میان Efficiency منابع و reliability سیستم نیاز دارد. همان‌طور که <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_fig01" data-fragment="ch15_fig01">شکل <bdi dir="ltr">15-1</bdi></a> نشان می‌دهد، سازمان برای مقیاس‌دادن موفق زیرساخت باید میان Performance، هزینه و reliability توازن برقرار کند و هر تصمیم ظرفیت را بر پایهٔ اهداف اصلی کسب‌وکار بگیرد.</p>
+
+<figure id="ch15_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1501-42935798eadc.jpg" alt="نمودار Iron Triangle در Capacity Planning که توازن میان Performance، هزینه و reliability را برای رسیدن به اهداف اصلی کسب‌وکار نشان می‌دهد." id="block-f722af0d5cf5baf0" data-anchor="">
+<figcaption id="block-549ca961636830a4" data-anchor=""><span class="label">شکل <bdi dir="ltr">15-1</bdi>. </span>توازن Capacity Planning که با نام «Iron Triangle» هم شناخته می‌شود</figcaption>
+</figure>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b4e465af2006c5c1" data-anchor=""><div id="ch15_demand_forecasting" data-anchor="">
+<h2 id="block-df8248f4890a5f8b" data-anchor="">پیش‌بینی تقاضا</h2>
+
+<p id="block-918c825951463493" data-anchor="">پیش‌بینی <span id="capppln_demfor" data-type="indexterm" data-anchor=""></span><span id="demforcst" data-type="indexterm" data-anchor=""></span>تقاضای آینده از اندازه‌گیری و درک گذشته شروع می‌شود. سپس بر اساس شواهد حدس می‌زنیم آینده چه تفاوتی خواهد داشت و Buffer متناسب با سرویس در نظر می‌گیریم تا عدم قطعیت را پوشش دهیم.</p>
+
+<p id="block-a54b25b5746aa100" data-anchor="">برای برنامه‌ریزی ظرفیت از دسته‌های زیر استفاده می‌کنیم.</p>
+
+<ul id="block-e7a9d859ee791efb" data-anchor="">
+<li id="block-2a03de0075d576a6" data-anchor="">
+<p id="block-7a9800f1056dd67d" data-anchor=""><em>تقاضای ارگانیک</em> <span id="id2250" data-type="indexterm" data-anchor=""></span>افزایش طبیعی تقاضا در طول زمان است، وقتی سرویس کاربر جذب و حفظ می‌کند یا دادهٔ بیشتری جمع می‌کند. معمولاً می‌توان آن را با برون‌یابی روندهای گذشته پیش‌بینی کرد.</p>
+</li>
+<li id="block-c81b25f374d7fd09" data-anchor="">
+<p id="block-a0a1d0014eda1cfe" data-anchor=""><em>تقاضای غیرارگانیک</em> <span id="id2251" data-type="indexterm" data-anchor=""></span>تغییر تقاضا بر اثر رویدادهای مشخص و گسسته است. دو نوع تقاضای غیرارگانیک داریم.</p>
+
+<ul id="block-d9c8f121128a6e61" data-anchor="">
+<li id="block-81109a1e4b622733" data-anchor="">
+<p id="block-b0296fa0babb4c5a" data-anchor=""><em>تقاضای غیرارگانیک برنامه‌ریزی‌شده</em> <span id="id2252" data-type="indexterm" data-anchor=""></span>رویدادهای زمان‌بندی‌شده مثل عرضهٔ قابلیت جدید، طرح‌های تبلیغاتی و گسترش جغرافیایی و رویدادهای قابل‌پیش‌بینی مثل المپیک و Black Friday یا Cyber Monday را شامل می‌شود که مدل تقاضای ارگانیک در غیر این صورت از قلم می‌اندازد.</p>
+</li>
+<li id="block-3076473003113e3b" data-anchor="">
+<p id="block-2dee5000dfc378c6" data-anchor=""><em>تقاضای غیرارگانیک برنامه‌ریزی‌نشده</em> <span id="id2253" data-type="indexterm" data-anchor=""></span>رویدادهای غافلگیرکننده یا پیش‌بینی‌ناپذیری را شامل می‌شود که ترافیک چشمگیری می‌آورند، مثل روندهای Viral، جهش ناگهانی تقاضای مشتری و اخبار مهم.</p>
+</li>
+</ul>
+</li>
+</ul>
+
+<p id="block-94d685654eee7c75" data-anchor="">هر دستهٔ تقاضا روش پیش‌بینی و تحلیل خودش را دارد. تحلیل روند می‌تواند تقاضای ارگانیک را پیش‌بینی کند و رویدادهای دوره‌ای قابل‌پیش‌بینی را پیدا کند. تقاضای غیرارگانیک زمان‌بندی‌شده را در برنامهٔ راه‌اندازی لحاظ کنید. برخورد با تقاضای غیرارگانیک پیش‌بینی‌نشده به Buffer ظرفیت،‏ Scaling و Deployment خودکار و Demand Shaping متکی است.</p>
+
+<p id="block-878811e4d2011b8f" data-anchor="">برای شروع، سرویس را در چارچوب منابع مصرفی یا Metricی مثل Daily Active Users یا Queries per Second (QPS) درک کنید که بتوانید آن را با نرخ مصرف منابع به‌خوبی هم‌بسته کنید. روش‌های آماری مانند Linear Regression،‏ <a href="https://oreil.ly/4xWtr">Holt–Winters Smoothing</a> و <a href="https://oreil.ly/Bo171">ARIMA</a> برای پیش‌بینی تقاضای آینده بر مبنای مصرف گذشته، یعنی تقاضای ارگانیک، مفیدند.</p>
+
+<p id="block-f4be020d12bb213a" data-anchor="">سپس مشخص کنید تقاضای آینده احتمالاً از چه راه‌هایی با روندهای گذشته فرق می‌کند. این همان تقاضای غیرارگانیک است. نوع برنامه‌ریزی‌شده از جهش‌های قابل‌پیش‌بینی تشکیل می‌شود.</p>
+
+<p id="block-312be586f623a36b" data-anchor="">کمّی‌کردن تقاضای غیرارگانیک برنامه‌ریزی‌نشده دشوارتر است. به بزرگ‌ترین محرک احتمالی ترافیک فکر کنید که انتظار می‌رود سرویس شما پاسخ‌گویش باشد. اگر خواننده‌ای مشهور بدون خبر قبلی در سرویس شما پخش زنده برگزار کند، تقاضا چه تغییری می‌کند؟ آماده‌بودن برای چنین سناریویی بسیار پرهزینه است و احتمالاً ارزش پرداخت روزانه را ندارد. حالا می‌توانید دامنهٔ برنامه‌ریزی برای رویدادهای فصلی یا پیش‌بینی‌پذیر را تعیین کنید، حتی اگر برای رویدادهای کم‌تکرار پیش‌بینی دقیقی ندارید.</p>
+
+<p id="block-95bc1a31fcdd0bfd" data-anchor="">سناریوهای دیگر را که ممکن است ظرفیت مؤثر را دچار overload کنند در نظر بگیرید. برای Performance Regression ناشی از عرضهٔ قابلیت یا Bug بودجه دارید؟ برای حمله‌های Distributed Denial-of-Service (DDoS) برنامه‌ریزی می‌کنید؟ معمولاً می‌توان با بهبود فرایند یا مهندسی این نوع تقاضا را تعدیل کرد. شاید هم Trade-off معقولی بین Overprovisioning ظرفیت، صرف وقت مهندسی برای بهینه‌سازی و پذیرش آگاهانهٔ ریسک بالاتر در صورت وقوع پیدا کنید.</p>
+
+<p id="block-643058b38cfbeaca" data-anchor="">سپس Telemetry تقاضا را وارد عملیات کنید. سیستم را مانیتور کنید تا بدانید تقاضا از کجا می‌آید و با حلقهٔ بازخورد، تقاضای آیندهٔ دورتر را دقیق‌تر پیش‌بینی کنید. با رشد سیستم ارزش دقت بیشتر می‌شود، اما پیش‌بینی همیشه حاشیهٔ خطا دارد. راه دیگری برای بهبود دقت، سرعت‌بخشیدن به زنجیرهٔ تأمین و کم‌کردن Provisioning <bdi dir="ltr" lang="en">Latency</bdi> است تا بازه‌ای که باید <span id="id2254" data-type="indexterm" data-anchor=""></span><span id="id2255" data-type="indexterm" data-anchor=""></span>برای آن ظرفیت را پیش‌بینی کنید کوتاه‌تر شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2f8e52ba8f935614" data-anchor=""><div id="ch15_quantify_uncertainty" data-anchor="">
+<h2 id="block-09b9649769338e07" data-anchor="">اندازه‌گیری عدم قطعیت</h2>
+
+<p id="block-1ae5b72abf4dc7e7" data-anchor="">پیش‌بینی‌های ظرفیت <span id="id2256" data-type="indexterm" data-anchor=""></span><span id="id2257" data-type="indexterm" data-anchor=""></span>عدم قطعیت دارند، به‌ویژه در افق زمانی بلند و برای سرویس‌های کم‌بلوغ. پیش‌بینی احتمالاتی به کار ببرید تا به برآورد تک‌نقطه‌ای محدود نشوید. این روش اغلب تقاضا را با Percentileها بیان می‌کند، مانند p50 برای Median و p95 یا p99 برای کران بالایی با اطمینان زیاد، تا بازه‌ای از نتیجه‌های ممکن نشان داده شود.</p>
+
+<p id="block-36237972c047e3b7" data-anchor="">با تحلیل سناریو بررسی کنید کدام اجزای پیش‌بینی هم‌بستگی دارند و کدام را می‌توان مستقل فرض کرد. برنامه‌های ظرفیت را در چند سناریوی محتمل تقاضا، مثلاً رشد کم، رشد مورد انتظار و رشد زیاد، ارزیابی کنید. این کار محدودهٔ نتایج ممکن را روشن می‌کند و اطمینان می‌دهد برنامه‌تان در برابر تغییر سناریو مقاوم است.</p>
+
+<p id="block-a3f9f286b1ed1437" data-anchor="">دادهٔ تاریخی نیازهای ظرفیت و پیش‌بینی‌های پیشین سرویس را نگه دارید تا با Backtesting، دقت تاریخی و توزیع خطای مدل‌ها را بهتر بفهمید. نتیجه به بهبود تدریجی مدل و انتخاب سطح اطمینان هدف کمک می‌کند.</p>
+
+<p id="block-ab5f220b8a7336ec" data-anchor="">در Postmortem یا بازبینی پس از incident، بررسی کنید پیش‌بینی ظرفیت و مدیریت عدم قطعیت چه نقشی داشتند. ممکن است از عامل‌های incident بوده باشند یا Recovery را دشوار کرده باشند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-34673299934ce9e3" data-anchor=""><div id="ch15_business_driven_demand" data-anchor="">
+<h2 id="block-03b4031e2e3cb7bd" data-anchor="">تقاضای ناشی از نیاز کسب‌وکار</h2>
+
+<p id="block-e783bce01adb9df7" data-anchor="">می‌توانید تقاضا را بر مبنای <span id="capln_busdrv_impl" data-type="indexterm" data-anchor=""></span><span id="id2258" data-type="indexterm" data-anchor=""></span>محرکی در نظر بگیرید که برای محصول معنی دارد. <em>Metricهای ذاتی محصول</em> می‌توانند کاربر فعال روزانه، تراکنش فروش، پخش ویدئو یا بازدید صفحه باشند. می‌توانید حساب را مستقیماً بر مقدار منابع روزانه مثل هستهٔ Compute،‏ Virtual Machine، تعداد Byte یا موارد مشابه بنا کنید.</p>
+
+<p id="block-133dabadbb23fec2" data-anchor="">حساب‌وکتاب بر اساس منابع ساده است. نگاه از دید کسب‌وکار یعنی باید دائماً مصرف منابع را به Metricهای کسب‌وکار برگردانید. شناخت هزینهٔ عملیاتی ایجاد ارزش برای کسب‌وکار، دادهٔ لازم را برای اثرگذاشتن بر معماری محصول و انتخاب آگاهانهٔ Trade-offهای طراحی فراهم می‌کند. اندازه‌گیری رابطهٔ ارزش کسب‌وکار با هزینهٔ عملیاتی می‌تواند برای هدایت طراحی محصول و تصمیم‌های مهندسی بعدی حیاتی باشد و چرخهٔ بهبود بسازد.</p>
+
+<p id="block-191f031876639b77" data-anchor="">برای عملی‌کردن این رویکرد می‌توانید گام‌های زیر را بردارید.</p>
+
+<ul id="block-5a2c7614ecf0c04a" data-anchor="">
+<li id="block-bdd6c836fc53588c" data-anchor="">
+<p id="block-73b31c1d3d87189a" data-anchor="">برای Metricهای ذاتی محصول و Metricهای زیرساخت، شامل تخصیص منابع و Utilization،‏ Instrumentation اضافه کنید.</p>
+</li>
+<li id="block-d342e367d34a4441" data-anchor="">
+<p id="block-d29f365d013e43f9" data-anchor="">نسبت استفادهٔ زیرساخت به تقاضای محصول، مثلاً تعداد هسته به‌ازای هر <bdi dir="ltr">1,000</bdi> کاربر فعال یا Byte دیسک به‌ازای هر آیتم ذخیره‌شده، را پیوسته محاسبه و روی نمودار بیاورید. برای تغییر چشمگیر نسبت‌ها Alert تنظیم کنید. این کار در تشخیص Performance Regression و تغییر غیرمنتظرهٔ الگوی مصرف کمک می‌کند.</p>
+</li>
+<li id="block-838174c2a8c75656" data-anchor="">
+<p id="block-e930db7a43332d1f" data-anchor="">برای فاصله‌گرفتن مصرف منابع از پیش‌بینی هم Alert در نظر بگیرید. اگر سرویس هنوز overload را به‌شکلی کنترل‌شده مدیریت نمی‌کند، انحراف می‌تواند Alert فوری برای مهندس On-call ایجاد کند. اگر چنین قابلیتی دارد، می‌توانید انحراف را به‌شکل Ticket برای تیم برنامه‌ریزی ثبت کنید.</p>
+</li>
+<li id="block-2f9b285187ad6a60" data-anchor="">
+<p id="block-acebe9ba3892208c" data-anchor="">این Metricها را در Performance Testing و A/B Testing پیش از راه‌اندازی و Benchmarkهای دوره‌ای بر اساس User Storyهای اصلی و Workloadهای مهم به کار ببرید.</p>
+</li>
+<li id="block-e1fdf79d39b2ae61" data-anchor="">
+<p id="block-29d08f480f971dfb" data-anchor="">مدل برنامه‌ریزی منابع را به‌صورت دوره‌ای بر اساس رابطهٔ واقعی Metricهای ذاتی محصول و مصرف منابع اعتبارسنجی و به‌روز کنید. از این رابطه‌ها برای شناسایی پروژه‌های احتمالی بهینه‌سازی و افزایش Efficiency بهره ببرید.</p>
+</li>
+</ul>
+
+<p id="block-38fa683a179020e3" data-anchor="">با این روش‌ها، تیم می‌تواند رابطهٔ تقاضای محصول و نیاز زیرساخت را مدلی زنده بداند که هم‌زمان با سیستم تکامل می‌یابد. نتیجه Capacity Planning دقیق‌تر و <span id="id2259" data-type="indexterm" data-anchor=""></span>Utilization کارآمدتر منابع است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-75a9af16ba2e33c4" data-anchor=""><div id="ch15_supply_planning" data-anchor="">
+<h2 id="block-afceefdc62a6a2e7" data-anchor="">برنامه‌ریزی تأمین</h2>
+
+<p id="block-fcc885f7f3eea6a2" data-anchor="">ظرفیت سمت عرضه <span id="capln_supln_impl" data-type="indexterm" data-anchor=""></span><span id="supln_impl" data-type="indexterm" data-anchor=""></span>مجموعهٔ منابع ماشینی است که برای اجرای سرویس در اختیار دارید. پیش‌بینی قبلی تقاضا مبنای برنامهٔ ظرفیت بدون محدودیت است. در عمل همیشه نمی‌توانید منابع مورد نظر را در زمان دلخواه تهیه کنید. برای تهیهٔ <span id="plnrec_form" data-type="indexterm" data-anchor=""></span><span id="por_frmlt" data-type="indexterm" data-anchor=""></span>Plan of Record (PoR) واقعی، محدودیت‌های دنیای واقعی را روی این مبنا اعمال کنید.</p>
+
+<p id="block-4e2ef6499b154233" data-anchor="">اینجاست که مدل‌سازی چندلایهٔ تقاضای ناشی از نیاز کسب‌وکار (نگاه کنید به <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_business_driven_demand" data-fragment="ch15_business_driven_demand">«تقاضای ناشی از نیاز کسب‌وکار»</a>) ارزشش را نشان می‌دهد. چون رابطهٔ Metricهای ذاتی محصول و مصرف زیرساخت را صریح ثبت کرده‌اید، می‌توانید اثر دقیق محدودیت‌های عرضه بر کسب‌وکار را حساب کنید. اگر PoR عرضه از پیش‌بینی بدون محدودیت کمتر باشد، لایه‌بندی روشن کمک می‌کند Trade-offهای لازم برای پرکردن فاصله را بفهمید، مثلاً اینکه کدام قابلیت غیرحیاتی را در سطح پایین‌تری ارائه کنید یا کدام ترافیک را Drop کنید.</p>
+
+<p id="block-48d6318323486a9b" data-anchor="">برای تدوین PoR باید منابع موجود را ارزیابی کنید. عرضهٔ منابع احتمالاً بُعدهای مهم زیر را دارد که جزئیاتشان به وضعیت شما بستگی دارند.</p>
+<dl id="block-7c191a498c9897e2" data-anchor="">
+<dt id="block-c2e12459ec38be36" data-anchor="">Fungibility</dt>
+<dd id="block-c0c21ff343253aea" data-anchor="">
+<p id="block-bd11e2c8d9865686" data-anchor="">آیا منابع در هر نقطهٔ جهان از نظر عملکرد یکسان‌اند یا <em>محل</em> آن‌ها از نظر <bdi dir="ltr" lang="en">Latency</bdi>، مقررات یا ملاحظات دیگر اهمیت دارد؟ می‌توانید منابع را میان مکان‌ها یا حتی بین انواع منابع جایگزین کنید، مثلاً Storage را برای Cache کردن نتیجهٔ محاسبات سنگین به کار ببرید؟</p>
+</dd>
+<dt id="block-a886ecc5d22a51f7" data-anchor="">Lead Time</dt>
+<dd id="block-9a1bfa429855bdd6" data-anchor="">
+<p id="block-e2f9cb560577cc42" data-anchor="">با چه سرعتی می‌توانید منابع را تهیه و برای پاسخ به تقاضا وارد کار کنید؟</p>
+</dd>
+<dt id="block-73ab66eac8b1d529" data-anchor="">Elasticity</dt>
+<dd id="block-3b1b542195599cdd" data-anchor="">
+<p id="block-64c963c3b1119cce" data-anchor="">عرضهٔ منابع تا چه اندازه می‌تواند افزایش و کاهش پیدا کند؟</p>
+</dd>
+</dl>
+
+<p id="block-622826b7e468ad06" data-anchor="">سپس مشخص کنید<span id="id2260" data-type="indexterm" data-anchor=""></span><span id="id2261" data-type="indexterm" data-anchor=""></span> چه حجمی از منابع را با Lead Time کوتاه و پیش‌بینی‌پذیر تحویل می‌دهید. شاید تجهیزاتی را در Rack آماده نگه داشته باشید یا مقدار منابع آن‌قدر کم باشد که ارائه‌دهندهٔ Cloud همیشه به‌صورت پویا تأییدش کند. بعد سقف عملی تأمین ظرفیت را در افق‌های زمانی گوناگون مشخص کنید. در On-Premises یا Hyperscaler ممکن است برق یا فضا این سقف را تعیین کنند. حتی برای مشتری Cloud ممکن است از عددی به بعد بودجه یا ارائه‌دهنده جلوی سرعت افزایش را بگیرد. انعطاف در این دامنه مشخص می‌کند چقدر مؤثر می‌توانید در پاسخ به مشکل، منابع را پویا اضافه کنید.</p>
+
+<p id="block-cb3da1af8d6a73ec" data-anchor="">Trade-offهایی که ارائه‌دهندهٔ <span id="id2262" data-type="indexterm" data-anchor=""></span>Cloud برای عرضه انتخاب می‌کند به شناخت ریسک خودتان کمک می‌کند. اتکا به عرضهٔ اشتراکی و پویا ریسک Contention دارد. همان رویدادی که ترافیک شما را بالا می‌برد می‌تواند هم‌زمان منابع ارائه‌دهندهٔ Cloud را هم تحت فشار بگذارد و شاید نتواند تقاضای بدون قرارداد همهٔ مشتریان را تأمین کند.</p>
+
+<p id="block-52e7935d6e24bc5d" data-anchor="">اگر این ریسک برایتان قابل تحمل نیست، می‌توانید پیش از رویدادی که نگرانش هستید ظرفیت اختصاصی بخرید و راه‌اندازی کنید. در آن حالت به Scaling پویا تکیه نمی‌کنید.</p>
+
+<p id="block-00e0830900c7531f" data-anchor="">با Resource Poolهای بسیار محدود، مثل منابع مورد استفادهٔ سرویس‌های جدید <bdi dir="ltr" lang="en">AI</bdi> که عرضهٔ جهانی سخت‌افزارشان ذاتاً کم است، ممکن است ظرفیت اضافه هم لازم باشد. این محیط‌ها معمولاً Elasticity برحسب تقاضا ندارند و به Provisioning با Lead Time طولانی نیاز دارند.</p>
+
+<p id="block-f21405e876c1c5d5" data-anchor="">پرداخت هزینه برای پوشش همهٔ ریسک‌های ممکن گران است. جز در موارد نامعمول مثل محیط‌های شدیداً مقررات‌گذاری‌شده، پلتفرم معاملات مالی یا ML Training Jobهای عظیم، بهتر است همیشه در Dedicated Provisioning نمانید، چون هزینه را بالا می‌برد و مزایای Cloud را کم می‌کند. تصمیم فنی مهم است و الزامات قراردادی، محصولی و مالی هم در این حوزه حیاتی‌اند.</p>
+
+<p id="block-319f688d8ca0b55b" data-anchor="">در نهایت عرضه عمده‌ترین هزینهٔ زیرساخت شماست و باید با دقت مدیریت شود. Overprovisioning زیاد، عملیات را آسان و تقاضای پیش‌بینی‌نشده را پوشش می‌دهد. پیدا کردن تعادل میان ظرفیت گرانِ بیکار و ریسک outage تصمیم مهم و مستمر کسب‌وکار <span id="id2263" data-type="indexterm" data-anchor=""></span><span id="id2264" data-type="indexterm" data-anchor=""></span>است که باید هم‌زمان با محصول تکامل یابد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-40c484fbcc252d51" data-anchor=""><div id="ch15_designing_for_resilience_and_risk" class="sect1" data-anchor="">
+<h1 id="block-389b6324d7d5d80f" data-anchor="">طراحی برای resilience و مدیریت ریسک</h1>
+
+<p id="block-55a98b09d03540d9" data-anchor="">ساخت سرویس قابل‌اتکا به Trade-off آگاهانه میان Efficiency منابع و توان حفظ کیفیت سرویس هنگام جهش بار یا از دست رفتن ظرفیت نیاز دارد. Overload یکی از Failure Modeهای رایج سرویس است و روش‌های زیادی در SRE برای مقابله‌ با آن وجود دارد. روش‌های مدیریت ترافیک مثل Load Shedding،‏ Load Balancing و Graceful Degradation برای Overload در جریان آزموده شده‌اند و برای بهینه‌کردن پیش‌دستانهٔ Efficiency منابع هم به کار می‌روند. این بخش بر مدیریت ترافیک برای برقراری تعادل میان reliability و efficiency تمرکز دارد. توصیه‌های آن گاهی با پیشنهادهای بخش <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_capacity_isolation_and_failure_domains" data-fragment="ch15_capacity_isolation_and_failure_domains">«Capacity <bdi dir="ltr" lang="en">Isolation</bdi> و Failure Domainها»</a> در تعارض‌اند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1ce5f92e8dc24da9" data-anchor=""><div id="ch15_understanding_traffic_requirements" data-anchor="">
+<h2 id="block-943bd9250f0c8f3c" data-anchor="">درک نیازمندی‌های ترافیک</h2>
+
+<p id="block-c098f98f67e247ed" data-anchor="">یکی از چالش‌های اصلی <span id="id2265" data-type="indexterm" data-anchor=""></span>Capacity Planning این است که یک سرویس اغلب باید ترافیک ناهمگون را مدیریت کند. <bdi dir="ltr" lang="en">client</bdi>های Backend می‌توانند قابلیت‌های حساس به <bdi dir="ltr" lang="en">Latency</bdi>،‏ Batch Jobهای با <bdi dir="ltr" lang="en">Throughput</bdi> بالا یا <bdi dir="ltr" lang="en">API</bdi>های توسعه‌دهندگان بیرونی باشند. نیازهای این جریان‌ها بسیار متفاوت‌اند. اولین درخواست حیاتی برای بارگذاری Application به <bdi dir="ltr" lang="en">Latency</bdi> پایین نیاز دارد و به‌روزرسانی‌های بعدی در پس‌زمینه چنین محدودیت سختی ندارند. تمایز جریان‌ها برای تعیین Service Level Objective و انتخاب مشکلاتی که ارزش بیدارکردن کسی را دارند مهم است. همین تمایز به Efficiency منابع هم کمک می‌کند.</p>
+
+<p id="block-561c44e302193f1a" data-anchor="">نیازهای <bdi dir="ltr" lang="en">Latency</bdi> و Availability به جریان‌های مشخص ترافیک مربوط‌اند. برای تعیین ظرفیت کل سرویس می‌توانید این تفاوت را به کار بگیرید. اگر سخت‌گیرانه‌ترین نیازها فقط برای بخشی از ترافیک باشد، می‌توانید ظرفیت لازمِ امن و دارای Redundancy را برای سرویس‌دهی به همان بخش در محدودهٔ SLO تأمین کنید و ترافیک با نیازهای آسان‌تر را از ظرفیت اضافی سرویس دهید. Hyperscalerها و تیم‌های داخلی پلتفرم می‌توانند ابزار و Tierهای متمایز سرویس فراهم کنند تا این تفکیک ممکن شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3ec587bbdd930803" data-anchor=""><div id="ch15_traffic_management_and_tagging" data-anchor="">
+<h2 id="block-432cb2ecee25ff17" data-anchor="">مدیریت ترافیک و Tagging</h2>
+
+<p id="block-3a3297e3ab3690d6" data-anchor="">استانداردکردن <span id="trafman" data-type="indexterm" data-anchor=""></span><span id="caplnng_trafman" data-type="indexterm" data-anchor=""></span><span id="traftag" data-type="indexterm" data-anchor=""></span>مفهوم‌هایی که برای تغییر رفتار سرویس به کار می‌روند، با معماری Platform-Centric، کمک می‌کند روش بدون بار شناختی بیش از حد مقیاس بگیرد. مسئولیت <bdi dir="ltr" lang="en">client</bdi>ها شناخت نیازهای خود و Tag کردن ترافیک از طریق Frameworkهای خودکار انتشار RPC Context مثل <a href="https://opentelemetry.io">OpenTelemetry</a> است تا Backendها هر جا لازم بود از Tagها بهره بگیرند.</p>
+
+<p id="block-d576de8fc65ed998" data-anchor="">ویرایش نخست کتاب <a href="https://sre.google/sre-book/handling-overload/#criticality-00sDCK">Criticality</a> را به‌عنوان بُعدی از ترافیک معرفی کرد که <span id="id2266" data-type="indexterm" data-anchor=""></span>برای اولویت‌دادن به درخواست‌ها هنگام Overload استفاده می‌شود. برای حفظ reliability سرویس، ترافیک کم‌اهمیت‌تر در آن هنگام Drop می‌شود. نکتهٔ اصلی این است که نشانهٔ Criticality جدا از جزئیات درخواست منتقل می‌شود و هزینهٔ کنارگذاشتن درخواست با Criticality پایین بسیار کمتر از پردازش آن است.</p>
+
+<p id="block-3deaa616f44cee0f" data-anchor="">همان‌طور که برای مقابله با Overload به ترافیک Tag مربوط به Criticality می‌زنید، می‌توانید ترافیک به‌روزرسانی‌های پس‌زمینه را هم «<bdi dir="ltr" lang="en">Latency</bdi> Tolerant» علامت بزنید تا مصرف <span id="id2267" data-type="indexterm" data-anchor=""></span>منابع بهینه شود. مثلاً درخواست تعاملی معمول را تا حد امکان نزدیک به کاربر سرویس دهید. درخواست پس‌زمینهٔ <bdi dir="ltr" lang="en">Latency</bdi> Tolerant می‌تواند هر جایی سرویس بگیرد که بیشترین ظرفیت بیکار را دارد. به این ترتیب ترافیک غیرفوری به دیتاسنترهای کم‌مصرف در سوی دیگر جهان فرستاده می‌شود، ظرفیت بلااستفاده به کار می‌افتد و منحنی نیازهای دوره‌ای منابع هموارتر می‌شود. در <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_reclaiming_stranded_capacity" data-fragment="ch15_reclaiming_stranded_capacity">«بازیابی ظرفیت بلااستفاده»</a> بررسی می‌کنیم این سازوکار چطور در مقیاس جهانی Efficiency را بالا می‌برد.</p>
+
+<p id="block-2cea09fa28488c9a" data-anchor="">مطمئن شوید Capacity Provisioning مستقیماً از Traffic Engineering هنگام failure پشتیبانی می‌کند. «Drain کردن» ترافیک از یک محل یعنی آن را به جای دیگری هدایت کنیم.<sup><a id="id2268-marker" data-type="noteref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/id2268" data-fragment="id2268" role="doc-noteref" data-anchor="">1</a></sup> همچنین مطمئن شوید استفاده از این قابلیت ایمن است و در شرایط واقع‌بینانه تست می‌شود. در Google برای این کار از تمرین‌های DiRT استفاده می‌کنیم که <span id="id2269" data-type="indexterm" data-anchor=""></span><span id="id2270" data-type="indexterm" data-anchor=""></span><span id="id2271" data-type="indexterm" data-anchor=""></span>در <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_disaster_recovery_and_resilience" data-fragment="ch14_disaster_recovery_and_resilience">«Disaster Recovery و Resilience»</a> شرح داده‌ایم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-26006247557199d8" data-anchor=""><div id="ch15_capacity_isolation_and_failure_domains" data-anchor="">
+<h2 id="block-5cc5eb9c21f2a4a5" data-anchor="">Capacity <bdi dir="ltr" lang="en">Isolation</bdi> و Failure Domainها</h2>
+
+<p id="block-10373683071f47a8" data-anchor="">یکی از راه‌های اصلی بالا بردن <span id="cappln_capiso" data-type="indexterm" data-anchor=""></span>reliability این است که failure بخشی از زیرساخت نتواند به‌آسانی بقیه را از کار بیندازد. اگر سرویس را روی تجهیزات خودتان اجرا می‌کنید، SLOیی تعریف کنید که هم reliability عملیات خود سرویس و هم الگوی reliability در Dependencyهای حیاتی را بازتاب دهد. نمونه‌ها Availability ماشین، برق، شبکه و لایه‌های دیگر زیرساخت‌اند. ساختن چنین SLO با پیچیده‌ترشدن سیستم یا Stack دشوارتر می‌شود.</p>
+
+<p id="block-54cf989ed8143b25" data-anchor="">در محیط Cloud، زیرساخت و محصول را به‌صورت سرویس با هدف‌های Availability از پیش تعیین‌شده می‌خریم، معمولاً SLA یک Zone با <bdi dir="ltr">99.5%</bdi> یا SLA چند Region با <bdi dir="ltr">99.99%</bdi>. ارائه‌دهندهٔ Cloud زیرساخت زیربنایی را مدیریت و اغلب Availability را با طراحی سرویس Multi-Regional بالا می‌برد تا به‌صورت خودکار outage کامل یک Zone را تحمل کند. برای انجام این تعهدها، سیستم‌ها و Dependencyهای پیچیدهٔ زیربنایی را اداره می‌کند. تعهدها پایهٔ SLOهای گسترده‌تر شما می‌شوند. وقتی محصول اختصاصی را روی سرویس‌های Cloud می‌سازید، SLO و ظرفیت مؤثر کل از ترکیب همهٔ اجزای Stack به دست می‌آیند، چه سخت‌افزار را خودتان مدیریت کنید و چه از لایه‌های ارائه‌دهنده استفاده کنید. هماهنگ‌کردن SLO زیرساخت با طراحی دفاعی Application از تجربهٔ کاربر محافظت می‌کند و reliability سیستم را به دارایی اصلی کسب‌وکار تبدیل می‌کند.</p>
+
+<p id="block-a0a3d037858d2a54" data-anchor="">این بخش به ایزولاسیون و برنامه‌ریزی برای failure از دید ظرفیت می‌پردازد. فرض می‌کنیم قبلاً Deployment در چند مکان، طراحی کد و Load Balancing مناسب را انجام داده‌اید. اکنون باید مطمئن شوید ظرفیت لازم برای مقابله با <span id="id2272" data-type="indexterm" data-anchor=""></span>failure را Provision کرده‌اید.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-9dcaf51e6f46ee0f" data-anchor=""><div id="ch15_good_enough_capacity_isolation" data-anchor="">
+<h3 id="block-1cba44ed70d32ebb" data-anchor="">Capacity <bdi dir="ltr" lang="en">Isolation</bdi> در حد کافی</h3>
+
+<p id="block-254e478b0cfb0704" data-anchor="">اگر مسئول سرویس کوچک یا مجموعه‌ای از Microserviceها هستید، موارد زیر را در نظر بگیرید.</p>
+
+<ul id="block-e76e0ddc692692ac" data-anchor="">
+<li id="block-f41b877710f508e6" data-anchor="">
+<p id="block-7657b6447852d1d3" data-anchor="">منابع زیرساخت را به‌اندازهٔ کافی <span id="id2273" data-type="indexterm" data-anchor=""></span>جدا نگه دارید تا failure یکی به‌احتمال زیاد روی Availability بقیه اثر نگذارد. برای کل Stack مقداری ظرفیت اضافه در اختیار داشته باشید تا در حد معقول هم چرخه‌های مصرف روزانه و روندهای کوتاه‌مدت و هم جهش‌های کم‌تکرار تقاضا را پوشش دهد. بهتر است این ظرفیت اضافه با رشد تقاضا به‌تناسب حفظ شود. تقاضا را به‌صورت دوره‌ای ارزیابی کنید.</p>
+</li>
+<li id="block-3e36f602e844e04c" data-anchor="">
+<p id="block-41687c985c175ee1" data-anchor="">امکان پایهٔ Load Balancing و Health Check را برای بخش‌های ایزولهٔ سرویس فراهم کنید. چند راه برای Load Shedding داشته باشید تا زیر بار زیاد ترافیک مهم‌تر اولویت بگیرد.</p>
+</li>
+<li id="block-8b90a712c7a298ce" data-anchor="">
+<p id="block-4341a1fa3236dd33" data-anchor="">اگر سیستم از منابع داخلی مشترک استفاده می‌کند، <bdi dir="ltr" lang="en">Isolation</bdi> سخت‌گیرانه میان مشتریان برقرار کنید تا Configuration اشتباه یا تقاضای بی‌سابقهٔ یک مشتری به دیگری آسیب نزند.</p>
+</li>
+<li id="block-0e5031f5fc0af808" data-anchor="">
+<p id="block-489712f76d45d61c" data-anchor="">از Containerization یا روش مشابه برای افزایش سریع ظرفیت، ترجیحاً با Provisioning خودکار، استفاده کنید. این کار زمانی مفید است که جهش بی‌سابقهٔ تقاضا شما را ناچار به کنارگذاشتن رویه‌های معمول کند. توافق با Hyperscalerها را هم بررسی کنید.</p>
+</li>
+<li id="block-0d8651650db5afc0" data-anchor="">
+<p id="block-1ced5b90942afc66" data-anchor="">فرض‌های زیرساخت را اعتبارسنجی کنید تا در آینده failure ناشی از Shared Fate غافلگیرتان نکند. نیاز ظرفیت را پیوسته در برابر Trade-offهای هزینه و فایده بسنجید.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-281438d7f07340a6" data-anchor=""><div id="ch15_capacity_isolation_as_a_customer" data-anchor="">
+<h3 id="block-ce2aee20b9252789" data-anchor="">Capacity <bdi dir="ltr" lang="en">Isolation</bdi> از دید مشتری</h3>
+
+<p id="block-cf13afac7a812fa5" data-anchor="">به‌عنوان مشتری Cloud، <span id="id2274" data-type="indexterm" data-anchor=""></span>هدف از خرید ظرفیت برقراری تعادل درست میان صرفه‌جویی و Uptime است. چه به تیم‌های داخلی سرویس بدهید چه به کاربران بیرونی، تعریف این هدف حیاتی است. مهندسی بیش از حد برای reliability گران است و Underprovisioning خیلی زود می‌تواند به outage برسد. همان‌طور که Hyperscaler به تقاضای تجمیعی فکر می‌کند، لازم است منابع مورد انتظار در هر بُعد و در افق زمانی لازم برای تهیه‌شان به‌وسیلهٔ زنجیرهٔ تأمین را بشناسید. همچنین در نظر بگیرید تقاضای شما چقدر احتمال دارد با تقاضای کل صنعت هم‌بسته باشد. این کار میزان مواجهه‌تان با ریسک سیستمی حضور در اینترنت و مصرف منابع Cloud را روشن می‌کند.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-77cb9a963df09cf1" data-anchor=""><div id="ch15_failure_domains" data-anchor="">
+<h4 id="block-03db549d51a5b0a3" data-anchor="">Failure Domainها</h4>
+
+<p id="block-be4936287fec9501" data-anchor="">ابتدا <span id="capplnn_antfds" data-type="indexterm" data-anchor=""></span>Failure Modeهای Zone و Region را بررسی و میزان تحمل هرکدام را مشخص کنید. جز برای تست و Workloadهای Fault-Tolerant از Deployment تک‌Zone پرهیز کنید. پیش‌فرض این است که ظرفیت منطقه‌ای با منابع اضافهٔ کافی برای failure یک Zone فراهم کنید. برای Workload با Criticality بالا که باید از failure کل Region جان سالم به در ببرد، در چند Region جغرافیایی ظرفیت Provision کنید.</p>
+
+<p id="block-91db30e111f9192c" data-anchor="">در این مدل، <bdi dir="ltr" lang="en">Isolation</bdi> و برنامهٔ عملیاتی لازم را طراحی کنید تا آفلاین‌شدن یک Failure Domain بقیه را از کار نیندازد. مطمئن شوید Instanceهای باقی‌مانده ظرفیت کافی برای Workloadهای خود و ترافیک هدایت‌شده دارند. همان‌طور که گفتیم، بسته به حساسیت به ریسک، شاید بخواهید ظرفیت از قبل Provision و راه‌اندازی شده باشد. این راه گران است، اما هنگام اختلال بزرگ Cloud، وقتی بخش زیادی از اینترنت هم‌زمان در حال Scaling است، از اتکا به Autoscaling سریع‌تر و قابل‌اتکاتر است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-b50d0c8fdf246fe1" data-anchor=""><div id="ch15_advanced_failure_domains" data-anchor="">
+<h4 id="block-a0d2d03c9205f36f" data-anchor="">Failure Domainهای پیشرفته</h4>
+
+<p id="block-02ec76fa36ef9d21" data-anchor="">نیازهای کسب‌وکار یا سرویس سطح مناسب برنامه‌ریزی را تعیین می‌کنند. <bdi dir="ltr" lang="en">Latency</bdi>، فاصله تا کاربران و میزان تحمل انواع ریسک می‌توانند محدودیت باشند. برای failure معمول و حتی نسبتاً شدید، <bdi dir="ltr" lang="en">Isolation</bdi> در سطح Zone احتمالاً کافی است. برای محافظت در برابر ریسک گسترده‌تر، شاید لازم باشد بتوانید سرویس را از کل Region بیرون ببرید، مثلاً به‌خاطر زلزله، failure گستردهٔ <bdi dir="ltr" lang="en">Isolation</bdi> نرم‌افزار یا قطعی طولانی شبکهٔ برق. Resilience در سطح Region به سرمایه‌گذاری بسیار بیشتر در شبکه و تکثیر سرویس نیاز دارد. گسترده‌ترین نمونه شاید ظرفیت بین قاره‌ای باشد که پیچیدگی، Trade-off مربوط به <bdi dir="ltr" lang="en">Latency</bdi> و شبکهٔ زیادی دارد و در مقابل حدی از حفاظت در برابر رویدادهای شدید مثل بی‌ثباتی سیاسی، failure بزرگ شبکه یا هجوم ملخ‌ها فراهم می‌کند. افزایش هزینهٔ عملیات و Cloud می‌تواند خیلی زود از مزایای تنوع در Cloud Provisioning بیشتر شود.</p>
+
+<p id="block-00619aced61b0125" data-anchor="">وقتی از Provisioning منابع عمومی Cloud فراتر بروید، چالش بیشتر می‌شود. اگر سیستم به <bdi dir="ltr" lang="en">API</bdi> داخلی ارائه‌دهندهٔ Cloud تکیه دارد، دقیقاً بدانید Endpointها کجا میزبانی می‌شوند. هنگام outage، ممکن است Control Plane لازم برای Orchestration مربوط به <bdi dir="ltr" lang="en">Failover</bdi> در همان Zoneی باشد که تازه از آن خارج شده‌اید یا به ارائه‌دهندهٔ بیرونی گرفتار همان اختلال وابسته باشد. بررسی کنید آیا Dependencyها resilience دارند یا باید انتظار افت عملکرد یا Route شدن از جغرافیای دور را داشته باشید. محدودیت شبکه هنگام Migration ناگهانی ترافیک را هم بسنجید. اگر Workload میان دو Zone تقسیم و یکی از کار افتاده باشد، بار Zone باقی‌مانده در لحظه دوبرابر می‌شود و فشار شدیدی بر زیرساخت و Dependencyهای Downstream می‌گذارد.<sup><a id="id2275-marker" data-type="noteref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/id2275" data-fragment="id2275" role="doc-noteref" data-anchor="">2</a></sup></p>
+
+<p id="block-990a78129144f36d" data-anchor="">موضوعی که آسان از قلم می‌افتد پیامد شبکه‌ای Provisioning است. Oversubscribe کردن شبکه آسان است و شبکه در برابر بسیاری از failureها مقاوم است. با این حال هر کاری در این مقیاس روی شبکه انجام می‌شود. بدانید چه حجمی از داده بین Zoneها یا Regionها جابه‌جا می‌شود، چه مقدار به <bdi dir="ltr" lang="en">API</bdi>های داخل Hyperscaler می‌رود و Egress از Cloud را چگونه مدیریت می‌کنید، چه به ارائه‌دهندهٔ دیگر چه به مشتریان خودتان. Oversubscribe کردن شبکه می‌تواند بسیار کارآمد باشد. با بالارفتن حساسیت به ریسک، به حیاتی‌ترین Workloadها ظرفیت اختصاصی بدهید.</p>
+
+<p id="block-4b7c9b0494b5ae64" data-anchor="">با پژوهش، گفت‌وگو با ارائه‌دهنده و تست منظم، برای شناخت Dependencyهای مستقیم و Transitive وقت بگذارید. به‌عنوان مصرف‌کنندهٔ سرویس Cloud احتمالاً نمی‌توانید همهٔ failureهایی را که می‌خواهید در برابرشان محافظت شوید، کامل شبیه‌سازی کنید. گاهی خود ارائه‌دهنده هم همهٔ Dependencyهایش را نمی‌شناسد و آن Dependencyها در طول زمان تغییر می‌کنند. سرویس مشترک ریسک دیگری دارد. رفتار سایر مشتریان می‌تواند به‌شکلی بر تجربهٔ شما اثر بگذارد که هم تشخیص و هم Mitigation آن دشوار باشد.</p>
+
+<p id="block-16cad5b229cef933" data-anchor="">هزینه هم بخشی از برنامه‌ریزی است. اگر برای resilience بیشتر منابع اختصاصی Provision می‌کنید، دنبال فرصتی باشید که ظرفیت بیکار نماند. توان Evict کردن Workloadهای فرصت‌طلبانه را هم حفظ کنید تا Workloadهای production بتوانند به‌اندازهٔ کافی سریع بالا بیایند. گزارش‌گیری و پردازش آفلاین انتخاب‌های ایدئال‌اند، ولی اجرای درستشان Automation مقاوم و برنامه‌ریزی می‌خواهد.</p>
+
+<p id="block-41207bbca16e30ac" data-anchor="">به‌عنوان آخرین دسته از گزینه‌های مشتری، Multi-Cloud یا ترکیب Hybrid با On-Premises می‌تواند انعطاف بیشتری فراهم کند. هر دو احتمالاً failureهای هم‌بسته میان ارائه‌دهنده‌ها را به‌شدت کم می‌کنند، به‌ویژه failure ناشی از نرم‌افزار و Single Point of Failure غیرمنتظره در هر Hyperscaler. ممکن است <bdi dir="ltr" lang="en">API</bdi>ها و قابلیت‌های متنوع‌تر، یا صرفه‌جویی از راه مذاکره و استفاده از اختلاف قیمت هم به دست آورید. در عین حال، پیچیدگی Capacity Planning، شناسایی Failure Domain و عملیات میان اکوسیستم‌ها به‌شدت بیشتر می‌شود. اگر با انتخاب چند ارائه‌دهنده تنوع زیرساخت می‌خرید، نگذارید Orchestration میان Cloudها به نقطه‌ضعفی تبدیل شود که کیفیت موردنیاز سرویس را <span id="id2276" data-type="indexterm" data-anchor=""></span>پایین می‌آورد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-5a4d4379c5cb8a92" data-anchor=""><div id="ch15_putting_it_into_practice" data-anchor="">
+<h4 id="block-9905df96f3829204" data-anchor="">به‌کارگیری در عمل</h4>
+
+<p id="block-aede81f3549fbe63" data-anchor="">پس از تعریف Failure Domain و Provision کردن ظرفیت متناسب، برنامه‌ها را وارد عملیات کنید. Traffic Draining را به Playbook اضافه کنید تا بتوانید ترافیک را با اطمینان از موقعیت failure خارج کنید. Automation لازم را بسازید و تست کنید تا اقدام‌ها قابل‌پیش‌بینی و سریع انجام شوند. ساخت راهکار خودکار قابل‌اتکا هنگام incident فعال تقریباً ناممکن است، پس از قبل برایش زمان بگذارید.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-02adc1c836213bb8" data-anchor=""><div id="ch15_overload_mitigation_strategies" data-anchor="">
+<h2 id="block-4cde162ec761ef54" data-anchor="">راهبردهای کاهش اثر overload</h2>
+
+<p id="block-60a81aa399fa8df5" data-anchor="">برای کاهش <span id="id2277" data-type="indexterm" data-anchor=""></span>ریسک overload شدید سیستم، سازمان باید از Capacity Planning ثابت به مدیریت پویای ترافیک و failure برود. اینجا می‌بینیم چطور با Load Shedding بر اساس Criticality، استفاده از منابع را کارآمدتر کنیم و Crumple Zoneهای عمدی طراحی کنیم تا با پیشی‌گرفتن تقاضا از عرضه، Performance به‌شکلی کنترل‌شده افت کند.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-1ace2e28b880bc29" data-anchor=""><div id="ch15_criticality_and_load_shedding" data-anchor="">
+<h3 id="block-aed77b6bd41a81b5" data-anchor="">Criticality و Load Shedding</h3>
+
+<p id="block-a57d3ebbbcd4f167" data-anchor="">در <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_traffic_management_and_tagging" data-fragment="ch15_traffic_management_and_tagging">«مدیریت ترافیک و Tagging»</a>،‏ <span id="capln_trfcman_olms" data-type="indexterm" data-anchor=""></span><span id="trafman_ovrldmitstrat" data-type="indexterm" data-anchor=""></span>Criticality را بُعدی از ترافیک تعریف کردیم که برای اولویت‌بندی درخواست‌ها هنگام overload به کار می‌رود. راهبردهای <span id="id2278" data-type="indexterm" data-anchor=""></span>Load Shedding این بخش به Tagها وابسته‌اند و فرض مهمی دارند: سرویس در مجموعِ جهانی ظرفیت کافی برای ترافیک حیاتی و Batch با هم دارد. Efficiency از Provision کردن برای یک اوج جهانی به دست می‌آید. Provision کردن برای اوج هم‌زمان همهٔ Regionها ظرفیت بیشتری می‌خواهد. بنابراین ممکن است یک Region هنگام جهش ترافیک موقتاً درخواست‌های Batch را رد کند، ولی انتظار می‌رود آن کار با Retry در Region دیگری که بار کمتری دارد در نهایت موفق شود.</p>
+
+<p id="block-25c7f8edab0f584f" data-anchor="">سرویسی را در نظر بگیرید که هم ترافیک کاربر و هم Batch Jobهای گاه‌به‌گاه داخلی دارد. اگر یک سرویس را برای مجموع اوج ترافیک کاربر و اوج بار Batch، به‌صورت هم‌زمان، Provision کنید، بیشتر اوقات ظرفیت اضافهٔ قابل‌توجهی دارید. با ظرفیت کمتر، اگر همهٔ بار هم‌زمان برسد، سرویس قابل‌اتکا نخواهد بود مگر اینکه راهکار Mitigation داشته باشید.</p>
+
+<p id="block-445fda0b4ad50a6c" data-anchor="">راهبرد رایج این است که نوع‌های ترافیک را با <bdi dir="ltr" lang="en">Partition</bdi> کردن سرویس از نظر فیزیکی ایزوله کنید. برای مثال، ترافیک رو‌به‌کاربر را روی <bdi dir="ltr" lang="en">Partition</bdi>ی از Instanceهای رزروشده و قابل‌اتکا اجرا کنید و Batch Jobها را در <bdi dir="ltr" lang="en">Partition</bdi> جداگانه‌ای از Spot Instanceها برحسب تقاضا اجرا کنید. این روش تضمین قوی در برابر Resource Contention می‌دهد. جهش درخواست Batch نمی‌تواند منابع ترافیک کاربران را بگیرد. اگر توان پرداخت هزینهٔ منابع و نگه‌داری را دارید، این انتخابِ طرفدار سادگی و <bdi dir="ltr" lang="en">Isolation</bdi> قوی معقول است.</p>
+
+<p id="block-bfb2218c566a3f58" data-anchor="">گزینهٔ دیگر گذار از <bdi dir="ltr" lang="en">Isolation</bdi> فیزیکی به <bdi dir="ltr" lang="en">Isolation</bdi> منطقی در محیط مشترک است. در این حالت، مدیریت مؤثر ترافیک به ابزاری برای Efficiency تبدیل می‌شود. با Label زدن به ترافیک بر اساس Criticality می‌توانید همهٔ درخواست‌ها را از یک Instance مشترک سرویس دهید. ظرفیت Instance عمدتاً برای ترافیک با اولویت بالا Provision می‌شود. منابعی که Redundancy ترافیک با اولویت بالا را فراهم می‌کنند، می‌توانند ترافیک کم‌اولویت را هم به‌صورت Best Effort سرویس دهند.</p>
+
+<p id="block-3018dd4a5e5a31ca" data-anchor="">شیوهٔ مناسب را با سنجش Trade-offهای زیر انتخاب کنید.</p>
+
+<ul id="block-33d0176b85fbe6e5" data-anchor="">
+<li id="block-997a7519760ff06e" data-anchor="">
+<p id="block-6541c3d8281b4404" data-anchor=""><em><bdi dir="ltr" lang="en">Partitioning</bdi></em> سادگی و <bdi dir="ltr" lang="en">Isolation</bdi> سخت‌گیرانه دارد و هزینهٔ منابع را بالا می‌برد.</p>
+</li>
+<li id="block-03053adcf74a66db" data-anchor="">
+<p id="block-df12a3319e2e8cc0" data-anchor=""><em>محیط‌های مشترک</em> همراه با Criticality کارآمدترند و به روش‌های پیشرفته‌تر مدیریت ترافیک نیاز دارند. این رویکرد ریسک Noisy Neighbor دارد، به این معنا که کار کم‌اولویت می‌تواند از طریق Resource Contention بی‌سروصدا Performance کار پراولویت را پایین بیاورد.</p>
+</li>
+</ul>
+
+<p id="block-3294a776afe2ce88" data-anchor="">اگر مدل اشتراکی را به کار می‌گیرید، با اطمینان برای ترافیک با اولویت بالا Provision کنید، چون سرویس در Overload ابتدا ترافیک کم‌اولویت را رد می‌کند. <a href="https://sre.google/sre-book/handling-overload/#client-side-throttling-a7sYUg"><bdi dir="ltr" lang="en">client</bdi>هایی که درست رفتار می‌کنند</a> درخواست ناموفق را با Adaptive Throttling دوباره می‌فرستند و <bdi dir="ltr" lang="en">Exponential Backoff</bdi> و Jitter مناسبی دارند. درخواست Batch به سرویس مشترک زیر بار سنگین رد می‌شود و می‌تواند <bdi dir="ltr" lang="en">Backoff</bdi> کند. تکمیل کار بیشتر طول می‌کشد و منابع اضافهٔ اختصاصی نمی‌خواهد. اگر <bdi dir="ltr" lang="en">client</bdi> را کنترل نمی‌کنید، Retryهای بدون مدیریت ممکن است به‌محض شروع Recovery سرویس، با رفتار ناگهانی Thundering Herd، راهکارهای دفاعی سمت server را<span id="id2279" data-type="indexterm" data-anchor=""></span><span id="id2280" data-type="indexterm" data-anchor=""></span> از کار بیندازند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-93f3e761fddc5bef" data-anchor=""><div id="ch15_crumple_zones" data-anchor="">
+<h3 id="block-b6316e69568869aa" data-anchor="">Crumple Zoneها</h3>
+
+<p id="block-d8feaa350801c05a" data-anchor="">وقتی<span id="capln_trfcman_demshp" data-type="indexterm" data-anchor=""></span><span id="trafman_ovrldmitstrat_dmnd" data-type="indexterm" data-anchor=""></span> تقاضا از عرضه بیشتر می‌شود چه اتفاقی می‌افتد؟ اگر <bdi dir="ltr" lang="en">Replica</bdi> اضافه برای Redundancy Deploy کرده‌اید، تا وقتی جهش تقاضا از ظرفیت اضافی نگذرد شاید اتفاقی نیفتد. اگر تقاضا همچنان بیشتر از عرضه بماند، به برنامه نیاز دارید. دقیق مشخص کنید وقتی سیستم از پا می‌افتد چه می‌شود. الگوی Degradation را تعریف کنید: سرویس چقدر کند می‌شود، چه زمانی کاربران واقعاً متوجه می‌شوند و آیا سیستم کامل از دسترس خارج می‌شود یا دچار Data Loss فاجعه‌بار خواهد شد. راهبرد Recovery را نمی‌توان بر حدس بنا کرد. باید بدانید Playbook به Throttle کردن کاربران ختم می‌شود یا بعد از از دست رفتن عملیات Write چند روز بازیابی دستی و دشوار داده پیش رو دارید. این آستانه‌ها مبنای اندازه‌گیری ریسک عملیاتی‌اند. Application نمایش عکس گربه و سیستم کنترل شبکهٔ برق از نظر آستانهٔ failure قابل‌قبول و هزینهٔ Recovery نیازهای کاملاً متفاوتی دارند.</p>
+
+<p id="block-935542f56f476568" data-anchor="">اکنون که می‌توانید اثر برخورد تقاضا با سقف عرضه را توصیف کنید، به ساخت Crumple Zone در سیستم فکر کنید. راهبردهای Load Shedding و Criticality در بخش قبلی نمونه‌های بارز عملکرد Crumple Zone هستند.</p>
+
+<p id="block-fed5a0cd667f4094" data-anchor="">Demand Shaping آشکارترین دسته است، چون مدیریت تقاضا در نهایت ارزان‌تر از افزایش پیوستهٔ عرضه است. Demand Shaping علاوه بر Drop کردن کار کم‌اولویت، Load Balancing برای انتقال کار به Instanceهای خلوت‌تر و غیرفعال‌کردن موقت قابلیت‌های پرهزینه از نظر Compute را هم دربر می‌گیرد. زمان و میزان Demand Shaping را همیشه ثبت کنید. این داده بخش مهم حلقهٔ بازخوردی است که کسب‌وکار با آن ارزش کار Drop‌شده را می‌سنجد. Load Shedding مقاوم با Instrumentation خوب به شما اجازه می‌دهد آگاهانه میان سرمایه‌گذاری بیشتر برای عرضه، پذیرش هزینهٔ کسب‌وکار ناشی از حذف کار و کمینه‌کردن هزینهٔ ظرفیت انتخاب کنید.</p>
+
+<p id="block-b01efa62c9b73d29" data-anchor="">Demand Shaping بیشترین فایده را در سیستم‌های Multitenant بزرگ‌مقیاس دارد. برای معماری نیازمند منابع اختصاصی، مانند Instance مختص هر مشتری، راهبرد به <bdi dir="ltr" lang="en">Isolation</bdi> و Capacity Planning به‌ازای هر مشتری تغییر می‌کند. بهتر است مشتریان را در تعریف SLO روشن درگیر کنید و دقیق بگویید اگر تقاضا از Quota توافق‌شده عبور کند، سیستم چگونه Degrade می‌شود.</p>
+
+<p id="block-b020c0f25de9ee8f" data-anchor="">اگر منابع را می‌توانید به‌سرعت بین سرویس‌ها جابه‌جا کنید، می‌توانید آن را از سرویس کم‌ارزش‌تر منتقل کنید یا موجودی متمرکز نگه دارید. متمرکزکردن موجودی، بررسی هم‌بستگی محرک‌های تقاضا میان سرویس‌ها را لازم می‌کند و ممکن است در برابر پولی که برای عرضه می‌دهید، <span id="id2281" data-type="indexterm" data-anchor=""></span><span id="id2282" data-type="indexterm" data-anchor=""></span>کاهش ریسک بهتری فراهم کند. بخش <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_resource_pooling_and_flex" data-fragment="ch15_resource_pooling_and_flex">«Resource Pooling و Flex»</a> این رویکرد را بررسی می‌کند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-432a897905cf156a" data-anchor=""><div id="ch15_planning_for_outages_and_incidents" data-anchor="">
+<h2 id="block-ecfcfe77fcdc86ce" data-anchor="">برنامه‌ریزی برای outage و incident</h2>
+
+<p id="block-790a6a4f626c0e84" data-anchor="">وقوع outage اجتناب‌ناپذیر است، پس <span id="capln_outincpln" data-type="indexterm" data-anchor=""></span><span id="out_plnng" data-type="indexterm" data-anchor=""></span><span id="incid_plnf" data-type="indexterm" data-anchor=""></span>از قبل برایش برنامه‌ریزی کنید. شاید برنامه همیشه طبق پیش‌بینی جواب ندهد و باز هم ضروری است. نقطهٔ شروع، پیش‌بینی تقاضا و شناخت عرضه است. گام بعد اینکه Monitoring لازم را بسازید و Load Testing منظم انجام دهید تا رفتار سیستم زیر فشار را بفهمید. این کار نشان می‌دهد سیستم هنگام جهش ترافیک یا از دسترس خارج شدن ناگهانی دیتاسنتر چگونه پاسخ می‌دهد. با این دید می‌توانید بدترین Bottleneckهای زیرساخت را پیش از اثرگذاری بر کاربران پیدا و رفع کنید.</p>
+
+<p id="block-ad388f487c635ad2" data-anchor="">از قبل وقت بگذارید تا دربارهٔ محتمل‌ترین و جدی‌ترین مسائل ظرفیت و پاسخ به آن‌ها فکر کنید. شاید آماده‌سازی تغییر مهندسی بیشتر و به‌روزرسانی برنامه لازم داشته باشد. خروجی قطعی باید Playbookی باشد که با رسیدن اعلان On-call فوراً به سراغش بروید. با بزرگ‌شدن سیستم و حساس‌شدن زمان پاسخ، اولویت‌دادن به پاسخ خودکار و <bdi dir="ltr" lang="en">Agent</bdi> برای اقدام‌های حیاتی ضروری است. افزایش سریع ظرفیت با مداخلهٔ دستی هنگام رشد ناگهانی تقاضا همچنان اقدام مفیدی در Playbook است و حالت ایدئال Automation است. افزایش خودکار ظرفیت، تأیید دستی ساعت <bdi dir="ltr">3</bdi> صبح شنبه را حذف می‌کند.</p>
+
+<p id="block-018802d13898ec62" data-anchor="">وقتی outage پیش آمد، Playbook را باز کنید و روی مسئله کار کنید. اگر منابع آمادهٔ فوری دارید، آن‌ها را Deploy کنید. تجربهٔ ما این است که تعداد غافلگیرکننده‌ای کمی از مشکلات ناگهانی واقعاً از Capacity Planning می‌آیند، ولی Buffer اضطراری کمک می‌کند فشار سیستم را سریع پایین بیاورید. Mitigation سریع، مثل هدایت ترافیک به Region جایگزین یا خاموش‌کردن قابلیت پرهزینه، برای بلندمدت جواب نمی‌دهد. این کار زمانی که برای مهار outage و آنلاین‌شدن نیاز دارید فراهم می‌کند.</p>
+
+<p id="block-c35bddcbfadc96c9" data-anchor="">در فرایند Postmortem، درس‌هایی را که از تحلیل outage به دست آمده ثبت کنید و به آن‌ها عمل کنید تا پیش از incident بعدی آماده باشید.</p>
+
+<p id="block-0f0e10134deb21ed" data-anchor="">سیستم‌ها به‌ناچار با چالش‌هایی روبه‌رو می‌شوند که احتمال و بزرگی‌شان بسیار دشوار پیش‌بینی می‌شود و به طراحی خاص سیستم وابسته است. اقدام فوق‌العاده هنگام بحران امکان دارد، اما نباید اساس برنامه باشد. برای هرچه می‌توانید پیش‌بینی کنید از قبل برنامه داشته باشید و راه‌حل‌های واقعاً نامعمول را برای وقتی نگه دارید که بهترین برنامه‌هایتان جواب نداده‌اند. اگر به آنجا برسید، ظرفیت دیگر نمی‌تواند مسئله را حل کند. تمرکز عملیات باید کاملاً به Incident Management منتقل شود و باید تخصص بیشتری وارد کنید. امیدواریم این بخش ایده‌هایی داده باشد که همین حالا اجرا کنید تا outage پیش‌بینی‌نشده <span id="id2283" data-type="indexterm" data-anchor=""></span><span id="id2284" data-type="indexterm" data-anchor=""></span><span id="id2285" data-type="indexterm" data-anchor=""></span>غافلگیرتان نکند و خواب صبح شنبه را به هم نزند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-1d3c662564f10182" data-anchor=""><div id="ch15_optimization_and_resource_efficiency" class="sect1" data-anchor="">
+<h1 id="block-3bbe52776cf6b456" data-anchor="">بهینه‌سازی و Efficiency منابع</h1>
+
+<p id="block-e7f982186eefbabd" data-anchor="">برای رسیدن به Efficiency بهینه، میان هزینهٔ مالی و حاشیهٔ ایمنی لازم برای reliability توازن برقرار کنید. این بخش نشان می‌دهد سازمان چطور با گذار از Provisioning جزیره‌ای به Resource Pool مشترک و استفاده از ظرفیت بیکار وابسته به منطقهٔ زمانی، بیشترین ارزش را از ظرفیتش می‌گیرد.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-755c9df3ce7d267f" data-anchor=""><div id="ch15_capacity_efficiency" data-anchor="">
+<h2 id="block-749040255d277248" data-anchor="">Capacity Efficiency</h2>
+
+<p id="block-9778cd1407ccebcd" data-anchor="">ظرفیت <span id="caplng_effcons" data-type="indexterm" data-anchor=""></span>هزینه دارد و کسب‌وکار از تیم‌ها می‌خواهد کارآمد باشند. کارآمدی دقیقاً یعنی چه؟</p>
+
+<p id="block-fdadc39fb59dd444" data-anchor="">یکی از Metricهای اصلی Efficiency،‏ <em>Utilization</em> است که <span id="id2286" data-type="indexterm" data-anchor=""></span>به‌صورت نسبت استفاده به ظرفیت تعریف می‌شود. این Metric میزان مصرف منابع از سوی Workloadها را می‌سنجد. Utilization بیشتر یعنی ظرفیت بیکار کمتر. در بهینه‌سازی یکی از دو راه را دنبال کنید: اندازهٔ ظرفیت Provision‌شده را با تقاضای واقعی هماهنگ کنید یا با افزایش ترافیک و قابلیت‌های حیاتی کسب‌وکار، میزان استفاده را بالا ببرید.</p>
+
+<p id="block-a5eb2fae0e3f44d2" data-anchor="">Metric مهم دیگر هزینهٔ ظرفیت است. می‌توانید بهینه‌سازی را بر اساس اثر مالی <span id="id2287" data-type="indexterm" data-anchor=""></span><em>ظرفیت بیکار</em> اولویت‌بندی کنید، یعنی اختلاف میان کل منابع Provision‌شده و استفادهٔ واقعی. این کار روشن می‌کند بهبود Efficiency کجا ارزش صرف وقت مهندسی دارد.</p>
+
+<p id="block-3a0a0da8c39eba4b" data-anchor=""><em>ارزش کسب‌وکار</em> <span id="id2288" data-type="indexterm" data-anchor=""></span>فایده‌ای است که محصول یا سرویس ایجاد می‌کند و با Metricهایی مثل درآمد تبلیغات، خرید محصول یا Daily Active User سنجیده می‌شود.</p>
+
+<p id="block-fcd6b5d33ee052ea" data-anchor="">Efficiency و reliability همواره کشمکش دارند. Overprovisioning برای افزایش reliability منابعی را کنار می‌گذارد<span id="id2289" data-type="indexterm" data-anchor=""></span><span id="id2290" data-type="indexterm" data-anchor=""></span> که می‌توانستند Workloadهای دیگر را سرویس دهند و هزینه را بالا می‌برد. Underprovisioning هم سیستم را بدون ظرفیت کافی برای جهش پیش‌بینی‌نشدهٔ ترافیک یا outage در Zone می‌گذارد و مستقیماً reliability را تضعیف می‌کند. تیم‌ها باید چند Metric مربوط به Efficiency را ارزیابی کنند تا منابع لازم برای اهداف کسب‌وکار با حاشیهٔ مناسب reliability اختصاص پیدا کند و گرفتار دو سر طیف نشوند.</p>
+
+<p id="block-170dd250b5cc4237" data-anchor="">در نهایت سازمان می‌خواهد از هزینه‌ای که برای ظرفیت می‌دهد بیشترین ارزش کسب‌وکار را بگیرد. Metricهای دقیق و قابل اقدام به تیم اجازه می‌دهد Efficiency کلی را بهینه کند. ملاحظات زیر را در نظر بگیرید.</p>
+
+<ul id="block-3a7f741128e3d697" data-anchor="">
+<li id="block-d735e122305ae022" data-anchor="">
+<p id="block-5220bc9457aa87cb" data-anchor="">سرویس پرهزینه را در اولویت بگذارید. این سرویس‌ها بیشترین بازده را در برابر سرمایه‌گذاری مهندسی دارند.</p>
+</li>
+<li id="block-42b4a868cbb47cf9" data-anchor="">
+<p id="block-9a80cb6b7993c52d" data-anchor="">سرویس با Utilization پایین را تحلیل کنید. این موارد نامزد رایج بهینه‌سازی‌اند، ولی Utilization پایین الزاماً اتلاف نیست. مثلاً سیستم Mitigation برای DDoS ممکن است بیکار به نظر برسد و هنگام incident ارزش حیاتی ایجاد کند.</p>
+</li>
+<li id="block-741fc574642f864d" data-anchor="">
+<p id="block-6ed1a5ed510d951d" data-anchor="">Workload با Utilization بالا و ارزش کم را بسنجید. عملیات منفرد مثل اجرای Query یا ذخیرهٔ <bdi dir="ltr" lang="en">Log</bdi> Message شاید در حالت جداگانه کارآمد اجرا شود. مهندس باید نیاز کسب‌وکار به تعداد دفعات اجرا را ارزیابی کند. اجرای Query هر دقیقه در مقایسه با یک بار در روز، می‌تواند هزینهٔ ظرفیت را چندین برابر تغییر دهد، بی‌آنکه نتیجهٔ کسب‌وکار عوض شود.</p>
+</li>
+<li id="block-c490ab5d9f888b3b" data-anchor="">
+<p id="block-15165880ff92becc" data-anchor="">سرویس‌های کم‌هزینه را در اولویت پایین‌تر بگذارید. تغییر سرویس با هزینهٔ کم به‌ندرت ارزش زمان مهندسی لازم را دارد، مگر اینکه بتوان بهینه‌سازی‌ها را متمرکز و خودکار در سراسر <span id="id2291" data-type="indexterm" data-anchor=""></span>پلتفرم اعمال کرد.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-44dd634f8d3590b8" data-anchor=""><div id="ch15_resource_pooling_and_flex" data-anchor="">
+<h2 id="block-814161285a016ec7" data-anchor="">Resource Pooling و Flex</h2>
+
+<p id="block-de0c39e0a1eb7f2b" data-anchor="">یکی از ارزش‌های اصلی Cloud Hyperscaler این است که ظرفیت برحسب تقاضا را به‌ظاهر نامحدود نشان می‌دهد و سطحی از reliability فراهم می‌کند که رسیدن مستقل به آن دشوار است. بخشی از این ارزش از صرفهٔ مقیاس بسیار بالا می‌آید و بخش بزرگی به تجمیع تقاضاهای گوناگون و نامرتبط و استفاده از مدل آماری برای کمینه‌کردن هزینه متکی است.</p>
+
+<p id="block-b71e17566c2927a0" data-anchor="">اجرای سیستم مشترک برای کاربران زیاد و برنامه‌ریزی بر پایهٔ رفتار تجمیعی آن‌ها، بسیار کارآمدتر از Provision کردن سیستم‌های کاملاً ایزوله برای بیشینهٔ مطلق تقاضای هر کاربر است. این توازن میان Provisioning کامل و Provisioning آماری به همهٔ بُعدها مربوط است، از Compute،‏ Storage و شبکه تا سرویس‌های پشتیبان مثل Authentication و زیرساخت Deployment.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-65f77fd776214b5a" data-anchor=""><div id="ch15_the_theory_sum_of_peaks_vs_peak_of_sums" data-anchor="">
+<h3 id="block-3cd7bbc2a6de577d" data-anchor="">مبانی نظری: مجموع بیشینه‌ها در برابر بیشینهٔ مجموع‌ها</h3>
+
+<p id="block-1f062d18c4d36f7f" data-anchor="">پایهٔ Efficiency <span id="id2292" data-type="indexterm" data-anchor=""></span><span id="id2293" data-type="indexterm" data-anchor=""></span><span id="id2294" data-type="indexterm" data-anchor=""></span>از طریق Resource Pooling روش «بیشینهٔ مجموع‌ها» است. بیشتر سرویس‌ها تمام ظرفیتی را که درخواست می‌کنند مصرف نمی‌کنند. زمان اوج تقاضای مصرف‌کننده‌ها بر اثر ساعت روز، روز هفته یا حتی آب‌وهوای محلی متفاوت است، پس به‌ندرت هم‌زمان بیشینهٔ ظرفیتشان را مصرف می‌کنند.</p>
+
+<p id="block-6788550641f29171" data-anchor="">بنابراین ارائه‌دهنده می‌تواند برای اوج تقاضاهای <em>جمع‌شده</em> Provision کند. این مقدار از جمع اوج <em>تک‌تک</em> تقاضاها کمتر است و این روش ظرفیت کل بسیار کمتری می‌خواهد.<sup><a id="id2295-marker" data-type="noteref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/id2295" data-fragment="id2295" role="doc-noteref" data-anchor="">3</a></sup></p>
+
+<p id="block-c380cec52cb8285f" data-anchor="">نمونهٔ <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_fig02" data-fragment="ch15_fig02">شکل <bdi dir="ltr">15-2</bdi></a> را در نظر بگیرید. اگر ارائه‌دهنده برای هر مصرف‌کننده جداگانه Provision کند، باید <bdi dir="ltr">60</bdi> واحد بدهد. این «مجموع بیشینه‌ها» یعنی مجموع بیشترین ظرفیت موردنیاز هر سرویس است. با این حال در هر لحظه حداکثر <bdi dir="ltr">48</bdi> واحد مصرف می‌شود (<bdi dir="ltr">48</bdi> / <bdi dir="ltr">60</bdi> = <bdi dir="ltr">80%</bdi> Utilization). اگر ارائه‌دهنده مشتریان را در یک Pool قرار دهد، فقط <bdi dir="ltr">48</bdi> واحد برای پوشش تقاضا لازم است. این «بیشینهٔ مجموع‌ها» یعنی بزرگ‌ترین مجموع ظرفیت لازمِ سرویس‌ها در زمان‌های مختلف است. شاید همچنان برای جهش پیش‌بینی‌نشده Buffer ایمنی لازم باشد. Buffer می‌تواند کوچک‌تر از روش اول باشد، به‌خصوص وقتی تعداد سرویس‌ها زیاد می‌شود.</p>
+
+<figure id="ch15_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1502-45fc1dd1e3c0.jpg" alt="نمودار روش «مجموع بیشینه‌ها» با نیاز به 58.5 واحد را با روش کارآمدتر «بیشینهٔ مجموع‌ها» که فقط 48 واحد می‌خواهد مقایسه می‌کند." id="block-c81b3e53c27f9204" data-anchor="">
+<figcaption id="block-a28f321fb5a5ee8b" data-anchor=""><span class="label">شکل <bdi dir="ltr">15-2</bdi>. </span>روش‌های مجموع بیشینه‌ها و بیشینهٔ مجموع‌ها برای تخصیص ظرفیت</figcaption>
+</figure>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-b348227aff54d5e4" data-anchor=""><div id="ch15_flex_google_s_resource_pooling_system" data-anchor="">
+<h3 id="block-87b9399d0d8dfc0c" data-anchor="">Flex: سیستم Resource Pooling در Google</h3>
+
+<p id="block-234249dcb5c7852d" data-anchor="">Google از <span id="id2296" data-type="indexterm" data-anchor=""></span><span id="id2297" data-type="indexterm" data-anchor=""></span><span id="id2298" data-type="indexterm" data-anchor=""></span>سیستمی به نام Flex استفاده می‌کند تا منابع شمار زیادی از Service Accountها را با روش بیشینهٔ مجموع‌ها در Pool مشترک قرار دهد. Provisioning بر اساس بیشینهٔ مجموع‌ها از روش مجموع بیشینه‌ها به‌میزان چشمگیری منابع ذخیره می‌کند، در سیستم‌های ما حدود <bdi dir="ltr">5</bdi> تا <bdi dir="ltr">20%</bdi>. دسترسی آسان به ظرفیت هنگام نیاز، انگیزهٔ تیم‌ها برای نگه‌داشتن منابع بلااستفاده را هم کمتر می‌کند.</p>
+
+<p id="block-da9483f3ca599c7f" data-anchor="">Flex یک Pool از Quotaها را مدیریت می‌کند و با افزایش مصرف Service Accountها، آن را خودکار بین آن‌ها توزیع می‌کند. <em>Commitmentهایی</em> هم می‌دهد که موقتاً ظرفیت آن مصرف را رزرو می‌کنند. برای هر Service Account،‏ <em>سقفی</em> تعیین می‌شود که حداکثر Quota را محدود می‌کند. <em>Static Commitmentهای اختیاری</em> کف ظرفیت را مشخص و دسترسی Jobهای با اولویت بالا به منابع را تضمین می‌کنند.</p>
+
+<p id="block-632f5789bc736092" data-anchor="">این مدل بر <em>Oversubscription</em> تکیه دارد. بر اساس الگوی مصرف گذشته، ظرفیت منطقی بیشتری از ظرفیت فیزیکی فروخته می‌شود. وقتی مصرف کم شود، Flex منابع بدون استفاده را برای مدت معینی در Commitment نگه می‌دارد و بعد آزاد می‌کند تا اثر Cold Start و جهش تکرارشوندهٔ ترافیک کم شود.</p>
+
+<p id="block-303bcb1522debc31" data-anchor="">این مدل کارآمد است و ریسک دارد. اگر همهٔ محصولات یا سرویس‌ها هم‌زمان همهٔ ظرفیتشان را بخواهند، شاید منابع فیزیکی کافی نباشد. وقتی Oversubscription جواب ندهد <em>Stockout</em> رخ می‌دهد. ممکن است به‌صورت تأخیر در Scheduling یا ناتوانی در افزایش ظرفیت ظاهر شود. مدل اشتراکی نیاز دارد سرویس‌ها <em>Stockout Resiliency</em> داشته باشند، یعنی دوره‌ای کوتاه بدون ظرفیت فیزیکی کافی را تحمل کنند.<sup><a id="id2299-marker" data-type="noteref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/id2299" data-fragment="id2299" role="doc-noteref" data-anchor="">4</a></sup></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-3f22b9e7a63c0e13" data-anchor=""><div id="ch15_scaling_composite_services" data-anchor="">
+<h3 id="block-b7d39775469aed7c" data-anchor="">مقیاس‌دادن سرویس‌های مرکب</h3>
+
+<p id="block-a24620c56ad241ec" data-anchor="">Flex <span id="caplng_sclcompsev_flx" data-type="indexterm" data-anchor=""></span><span id="resrcpl_flx_scl" data-type="indexterm" data-anchor=""></span><span id="flx_scl" data-type="indexterm" data-anchor=""></span>به سرویس‌های مرکب مثل Database و Logging هم دسترسی می‌دهد که بر خدمات پایه مثل Compute و Storage بنا شده‌اند. کاربر می‌تواند مقدار منابع پایهٔ لازم برای منبع مرکب را حساب کند و مستقیماً ظرفیتش را مقیاس دهد. برنامه‌ریزی برای همهٔ کاربران به تیم مرکزی وابسته نمی‌ماند. این شیوه برنامه‌ریزی منابع را غیرمتمرکز می‌کند و به تیم محصول کنترل مستقیم هزینهٔ منابع می‌دهد.</p>
+
+<p id="block-2221996f0ad612f2" data-anchor=""><a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_fig03" data-fragment="ch15_fig03">شکل <bdi dir="ltr">15-3</bdi></a> نشان می‌دهد Flex چطور ظرفیت را بین سرویس‌های پایه و مرکب توزیع می‌کند.</p>
+
+<figure id="ch15_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1503-ee85ceb88b1c.jpg" alt="نمودار توزیع منابع فیزیکی مثل CPU،‏ RAM و درایوهای Storage بین سرویس‌های پایه مانند Borg و Colossus و سرویس‌های مرکب مانند Effingo و Bigtable را در Scaling با Flex نشان می‌دهد." id="block-ce30944f0f172753" data-anchor="">
+<figcaption id="block-ec33848b696c37a4" data-anchor=""><span class="label">شکل <bdi dir="ltr">15-3</bdi>. </span>توزیع منابع میان سرویس‌های پایه و مرکب Flex</figcaption>
+</figure>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-50d305e9fd9b6cd4" data-anchor=""><div id="ch15_autoscaling_with_flex" data-anchor="">
+<h4 id="block-f45a24c0b474809a" data-anchor="">Autoscaling با Flex</h4>
+
+<p id="block-32691c76377e9310" data-anchor="">در ابتدا، Scaling سرویس‌های مرکب دستی و همراه با toil بود و اغلب به هدررفتن منابع یا Stockoutهای مکرر می‌رسید. برای رفع آن Flex Autoscaling را ساختیم تا با ارزیابی دوره‌ای موجودی و صدور درخواست Scaling، ظرفیت را خودکار در حد ایمن نگه دارد. ظرفیت در دسترس باقی‌ماندهٔ محصول را با آستانهٔ پیکربندی‌شده مقایسه می‌کند و اگر کم باشد Scale-Up و اگر اضافه باشد Scale-Down پیشنهاد می‌دهد.</p>
+
+<p id="block-cc133b90752174ad" data-anchor="">مدیر منابع برای اینکه سرویس مرکبِ خارج از کنترل همهٔ منابع پایه را نگیرد، Scaling Limit تنظیم می‌کند. این Limit،‏ Buffer ظرفیتی را که باید برای سرویس‌های پایه نگه داشت مشخص می‌کند. با رسیدن به حد تنظیم‌شده، سیستم Scaling را متوقف می‌کند تا از سرویس‌های پایه محافظت کند و Alert می‌فرستد تا SREها محدودیت را بدانند و بین Throttle کردن ترافیک و پیداکردن منابع بیشتر تصمیم بگیرند.</p>
+
+<p id="block-6e99a8acc98f4e8d" data-anchor="">Autoscaling برای عملکرد بدون دخالت طراحی شده و در بعضی شرایط به مداخلهٔ دستی نیاز دارد. پاسخ‌دهندگان می‌توانند در اضطرار آن را سراسری خاموش کنند. اگر درست رفتار نمی‌کند یا با Recovery دستی تداخل دارد، معمولاً آن را در دامنهٔ محدودتر، مثل همان سرویس یا Instance، غیرفعال می‌کنند. کنترل ریزدانهٔ Automation به پاسخ‌دهندگان اجازه می‌دهد ایراد مشخص را ایزوله و رفع کنند و بقیهٔ سیستم با ایمنی به Scaling ادامه دهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-e5a6e30ddd2cf429" data-anchor=""><div id="ch15_the_value_of_a_unified_abstraction" data-anchor="">
+<h4 id="block-3b967b9d840bd930" data-anchor="">ارزش یک abstraction یکپارچه</h4>
+
+<p id="block-2a396c3950dbae0f" data-anchor="">Flex را ابتدا برای مدیریت Long Tail سرویس‌ها ساختیم و اکنون همهٔ منابع را مدیریت می‌کند. علاوه بر مزایای Resource Pooling، Flex یک Abstraction حیاتی و دسترسی به همهٔ نوع‌های منابع فراهم می‌کند. این Abstraction هزینهٔ مهندسی تعامل سرویس مشترک با <bdi dir="ltr" lang="en">client</bdi>هایش را به‌طور چشمگیری کم کرده است. تیم‌های <bdi dir="ltr" lang="en">client</bdi> هم با تعامل با <span id="id2300" data-type="indexterm" data-anchor=""></span><span id="id2301" data-type="indexterm" data-anchor=""></span><span id="id2302" data-type="indexterm" data-anchor=""></span>یک سیستم واحدِ ناهمگون در هزینه صرفه‌جویی کرده‌اند.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-94f9a15bb8a05664" data-anchor=""><div id="ch15_reclaiming_stranded_capacity" data-anchor="">
+<h2 id="block-ae0d803928aaef9d" data-anchor="">بازیابی ظرفیت بلااستفاده</h2>
+
+<p id="block-83de4f94ad6f5b4f" data-anchor="">سرویس‌های <span id="caplng_reclmstcap" data-type="indexterm" data-anchor=""></span><span id="trafman_reclmstrnd" data-type="indexterm" data-anchor=""></span>دارای Deployment جهانی اغلب به‌خاطر چرخهٔ روزانهٔ مصرف، الگویی از استفادهٔ ناکارآمد از منابع دارند که <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_fig04" data-fragment="ch15_fig04">شکل <bdi dir="ltr">15-4</bdi></a> نشان می‌دهد. مصرف در یک منطقهٔ جغرافیایی با ساعت محلی هم‌بسته است و معمولاً برای کمینه‌کردن <bdi dir="ltr" lang="en">Latency</bdi> باید درخواست را تا حد امکان نزدیک به کاربر سرویس داد.</p>
+
+<figure id="ch15_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1504-aafa1ec4edd5.jpg" alt="نمودار خطی تغییرهای روزانهٔ ترافیک ورودی هر قاره را با قله‌ها و افت‌هایی نشان می‌دهد که طی چند روز با زمان محلی هماهنگ‌اند." id="block-b2a7698794f6eb44" data-anchor="">
+<figcaption id="block-4b1aa02a20a29a49" data-anchor=""><span class="label">شکل <bdi dir="ltr">15-4</bdi>. </span>ترافیک ورودی معمول هر قاره</figcaption>
+</figure>
+
+<p id="block-d6298feff10f4eba" data-anchor="">این وضع در ساعت‌های خارج از اوج ظرفیت بلااستفاده ایجاد می‌کند. اوج هر Region در زمان متفاوتی است، پس جمع اوج‌های جداگانهٔ قاره‌ها از بیشینهٔ تقاضای هم‌زمان در جهان بسیار بیشتر است (نگاه کنید به <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_fig05" data-fragment="ch15_fig05">شکل <bdi dir="ltr">15-5</bdi></a>).</p>
+
+<figure id="ch15_fig05" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1505-fcbe6a621949.jpg" alt="نمودار ظرفیت بلااستفادهٔ محلی هر قاره را با ظرفیت بلااستفادهٔ جهانی در طول زمان مقایسه می‌کند و تغییرات تخصیص منابع را نشان می‌دهد." id="block-a350fd8e4c45b990" data-anchor="">
+<figcaption id="block-a71945894de57e5e" data-anchor=""><span class="label">شکل <bdi dir="ltr">15-5</bdi>. </span>ظرفیت هر قاره در مقایسه با ظرفیت بلااستفادهٔ جهانی</figcaption>
+</figure>
+
+<p id="block-73dc394cd4b3dfd6" data-anchor="">با شناخت بهتر نیازهای ترافیک، می‌توانید با Tag «<bdi dir="ltr" lang="en">Latency</bdi> Tolerant» که در <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_traffic_management_and_tagging" data-fragment="ch15_traffic_management_and_tagging">«مدیریت ترافیک و Tagging»</a> گفتیم از این منابع بلااستفاده استفاده کنید. اگر فرض سرویس‌دهی محلی به همهٔ درخواست‌ها را بازبینی کنید، می‌توانید ترافیک غیرفوری را پویا Route کنید.</p>
+
+<p id="block-51a42e70dac81458" data-anchor="">مسیریابی در Google Maps را در نظر بگیرید. محاسبهٔ اولیهٔ مسیر Compute زیادی مصرف می‌کند و کلیک کاربر روی Directions به <bdi dir="ltr" lang="en">Latency</bdi> حساس است. وقتی کاربر مسیریابی را شروع می‌کند، اپ ممکن است دوره‌ای در پس‌زمینه دوباره درخواست مسیر بدهد تا مطمئن شود هنوز بهترین راه را پیشنهاد می‌دهد. چون <bdi dir="ltr" lang="en">client</bdi>ها این به‌روزرسانی‌ها را <bdi dir="ltr" lang="en">Latency</bdi> Tolerant علامت می‌زنند، سیستم می‌تواند آن‌ها را در دیتاسنترهای کم‌مصرف سوی دیگر جهان پردازش کند.</p>
+
+<p id="block-8295cf1201baaa59" data-anchor="">ترکیب ترافیک هر دیتاسنتر در طول روز تغییر می‌کند. در اوج محلی فقط درخواست‌های حساس به <bdi dir="ltr" lang="en">Latency</bdi> را از اطراف سرویس می‌دهد. در کمترین بار محلی، درخواست‌های <bdi dir="ltr" lang="en">Latency</bdi> Tolerant از جاهای دیگر را جذب می‌کند. نتیجه Utilization بسیار یکنواخت‌تر در زمان و مکان و هموارشدن منحنی نیازهای دوره‌ای منابع است.</p>
+
+<p id="block-e373452b271fadcf" data-anchor="">دام رایج این است که <em>تمام</em> ظرفیت بلااستفاده را به کار بگیرید. این کار در ساعات اوج برای کار کم‌اولویت outage ایجاد می‌کند، فراتر از تأخیر. قاعدهٔ Capacity Planner این است که برای اوج مشترک بار حساس به <bdi dir="ltr" lang="en">Latency</bdi> و <bdi dir="ltr" lang="en">Latency</bdi> Tolerant منابع بگیرد. Provisioning سنجیده وضعیت کارآمد <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_fig06" data-fragment="ch15_fig06">شکل <bdi dir="ltr">15-6</bdi></a> را ممکن می‌کند و <span id="id2303" data-type="indexterm" data-anchor=""></span><span id="id2304" data-type="indexterm" data-anchor=""></span>Performance حیاتی را حفظ می‌کند.</p>
+
+<figure id="ch15_fig06" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1506-d644c130d50f.jpg" alt="نمودار نشان می‌دهد ترافیک Latency Tolerant از نقاط دیگر جهان چگونه افت تقاضای محلی را پر می‌کند تا مصرف منابع بهینه و بار اوج و ظرفیت بلااستفاده کاهش یابند." id="block-d643f022ac1c4ac8" data-anchor="">
+<figcaption id="block-c20d04f1fabcc7ef" data-anchor=""><span class="label">شکل <bdi dir="ltr">15-6</bdi>. </span>ترافیک <bdi dir="ltr" lang="en">Latency</bdi> Tolerant از Regionهای دیگر افت تقاضای محلی را پر می‌کند و کل ظرفیت تخصیص‌یافتهٔ لازم در جهان کمتر می‌شود</figcaption>
+</figure>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-0549a8716614802f" data-anchor=""><div id="ch15_case_study_throwing_the_plan_out_the_window_google_meet_during_covid_19" class="sect1" data-anchor="">
+<h1 id="block-829d6c9c11d032aa" data-anchor="">مطالعهٔ موردی: کنار گذاشتن برنامه <span class="keep-together">(Google Meet در دوران COVID-<bdi dir="ltr">19</bdi>)</span></h1>
+
+<p id="block-2e2b2512d9f95c12" data-anchor="">گاهی شرایط <span id="gog_met_capplancs" data-type="indexterm" data-anchor=""></span><span id="caplnan_gogmetcs" data-type="indexterm" data-anchor=""></span>استثنایی همهٔ برنامه‌ها را به هم می‌زند. پیش از COVID-<bdi dir="ltr">19</bdi>،‏ Google Meet بسیار باثبات بود. رشد پیش‌بینی‌پذیر و محصول نمونهٔ خوبی از reliability بود. ثبات آن‌قدر بود که عمداً روی Deployment Automation یا بهینه‌سازی ظرفیت سرمایه‌گذاری نکردیم. بازده کافی نداشت.</p>
+
+<p id="block-07284c7bfa53b2e1" data-anchor="">همه‌چیز اوایل <bdi dir="ltr">2020</bdi> عوض شد. دنیا سریع به کار و آموزش از راه دور منتقل شد. Google Meet در طول همه‌گیری تا <bdi dir="ltr">30×</bdi> رشد کرد و ماه‌های نخست گاهی استفاده روزبه‌روز دوبرابر می‌شد.</p>
+
+<p id="block-e1bae20394d31369" data-anchor="">در <bdi dir="ltr">17</bdi> فوریهٔ <bdi dir="ltr">2020</bdi> تیم SRE سرویس Google Meet اولین اعلان‌های فوری برای مشکل ظرفیت منطقه‌ای و Taskهای دچار overload در آسیا را گرفت. ابتدا شبیه Underprovisioning معمول بود و سریع با افزودن منابع حلش کردیم. وقتی دفعات Alert بالا رفت، فهمیدیم مسئله در آسیا، یکی از Regionهای با کمترین مصرف، باقی نمی‌ماند. با نگرانی از کمبود بسیار بزرگ‌تر ظرفیت Serving، این تغییرِ غیرمنتظره را وضعیتی حیاتی دانستیم که فوراً به تمرکز کل تیم نیاز داشت.</p>
+
+<p id="block-079502911c9d9820" data-anchor="">پاسخ را مطابق روش‌های برتر Incident Management سامان دادیم. نقش‌ها را روشن تعریف کردیم و چند جریان کاری نیمه‌مستقل با Interfaceهای مشخص راه انداختیم تا دامنهٔ هرکدام قابل مدیریت بماند. <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_fig07" data-fragment="ch15_fig07">شکل <bdi dir="ltr">15-7</bdi></a> پاسخ و جریان‌های کاری را نشان می‌دهد.</p>
+
+<figure id="ch15_fig07" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1507-eb479ba1a6ad.jpg" alt="نمودار فرایند Scaling در Google Meet و جریان‌های کاری ظرفیت، Dependency،‏ Bottleneck، ابزارهای کنترل و تغییرهای production را نشان می‌دهد." id="block-c23758be8a446dc9" data-anchor="">
+<figcaption id="block-e797981de238240e" data-anchor=""><span class="label">شکل <bdi dir="ltr">15-7</bdi>. </span>فرایند Scaling در Google Meet</figcaption>
+</figure>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7ae90d2cb4d20635" data-anchor=""><div id="ch15_capacity_estimation" data-anchor="">
+<h2 id="block-63f4c7ea225812d4" data-anchor="">برآورد ظرفیت</h2>
+
+<p id="block-55eb2143d2f0929e" data-anchor="">جریان کاری ظرفیت، نیاز کل را مدل کرد، نیازهای Regionها را مشخص کرد و با تیم تغییرهای production هماهنگ شد. هم‌زمان با تغییر سیاست‌های قرنطینه در جهان، Spreadsheetهای سادهٔ ردیابی به مدل پیش‌بینی و Automation پیشرفته تبدیل شدند. پیش‌بینی مطمئن تقاضا برای جلب حمایت مدیران حیاتی بود تا از طریق سفارش عادی و قرض‌گرفتن منابع ماشینی از تیم‌های دیگر در Google، بیشترین تعداد ماشین ممکن را تهیه کنیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0a5cbd5bfec0de44" data-anchor=""><div id="ch15_dependency_mapping" data-anchor="">
+<h2 id="block-a21f7df19f151ced" data-anchor="">تهیهٔ نقشهٔ Dependencyها</h2>
+
+<p id="block-0e47e91bfd58b572" data-anchor="">سیستم توزیع‌شدهٔ پیچیده، مدل مالکیت پیچیده دارد. اجزا، Dependencyها، مالکان و مسیر بار را روی نقشه آوردیم. اوج پیش از COVID را Baseline گرفتیم و ضریب Scaling هدف، مثلاً <bdi dir="ltr">10×</bdi>، تعیین کردیم تا از تقاضا جلو بمانیم. برای مثال، درخواست عکس Profile مستقیم با استفاده از محصول زیاد می‌شد. با تیم Profile Metadata کار کردیم تا مطمئن شویم می‌تواند جهش <bdi dir="ltr">10×</bdi> را تحمل کند. هر جزء و Dependency را در Spreadsheet مرکزی ثبت و سقف فعلی Scaling آن را در برابر هدف تعیین کردیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-c0d20194fb078425" data-anchor=""><div id="ch15_bottleneck_mitigation" data-anchor="">
+<h2 id="block-15be5d87e10f3489" data-anchor="">Mitigation مربوط به Bottleneck</h2>
+
+<p id="block-740861d95396983e" data-anchor="">بعضی مهندسان ظرفیت تازه می‌آوردند و بقیه از منابع موجود <bdi dir="ltr" lang="en">Throughput</bdi> بیشتری می‌گرفتند. محاسبات اضافی را حذف کردیم، مثلاً دفعات نوشتن <bdi dir="ltr" lang="en">Log</bdi> را پایین آوردیم. فهمیدیم Taskهای پس‌زمینه مانند Monitoring،‏ Logging و Health Check در هر Instance سربار زیادی دارند. با دوبرابرکردن CPU و RAM هر Instance، کل تعداد Instanceها را نصف کردیم و Efficiency مجموع به‌شدت بالا رفت.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-301ab1c961518e9a" data-anchor=""><div id="ch15_graceful_degradation" data-anchor="">
+<h2 id="block-2853cbceba57a489" data-anchor="">Graceful Degradation</h2>
+
+<p id="block-b69547c08921aee8" data-anchor="">هدفمان کیفیت بالا بود و برای بدترین وضعیت Escape Hatch ساختیم. با تیم‌های محصول Playbookهایی ساختیم تا در صورت تقاضای بیشتر از عرضه، کیفیت ویدئو یا صدا را به‌شکلی کنترل‌شده پایین بیاوریم یا ویدئو را کلاً قطع کنیم. ساخت این کنترل‌ها از قبل کمک کرد پیش از اینکه بحران تصمیم را تحمیل کند، Trade-offهای سنجیده انتخاب کنیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d4f433c70eb61e30" data-anchor=""><div id="ch15_production_changes" data-anchor="">
+<h2 id="block-33885ee8f22bb93b" data-anchor="">تغییرهای production</h2>
+
+<p id="block-90add6421e60f76b" data-anchor="">پیش‌تر از سربار Deployment Automation برای محصولی نسبتاً کوچک پرهیز کرده بودیم. حالا Scaling دستی به toil شدیدی تبدیل شد. چند مهندس شبانه‌روز کار می‌کردند تا در ده‌ها محل ظرفیت را دستی Deploy کنند. وقتی ترافیک روزانه دوبرابر می‌شد، مکث برای ساخت Automation امکان نداشت و رشد مقدم بود. بعد از یک ماه، toil دیگر قابل ادامه نبود. تلاش کردیم از رشد آن‌قدر جلو بیفتیم که نفرات لازم در شیفت Deployment کمتر شود و مهندسان برای ساخت Automation لازم وقت پیدا کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a73db889fc07b7a2" data-anchor=""><div id="ch15_reevaluating_sustainability" data-anchor="">
+<h2 id="block-3d0968d89c9d9e0a" data-anchor="">بازنگری پایداری عملیات</h2>
+
+<p id="block-292fe1890ca23a73" data-anchor="">تا میانهٔ ماه مه، مصرف منطقه‌ای تا <bdi dir="ltr">400×</bdi> رشد کرده بود. با کم‌شدن تهدید فوری ظرفیت، باید قدمی عقب می‌رفتیم و سیگنال‌ها را ارزیابی می‌کردیم. مهم‌ترین نشانه حال همکارانمان بود. پس از چند هفته تلاش شدید برای هماهنگی تیم‌ها در سراسر جهان در بحرانی بی‌سابقه، فرسودگی شغلی به ریسک بزرگی تبدیل شد. مدیران تیم تمرکز را به پایداری عملیات منتقل کردند.</p>
+
+<p id="block-061370d5688c62a9" data-anchor="">هم‌زمان نیازهای کسب‌وکار عوض شدند. افراد تازهٔ زیادی، از مدرسه‌ها تا کارکنان دورکار، از Google Meet به‌شدت استفاده می‌کردند. تیم‌های محصول سراغ عرضهٔ قابلیت‌هایی مثل زیرنویس خودکار و ابزارهای Moderation رفتند. باید بین پایداری بسیار زیاد زیر تقاضای سنگین و سرعت بالای تحویل قابلیت توازن برقرار می‌کردیم تا گروه بزرگ‌تر کاربران همچنان سرویس را ارزشمند بداند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-136868087e2508f8" data-anchor=""><div id="id533" data-anchor="">
+<h2 id="block-d084533c80ff06e5" data-anchor="">درس‌های آموخته‌شده</h2>
+
+<p id="block-c788e5787933072d" data-anchor="">مهم‌ترین درس‌های Scaling در Google Meet طی همه‌گیری COVID-<bdi dir="ltr">19</bdi> در ادامه آمده‌اند.</p>
+<dl id="block-5f2c48988828c09c" data-anchor="">
+<dt id="block-159c243311f3fc4d" data-anchor="">Incident Response انطباق‌پذیر بسازید</dt>
+<dd id="block-aa557cfc28212091" data-anchor="">
+<p id="block-c7fe0b4d6ebed05d" data-anchor="">روش‌های استاندارد Incident Management باید در رویدادهای بزرگ و طولانی انعطاف‌پذیر و قابل تنظیم باشند. به «Incident Response یک‌ماهه با پیگیری فشرده» نیاز داشتیم. شرایط استثنایی به روش‌هایی فراتر از رویه‌های معمول، با تلاش بیشتر و خلاقیت بالاتر، نیاز دارد.</p>
+</dd>
+<dt id="block-9d5e36cbc8c7a7db" data-anchor="">از انعطاف منابع و Resource Pooling استفاده کنید</dt>
+<dd id="block-0459a96c4bbdfad7" data-anchor="">
+<p id="block-97747898af7a306d" data-anchor="">توان تخصیص دوبارهٔ سریع حجم زیادی از منابع Compute حیاتی بود. این موضوع ارزش سیستم‌های داخلی Resource Management در Google، مانند Flex، را نشان می‌دهد. آن‌ها اجازه می‌دهند وقتی افزودن سخت‌افزار تازه عملی نیست، منابع را بین سرویس‌ها پویا Pool و تخصیص دهیم تا نیاز ناگهانی برآورده شود.</p>
+</dd>
+<dt id="block-f15461846f8e0791" data-anchor="">برای تقاضای غیرارگانیک برنامه‌ریزی‌نشده آماده شوید</dt>
+<dd id="block-94476ce098bbf076" data-anchor="">
+<p id="block-e5a36a2808c0ac6e" data-anchor="">Capacity Planning سنتی اغلب بر رشد پیش‌بینی‌پذیر تمرکز دارد. همه‌گیری نشان داد طراحی سیستم‌ها و فرایندهایی که جهش ناگهانی، عظیم و پیش‌بینی‌ناپذیر تقاضا را تحمل کنند چقدر مهم است. این جهش‌ها می‌توانند بسیار فراتر از توان معمول توسعهٔ دیتاسنتر باشند.</p>
+</dd>
+<dt id="block-1e16ca5532e111ed" data-anchor="">کنترل‌های فنی مدیریت بار را اولویت دهید</dt>
+<dd id="block-e7b91daff7862403" data-anchor="">
+<p id="block-fcb3cabc579018ea" data-anchor="">برای مدیریت بار شدید، سازوکارهای فنی مقاوم لازم‌اند که موارد زیر را شامل می‌شوند.</p>
+
+<ul id="block-506bed8ac6e40ec5" data-anchor="">
+<li id="block-946d7aa922c82014" data-anchor="">
+<p id="block-f0e46b001ba038aa" data-anchor=""><em>برآورد ظرفیت و شناسایی Bottleneck</em> برای تشخیص سریع محل محدودیت سیستم</p>
+</li>
+<li id="block-eb6e2f88969434ec" data-anchor="">
+<p id="block-baff79a3847356bf" data-anchor=""><em>کنترل‌های قابل تنظیم</em> برای تغییر سریع رفتار سرویس، مانند Load Shedding،‏ Traffic Shaping و کم‌کردن کیفیت صدا و ویدئو</p>
+</li>
+<li id="block-09c4092279d04719" data-anchor="">
+<p id="block-5d689915719c6f40" data-anchor=""><em>مدیریت ترافیک</em> برای Load Balancing و Routing مؤثر و توزیع کارآمد بار</p>
+</li>
+<li id="block-ca0aae65bf166ee0" data-anchor="">
+<p id="block-6cc78ac9cfcf056f" data-anchor=""><em>Autoscaling</em> برای Scaling خودکار در چارچوب‌های منابعی مثل Flex با امکان Manual Override در وضعیت شدید</p>
+</li>
+</ul>
+</dd>
+<dt id="block-850e5695cfc08bd9" data-anchor="">همکاری مؤثر میان تیم‌های مختلف را پرورش دهید</dt>
+<dd id="block-b3dbdee1187ac37a" data-anchor="">
+<p id="block-20f0a51afdb7d3c1" data-anchor="">عبور موفق از چالش Scaling به کار سازمانی زیادی نیاز داشت. SREها، توسعه‌دهنده‌ها، مدیران محصول و Capacity Plannerها از نزدیک هماهنگ شدند. برنامه‌های ارتباط با مشتری هم در مدیریت انتظارها و میزان استفاده نقش داشتند.</p>
+</dd>
+<dt id="block-5e79820710bd7884" data-anchor="">به فرسودگی شغلی توجه کنید</dt>
+<dd id="block-88da4261ffe93cc4" data-anchor="">
+<p id="block-21c24ad99ee1ccc2" data-anchor="">حتی در دوره‌های بحرانی با رشد زیاد، برای جلوگیری از فرسودگی باید بار کاری تیم را فعالانه مدیریت کنید، برای نقش‌های کلیدی جایگزین داشته باشید و پایداری بلندمدت عملیات را در نظر بگیرید.</p>
+</dd>
+<dt id="block-b1e1fa51beab8f94" data-anchor="">ارزش چارچوب‌های قابل‌اتکای ظرفیت که از قبل وجود داشتند</dt>
+<dd id="block-42362b6faaa59087" data-anchor="">
+<p id="block-64b29804478c7399" data-anchor="">با اینکه مجبور شدیم برنامه‌ها را کنار بگذاریم، اصول زیربنایی Capacity Planning پایهٔ پاسخ اضطراری بودند. دسته‌بندی تقاضا را می‌شناختیم، برای resilience طراحی کرده بودیم و ابزار مدیریت منابع داشتیم. تجربه اهمیت فرایندهای روشن برای پیش‌بینی تقاضا، برنامه‌ریزی تأمین و<span id="id2305" data-type="indexterm" data-anchor=""></span><span id="id2306" data-type="indexterm" data-anchor=""></span> معماری دارای resilience را تأیید کرد.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-16a6ded36765d23e" data-anchor=""><div id="ch15_case_study_scaling_google_for_the_ai_age" class="sect1" data-anchor="">
+<h1 id="block-7865bc9e6a042979" data-anchor="">مطالعهٔ موردی: مقیاس‌دادن Google برای عصر <bdi dir="ltr" lang="en">AI</bdi></h1>
+
+<p id="block-3c8d093c18522823" data-anchor="">Capacity Management <span id="gog_capplncs" data-type="indexterm" data-anchor=""></span><span id="caplnan_ai_gogcs" data-type="indexterm" data-anchor=""></span><span id="ai_gogcapplncs" data-type="indexterm" data-anchor=""></span>بخشی معمول از عملیات Fleet است، تا زمانی که تغییری منحنی‌های عرضه و تقاضا را به هم نزدیک کند. آن‌وقت مسائل جالب Systems Engineering ظاهر می‌شوند.</p>
+
+<p id="block-08e270b6115b91d8" data-anchor="">بیشتر کاربران Cloud با بودجهٔ کافی می‌توانند هرجا و هر وقت لازم است ظرفیت بیشتری بخرند. Google هم قبلاً همین‌طور برنامه‌ریزی می‌کرد. واحدهای بزرگ کسب‌وکار پیش‌بینی چندساله داشتند و سرویس‌های بزرگ برنامهٔ ظرفیت مفصل تهیه می‌کردند. سرویس‌های کوچک در ظرفیت باقی‌مانده جا می‌گرفتند.</p>
+
+<p id="block-49c711903a0b7d03" data-anchor="">با گسترش <bdi dir="ltr" lang="en">AI</bdi>، رشد جهشی تقاضا برای CPUهای معمول و Acceleratorها،‏ Bottleneckهایی را در کل Stack آشکار می‌کند، از زنجیرهٔ تأمین و شبکهٔ برق تا فضای فیزیکی و محدودیت‌های Scaling نرم‌افزار. مثل بسیاری از Hyperscalerها، در سال‌های اخیر سرمایه‌گذاری زیرساخت را به‌شدت زیاد کرده‌ایم. سرمایه به‌تنهایی مسئله را حل نمی‌کند.</p>
+
+<p id="block-b190e5d5501a5802" data-anchor="">حجم مطلق ظرفیت تنها عامل نیست. ظرفیت باید به مصرف‌کنندهٔ درست در محل و زمان مناسب برسد. این مسئله شکل معمول Multidimensional Bin Packing را ندارد، چون می‌توانید اندازه و شکل ظرف و محتویاتش را فعالانه تغییر دهید. وقتی رشد به محدودیت فیزیکی می‌رسد، Demand Shaping و Supply Shaping را با هم حل کنید. این کار به Fungibility نیاز دارد: سرویس‌ها را برای تحمل محدودیت طراحی کنید، زمان اجرای Workload را جابه‌جا کنید و ارتباطات شبکه را بهبود دهید تا تقاضا به‌آسانی به عرضهٔ موجود هدایت شود، همان‌طور که در <a data-type="xref" data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/ch15_fig08" data-fragment="ch15_fig08">شکل <bdi dir="ltr">15-8</bdi></a> می‌بینید.</p>
+
+<figure id="ch15_fig08" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1508-714d2d7e0708.jpg" alt="نمودار راهبردهای توازن عرضه و تقاضای منابع Compute را با اهرم‌های Fungibility نشان می‌دهد، از جمله طراحی برای محدودیت، جابه‌جایی زمان Workload و بهبود ارتباط شبکه. نتیجه توزیع مدیریت‌شده با Utilization بالاست." id="block-2293a5a4ee1887a6" data-anchor="">
+<figcaption id="block-d757e6ee6f53136e" data-anchor=""><span class="label">شکل <bdi dir="ltr">15-8</bdi>. </span>Supply Shaping و Demand Shaping ظرفیت بلااستفاده را به حداقل می‌رسانند (خوانندگان نسخهٔ چاپی می‌توانند تصویر رنگی را <a href="https://oreil.ly/nJhrg">آنلاین ببینند</a>)</figcaption>
+</figure>
+
+<p id="block-f2942caa67cc124c" data-anchor="">در ادامه می‌بینید الان چطور این کار را انجام می‌دهیم.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-60b94a87ec769977" data-anchor=""><div id="ch15_navigating_supply_constraints" data-anchor="">
+<h2 id="block-72785aec1c8bdedd" data-anchor="">مدیریت محدودیت‌های عرضه</h2>
+
+<p id="block-8832632115c2619d" data-anchor="">در عصر <bdi dir="ltr" lang="en">AI</bdi>، محدودیت‌های سخت عرضه بر برنامه‌ریزی Fleet حاکم‌اند. سرمایه هزینهٔ رشد را تأمین می‌کند و محدودیت‌های فیزیکی مانند شبکهٔ برق، Lead Time سخت‌افزار تخصصی و کمبود نیروی کار سقفی ساختاری برای سرعت ساخت می‌گذارند. برای مدیریت این محدودیت‌ها به مدل تحویل مرحله‌ای زیرساخت روی آورده‌ایم که اغلب «Minimum Viable Capacity» نامیده می‌شود. در نتیجه Compute، برق و شبکهٔ پایه را ماه‌ها زودتر از زمان‌بندی معمول آنلاین می‌کنیم.</p>
+
+<p id="block-9684fa7713f8c518" data-anchor="">این ظرفیتِ مرحلهٔ اول ذاتاً بلوغ کمتری دارد و ریسک ناپایداری محلی یا Stockout آن بالاتر است. SREها باید جزئیات زیرساخت را بشناسند و Application را برای تحمل سطوح مختلف ریسک طراحی کنند. آماده‌بودن ظرفیت فیزیکی را نباید فقط یک وضعیت صفر و یک دید. Workloadهای <bdi dir="ltr" lang="en">Latency</bdi> Tolerant یا دارای resilience در برابر کمبود موقت ظرفیت را شناسایی می‌کنیم و به‌صورت پویا به منابع مرحلهٔ اول می‌فرستیم تا Utilization کل Fleet به حداکثر برسد. این کار به انعطاف زیاد نرم‌افزار و هماهنگی نزدیک در سراسر Stack مربوط به Capacity Management نیاز دارد تا عرضه و تقاضا را پیوسته در لحظه متعادل و بهینه کنیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f9541454847edcc2" data-anchor=""><div id="ch15_maintain_an_end_to_end_perspective" data-anchor="">
+<h2 id="block-f945699266e3a105" data-anchor="">حفظ دید سرتاسری</h2>
+
+<p id="block-ee3e4d18b729feaf" data-anchor="">با Scaling باید Bottleneckهای Stack را در نرم‌افزار، سخت‌افزار یا ارتباطات پیدا و بهینه کنید و منابع محدود مهندسی را به بهبودِ متناسب با Workload خودتان اختصاص دهید. اولین سرورهای ما سخت‌افزار عمومی داشتند. حالا در مقیاسی کار می‌کنیم که ساخت سخت‌افزار اختصاصی، Vertical Integration لایه‌های حیاتی Stack و کنترل دقیق‌تر توزیع عرضه و تقاضا را در بازه‌های چندروزه تا چندساله ممکن می‌کند.</p>
+
+<p id="block-107d2065f11adc35" data-anchor="">در جدیدترین خانواده‌های تراشهٔ اختصاصی <bdi dir="ltr" lang="en">AI</bdi>، یک Pod از TPU v8t «Zebrafish» شامل <bdi dir="ltr">9,600</bdi> Accelerator است. با کارایی <bdi dir="ltr">30%</bdi> بهتر، Performance بین <bdi dir="ltr">2</bdi> تا <bdi dir="ltr">4×</bdi> بالاتر است و برای توسعهٔ Frontier Model توان <bdi dir="ltr">121</bdi> exaFLOPS می‌دهد. TPU v8i «Sunfish» به <bdi dir="ltr">1,152</bdi> تراشه در هر Pod می‌رسد و بر <a href="https://oreil.ly/cbzWz">بهبود <bdi dir="ltr">5×</bdi> در <bdi dir="ltr" lang="en">Latency</bdi></a> متمرکز است تا QPS و Total Cost of Ownership (TCO) برای <bdi dir="ltr" lang="en">Inference</bdi> کم‌<bdi dir="ltr" lang="en">Latency</bdi> بهینه شوند.</p>
+
+<p id="block-39db120221e3c655" data-anchor="">این بهینه‌سازی به کل معماری دیتاسنتر می‌رسد. برق، خنک‌سازی، شبکه، Storage و Compute را طوری با هم طراحی می‌کنیم که هماهنگ کار کنند و Efficiency در کل Fleet بالا برود. وقتی به‌سمت مجموعه‌های دیتاسنتر در مقیاس گیگاوات می‌رویم، حتی افزایش کوچک Efficiency صرفه‌جویی زیادی دارد.</p>
+
+<p id="block-172387bd3bb1ef05" data-anchor="">این ظرفیت زمانی مفید است که کارآمد به کاربران و بقیهٔ زیرساخت وصل شود. برای این منظور روی توپولوژی‌های جهانی شبکه مانند America–India Connect سرمایه‌گذاری زیادی می‌کنیم. با ساخت نقاط اتصال تازهٔ کابل زیردریایی به خشکی، مثل Visakhapatnam،‏ <bdi dir="ltr" lang="en">Latency</bdi> را به‌شدت کم می‌کنیم و مسیرهای بسیار پرظرفیت و دارای Redundancy میان قاره‌ها می‌سازیم.</p>
+
+<p id="block-a72aa455a34bbdd4" data-anchor="">انتخاب راهبردی محل دیتاسنترهای تازه در Regionهای پرتقاضا، ظرفیت کافی برای Workloadهای حساس به <bdi dir="ltr" lang="en">Latency</bdi> در <bdi dir="ltr" lang="en">AI</bdi> و جست‌وجو فراهم می‌کند. ساخت نزدیک کاربران و سرویس‌ها، فاصلهٔ فیزیکی حرکت داده را کم می‌کند. Scaling توزیع‌شده در نهایت جلوی Single Point of Failure را می‌گیرد.</p>
+
+<p id="block-c2ccf00a39748c25" data-anchor="">زیرساخت Cloud دارایی سرمایه‌بر است و برای Efficiency و Scaling به سرمایه‌گذاری زیاد در کل Stack نیاز دارد. برای بیشتر سازمان‌ها، راهبرد بهینه استفاده از این محیط‌های استاندارد و با Performance بالا به‌عنوان منبع عمومی است. با پرهیز از Configuration سفارشی سخت‌افزار یا مدل بیش از حد تخصصی که منابع گران ML را کم‌استفاده می‌گذارد، تیم مهندسی می‌تواند وقت محدودش را از <span class="keep-together">نگه‌داری زیرساخت</span> به قابلیت‌هایی منتقل کند که محصول را به‌شکلی ارزشمند متمایز می‌کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d90a427469f9736b" data-anchor=""><div id="ch15_proactive_demand_shaping" data-anchor="">
+<h2 id="block-51db8a9e8545a567" data-anchor="">Demand Shaping پیش‌دستانه</h2>
+
+<p id="block-d4c7a74e1e748553" data-anchor="">Spatial Flexibility (SF) امکان Demand Shaping پیش‌دستانه برای Workloadهای داخلی را می‌دهد. چارچوب و ابزار لازم را برای Placement، جابه‌جایی و تغییر اندازهٔ سرویس‌ها در سراسر Fleet فراهم می‌کند. مصرف منابع بهینه می‌شود، نیاز به زیرساخت جدید به تعویق می‌افتد و محدودیت‌هایی مثل برق و هزینه کاهش پیدا می‌کنند. در نهایت SF تقاضا را سیال می‌بیند و اجازه می‌دهد محل و روش مصرف منابع توسط Workload داخلی را شکل دهیم تا زیرساخت کارآمدتر و دارای resilience بیشتری باشد. مزایایش در ادامه آمده‌اند.</p>
+<dl id="block-f78e3b724a5a7767" data-anchor="">
+<dt id="block-35ae3914e412cc68" data-anchor="">انعطاف‌پذیری بیشتر</dt>
+<dd id="block-641f18b2f5e86ed9" data-anchor="">
+<p id="block-d1fd5db39feffd3f" data-anchor="">SF وابستگی Workload به محل فیزیکی مشخص را کم می‌کند. با پنهان‌کردن محدودیت دیتاسنتر پشت Abstraction و مدیریت منابع در سطح Region یا جهانی، سرویس می‌تواند جایی اجرا شود که ظرفیت موجود، کارآمد و مقرون‌به‌صرفه است.</p>
+</dd>
+<dt id="block-107799e8ded082a3" data-anchor="">جابه‌جایی خودکار Workload</dt>
+<dd id="block-95e0b455903f46e0" data-anchor="">
+<p id="block-33ba313cf1cb9279" data-anchor="">ابزارهای اکوسیستم SF برنامه‌ریزی و اجرای جابه‌جایی سرویس را آسان می‌کنند تا بتوانیم این کارها را انجام دهیم.</p>
+
+<ul id="block-2b1207e9c18318f5" data-anchor="">
+<li id="block-09e738a0e0e20099" data-anchor="">
+<p id="block-fe2a01386c01f48b" data-anchor="">Workload تازه را به‌سمت عرضهٔ فراوان هدایت کنیم یا Workload موجود را از Hotspotها به آنجا منتقل کنیم.</p>
+</li>
+<li id="block-b01859fdc6ed0ee6" data-anchor="">
+<p id="block-14afcf4e54eacaa8" data-anchor="">دامنهٔ استقرار و مصرف منابع سرویس را پویا بر اساس شرایط لحظه‌ای تنظیم کنیم.</p>
+</li>
+<li id="block-da71b14d41a695e6" data-anchor="">
+<p id="block-8379c3a4ecf71f5d" data-anchor="">با سیستم‌های پیش‌دستانهٔ Fleet Management، جابه‌جایی را خودکار شروع کنیم تا جلوی Stockout را بگیریم، عدم توازن را رفع کنیم، توزیع منابع را بهینه کنیم و نگه‌داری Cluster و ارتقای ماشین‌ها را انجام دهیم.</p>
+</li>
+</ul>
+</dd>
+<dt id="block-b34160be693e0a02" data-anchor="">Utilization بهینهٔ منابع</dt>
+<dd id="block-1e0630f97b942ced" data-anchor="">
+<p id="block-23421d7256ef05dd" data-anchor="">Demand Shaping کارایی کل Fleet را به‌طور چشمگیری بهتر می‌کند. با انتقال تقاضا به محل و زمان عرضهٔ موجود، می‌توانیم دیتاسنترها را با Utilization بالاتر اداره کنیم، ساخت فیزیکی تازه را عقب بیندازیم و از برق و فضای موجود حداکثر استفاده را ببریم. این چابکی برای جذب رشد جهشی Workloadهای ML در کنار محدودیت سخت برق حیاتی است.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-635f5cdf0a173a80" data-anchor=""><div id="ch15_recover_stranded_capacity" data-anchor="">
+<h2 id="block-c83f67a75bf0073c" data-anchor="">بازیابی ظرفیت بلااستفاده</h2>
+
+<p id="block-dfbd0ee0cc6a96f0" data-anchor="">با برنامه‌های راهبردی زیر از ظرفیت دیتاسنتر مؤثرتر و کارآمدتر استفاده می‌کنیم.</p>
+<dl id="block-d6a7fd615cbe78e3" data-anchor="">
+<dt id="block-58cbe2a6ff4b56a8" data-anchor="">بهینه‌سازی فضا و برق</dt>
+<dd id="block-e52899038edcf316" data-anchor="">
+<p id="block-aba698560d1f2cde" data-anchor="">منابع بلااستفادهٔ تأسیسات را پیدا می‌کنیم و به کار می‌گیریم تا از فضا، برق و خنک‌سازی در همه‌جا کامل استفاده کنیم و ظرفیت کارآمد مصرف شود. این کار در محیط دارای محدودیت‌های شدید، مثل برق، فضای کف و عرضهٔ سخت‌افزار محدود، اهمیت بیشتری دارد.</p>
+</dd>
+<dt id="block-4e3d97adda5a6c00" data-anchor="">ساده‌کردن تغییر Configuration سمت عرضه</dt>
+<dd id="block-abc849992b2ea77e" data-anchor="">
+<p id="block-c294d048d218f8bf" data-anchor="">Framework و ابزارهایی توسعه می‌دهیم تا فضا، برق، شبکه و خنک‌سازی دیتاسنتر پیوسته بهینه شوند. بنابراین می‌توان با جابه‌جایی تقاضا و بازسازی زیرساخت برای نیازهای شدید Power Density سخت‌افزار اختصاصی <bdi dir="ltr" lang="en">AI</bdi>، مثل TPU Podهای عظیم، عرضه را به‌شکل پویا دوباره به کار گرفت.</p>
+</dd>
+<dt id="block-270e7b8d8d94423d" data-anchor="">برنامه‌ریزی امکان‌پذیری فضایی</dt>
+<dd id="block-20f2aa6e37d9b821" data-anchor="">
+<p id="block-7f5f1cf195515b94" data-anchor="">با لحاظ‌کردن زودهنگام شناختمان از فضای فیزیکی در برنامه‌ریزی بلندمدت، مطمئن می‌شویم پیش‌بینی تقاضا در فضای دیتاسنترهای موجود و برنامه‌ریزی‌شده از نظر فیزیکی شدنی است.</p>
+</dd>
+<dt id="block-c4379ae3366590ed" data-anchor="">پس‌گرفتن منابع مصرف‌نشده</dt>
+<dd id="block-358fe581fb377744" data-anchor="">
+<p id="block-41c53d97cbfd1118" data-anchor="">با Automation و سرمایه‌گذاری روی Control Plane، می‌توانیم اندازهٔ Workloadها را به‌شکل پویا کم و زیاد کنیم تا منابع محدود هدر نروند.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-65dc1ba647cd5ff6" data-anchor=""><div id="ch15_elasticity_via_ai_agents" data-anchor="">
+<h2 id="block-257184e2f1c02c30" data-anchor="">افزایش Elasticity با <bdi dir="ltr" lang="en">AI Agent</bdi></h2>
+
+<p id="block-2121fd56ab360552" data-anchor="">برای مدیریت زیرساخت <bdi dir="ltr" lang="en">AI</bdi> از خود <bdi dir="ltr" lang="en">AI</bdi> استفاده می‌کنیم، هم سیستم‌های سنتی Rule-Based و هم به‌شکل روزافزون راهکارهای Agentic. به این ترتیب می‌توان ظرفیت تازه را چند مرتبهٔ بزرگی سریع‌تر Provision و آمادهٔ کار کرد. نقش SRE از اساس تغییر می‌کند. وقت کمتری صرف پیداکردن، جمع‌آوری و تفسیر دستی دادهٔ خام می‌شود و تمرکز روی تصمیم‌گیری اجرایی می‌رود. در این شیوه SRE هدایت بررسی و رفع مسئله را به عهده دارد و <bdi dir="ltr" lang="en">AI Agent</bdi> کار سنگین Triage و تجمیع داده را انجام می‌دهد. برخی کاربردها در ادامه آمده‌اند.</p>
+<dl id="block-9619b81b5785018a" data-anchor="">
+<dt id="block-4e0fa48200f58a49" data-anchor="">Triage خودکار و بازیابی ظرفیت</dt>
+<dd id="block-3adeba0cf22ceda3" data-anchor="">
+<p id="block-b02951cc7d50d4a8" data-anchor="">در بحران ظرفیت،‏ <bdi dir="ltr" lang="en">AI Agent</bdi> به‌شکل خودمختار Alertها را Triage و علت‌های ریشه‌ای را مشخص می‌کند. سیگنال‌های چند سیستم را مرتبط می‌کند تا تعامل‌های پیش‌بینی‌نشده را پیدا کند.</p>
+</dd>
+<dt id="block-01656a2b9b6fc23e" data-anchor="">مدیریت پویای Quota</dt>
+<dd id="block-178edbe2b55c045c" data-anchor="">
+<p id="block-bb60c862678cd354" data-anchor="">برای رفع Compute Utilization ناکارآمد، <bdi dir="ltr" lang="en">AI</bdi> به‌صورت خودمختار Fleet را می‌گردد تا اعتبار Quota غیرفعال یا منقضی‌شدهٔ ML را پیدا و پس بگیرد. با تخصیص پویای Quota بیکار، سیستم پیوسته میزان اشغال Fleet جهانی را بهینه می‌کند.</p>
+</dd>
+<dt id="block-033161e72dbde332" data-anchor="">Root Cause Analysis خودکار</dt>
+<dd id="block-f42e4a3dbf9a3ff2" data-anchor="">
+<p id="block-faf24b458fc8176a" data-anchor="">وقتی ML Jobها Fail می‌شوند، <bdi dir="ltr" lang="en">Agent</bdi>های تحلیل زیرساخت Queryهای زبان طبیعی را از SRE و تیم توسعهٔ محصول Parse می‌کنند و <bdi dir="ltr" lang="en">Log</bdi>ها و Databaseهای State را کنار هم می‌گذارند تا سریع مشکل را تشخیص دهند. به‌این‌ترتیب ساعت‌ها تحلیل دستی <bdi dir="ltr" lang="en">Log</bdi> حذف می‌شود و SREها می‌توانند راهبردهای Mitigation را بسنجند و تصمیم‌های انسانی لازم برای حل مسئله را بگیرند.</p>
+</dd>
+<dt id="block-d82af8db3eedf5e9" data-anchor="">بهینه‌سازی نرم‌افزار زیرساخت</dt>
+<dd id="block-c7c40e06a1d70c9a" data-anchor="">
+<p id="block-6f0f4c8d0df0abf4" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> با تحلیل <bdi dir="ltr" lang="en">Log</bdi>های production و Codebase، آزمایش‌های بهینه‌سازی پیشنهاد می‌کند و توسعهٔ زیرساخت را سرعت می‌دهد. <bdi dir="ltr" lang="en">AI Agent</bdi>ها کد Feature را برای پیاده‌سازی و تست تغییرها به‌شکل خودمختار می‌نویسند. تیم می‌تواند از <bdi dir="ltr" lang="en">Prompt</bdi> سطح بالایی مثل «چطور Preemption را کم کنیم؟» در چند روز به Deployment کاملاً تست‌شده برسد. چنین کاری پیش‌تر ماه‌ها طول می‌کشید.</p>
+</dd>
+</dl>
+
+<p id="block-76da282844a7f55c" data-anchor="">Automation مبتنی بر Rule معمولاً نتیجهٔ پیش‌بینی‌پذیر و تکرارپذیر می‌دهد و <bdi dir="ltr" lang="en">Agent</bdi> ممکن است رفتار غافلگیرکننده داشته باشد. هنگام دادن اختیار تغییر production به <bdi dir="ltr" lang="en">Agent</bdi>ها، Validation و سازوکار ایمنی Defense in Depth حیاتی است. همین ملاحظه برای افراد On-call هم وجود دارد. برای جزئیات بیشتر، نگاه کنید به <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21" data-fragment="ch21">فصل <bdi dir="ltr">21</bdi></a>.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-eef562b2c3b2c2ff" data-anchor=""><div id="ch15_lessons_learned" data-anchor="">
+<h2 id="block-075136506f38023c" data-anchor="">درس‌های آموخته‌شده</h2>
+
+<p id="block-0ad35ada14eea870" data-anchor="">Scaling برای عصر <bdi dir="ltr" lang="en">AI</bdi> به گذار از Capacity Planning تدریجی به راهبرد یکپارچهٔ کل سیستم نیاز دارد. موفقیت به این بستگی دارد که زیرساخت را مجموعه‌ای به‌هم‌پیوسته با منابع جایگزین‌پذیر ببینید و نقش SRE را از toil دستی داده به تصمیم‌گیری اجرایی ارتقا دهید. بر اساس تجربهٔ خود، موارد زیر را پیشنهاد می‌کنیم.</p>
+<dl id="block-a48220c73b3f2066" data-anchor="">
+<dt id="block-0bbe7e5565ad315c" data-anchor="">Demand Shaping را در اولویت بگذارید</dt>
+<dd id="block-33e46231a1f5ee78" data-anchor="">
+<p id="block-a72cc5d038c4a9ad" data-anchor="">بیشینه‌کردن استفاده از دارایی‌های موجود به‌اندازهٔ تهیهٔ ظرفیت تازه مهم است. سازمان‌ها باید تقاضا را طوری شکل دهند که با عرضهٔ موجود هماهنگ شود.</p>
+</dd>
+<dt id="block-da0aca506731111b" data-anchor="">Workload را از شیوهٔ Deployment جدا کنید</dt>
+<dd id="block-891e17fa3f9aa1a8" data-anchor="">
+<p id="block-c69c96e56341ea0c" data-anchor="">جز در صورت ضرورت، محل Application را در کد ثابت نکنید. سرویس را قابل‌جابه‌جایی طراحی کنید و از Load Balancing و Autoscaling استفاده کنید تا هر نوع Workload روی مقرون‌به‌صرفه‌ترین زیرساخت اجرا شود.</p>
+</dd>
+</dl>
+<dl id="block-a67999d863c1ba10" data-anchor="">
+<dt id="block-59532d6b9d799310" data-anchor="">ظرفیت بلااستفاده را به کار بگیرید</dt>
+<dd id="block-23bd01e4f7009618" data-anchor="">
+<p id="block-1b9c89f2daa5c885" data-anchor="">استفاده از فضای دیتاسنتر را پیوسته با Automation داده‌محور بهینه کنید. این کار بیشترین فایده را از زیرساخت موجود می‌گیرد، توسعهٔ پرهزینه را عقب می‌اندازد و به Stack اجازه می‌دهد تغییر تقاضا را بدون نگه‌داری موجودی اضافه جذب کند.</p>
+</dd>
+<dt id="block-50281056e2c89d57" data-anchor="">دید سرتاسری را حفظ کنید</dt>
+<dd id="block-51bdfa7181c2ea24" data-anchor="">
+<p id="block-7406aa01fa44a94d" data-anchor="">Bottleneckها را در لایه‌های نرم‌افزار و سخت‌افزار پیدا کنید و همان‌ها را متناسب با نیاز Workload در production بهینه کنید.</p>
+</dd>
+<dt id="block-e43878e1d7849f31" data-anchor="">توان تحلیل و تشخیص را با <bdi dir="ltr" lang="en">AI</bdi> گسترش دهید</dt>
+<dd id="block-82c977244699b71e" data-anchor="">
+<p id="block-a8d71a62ce2a85bd" data-anchor="">Automation سنتی ظرفیت اجرا را بالا می‌برد و <bdi dir="ltr" lang="en">AI Agent</bdi>ها توان تشخیص و مهندسی را افزایش می‌دهند. با سپردن Triage، تجمیع داده و Root Cause Analysis به <bdi dir="ltr" lang="en">AI</bdi>،‏ SREها <span id="id2307" data-type="indexterm" data-anchor=""></span><span id="id2308" data-type="indexterm" data-anchor=""></span><span id="id2309" data-type="indexterm" data-anchor=""></span>هدایت کار را در دست دارند و روی راهبرد Mitigation و تصمیم‌های سطح بالا تمرکز می‌کنند.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-0642097c2e873fda" data-anchor=""><div id="ch15_capacity_planning_principles" class="sect1" data-anchor="">
+<h1 id="block-7d06a304ad3dd07a" data-anchor="">اصول Capacity Planning</h1>
+
+<p id="block-cc2eee43907336dc" data-anchor="">توازن میان هزینهٔ مهندسی، <span id="capplanng_princpls" data-type="indexterm" data-anchor=""></span>سربار منابع، انعطاف‌پذیری و reliability چالش اصلی Capacity Planning است. از اصول زیر برای مدیریت Trade-offها استفاده می‌کنیم.</p>
+<dl id="block-f7fe9f122b3205d2" data-anchor="">
+<dt id="block-3dc8dfc03c7ef930" data-anchor="">با دید Financial Operations (FinOps) کمّی‌سازی کنید</dt>
+<dd id="block-325a1a1bb05cc29f" data-anchor="">
+<p id="block-9f31f156e2891257" data-anchor="">هزینهٔ ظرفیت را برای تیم‌های مهندسی قابل مشاهده کنید. Trade-off میان هزینهٔ منابع، یعنی مخارج عملیاتی، هزینهٔ مهندسی برای برنامه‌ریزی، عملیات، Efficiency و reliability، هزینهٔ نبود انعطاف در جابه‌جایی، Scaling و سازگاری و هزینهٔ عدم reliability شامل outage و نقض SLO را صریح بسنجید. همهٔ پروژه‌های ظرفیت را بر مبنای بازده سرمایه‌گذاری تعریف کنید.</p>
+</dd>
+<dt id="block-71f4c2c3746fa1ac" data-anchor="">سرمایه‌گذاری را متناسب با Tier سرویس تنظیم کنید</dt>
+<dd id="block-e565f6453a50a197" data-anchor="">
+<p id="block-cf993c752552f3b8" data-anchor="">سرویس بزرگ یا حیاتی به مدل‌سازی پیشرفته و پیش‌بینی دقیق نیاز دارد. سرویس کوچک‌تر از روش‌های ساده مثل Buffer مشترک بهره می‌برد، چون هزینهٔ برنامه‌ریزی دقیق از فایده‌اش بیشتر است.</p>
+</dd>
+<dt id="block-cf60214dce6a4b1a" data-anchor="">Automation را پیش‌فرض قرار دهید</dt>
+<dd id="block-4b8fdd35b981ce50" data-anchor="">
+<p id="block-2bb621412b689f62" data-anchor="">از Automation استفاده کنید تا اندازه و گسترهٔ استقرار سرویس بر اساس Policy و تقاضای لحظه‌ای تنظیم شود.</p>
+</dd>
+<dt id="block-1390ca495e8cb287" data-anchor="">انعطاف‌پذیری را اولویت دهید</dt>
+<dd id="block-731fda143019b81e" data-anchor="">
+<p id="block-555589b41bb92801" data-anchor="">سرویس را برای جابه‌جایی میان Zone،‏ Region یا حتی Cloud طراحی کنید. با تغییر نیاز سرویس و خدمات ارائه‌دهنده، انتخاب‌های منابع را دوره‌ای بازبینی کنید.</p>
+</dd>
+<dt id="block-dd93f46292aee0cf" data-anchor="">reliability را با ریسک بسنجید</dt>
+<dd id="block-3ac8d3758c2a4e12" data-anchor="">
+<p id="block-340f40dbd5056f1a" data-anchor="">Redundancy و اندازهٔ Buffer را بر پایهٔ SLO و اثر کسب‌وکار تعیین کنید. برای Graceful Degradation طراحی کنید تا قابلیت‌های حیاتی در زمان کمبود منابع محفوظ بمانند.</p>
+</dd>
+<dt id="block-15a7fd88d8876943" data-anchor="">چرخهٔ بهبود مستمر را حفظ کنید</dt>
+<dd id="block-a0b1cabd4052e44a" data-anchor="">
+<p id="block-560bd0638e127e4b" data-anchor="">Capacity Planning را کار مداوم Financial Engineering بدانید. Telemetry را مانیتور کنید، Bottleneckها را تحلیل کنید، Stack را بهینه کنید و فرض‌ها را منظم بازبینی کنید.</p>
+</dd>
+<dt id="block-3dbcd8d1d04bdffa" data-anchor="">همکاری مؤثر را پرورش دهید</dt>
+<dd id="block-c7057f844a7be1ff" data-anchor="">
+<p id="block-bf72181ecdb88248" data-anchor="">موانع همکاری میان توسعهٔ محصول، SRE و تیم مالی را بردارید تا دربارهٔ اهداف کسب‌وکار، میزان تحمل ریسک و آستانه‌های هزینه و فایده هم‌نظر باشند.</p>
+</dd>
+</dl>
+
+<p id="block-7aacceef017a3888" data-anchor="">با این اصول، تیم‌ها می‌توانند بر اساس داده و آگاهی تصمیم‌های ظرفیت بگیرند که توازن درست را برای<span id="id2310" data-type="indexterm" data-anchor=""></span> نیازهای سرویس و کسب‌وکارشان برقرار کنند.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-f09bf00bac6bb1bb" data-anchor=""><div id="ch15_conclusion" class="sect1" data-anchor="">
+<h1 id="block-585a30e04f5530fb" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-02f9bfbdd33100d1" data-anchor="">داشتن ظرفیت کافی برای سرویس‌دهی به کاربران، در محل و زمان مناسب و با هزینهٔ مناسب، برای ادارهٔ سرویس قابل‌اتکا ضروری است. گرفتن ظرفیت از ارائه‌دهندهٔ Cloud برحسب نیاز برای کاربردهای زیادی کافی است. همچنان باید الگوی مصرف سرویس، سناریوهای failure درون و بیرون از کنترل و مدیریت هزینه را در نظر بگیرید.</p>
+
+<p id="block-7d9fc92f37e576e0" data-anchor="">resilience معماری از پایبندی به اصول Capacity Planning در SRE به دست می‌آید. ابزار مشخص به‌تنهایی آن را فراهم نمی‌کند. با اجرای سرویس در چند Failure Domain، مدل‌سازی پیش‌دستانهٔ failure در Dependency و نگه‌داری زیرساخت برای تست منظم failure، سیستم در برابر outage پیش‌بینی‌نشده مقاوم می‌ماند. outage زیرساخت پرکاربرد همیشه ممکن است Blast Radius غافلگیرکننده‌ای داشته باشد. برنامه‌ریزی از قبل شما را برای پاسخ و Mitigation چنین اثری آماده‌تر می‌کند.</p>
+
+<p id="block-a32cc24334d916fa" data-anchor="">ادارهٔ چند سرویس فرصت اشتراک منابع را می‌دهد، چون بعید است همه هم‌زمان در اوج تقاضا باشند. این روش برای سرویسی که از چند محل جدا از هم از نظر جغرافیایی سرویس می‌دهد هم کاربرد دارد. در برابر صرفه‌جویی حاصل از استفادهٔ دوباره از منابع تخصیص‌یافته، <bdi dir="ltr" lang="en">Latency</bdi> شبکهٔ بیشتری می‌پذیرید.</p>
+
+<p id="block-2cde268d758f72df" data-anchor="">Capacity Planning شاخه‌ای است که احتمال رویداد و تحمل ریسک شما در صورت وقوع آن را می‌سنجد. هدف این است که سیستم طوری مهندسی شود که نوسان ناشی از این ریسک‌ها را کم کند و تا جای ممکن انعطاف داشته باشید تا مجبور نباشید هزینهٔ کامل خرید منابع بیشتر برای رفع مسئله را بدهید. با اولویت‌دادن به پاسخ خودکار و Capacity Planning مقاوم، احتمال غافلگیری مهندس On-call با outage صبح زود کمتر می‌شود و می‌تواند بخوابد.</p>
+</div></section>
+<div data-type="footnotes" id="block-22d1205b13dd6ff7" data-anchor=""><p id="id2268" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/id2268-marker" data-fragment="id2268-marker">1</a></sup> برای جزئیات بیشتر، نگاه کنید به مقالهٔ Jennifer Mace با عنوان <a href="https://oreil.ly/F334I">«Generic Mitigations: A Philosophy of Duct-Tape Outage Resolution»</a>.</p><p id="id2275" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/id2275-marker" data-fragment="id2275-marker">2</a></sup> Cascading Failureها در <a data-type="xref" data-chapter="ch17" href="#/read/site-reliability-engineering/ch17/ch17" data-fragment="ch17">فصل <bdi dir="ltr">17</bdi></a> بررسی شده‌اند.</p><p id="id2295" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/id2295-marker" data-fragment="id2295-marker">3</a></sup> همچنین نگاه کنید به بحث فصل <bdi dir="ltr">15</bdi> کتاب <a href="https://www.oreilly.com/library/view/cloudonomics-the-business/9781118282885/"><em>Cloudonomics: The Business Value of Cloud Computing</em></a> نوشتهٔ Joe Weinman (Wiley،‏ <bdi dir="ltr">2012</bdi>).</p><p id="id2299" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch15" href="#/read/site-reliability-engineering/ch15/id2299-marker" data-fragment="id2299-marker">4</a></sup> همچنین نگاه کنید به Lauren van der Vaart،‏ <a href="https://oreil.ly/jYAKZ">«Managing Capacity, Quota, and Stockouts in the Cloud: Concepts and Tips»</a>،‏ Google Cloud،‏ <bdi dir="ltr">9</bdi> سپتامبر <bdi dir="ltr">2022</bdi>، و Pappu Yadav،‏ <a href="https://oreil.ly/OIb10">«How to Fix Cloud Provider Resource Stockout While Creating a Cluster in Azure Databricks»</a>،‏ Microsoft Learn،‏ <bdi dir="ltr">27</bdi> مهٔ <bdi dir="ltr">2025</bdi>.</p></div></div></section></article>

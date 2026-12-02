@@ -1,0 +1,768 @@
+<article><section data-type="chapter" id="block-58054c66b8fdc771" data-anchor=""><div id="test_doubles" class="chapter" data-anchor="">
+<h1 id="block-faff0e8c09699118" data-anchor=""><span class="label">فصل <bdi dir="ltr">13</bdi>. </span>Test doubleها</h1>
+
+<p class="byline" id="block-03dfece0e6f3b33f" data-anchor="">نوشتهٔ Andrew Trenk و Dillon Bly</p>
+
+<p class="byline" id="block-38d3d5f6f88d943f" data-anchor="">ویراستهٔ Tom Manshreck</p>
+
+<p id="block-5ddfad4ac99ddc22" data-anchor="">Unit test ابزار حیاتی برای حفظ بهره‌وری توسعه‌دهنده و کم کردن نقص کد است. <span id="ix_tstdbl" data-type="indexterm" data-anchor=""></span>نوشتنش برای کد ساده شاید آسان باشد، ولی هرچه کد پیچیده‌تر شود نوشتن test هم دشوارتر می‌شود.</p>
+
+<p id="block-cdf569ee3f50f540" data-anchor="">مثلاً تصور کنید برای functionی test می‌نویسید که به سروری بیرونی درخواست می‌فرستد و پاسخ را در database ذخیره می‌کند. نوشتن چند test با مقداری زحمت شدنی است. اما اگر صدها یا هزاران test از این نوع لازم باشد، احتمالاً test suite ساعت‌ها طول می‌کشد و به‌دلیل قطعی تصادفی شبکه یا بازنویسی دادهٔ testها روی هم ممکن است flaky شود.</p>
+
+<p id="block-bf6c51b1ec505e51" data-anchor="">اینجا test double به کار می‌آید. <a href="https://oreil.ly/vbpiU"><em>Test double</em></a> object یا functionی است که در test جای implementation واقعی را می‌گیرد، همان‌طور که بدل‌کار در فیلم جای بازیگر می‌ایستد. <span id="idm46445092827640" data-type="indexterm" data-anchor=""></span>به استفاده از test double اغلب <em>mocking</em> می‌گویند. در این فصل از کاربرد عام این نام پرهیز می‌کنیم، چون همان‌طور که می‌بینیم به جنبه‌های مشخص‌تری هم اشاره دارد.</p>
+
+<p id="block-eca2e1751bdc879a" data-anchor="">شاید بدیهی‌ترین نوع test double، implementation ساده‌تری از object باشد که شبیه نمونهٔ واقعی رفتار می‌کند، مانند database از نوع in-memory. نوع‌های دیگر می‌توانند اعتبارسنجی جزئیات معین سیستم را ممکن کنند، مثلاً به جریان انداختن وضعیت خطای نادر یا اطمینان از اینکه function سنگین صدا زده شده بی‌آنکه <span class="keep-together">implementation</span> آن واقعاً اجرا شود.</p>
+
+<p id="block-dc3d7120e09794b1" data-anchor="">دو فصل قبل مفهوم <em>test کوچک</em> را معرفی کردند و گفتند چرا بهتر است بیشتر testهای suite از این نوع باشند. بااین‌حال production code به‌دلیل ارتباط میان چند process یا ماشین اغلب در محدودیت‌های test کوچک جا نمی‌گیرد. Test double می‌تواند بسیار سبک‌تر از implementation واقعی باشد و اجازه می‌دهد testهای کوچک زیادی بنویسید که سریع اجرا شوند و flaky نباشند.</p>
+
+<section data-type="sect1" id="block-3877d34e45f58e67" data-anchor=""><div id="the_impact_of_test_doubles_on_software" class="sect1" data-anchor="">
+<h1 id="block-9a9ae709a8a82afe" data-anchor="">تأثیر test doubleها بر توسعهٔ نرم‌افزار</h1>
+
+<p id="block-3676bd7f331f30ea" data-anchor="">به‌کارگیری test double پیچیدگی‌هایی به توسعهٔ نرم‌افزار اضافه می‌کند که به چند trade-off نیاز دارند. <span id="idm46445092820920" data-type="indexterm" data-anchor=""></span>مفهوم‌های زیر را در طول فصل دقیق‌تر بررسی می‌کنیم.</p>
+
+<dl id="block-b95bc770bfb1889d" data-anchor="">
+	<dt id="block-88abda1d91409e11" data-anchor="">Testability</dt>
+	<dd id="block-83d63bb5c1672eeb" data-anchor="">برای استفاده از test double باید codebase را <em>testable</em> طراحی کنید. یعنی test باید بتواند implementation واقعی را با test double عوض کند. مثلاً کدی که با database کار می‌کند باید برای استفاده از test double به‌جای database واقعی انعطاف داشته باشد. اگر codebase با توجه به testing طراحی نشده باشد و بعد تصمیم بگیرید test لازم است، refactoring کد برای پشتیبانی از test double ممکن است کار زیادی بخواهد.</dd>
+	<dt id="block-018fca1bc6f03c88" data-anchor="">مناسب بودن برای کاربرد</dt>
+	<dd id="block-0787efa5fd50aee4" data-anchor="">به‌کارگیری درست test double می‌تواند سرعت مهندسی را بسیار بالا ببرد. استفادهٔ نادرست می‌تواند test شکننده، پیچیده و کم‌اثر بسازد. اگر استفادهٔ نادرست در codebase بزرگ گسترده شود، این ضعف‌ها بزرگ‌تر می‌شوند و شاید بهره‌وری مهندسان به‌شدت پایین بیاید. در خیلی موارد test double گزینهٔ مناسبی نیست و بهتر است مهندسان implementation واقعی را به کار ببرند.</dd>
+	<dt id="block-983d0c137a9b3179" data-anchor="">Fidelity</dt>
+	<dd id="block-6b67bf0577df02a4" data-anchor=""><em>Fidelity</em> یعنی رفتار test double چقدر شبیه implementation واقعی جایگزین‌شده است. <span id="idm46445092783224" data-type="indexterm" data-anchor=""></span>اگر تفاوت زیاد باشد، testی که از آن استفاده می‌کند احتمالاً ارزش چندانی ندارد. فرض کنید test double مربوط به database، داده‌های اضافه‌شده را نادیده بگیرد و همیشه نتیجهٔ خالی بدهد. بااین‌حال fidelity کامل ممکن است عملی نباشد. test double اغلب برای مناسب بودن در test باید بسیار ساده‌تر از implementation واقعی باشد. در وضعیت‌های زیادی استفاده از آن حتی بدون fidelity کامل مناسب است. اغلب باید unit testهای متکی به double را با testهایی با scope گسترده‌تر تکمیل کرد که implementation واقعی را به کار می‌اندازند.</dd>
+</dl>
+</div></section>
+
+<section data-type="sect1" id="block-48eeee928b9bcde6" data-anchor=""><div id="test_doubles_at_google" class="sect1" data-anchor="">
+<h1 id="block-4d330cf9ee4c6356" data-anchor="">Test doubleها در Google</h1>
+
+<p id="block-e0cf1fb65d34d872" data-anchor="">در Google مثال‌های بی‌شماری از تأثیر مثبت test double بر بهره‌وری و کیفیت نرم‌افزار <span id="idm46445092778872" data-type="indexterm" data-anchor=""></span>دیده‌ایم و اثر منفی استفادهٔ نادرست را هم می‌شناسیم. رویه‌هایمان بر اساس این تجربه‌ها در گذر زمان تغییر کرده است. در گذشته راهنمایی کمی دربارهٔ استفادهٔ <span class="keep-together">مؤثر</span> داشتیم، ولی وقتی الگوها و antipatternهای مشترک را در codebase تیم‌ها دیدیم، رویه‌های مطلوب شکل گرفتند.</p>
+
+<p id="block-ed66a10849028bd6" data-anchor="">یکی از درس‌هایی که به‌سختی یاد گرفتیم خطر <span id="idm46445092775800" data-type="indexterm" data-anchor=""></span>استفادهٔ بیش از اندازه از mocking framework بود که ساخت test double را ساده می‌کند. (بعداً در فصل بیشتر درباره‌اش می‌گوییم.) اول که در Google استفاده شدند، به نظر می‌رسید به درد هر مشکلی می‌خورند. نوشتن testهای بسیار متمرکز برای قطعه‌کدهای ایزوله را ساده می‌کردند و لازم نبود نگران ساخت dependency آن کد باشید. چند سال و testهای بی‌شمار بعد فهمیدیم هزینه چیست. نوشتن آسان بود، ولی testها به نگهداری مداوم نیاز داشتند و به‌ندرت bug پیدا می‌کردند. حالا تمایل در Google به طرف دیگر رفته و بسیاری از مهندسان برای نوشتن test واقعی‌تر از mocking framework دوری می‌کنند.</p>
+
+<p id="block-e39357fbb88ac0e6" data-anchor="">گرچه در Google رویه‌های این فصل عموماً پذیرفته شده‌اند، اجرای واقعی آن‌ها میان تیم‌ها بسیار متفاوت است. دلیل می‌تواند شناخت متفاوت مهندسان، اینرسی codebase موجودِ ناسازگار با این رویه‌ها یا انتخاب آسان‌ترین راه کوتاه‌مدت بدون فکر به عاقبت بلندمدت باشد.</p>
+</div></section>
+
+<section data-type="sect1" id="block-9b6be0299db07b57" data-anchor=""><div id="basic_concepts" class="sect1" data-anchor="">
+<h1 id="block-b79d8d1e631c1826" data-anchor="">مفهوم‌های پایه</h1>
+
+<p id="block-f4f4ef8246a199c1" data-anchor="">پیش از بررسی استفادهٔ مؤثر از test double چند مفهوم پایه را مرور کنیم. این‌ها پایهٔ رویه‌های مطلوب بعدی فصل‌اند.<span id="idm46445092770472" data-type="indexterm" data-anchor=""></span></p>
+
+<section data-type="sect2" id="block-5db52fb1150b7e78" data-anchor=""><div id="an_example_test_double" class="sect2" data-anchor="">
+<h2 id="block-9a03ccac4ea2c6e9" data-anchor="">نمونهٔ test double</h2>
+
+<p id="block-c6bde4df31a3f537" data-anchor="">فروشگاه آنلاینی را تصور کنید که باید پرداخت کارت اعتباری را پردازش کند. شاید در بخش اصلی‌اش چیزی شبیه کد <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-onedot_a_credit_card_s" data-fragment="example_onethree-onedot_a_credit_card_s">مثال <bdi dir="ltr">13-1</bdi></a> داشته باشد.</p>
+
+<div id="example_onethree-onedot_a_credit_card_s" data-type="example" data-anchor="">
+<h5 id="block-d3a774df7cce5601" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-1</bdi>. </span>سرویس کارت اعتباری</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-54c7ea46ee83d7cb" data-anchor="">
+<code class="kd" dir="ltr">class</code><code dir="ltr"> </code><code class="nc" dir="ltr">PaymentProcessor</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="kd" dir="ltr">private</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">CreditCardService</code><code dir="ltr"> </code><code class="n" dir="ltr">creditCardService</code></strong><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="o" dir="ltr">.</code><code class="o" dir="ltr">.</code><code class="o" dir="ltr">.</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="kt" dir="ltr">boolean</code><code dir="ltr"> </code><strong><code class="nf" dir="ltr">makePayment</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">CreditCard</code><code dir="ltr"> </code><code class="n" dir="ltr">creditCard</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">Money</code><code dir="ltr"> </code><code class="n" dir="ltr">amount</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="k" dir="ltr">if</code><code dir="ltr"> </code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">creditCard</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isExpired</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr"> </code><code class="k" dir="ltr">return</code><code dir="ltr"> </code><code class="kc" dir="ltr">false</code><code class="o" dir="ltr">;</code><code dir="ltr"> </code><code class="o" dir="ltr">}</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="kt" dir="ltr">boolean</code><code dir="ltr"> </code><code class="n" dir="ltr">success</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><strong><code dir="ltr">
+</code><code dir="ltr">        </code><code class="n" dir="ltr">creditCardService</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">chargeCreditCard</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">creditCard</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">amount</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">   </code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="k" dir="ltr">return</code><code dir="ltr"> </code><code class="n" dir="ltr">success</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="o" dir="ltr">}</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-da4f5ea42fe6562e" data-anchor="">استفاده از سرویس کارت اعتباری واقعی در test امکان‌پذیر نیست (هزینهٔ همهٔ <bdi dir="ltr" lang="en">transaction</bdi>های اجرای test را تصور کنید!). ولی test double می‌تواند جایش بیاید و رفتار سیستم واقعی را <em>شبیه‌سازی کند</em>. <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-twodot_a_trivial_test" data-fragment="example_onethree-twodot_a_trivial_test">مثال <bdi dir="ltr">13-2</bdi></a> یک test double بسیار ساده را نشان می‌دهد.</p>
+
+<div id="example_onethree-twodot_a_trivial_test" data-type="example" data-anchor="">
+<h5 id="block-7ca14de0fa31e07f" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-2</bdi>. </span>Test double ابتدایی</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-4945578932defcb6" data-anchor="">
+<code class="kd" dir="ltr">class</code> <code class="nc" dir="ltr">TestDoubleCreditCardService</code> <code class="kd" dir="ltr">implements</code> <code class="n" dir="ltr">CreditCardService</code> <code class="o" dir="ltr">{</code>
+ <code class="nd" dir="ltr">@Override</code>
+ <code class="kd" dir="ltr">public</code> <code class="kt" dir="ltr">boolean</code> <code class="nf" dir="ltr">chargeCreditCard</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">CreditCard</code> <code class="n" dir="ltr">creditCard</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">Money</code> <code class="n" dir="ltr">amount</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">{</code>
+   <code class="k" dir="ltr">return</code> <code class="kc" dir="ltr">true</code><code class="o" dir="ltr">;</code>
+ <code class="o" dir="ltr">}</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-84a72fba131994a7" data-anchor="">اگرچه این test double چندان مفید به‌نظر نمی‌رسد، هنوز کمک می‌کند مقداری از منطق method به نام <code dir="ltr">makePayment()</code> را test کنیم. مثلاً در <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-threedot_using_the_tes" data-fragment="example_onethree-threedot_using_the_tes">مثال <bdi dir="ltr">13-3</bdi></a> می‌توانیم رفتار درست هنگام منقضی بودن کارت اعتباری را بررسی کنیم، چون code path مورد آزمون به رفتار سرویس کارت وابسته نیست.</p>
+
+<div id="example_onethree-threedot_using_the_tes" data-type="example" data-anchor="">
+<h5 id="block-ae46b1810940d20b" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-3</bdi>. </span>استفاده از test double</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-7912372ba194a7d3" data-anchor="">
+<code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">cardIsExpired_returnFalse</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="kt" dir="ltr">boolean</code><code dir="ltr"> </code><code class="n" dir="ltr">success</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">paymentProcessor</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">makePayment</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">EXPIRED_CARD</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">AMOUNT</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">success</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isFalse</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-30b429c0b0d5e85e" data-anchor="">بخش‌های بعدی فصل به استفاده از test double در موقعیت‌های پیچیده‌تر می‌پردازند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-b09d7bd557beb710" data-anchor=""><div id="seams" class="sect2" data-anchor="">
+<h2 id="block-164cd53c3060f788" data-anchor="">Seamها</h2>
+
+<p id="block-4164c80b2cd8d364" data-anchor="">کد را وقتی <a href="https://oreil.ly/yssV2"><em>testable</em></a> می‌گوییم که طوری نوشته شده باشد که بتوان برایش <span id="idm46445092578584" data-type="indexterm" data-anchor=""></span>unit test نوشت.<span id="idm46445092577112" data-type="indexterm" data-anchor=""></span><span id="idm46445092575976" data-type="indexterm" data-anchor=""></span> <a href="https://oreil.ly/pFSFf"><em>Seam</em></a> راهی است برای testable کردن کد با فراهم کردن امکان استفاده از test double. در سامانهٔ مورد آزمون می‌توان dependencyهای متفاوتی از محیط production به کار برد.</p>
+
+<p id="block-4ee6e93a78184ac1" data-anchor=""><a href="https://oreil.ly/og9p9"><em>Dependency injection</em></a> روشی رایج برای ایجاد seam است.<span id="idm46445092547608" data-type="indexterm" data-anchor=""></span> کوتاه اینکه وقتی class از dependency injection استفاده می‌کند، classهای موردنیاز، یعنی <em>dependencyهایش</em>، به آن داده می‌شوند و خود class آن‌ها را مستقیماً instantiate نمی‌کند. پس می‌شود آن‌ها را در test جایگزین کرد.</p>
+
+<p id="block-1e66150cb4dd99fc" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-fourdot_dependency_inj" data-fragment="example_onethree-fourdot_dependency_inj">مثال <bdi dir="ltr">13-4</bdi></a> نمونهٔ dependency injection را نشان می‌دهد. Constructor به‌جای ساخت instance از <code dir="ltr">CreditCardService</code>، یک instance را به‌عنوان parameter می‌گیرد.</p>
+
+<div id="example_onethree-fourdot_dependency_inj" data-type="example" data-anchor="">
+<h5 id="block-1769bb92aba0ebe7" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-4</bdi>. </span>Dependency injection</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-ecc3a650b36bda44" data-anchor="">
+<code class="kd" dir="ltr">class</code><code dir="ltr"> </code><code class="nc" dir="ltr">PaymentProcessor</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="kd" dir="ltr">private</code><code dir="ltr"> </code><code class="n" dir="ltr">CreditCardService</code><code dir="ltr"> </code><code class="n" dir="ltr">creditCardService</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">PaymentProcessor</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">CreditCardService</code><code dir="ltr"> </code><code class="n" dir="ltr">creditCardService</code></strong><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="k" dir="ltr">this</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">creditCardService</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="n" dir="ltr">creditCardService</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="o" dir="ltr">}</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="o" dir="ltr">.</code><code class="o" dir="ltr">.</code><code class="o" dir="ltr">.</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-3e12d154cb011749" data-anchor="">کدی که constructor را صدا می‌زند مسئول ساخت instance مناسب <code dir="ltr">CreditCardService</code> است. production code می‌تواند implementation مربوط به <code dir="ltr">CreditCardService</code> را بدهد که با سرور بیرونی ارتباط دارد و test می‌تواند test double بدهد، همان‌طور که در <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-fivedot_passing_in_a_t" data-fragment="example_onethree-fivedot_passing_in_a_t">مثال <bdi dir="ltr">13-5</bdi></a> می‌بینید.</p>
+
+<div id="example_onethree-fivedot_passing_in_a_t" data-type="example" data-anchor="">
+<h5 id="block-2b36353b14898387" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-5</bdi>. </span>دادن test double به constructor</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-2b0d885a3489c931" data-anchor="">
+<code class="n" dir="ltr">PaymentProcessor</code><code dir="ltr"> </code><code class="n" dir="ltr">paymentProcessor</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="nf" dir="ltr">PaymentProcessor</code><code class="o" dir="ltr">(</code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">TestDoubleCreditCardService</code></strong><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code></pre>
+</div>
+
+<p id="block-164c7e3b92f40c0d" data-anchor="">برای کم کردن boilerplate ناشی از مشخص کردن دستی constructorها می‌شود از frameworkهای خودکار dependency injection برای ساخت خودکار object graph استفاده کرد. <span id="idm46445092459912" data-type="indexterm" data-anchor=""></span>در Google، <a href="https://github.com/google/guice">Guice</a> و <a href="https://google.github.io/dagger">Dagger</a> frameworkهای خودکار رایج برای کد Java هستند.</p>
+
+<p id="block-161a0b3a16d05ec0" data-anchor="">در زبان‌های dynamically typed مثل Python یا JavaScript می‌شود function یا method مشخص object را پویا عوض کرد. dependency injection اینجا کم‌اهمیت‌تر است، چون می‌شود implementation واقعی dependency را در test به کار برد و فقط function یا method نامناسب برای test را override کرد.</p>
+
+<p id="block-dac8a8d16fab9a05" data-anchor="">نوشتن کد testable به سرمایه‌گذاری اولیه نیاز دارد. <span id="idm46445092455928" data-type="indexterm" data-anchor=""></span>در ابتدای عمر codebase به‌خصوص حیاتی است، چون هرچه دیرتر به testability فکر کنید، اعمال آن دشوارتر می‌شود. کدی که بدون ملاحظهٔ testing نوشته شده عموماً پیش از افزودن test مناسب باید refactor یا بازنویسی شود.</p>
+</div></section>
+
+<section data-type="sect2" id="block-382c4a4ef4ca3c9d" data-anchor=""><div id="mocking_frameworks" class="sect2" data-anchor="">
+<h2 id="block-665f359a9648768d" data-anchor="">Mocking frameworkها</h2>
+
+<p id="block-dd452b2fb386bb91" data-anchor=""><em>Mocking framework</em> یک <span id="idm46445092451896" data-type="indexterm" data-anchor=""></span>library نرم‌افزاری <span id="idm46445092437624" data-type="indexterm" data-anchor=""></span>است که ساخت test double داخل test را آسان می‌کند. اجازه می‌دهد object را با <em><bdi dir="ltr" lang="en">mock</bdi></em> عوض کنید، یعنی test doubleی که رفتارش در دل خود test تعریف می‌شود. این frameworkها boilerplate را کم می‌کنند چون برای هر test <span class="keep-together">double</span> لازم نیست class تازه بسازید.</p>
+
+<p id="block-acaa2512d6e1c061" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-sixdot_mocking_framewo" data-fragment="example_onethree-sixdot_mocking_framewo">مثال <bdi dir="ltr">13-6</bdi></a> استفاده از <span id="idm46445092433816" data-type="indexterm" data-anchor=""></span><a href="https://site.mockito.org">Mockito</a>، mocking framework برای Java، را نشان می‌دهد. Mockito برای <code dir="ltr">CreditCardService</code> یک test double می‌سازد و می‌گوید مقدار مشخصی برگرداند.</p>
+
+<div id="example_onethree-sixdot_mocking_framewo" data-type="example" data-anchor="">
+<h5 id="block-365efab4172ef2f4" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-6</bdi>. </span>Mocking frameworkها</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-64fde4de629dcbf9" data-anchor="">
+<code class="kd" dir="ltr">class</code><code dir="ltr"> </code><code class="nc" dir="ltr">PaymentProcessorTest</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="o" dir="ltr">.</code><code class="o" dir="ltr">.</code><code class="o" dir="ltr">.</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">PaymentProcessor</code><code dir="ltr"> </code><code class="n" dir="ltr">paymentProcessor</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Create a test double of CreditCardService with just one line of code.
+</code><code dir="ltr">  </code><strong><code class="nd" dir="ltr">@Mock</code><code dir="ltr"> </code><code class="n" dir="ltr">CreditCardService</code><code dir="ltr"> </code><code class="n" dir="ltr">mockCreditCardService</code></strong><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="nd" dir="ltr">@Before</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">setUp</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="c1" dir="ltr">// Pass in the test double to the system under test.
+</code><code dir="ltr">    </code><code class="n" dir="ltr">paymentProcessor</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="n" dir="ltr">PaymentProcessor</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockCreditCardService</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="o" dir="ltr">}</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">chargeCreditCardFails_returnFalse</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="c1" dir="ltr">// Give some behavior to the test double: it will return false
+</code><code dir="ltr">    </code><code class="c1" dir="ltr">// anytime the chargeCreditCard() method is called. The usage of
+</code><code dir="ltr">    </code><code class="c1" dir="ltr">// “any()” for the method’s arguments tells the test double to
+</code><code dir="ltr">    </code><code class="c1" dir="ltr">// return false regardless of which arguments are passed.
+</code><code dir="ltr">    </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockCreditCardService</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">chargeCreditCard</code><code class="o" dir="ltr">(</code></strong><code class="n" dir="ltr">any</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">any</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code dir="ltr">
+</code><code dir="ltr">       </code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><strong><code class="kc" dir="ltr">false</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="kt" dir="ltr">boolean</code><code dir="ltr"> </code><code class="n" dir="ltr">success</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="n" dir="ltr">paymentProcessor</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">makePayment</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">CREDIT_CARD</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">AMOUNT</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">success</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isFalse</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="o" dir="ltr">}</code><code dir="ltr">  </code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-838421758e0b0ac3" data-anchor="">برای بیشتر <span id="idm46445092295912" data-type="indexterm" data-anchor=""></span>زبان‌های برنامه‌نویسی <span id="idm46445092294312" data-type="indexterm" data-anchor=""></span>اصلی mocking framework هست.<span id="idm46445092292808" data-type="indexterm" data-anchor=""></span> در Google برای Java از Mockito، برای C++ از <a href="https://github.com/google/googletest">component به‌نام googlemock در Googletest</a> و برای Python از <a href="https://oreil.ly/clzvH">unittest.<bdi dir="ltr" lang="en">mock</bdi></a> استفاده می‌کنیم.<span id="idm46445092312968" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-aeebb6230ea28355" data-anchor="">Mocking framework استفاده از test double را آسان می‌کند، ولی محدودیت‌های مهمی دارد. استفادهٔ بیش از حد اغلب نگهداری codebase را دشوارتر می‌کند. بعدتر بعضی از این مشکلات را توضیح می‌دهیم.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-3fda66d6249aeed3" data-anchor=""><div id="techniques_for_using_test_doubles" class="sect1" data-anchor="">
+<h1 id="block-2f8040e6c4ab2b62" data-anchor="">روش‌های استفاده از test double</h1>
+
+<p id="block-4aafd0ce890e4293" data-anchor="">سه روش اصلی برای استفاده از test double داریم.<span id="ix_tstdbluse" data-type="indexterm" data-anchor=""></span> این بخش برای دید کلی به چیستی و تفاوتشان معرفی کوتاهی می‌دهد. بخش‌های بعد دقیق‌تر به کاربرد مؤثر می‌پردازند.</p>
+
+<p id="block-3a22deef1fbeb587" data-anchor="">مهندسی که تفاوت این روش‌ها را می‌شناسد، هنگام نیاز به test double بهتر می‌تواند روش مناسب را انتخاب کند.</p>
+
+<section data-type="sect2" id="block-4aaa2740103802a6" data-anchor=""><div id="faking-id00042" class="sect2" data-anchor="">
+<h2 id="block-f4a3c11a5cd09f96" data-anchor="">Faking</h2>
+
+<p id="block-7e66c5d7dd0ad838" data-anchor=""><a href="https://oreil.ly/rymnI"><em>Fake</em></a> implementation سبک <bdi dir="ltr" lang="en">API</bdi> است که رفتار شبیه <span id="idm46445092267848" data-type="indexterm" data-anchor=""></span>implementation واقعی دارد، ولی برای <span id="idm46445092266744" data-type="indexterm" data-anchor=""></span>production مناسب نیست، مانند database از نوع in-memory. <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-sevendot_a_simple_fake" data-fragment="example_onethree-sevendot_a_simple_fake">مثال <bdi dir="ltr">13-7</bdi></a> نمونه‌ای از faking است.</p>
+
+<div id="example_onethree-sevendot_a_simple_fake" data-type="example" data-anchor="">
+<h5 id="block-6f15af5dc8def624" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-7</bdi>. </span>یک fake ساده</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-64027f71ebc6d86f" data-anchor="">
+<code class="c1" dir="ltr">// Creating the fake is fast and easy.
+</code><code class="n" dir="ltr">AuthorizationService</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">fakeAuthorizationService</code></strong><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="nf" dir="ltr">FakeAuthorizationService</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="n" dir="ltr">AccessManager</code><code dir="ltr"> </code><code class="n" dir="ltr">accessManager</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="n" dir="ltr">AccessManager</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">fakeAuthorizationService</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">:</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="c1" dir="ltr">// Unknown user IDs shouldn’t have access.
+</code><code class="n" dir="ltr">assertFalse</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">accessManager</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">userHasAccess</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ID</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="c1" dir="ltr">// The user ID should have access after it is added to
+</code><code class="c1" dir="ltr">// the authorization service.
+</code><strong><code class="n" dir="ltr">fakeAuthorizationService</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">addAuthorizedUser</code><code class="o" dir="ltr">(</code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="n" dir="ltr">User</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ID</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">accessManager</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">userHasAccess</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ID</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isTrue</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code></pre>
+</div>
+
+<p id="block-4fab2bcebc1ca782" data-anchor="">وقتی test double لازم است، استفاده از fake اغلب روش ایدئال است. شاید برای object مورد نیاز در test، fake موجود نباشد و نوشتنش دشوار باشد، چون باید مطمئن شوید هم حالا و هم در آینده رفتار مشابه implementation واقعی دارد.</p>
+</div></section>
+
+<section data-type="sect2" id="block-373ed2daa07f0b69" data-anchor=""><div id="stubbing-id00089" class="sect2" data-anchor="">
+<h2 id="block-d39a111520049468" data-anchor="">Stubbing</h2>
+
+<p id="block-4045457d90325166" data-anchor=""><a href="https://oreil.ly/gmShS"><em>Stubbing</em></a> یعنی به functionی که خودش رفتار ندارد رفتار بدهید. دقیقاً مشخص کنید چه مقدارهایی برگرداند، یعنی return valueها را <em>stub</em> کنید.<span id="idm46445092202952" data-type="indexterm" data-anchor=""></span><span id="idm46445092201400" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-8b875242b0dfd281" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-eightdot_stubbing" data-fragment="example_onethree-eightdot_stubbing">مثال <bdi dir="ltr">13-8</bdi></a> stubbing را نشان می‌دهد. <span id="idm46445092199080" data-type="indexterm" data-anchor=""></span>فراخوانی methodهای <code dir="ltr">when(...).thenReturn(...)</code> در mocking framework مربوط به Mockito، رفتار method به نام <code dir="ltr">lookupUser()</code> را مشخص می‌کند.</p>
+
+<div id="example_onethree-eightdot_stubbing" data-type="example" data-anchor="">
+<h5 id="block-0f5adfe669f33ddf" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-8</bdi>. </span>Stubbing</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-cf8409636548f140" data-anchor="">
+<code class="c1" dir="ltr">// Pass in a test double that was created by a mocking framework.
+</code><code class="n" dir="ltr">AccessManager</code><code dir="ltr"> </code><code class="n" dir="ltr">accessManager</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="n" dir="ltr">AccessManager</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockAuthorizationService</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">:</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="c1" dir="ltr">// The user ID shouldn’t have access if null is returned.
+</code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockAuthorizationService</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">lookupUser</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ID</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="kc" dir="ltr">null</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">accessManager</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">userHasAccess</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ID</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isFalse</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="c1" dir="ltr">// The user ID should have access if a non-null value is returned.
+</code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockAuthorizationService</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">lookupUser</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ID</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">accessManager</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">userHasAccess</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ID</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isTrue</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code></pre>
+</div>
+
+<p id="block-68600571293f92ae" data-anchor="">Stubbing معمولاً با <span id="idm46445092081080" data-type="indexterm" data-anchor=""></span>mocking framework انجام می‌شود تا boilerplate لازم برای ساخت دستی class با return valueهای hardcodeشده کم شود.</p>
+
+<p id="block-37f49797f214ad00" data-anchor="">Stubbing ممکن است سریع و ساده باشد، ولی محدودیت‌هایی دارد که بعدتر بررسی می‌کنیم.</p>
+</div></section>
+
+<section data-type="sect2" id="block-ae6674e0a50ea47a" data-anchor=""><div id="interaction_testing" class="sect2" data-anchor="">
+<h2 id="block-2825cac9b93cfa1b" data-anchor="">Interaction testing</h2>
+
+<p id="block-2e07636c4dc73afe" data-anchor=""><a href="https://oreil.ly/zGfFn"><em>Interaction testing</em></a> راهی برای اعتبارسنجی <em>نحوهٔ</em> فراخوانی یک function است، بدون اجرای واقعی implementation آن. <span id="idm46445092092408" data-type="indexterm" data-anchor=""></span><span id="idm46445092090760" data-type="indexterm" data-anchor=""></span>اگر function درست فراخوانی نشود، مثلاً اصلاً صدا نخورد، بیش از حد صدا بخورد یا argument اشتباه بگیرد، test باید fail شود.</p>
+
+<p id="block-ba2f096cb6a7b383" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-ninedot_interaction_te" data-fragment="example_onethree-ninedot_interaction_te">مثال <bdi dir="ltr">13-9</bdi></a> نمونهٔ interaction testing را نشان می‌دهد. برای تأیید فراخوانی مورد انتظار <code dir="ltr">lookupUser()</code>، از method به نام <code dir="ltr">verify(...)</code> در mocking framework مربوط به Mockito استفاده می‌شود.</p>
+
+<div id="example_onethree-ninedot_interaction_te" data-type="example" data-anchor="">
+<h5 id="block-8d45ba2af38e147c" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-9</bdi>. </span>Interaction testing</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-afb701e1aaec843f" data-anchor="">
+<code class="c1" dir="ltr">// Pass in a test double that was created by a mocking framework.
+</code><code class="n" dir="ltr">AccessManager</code><code dir="ltr"> </code><code class="n" dir="ltr">accessManager</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="n" dir="ltr">AccessManager</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockAuthorizationService</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="n" dir="ltr">accessManager</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">userHasAccess</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ID</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code class="c1" dir="ltr">// The test will fail if accessManager.userHasAccess(USER_ID) didn’t call
+</code><code class="c1" dir="ltr">// mockAuthorizationService.lookupUser(USER_ID).
+</code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockAuthorizationService</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">lookupUser</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ID</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code></pre>
+</div>
+
+<p id="block-b2f1f036db1f8718" data-anchor="">Interaction testing هم مثل stubbing معمولاً با mocking framework انجام می‌شود.<span id="idm46445092037224" data-type="indexterm" data-anchor=""></span> نسبت به ساخت دستی class تازه با کدی که تعداد فراخوانی و argumentهای داده‌شده را ثبت کند، boilerplate را کم می‌کند.</p>
+
+<p id="block-e853500f5c2d5aa2" data-anchor="">گاهی interaction testing را <a href="https://oreil.ly/IfMoR"><em>mocking</em></a> می‌نامند. در این فصل سراغ این کاربرد نمی‌رویم چون ممکن است با mocking framework اشتباه شود که هم برای stubbing و هم برای interaction testing کاربرد دارد.<span id="idm46445092016520" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-c66e392af726f4bf" data-anchor="">همان‌طور که بعدتر می‌بینیم، interaction testing در بعضی موقعیت‌ها مفید است ولی تا جای ممکن باید از آن پرهیز کرد. استفادهٔ بیش از حد به‌راحتی test شکننده می‌سازد.<span id="idm46445092014568" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-f70f9a8f3ff58fe1" data-anchor=""><div id="real_implementations" class="sect1" data-anchor="">
+<h1 id="block-f7267624e61446bc" data-anchor="">Implementation واقعی</h1>
+
+<p id="block-4638b5a305052e49" data-anchor="">اگرچه test double می‌تواند <span id="ix_tstdblrl" data-type="indexterm" data-anchor=""></span>ابزار بسیار ارزشمندی باشد، انتخاب اولمان برای test، <span id="ix_realimp" data-type="indexterm" data-anchor=""></span>implementation واقعی dependency سامانهٔ مورد آزمون است، یعنی همان implementation که در production code به کار می‌رود. وقتی کد در test درست مثل production اجرا شود، fidelity بیشتر است و implementation واقعی کمک می‌کند به آن برسیم.</p>
+
+<p id="block-cfe9db2cddc8c615" data-anchor="">در Google ترجیح implementation واقعی به‌مرور شکل گرفت. دیدیم استفادهٔ بیش از حد از mocking framework معمولاً testها را پر از کد تکراری می‌کند که از implementation واقعی عقب می‌افتد و refactoring را دشوار می‌کند. بعدتر با جزئیات بیشتری به این می‌پردازیم.</p>
+
+<p id="block-31cad58b32176e78" data-anchor="">ترجیح implementation واقعی <span id="idm46445091982136" data-type="indexterm" data-anchor=""></span>در test را <a href="https://oreil.ly/OWw7h"><em>classical testing</em></a> می‌نامند. شیوهٔ دیگری هم به نام <em>mockist testing</em> هست که در آن mocking framework بر implementation واقعی ترجیح دارد. <span id="idm46445091979784" data-type="indexterm" data-anchor=""></span>با اینکه بعضی در صنعت، از جمله <a href="https://oreil.ly/_QWy7">سازندگان نخستین mocking frameworkها</a>، از mockist testing استفاده می‌کنند، تجربهٔ Google این است که سخت مقیاس می‌گیرد. مهندسان هنگام طراحی سامانهٔ مورد آزمون باید از <a href="http://jmock.org/oopsla2004.pdf">دستورالعمل‌های سخت‌گیرانه</a> پیروی کنند. شیوهٔ پیش‌فرض کدنویسی بیشتر مهندسان Google برای classical testing مناسب‌تر بوده است.</p>
+
+<section data-type="sect2" id="block-5b26a9ed7f6f30b8" data-anchor=""><div id="prefer_realism_over_isolation" class="sect2" data-anchor="">
+<h2 id="block-07375805db7f66f4" data-anchor="">واقعی بودن را در اولویت بگذارید</h2>
+
+<p id="block-a43448ca023f92be" data-anchor="">با implementation واقعی برای dependency، سامانهٔ مورد آزمون <span id="idm46445091975544" data-type="indexterm" data-anchor=""></span>واقعی‌تر است، چون <span id="idm46445091974200" data-type="indexterm" data-anchor=""></span>همهٔ کد آن implementation در test اجرا می‌شود. Testی که test double دارد، سامانه را از dependencyهایش ایزوله می‌کند تا کد dependency اجرا نشود.</p>
+
+<p id="block-fa5bf1eaf882e4e4" data-anchor="">Test واقعی‌تر را ترجیح می‌دهیم چون اعتماد بیشتری می‌دهد که سامانه درست کار می‌کند. اگر unit test زیاد به test double تکیه کند، مهندس شاید برای همان سطح اعتماد مجبور باشد integration test اجرا کند یا دستی تأیید کند feature مطابق انتظار است. این کارهای اضافه می‌توانند توسعه را کند کنند و اگر بیش از unit test وقت بگیرند و مهندسان کلاً از آن‌ها بگذرند، حتی ممکن است bug عبور کند.</p>
+
+<p id="block-84e23bb31d70be2c" data-anchor="">جایگزینی تمام dependencyهای class با test double، <span id="idm46445091971032" data-type="indexterm" data-anchor=""></span>سامانه را خودسرانه به implementationی محدود می‌کند که نویسنده مستقیماً داخل همان class گذاشته و implementation داخل class دیگر را کنار می‌گذارد. Test خوب باید به implementation وابسته نباشد. باید بر حسب <bdi dir="ltr" lang="en">API</bdi> مورد آزمون نوشته شود و به چگونگی چیدمان implementation تکیه نکند.</p>
+
+<p id="block-d85e55f7f90bb75c" data-anchor="">استفاده از implementation واقعی ممکن است در صورت وجود bug در آن، test را fail کند. این خوب است! <em>می‌خواهید</em> در این موارد fail شود، چون نشان می‌دهد کدتان در production درست کار نمی‌کند. <span id="idm46445091968280" data-type="indexterm" data-anchor=""></span><span id="idm46445091967064" data-type="indexterm" data-anchor=""></span>گاهی bug در implementation واقعی زنجیره‌ای از شکست‌ها می‌سازد، چون testهای دیگرِ وابسته به همان implementation هم شاید fail شوند. ولی با ابزار توسعهٔ خوب، مثل <span class="keep-together">Continuous</span> Integration یا CI، معمولاً پیدا کردن تغییر عامل شکست آسان است.</p>
+
+<aside data-type="sidebar" id="block-0674dd9229710b53" data-anchor=""><div id="commercial_atdonotmock" class="sidebar" data-anchor="">
+<h5 id="block-00b1e40fbd6b354e" data-anchor="">مطالعهٔ موردی دربارهٔ @DoNotMock</h5>
+
+<p id="block-860310b95754c527" data-anchor="">در Google آن‌قدر test با اتکای بیش از حد به mocking framework دیده‌ایم که ساخت <span id="idm46445091962808" data-type="indexterm" data-anchor=""></span>annotation به نام <code dir="ltr">@DoNotMock</code> در Java را لازم دیدیم. این annotation بخشی از ابزار static analysis به نام <a href="https://github.com/google/error-prone">ErrorProne</a> است.<span id="idm46445091960696" data-type="indexterm" data-anchor=""></span> به <span id="idm46445091959352" data-type="indexterm" data-anchor=""></span>ownerهای <bdi dir="ltr" lang="en">API</bdi> اجازه می‌دهد اعلام کنند «این type نباید <bdi dir="ltr" lang="en">mock</bdi> شود چون جایگزین بهتر دارد».</p>
+
+<p id="block-7bd0e07d07419e2c" data-anchor="">اگر مهندسی با mocking framework بخواهد از class یا interface دارای annotation مربوط به <code dir="ltr">@DoNotMock</code> یک instance بسازد، همان‌طور که در <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-onezerodot_the_commerc" data-fragment="example_onethree-onezerodot_the_commerc">مثال <bdi dir="ltr">13-10</bdi></a> می‌بینید، خطایی می‌گیرد که به راهبرد مناسب‌تری مثل implementation واقعی یا fake هدایتش می‌کند. annotation بیشتر برای value objectهایی به کار می‌رود که به‌اندازهٔ کافی ساده‌اند که همان‌طور استفاده شوند و <bdi dir="ltr" lang="en">API</bdi>هایی که fake خوب دارند.</p>
+
+<div id="example_onethree-onezerodot_the_commerc" data-type="example" data-anchor="">
+<h5 id="block-4f753ba8cd774458" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-10</bdi>. </span>Annotation به نام @DoNotMock</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-c63de0f41f7fb164" data-anchor="">
+<code class="nd" dir="ltr">@DoNotMock</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Use SimpleQuery.create() instead of mocking."</code><code class="o" dir="ltr">)</code>
+<code class="kd" dir="ltr">public</code> <code class="kd" dir="ltr">abstract</code> <code class="kd" dir="ltr">class</code> <code class="nc" dir="ltr">Query</code> <code class="o" dir="ltr">{</code>
+  <code class="kd" dir="ltr">public</code> <code class="kd" dir="ltr">abstract</code> <code class="n" dir="ltr">String</code> <code class="nf" dir="ltr">getQueryValue</code><code class="o" dir="ltr">();</code>
+<code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-a76e02c4b9959caf" data-anchor="">چرا owner یک <bdi dir="ltr" lang="en">API</bdi> اهمیت می‌دهد؟ چون قدرت او برای تغییر implementation در گذر زمان به‌شدت محدود می‌شود. همان‌طور که بعدتر می‌بینیم، هر بار mocking framework برای stubbing یا interaction testing استفاده شود، رفتاری را که <bdi dir="ltr" lang="en">API</bdi> فراهم می‌کند تکرار می‌کند.</p>
+
+<p id="block-e6b821c60125f0aa" data-anchor="">وقتی owner می‌خواهد <bdi dir="ltr" lang="en">API</bdi> را عوض کند، شاید ببیند هزاران یا ده‌ها هزار بار در codebase گوگل <bdi dir="ltr" lang="en">mock</bdi> شده است! این test doubleها احتمالاً رفتاری خلاف قرارداد type مورد <bdi dir="ltr" lang="en">mock</bdi> دارند، مثلاً null از methodی می‌دهند که هرگز null نمی‌دهد. اگر test از implementation واقعی یا fake استفاده کرده بود، owner می‌توانست بدون رفع هزاران test معیوب، implementation را عوض کند.</p>
+</div></aside>
+</div></section>
+
+<section data-type="sect2" id="block-d768c0ce6eac7ae7" data-anchor=""><div id="how_to_decide_when_to_use_a_real_implem" class="sect2" data-anchor="">
+<h2 id="block-4554662ce7050df4" data-anchor="">چطور زمان استفاده از implementation واقعی را تشخیص دهیم</h2>
+
+<p id="block-229fd9d2feabd22a" data-anchor="">اگر implementation واقعی سریع و deterministic است و dependency ساده دارد، آن را ترجیح بدهید. <span id="ix_realimpwh" data-type="indexterm" data-anchor=""></span><span id="ix_tstdblrlwh" data-type="indexterm" data-anchor=""></span>مثلاً برای <a href="https://oreil.ly/UZiXP"><em>value object</em></a> از implementation واقعی استفاده کنید. مقدار پول، تاریخ، نشانی جغرافیایی یا collection class مانند list و map نمونه‌اند.</p>
+
+<p class="pagebreak-before" id="block-de1f54d77d7c2dda" data-anchor="">برای کد پیچیده‌تر، استفاده از implementation واقعی اغلب عملی نیست. شاید جواب دقیقی نباشد که چه وقت implementation واقعی و چه وقت test double را انتخاب کنید. باید trade-offها و ملاحظات زیر را در نظر بگیرید.</p>
+
+<section data-type="sect3" id="block-bf34a5daa278470f" data-anchor=""><div id="execution_time" class="sect3" data-anchor="">
+<h3 id="block-a60697b36e942433" data-anchor="">زمان اجرا</h3>
+
+<p id="block-72a511e3e8656faf" data-anchor="">یکی از مهم‌ترین ویژگی‌های unit test این است که <span id="idm46445091922776" data-type="indexterm" data-anchor=""></span>باید سریع باشد. می‌خواهید <span id="idm46445091921304" data-type="indexterm" data-anchor=""></span>پیوسته حین توسعه <span id="idm46445091920104" data-type="indexterm" data-anchor=""></span>اجرا کنید تا خیلی زود از کارکرد کد feedback بگیرید و در CI هم سریع تمام شوند. اگر implementation واقعی کند باشد، test double می‌تواند بسیار مفید باشد.</p>
+
+<p id="block-9ea71d84d0702a31" data-anchor="">چه کندی برای unit test بیش از حد است؟ اگر implementation واقعی فقط یک میلی‌ثانیه به هر test case اضافه کند، کمتر کسی آن را کند می‌داند. ولی اگر <bdi dir="ltr">10</bdi> میلی‌ثانیه، <bdi dir="ltr">100</bdi> میلی‌ثانیه، <bdi dir="ltr">1</bdi> ثانیه یا بیشتر اضافه کند چه؟</p>
+
+<p id="block-35364aa4ee9390d9" data-anchor="">جواب دقیقی نیست. به این بستگی دارد که مهندسان افت بهره‌وری حس کنند و چه تعداد test از implementation واقعی استفاده کنند. یک ثانیهٔ اضافه برای هر test case با پنج مورد شاید معقول باشد و با <bdi dir="ltr">500</bdi> مورد نه. در وضعیت مرزی معمولاً ساده‌تر است از implementation واقعی استفاده کنیم تا وقتی زیادی کند شود و بعد testها را به test double تغییر بدهیم.</p>
+
+<p id="block-8545c34fb5a4a4d3" data-anchor="">موازی‌سازی testها <span id="idm46445091916104" data-type="indexterm" data-anchor=""></span>هم به کم کردن زمان اجرا کمک می‌کند. در Google زیرساخت test ساده می‌کند testهای یک suite را برای اجرا روی چند سرور پخش کنیم. هزینهٔ زمان CPU بیشتر می‌شود، ولی می‌تواند صرفه‌جویی زیادی در زمان توسعه‌دهنده بدهد. در <a data-type="xref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/build_systems_and_build_philosophy" data-fragment="build_systems_and_build_philosophy">فصل <bdi dir="ltr">18</bdi></a> بیشتر می‌گوییم.</p>
+
+<p id="block-9c8d4eb83c0a3ae6" data-anchor="">Trade-off دیگری هم هست. استفاده از implementation واقعی می‌تواند زمان build را بیشتر کند، چون test باید هم خود implementation و هم همهٔ dependencyهایش را build کند. build system مقیاس‌پذیری مثل <a href="https://bazel.build">Bazel</a> کمک می‌کند، چون artifactهای build را که تغییری نکرده‌اند cache می‌کند.</p>
+</div></section>
+
+<section data-type="sect3" id="block-b4c6f5dd93debc64" data-anchor=""><div id="determinism" class="sect3" data-anchor="">
+<h3 id="block-e8bfca2b6c6cd3b8" data-anchor="">Determinism</h3>
+
+<p id="block-29601cf5a955e1df" data-anchor="">Testی <a href="https://oreil.ly/brxJl"><em>deterministic</em></a> است که برای نسخهٔ مشخصی از <span id="idm46445091890392" data-type="indexterm" data-anchor=""></span>سامانهٔ مورد آزمون، هر بار نتیجهٔ یکسان داشته باشد. یعنی همیشه pass شود یا همیشه fail. <span id="idm46445091888568" data-type="indexterm" data-anchor=""></span>testی <a href="https://oreil.ly/5pG0f"><em>nondeterministic</em></a> است که حتی بدون تغییر در سامانه، نتیجه‌اش عوض شود.<span id="idm46445091886456" data-type="indexterm" data-anchor=""></span> </p>
+
+<p id="block-ae299ea3cec7a9bb" data-anchor=""><a href="https://oreil.ly/71OFU">Nondeterminism در test</a> می‌تواند به flakiness برسد. گاهی test حتی وقتی سامانهٔ مورد آزمون عوض نشده fail می‌شود.<span id="idm46445091884216" data-type="indexterm" data-anchor=""></span> همان‌طور که در <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">فصل <bdi dir="ltr">11</bdi></a> گفتیم، اگر توسعه‌دهندگان به نتیجه بی‌اعتماد شوند و شکست‌ها را نادیده بگیرند، flakiness به سلامت test suite آسیب می‌زند. اگر implementation واقعی به‌ندرت flakiness بسازد، شاید واکنش لازم نباشد چون <span class="keep-together">اختلال</span> کمی برای مهندسان دارد. ولی اگر زیاد رخ بدهد، شاید وقت جایگزینی implementation واقعی با test double باشد تا fidelity خود test بهتر شود.</p>
+
+<p id="block-9f2724b37a33fbc5" data-anchor="">Implementation واقعی می‌تواند از test double بسیار پیچیده‌تر باشد و این احتمال nondeterminism را بالا می‌برد. مثلاً implementation با multithreading ممکن است گاهی test را fail کند، اگر خروجی سامانه به ترتیب اجرای threadها وابسته باشد.</p>
+
+<p id="block-f655035f83b300fc" data-anchor="">علت رایج nondeterminism این است که کد <a href="https://oreil.ly/aes__">hermetic</a> نیست، یعنی به سرویس بیرونی‌ای dependency دارد <span id="idm46445091878936" data-type="indexterm" data-anchor=""></span>که test کنترلش نمی‌کند.<span id="idm46445091877336" data-type="indexterm" data-anchor=""></span> مثلاً testی که محتوای صفحهٔ وب را از HTTP server می‌خواند ممکن است وقتی سرور تحت بار است یا محتوای صفحه عوض می‌شود fail شود. test double بگذارید تا test به سرور بیرونی وابسته نباشد. اگر این کار ممکن نیست، گزینهٔ دیگر instance هرمتیک از سرور است که test چرخهٔ عمرش را اداره می‌کند. در فصل بعد مفصل‌تر به instance هرمتیک می‌پردازیم.</p>
+
+<p id="block-74a39278da8c6e66" data-anchor="">نمونهٔ دیگر nondeterminism، کد متکی به ساعت سیستم است، چون نتیجهٔ سامانه به زمان فعلی وابسته می‌شود. Test می‌تواند به‌جای ساعت سیستم، test doubleی به کار ببرد که زمان مشخصی را hardcode کرده است.</p>
+</div></section>
+
+<section data-type="sect3" id="block-1e11393418b2a58b" data-anchor=""><div id="dependency_construction" class="sect3" data-anchor="">
+<h3 id="block-f2acf1356929a281" data-anchor="">ساختن dependencyها</h3>
+
+<p id="block-2b3a60fe1a35a4e4" data-anchor="">با implementation <span id="idm46445091873000" data-type="indexterm" data-anchor=""></span>واقعی باید همهٔ dependencyهایش را بسازید.<span id="idm46445091871128" data-type="indexterm" data-anchor=""></span> مثلاً برای object باید کل dependency tree ساخته شود. همهٔ objectهایی که به آن‌ها متکی است، objectهای مورد نیاز آن‌ها و به همین ترتیب. test double اغلب dependency ندارد و ساختش می‌تواند بسیار ساده‌تر از implementation واقعی باشد.</p>
+
+<p id="block-5044f993b9e36836" data-anchor="">برای مثال افراطی، ساخت object در قطعهٔ کد بعدی را در test تصور کنید. تشخیص نحوهٔ ساخت هر object وقت‌گیر است. نگهداری پیوسته هم می‌خواهد، چون با عوض شدن signature مربوط به constructorها، test باید به‌روز شود.</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-001bb4fed8685fa4" data-anchor="">
+Foo foo = new Foo(new A(new B(new C()), new D()), new E(), ..., new Z());</pre>
+
+<p id="block-eab4c3227b712d27" data-anchor="">شاید وسوسه شوید test double به کار ببرید، چون ساختنش ممکن است بسیار ساده باشد. مثلاً برای ساخت test double با mocking framework مربوط به Mockito، همین کافی است.</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-1cc6d7b026f08570" data-anchor="">
+@Mock Foo mockFoo;</pre>
+
+<p class="pagebreak-before" id="block-3f6e4c3a7b97fa4c" data-anchor="">با اینکه ساخت test double بسیار ساده‌تر است، implementation واقعی مزایای مهمی دارد که پیش‌تر در بخش گفتیم. زیاده‌روی در استفاده از test double به این شیوه هم اغلب معایب مهمی دارد که بعدتر می‌بینیم. هنگام انتخاب میان implementation واقعی و test double باید trade-off را در نظر بگیرید.</p>
+
+<p id="block-de6f9ad36e3107ae" data-anchor="">به‌جای ساخت دستی object در test، راه ایدئال استفاده از همان کد ساخت object در production code است، مانند factory method یا dependency injection خودکار. کد ساخت object برای پشتیبانی از test باید آن‌قدر انعطاف داشته باشد که بتواند test double بگیرد و implementationهایی را که <span id="idm46445091864600" data-type="indexterm" data-anchor=""></span><span id="idm46445091862552" data-type="indexterm" data-anchor=""></span>در production <span id="idm46445091860680" data-type="indexterm" data-anchor=""></span>به کار می‌روند، hardcode نکند.<span id="idm46445091859112" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-6c1f6523a8d2a0d6" data-anchor=""><div id="faking-id00043" class="sect1" data-anchor="">
+<h1 id="block-b4d19869d3fcd12b" data-anchor="">Faking</h1>
+
+<p id="block-78bbe48eef811704" data-anchor="">اگر استفاده از implementation واقعی در test شدنی نیست، اغلب بهترین گزینه گذاشتن fake به جای آن است. <span id="ix_tstdblfak" data-type="indexterm" data-anchor=""></span><span id="ix_fake" data-type="indexterm" data-anchor=""></span>Fake بر روش‌های دیگر test double ترجیح دارد چون مشابه نمونهٔ واقعی رفتار می‌کند. سامانهٔ مورد آزمون حتی نباید بفهمد با implementation واقعی طرف است یا fake. <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-oneonedot_a_fake_file" data-fragment="example_onethree-oneonedot_a_fake_file">مثال <bdi dir="ltr">13-11</bdi></a> یک filesystem از نوع fake را نشان می‌دهد.</p>
+
+<div id="example_onethree-oneonedot_a_fake_file" data-type="example" data-anchor="">
+<h5 id="block-1aeff3059703f71b" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-11</bdi>. </span>یک filesystem از نوع fake</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-47c228d43e78291c" data-anchor="">
+<code class="c1" dir="ltr">// This fake implements the FileSystem interface. This interface is also
+</code><code class="c1" dir="ltr">// used by the real implementation.
+</code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kd" dir="ltr">class</code><code dir="ltr"> </code><strong><code class="nc" dir="ltr">FakeFileSystem</code></strong><code dir="ltr"> </code><code class="kd" dir="ltr">implements</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">FileSystem</code></strong><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Stores a map of file name to file contents. The files are stored in
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// memory instead of on disk since tests shouldn’t need to do disk I/O.
+</code><code dir="ltr">  </code><code class="kd" dir="ltr">private</code><code dir="ltr"> </code><code class="n" dir="ltr">Map</code><code class="o" dir="ltr">&lt;</code><code class="n" dir="ltr">String</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">String</code><code class="o" dir="ltr">&gt;</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">files</code></strong><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="n" dir="ltr">HashMap</code><code class="o" dir="ltr">&lt;</code><code class="o" dir="ltr">&gt;</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="nd" dir="ltr">@Override</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><strong><code class="nf" dir="ltr">writeFile</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">String</code><code dir="ltr"> </code><code class="n" dir="ltr">fileName</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">String</code><code dir="ltr"> </code><code class="n" dir="ltr">contents</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="c1" dir="ltr">// Add the file name and contents to the map.
+</code><code dir="ltr">    </code><strong><code class="n" dir="ltr">files</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">add</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">fileName</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">contents</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="o" dir="ltr">}</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="nd" dir="ltr">@Override</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="n" dir="ltr">String</code><code dir="ltr"> </code><strong><code class="nf" dir="ltr">readFile</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">String</code><code dir="ltr"> </code><code class="n" dir="ltr">fileName</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="n" dir="ltr">String</code><code dir="ltr"> </code><code class="n" dir="ltr">contents</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">files</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">get</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">fileName</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="c1" dir="ltr">// The real implementation will throw this exception if the
+</code><code dir="ltr">    </code><code class="c1" dir="ltr">// file isn’t found, so the fake must throw it too.
+</code><code dir="ltr">    </code><code class="k" dir="ltr">if</code><code dir="ltr"> </code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">contents</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="kc" dir="ltr">null</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr"> </code><code class="k" dir="ltr">throw</code><code dir="ltr"> </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="n" dir="ltr">FileNotFoundException</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">fileName</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr"> </code><code class="o" dir="ltr">}</code><code dir="ltr">
+</code><code dir="ltr">    </code><code class="k" dir="ltr">return</code><code dir="ltr"> </code><code class="n" dir="ltr">contents</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="o" dir="ltr">}</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<section class="pagebreak-before" data-type="sect2" id="block-f05208aa065d4c5e" data-anchor=""><div id="why_are_fakes_importantquestion_mark" class="sect2" data-anchor="">
+<h2 class="less_space" id="block-054313fff6e2a3fd" data-anchor="">چرا fake مهم است؟</h2>
+
+<p id="block-4e9804ab395fc348" data-anchor="">Fake ابزار قدرتمندی برای testing است. <span id="idm46445091692344" data-type="indexterm" data-anchor=""></span>سریع اجرا می‌شود و اجازه می‌دهد کد را مؤثر و بدون دشواری‌های implementation واقعی test کنید.</p>
+
+<p id="block-26a2b63f8bfeb24d" data-anchor="">یک <span id="idm46445091690488" data-type="indexterm" data-anchor=""></span>fake می‌تواند تجربهٔ testing یک <bdi dir="ltr" lang="en">API</bdi> را به‌شدت بهتر کند. اگر fakeهای زیادی برای <bdi dir="ltr" lang="en">API</bdi>های گوناگون داشته باشید، می‌توانند سرعت مهندسی سراسر سازمان نرم‌افزاری را بسیار بالا ببرند.</p>
+
+<p id="block-f8c9d5083ca89548" data-anchor="">در سر دیگر طیف، در سازمانی که fake کمیاب است، سرعت کمتر می‌شود. مهندسان ممکن است درگیر implementation واقعی‌ای شوند که test کند و flaky می‌سازد یا سراغ روش‌های دیگر مثل stubbing یا interaction testing بروند که، همان‌طور که بعدتر بررسی می‌کنیم، می‌توانند test مبهم، شکننده و کم‌اثر بسازند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-424a212eec4735dd" data-anchor=""><div id="when_should_fakes_be_writtenquestion_ma" class="sect2" data-anchor="">
+<h2 id="block-dd58526da1cd977b" data-anchor="">چه وقت باید fake بنویسیم؟</h2>
+
+<p id="block-4b423ebf7da1a24b" data-anchor="">ساخت fake تلاش و تجربهٔ موضوعی بیشتری لازم دارد، چون باید شبیه implementation واقعی رفتار کند. <span id="idm46445091705992" data-type="indexterm" data-anchor=""></span>نگهداری هم می‌خواهد. هر وقت رفتار implementation واقعی عوض شود، fake هم باید به‌روز شود تا جور بماند. برای همین تیم owner مربوط به implementation واقعی باید fake را بنویسد و نگهداری کند.</p>
+
+<p id="block-5715a380000d5317" data-anchor="">اگر تیم به فکر نوشتن fake است، باید بسنجد آیا بهبود بهره‌وری حاصل از آن از هزینهٔ ساخت و نگهداری بیشتر است. اگر کاربران انگشت‌شمارند، شاید ارزش وقتشان را نداشته باشد. اگر صدها کاربر باشند، می‌تواند بهبود بهره‌وری روشنی بدهد.</p>
+
+<p id="block-16b234488d654964" data-anchor="">برای کم کردن تعداد fakeهایی که باید نگه داریم، معمولاً آن را تنها در ریشهٔ کدی بسازید که در test قابل‌استفاده نیست. مثلاً اگر database در test قابل‌استفاده نیست، fake برای خود <bdi dir="ltr" lang="en">API</bdi> مربوط به database لازم است، نه برای هر class که <bdi dir="ltr" lang="en">API</bdi> آن را صدا می‌زند.</p>
+
+<p id="block-06a2f2407ec47ea6" data-anchor="">اگر لازم باشد implementation را در چند زبان تکرار کنید، نگهداری fake می‌تواند پرزحمت باشد. برای نمونه سرویس libraryهای <bdi dir="ltr" lang="en">client</bdi> دارد که از چند زبان آن را صدا می‌زنند. یک راه ساخت یک implementation از سرویس fake است تا testها libraryهای <bdi dir="ltr" lang="en">client</bdi> را برای فرستادن request به همان سرویس تنظیم کنند. از fake کاملاً in-memory سنگین‌تر است چون test باید میان processها ارتباط برقرار کند. بااین‌حال تا وقتی test سریع اجرا شود می‌تواند trade-off معقولی باشد.</p>
+</div></section>
+
+<section data-type="sect2" id="block-653f5c7d54fedfa6" data-anchor=""><div id="the_fidelity_of_fakes" class="sect2" data-anchor="">
+<h2 id="block-7a6a2acbd0cb0842" data-anchor="">Fidelity در fake</h2>
+
+<p id="block-4dd1bd8abb30d0a1" data-anchor="">شاید مهم‌ترین مفهوم <span id="idm46445091673464" data-type="indexterm" data-anchor=""></span>در ساخت fake، <em>fidelity</em> باشد. یعنی رفتار fake چقدر <span id="idm46445091671736" data-type="indexterm" data-anchor=""></span>به implementation واقعی شبیه است. اگر رفتارها هماهنگ نباشند، test متکی به fake مفید نیست. شاید با fake، pass شود ولی همان code path در implementation واقعی درست کار نکند.</p>
+
+<p id="block-ec602c5aba176a37" data-anchor="">Fidelity کامل همیشه شدنی نیست. در وهلهٔ اول fake لازم بود چون implementation واقعی از جهتی مناسب نبود. مثلاً database از نوع fake معمولاً از نظر storage روی دیسک شبیه database واقعی نیست، چون همه‌چیز را در حافظه نگه می‌دارد.</p>
+
+<p id="block-720a49b5f658e8e4" data-anchor="">در درجهٔ اول، fake باید به قراردادهای <bdi dir="ltr" lang="en">API</bdi> در implementation واقعی وفادار باشد. برای هر ورودی مشخص <bdi dir="ltr" lang="en">API</bdi>، همان خروجی و تغییر state را بدهد. مثلاً اگر در implementation واقعی <code dir="ltr">database.save(itemId)</code>، وقتی ID وجود ندارد item با موفقیت ذخیره می‌شود و هنگام وجود ID خطا رخ می‌دهد، fake هم باید همین رفتار را رعایت کند.</p>
+
+<p id="block-f83bbc848087ce63" data-anchor="">می‌شود این‌طور فکر کرد که fake باید fidelity کامل داشته باشد، ولی <em>فقط از دید test</em>. مثلاً fake برای hashing <bdi dir="ltr" lang="en">API</bdi> لازم نیست تضمین کند مقدار hash یک ورودی دقیقاً همان مقداری است که implementation واقعی می‌دهد. احتمالاً test به مقدار مشخص اهمیت نمی‌دهد و فقط می‌خواهد hash برای ورودی معین یکتا باشد. اگر قرارداد <bdi dir="ltr" lang="en">API</bdi>، مقدار مشخص خروجی را تضمین نکند، fake حتی بدون fidelity کامل به implementation واقعی همچنان به قرارداد پایبند است.</p>
+
+<p id="block-aa131324f9699fad" data-anchor=""><bdi dir="ltr" lang="en">Latency</bdi> و مصرف منابع هم نمونه‌های دیگری‌اند که fidelity کامل غالباً برای fake مفید نیست. بااین‌حال اگر بخواهید خود این محدودیت‌ها را صریحاً test کنید، مثلاً performance test برای بررسی <bdi dir="ltr" lang="en">latency</bdi> فراخوانی یک function، نمی‌شود fake به کار برد. باید سراغ سازوکار دیگر مانند implementation واقعی بروید.</p>
+
+<p id="block-ebbafbc23b71a5b3" data-anchor="">شاید لازم نباشد fake، <bdi dir="ltr">100%</bdi> قابلیت implementation واقعی متناظر را داشته باشد، به‌خصوص اگر بیشتر testها به آن رفتار نیاز ندارند، مثل error handling برای edge case نادر. بهتر است این‌جا fake زود fail شود، مثلاً اگر code path پشتیبانی‌نشده اجرا شد خطا بدهد. شکست به مهندس می‌گوید fake برای آن موقعیت مناسب نیست.</p>
+</div></section>
+
+<section class="pagebreak-before" data-type="sect2" id="block-89fbd8194113ee13" data-anchor=""><div id="fakes_should_be_tested" class="sect2" data-anchor="">
+<h2 class="less_space" id="block-47ed6905d6b0eaa9" data-anchor="">Fake باید test شود</h2>
+
+<p id="block-c44f79399c169aac" data-anchor="">Fake باید testهای <em>خودش</em> را داشته باشد تا مطمئن شویم با <bdi dir="ltr" lang="en">API</bdi> مربوط به implementation واقعی متناظر جور است. <span id="idm46445091662696" data-type="indexterm" data-anchor=""></span><span id="idm46445091661480" data-type="indexterm" data-anchor=""></span>fake بدون test شاید ابتدا رفتار واقعی بدهد، ولی در گذر زمان با تحول implementation واقعی از آن فاصله می‌گیرد.</p>
+
+<p id="block-5f0958967a48096c" data-anchor="">یک روش test کردن fake این است که براساس interface عمومی <span id="idm46445091659464" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">API</bdi>، test بنویسید و همان testها را هم روی implementation واقعی و هم روی fake اجرا کنید. به آن <a href="https://oreil.ly/yuVlX"><em>contract test</em></a> می‌گویند. testهایی که implementation واقعی را اجرا می‌کنند احتمالاً کندترند، ولی چون فقط ownerهای fake لازم است اجراشان کنند، اثر این عیب کم می‌شود.</p>
+</div></section>
+
+<section data-type="sect2" id="block-ab2838a0ca55bf61" data-anchor=""><div id="what_to_do_if_a_fake_is_not_available" class="sect2" data-anchor="">
+<h2 id="block-3002203f26fe51ce" data-anchor="">اگر fake در دسترس نبود چه کنیم؟</h2>
+
+<p id="block-afe0e16f1fa4f1ec" data-anchor="">اگر fake وجود ندارد، اول از ownerهای <bdi dir="ltr" lang="en">API</bdi> بخواهید آن را بسازند.<span id="idm46445091655416" data-type="indexterm" data-anchor=""></span> شاید با مفهوم fake آشنا نباشند یا ندانند چه فایده‌ای برای کاربران <bdi dir="ltr" lang="en">API</bdi> دارد.</p>
+
+<p id="block-ead8d5ad2213308c" data-anchor="">اگر ownerهای <bdi dir="ltr" lang="en">API</bdi> نمی‌خواهند یا نمی‌توانند fake بسازند، شاید بتوانید خودتان بنویسید. یک روش این است که همهٔ فراخوانی‌های <bdi dir="ltr" lang="en">API</bdi> را در یک class بپیچید و نسخهٔ fake از class بسازید که با <bdi dir="ltr" lang="en">API</bdi> ارتباط ندارد. این کار ممکن است از ساخت fake برای کل <bdi dir="ltr" lang="en">API</bdi> بسیار ساده‌تر باشد، چون در هر حال اغلب فقط بخشی از رفتار لازم است. در Google بعضی تیم‌ها fake خودشان را به ownerهای <bdi dir="ltr" lang="en">API</bdi> داده‌اند و تیم‌های دیگر هم از آن بهره برده‌اند.</p>
+
+<p id="block-320843a03e16361f" data-anchor="">در نهایت می‌توانید به implementation واقعی بسنده کنید و trade-offهایی را که پیش‌تر گفتیم بپذیرید، یا سراغ روش‌های دیگر test double بروید و trade-offهای بعدی را در نظر بگیرید.</p>
+
+<p id="block-306741a9d21d9062" data-anchor="">گاهی می‌توانید fake را نوعی بهینه‌سازی بدانید. اگر test با implementation واقعی زیادی کند است، با ساخت fake سریع‌ترش کنید. اما اگر سرعت اضافه ارزش زحمت ساخت و نگهداری fake را ندارد، بهتر است <span id="idm46445091651608" data-type="indexterm" data-anchor=""></span>به <span id="idm46445091650024" data-type="indexterm" data-anchor=""></span>implementation واقعی ادامه بدهید.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-b7eaf5d63e893e66" data-anchor=""><div id="stubbing-id00091" class="sect1" data-anchor="">
+<h1 id="block-58116568a6a57edd" data-anchor="">Stubbing</h1>
+
+<p id="block-efbbd8afc7e2f7d3" data-anchor="">همان‌طور که بالاتر گفتیم، stubbing <span id="ix_tstdblstb" data-type="indexterm" data-anchor=""></span>راهی است <span id="ix_stub" data-type="indexterm" data-anchor=""></span>برای hardcode کردن رفتار functionی که جز آن رفتاری ندارد. معمولاً روشی سریع و آسان برای جایگزینی implementation واقعی در test است. کد <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-onetwodot_using_stubbi" data-fragment="example_onethree-onetwodot_using_stubbi">مثال <bdi dir="ltr">13-12</bdi></a> برای شبیه‌سازی پاسخ سرور کارت اعتباری از stubbing استفاده می‌کند.</p>
+
+<div id="example_onethree-onetwodot_using_stubbi" data-type="example" data-anchor="">
+<h5 id="block-caa9e8bdb6cecce0" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-12</bdi>. </span>شبیه‌سازی پاسخ با stubbing</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-d3cb8fe5e711eb9d" data-anchor="">
+<code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">getTransactionCount</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">transactionCounter</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="n" dir="ltr">TransactionCounter</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockCreditCardServer</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Use stubbing to return three transactions.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockCreditCardServer</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getTransactions</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code dir="ltr">
+</code><code dir="ltr">      </code><code class="n" dir="ltr">newList</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">TRANSACTION_1</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">TRANSACTION_2</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">TRANSACTION_3</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">transactionCounter</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getTransactionCount</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">3</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<section data-type="sect2" id="block-24e2770694b6d8f2" data-anchor=""><div id="the_dangers_of_overusing_stubbing" class="sect2" data-anchor="">
+<h2 id="block-f04cfe9fabcc2256" data-anchor="">خطرهای استفادهٔ بیش از حد از stubbing</h2>
+
+<p id="block-9779015bcd84c873" data-anchor="">چون stubbing در test بسیار آسان است، شاید هر وقت استفاده از implementation واقعی ساده نیست به آن رو بیاورید.<span id="idm46445091562760" data-type="indexterm" data-anchor=""></span> ولی زیاده‌روی می‌تواند بهره‌وری مهندسان مسئول نگهداری این testها را به‌شدت کم کند.</p>
+
+<section data-type="sect3" id="block-6569eb2fa36dd0bd" data-anchor=""><div id="tests_become_unclear" class="sect3" data-anchor="">
+<h3 id="block-9e15b53867f94a9a" data-anchor="">Testها مبهم می‌شوند</h3>
+
+<p id="block-ec968cf5518b36ca" data-anchor="">Stubbing یعنی کد اضافه بنویسید تا رفتار functionهای stubشده را تعیین کنید.<span id="idm46445091573336" data-type="indexterm" data-anchor=""></span> این کد اضافه تمرکز را از هدف test برمی‌دارد و اگر implementation سامانه را نشناسید، شاید فهمش دشوار باشد.</p>
+
+<p id="block-03a93f4c8083874e" data-anchor="">اگر برای درک اینکه چرا بعضی functionهای test، stub شده‌اند مجبورید در ذهن سامانهٔ مورد آزمون را گام‌به‌گام طی کنید، نشانهٔ مهمی است که stubbing برای آن test مناسب نیست.</p>
+</div></section>
+
+<section data-type="sect3" id="block-dc49bac37e46aeb9" data-anchor=""><div id="tests_become_brittle" class="sect3" data-anchor="">
+<h3 id="block-564ecca038c83121" data-anchor="">Testها شکننده می‌شوند</h3>
+
+<p id="block-e9528af8f6e922ae" data-anchor="">Stubbing جزئیات <span id="idm46445091569192" data-type="indexterm" data-anchor=""></span>implementation کد را به test نشت می‌دهد. <span id="idm46445091544088" data-type="indexterm" data-anchor=""></span>وقتی جزئیات production code عوض شود، باید testها را متناسب به‌روز کنید. در حالت ایدئال test خوب فقط با تغییر رفتار قابل مشاهدهٔ <bdi dir="ltr" lang="en">API</bdi> برای کاربر تغییر می‌کند و implementation بر آن اثر نمی‌گذارد.</p>
+</div></section>
+
+<section data-type="sect3" id="block-139c0a45927cccf3" data-anchor=""><div id="tests_become_less_effective" class="sect3" data-anchor="">
+<h3 id="block-208a79b9a7e4fbd6" data-anchor="">Testها کم‌اثرتر می‌شوند</h3>
+
+<p id="block-eae494f2dd9c88e9" data-anchor="">با stubbing راهی نیست <span id="idm46445091540568" data-type="indexterm" data-anchor=""></span>تضمین کنید function همان رفتار implementation واقعی را دارد. مثلاً قطعه‌کد بعدی بخشی از قرارداد method به نام <code dir="ltr">add()</code> را hardcode می‌کند (<em>«اگر <bdi dir="ltr">1</bdi> و <bdi dir="ltr">2</bdi> داده شوند، <bdi dir="ltr">3</bdi> برمی‌گردد»</em>).</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-4cbbb74cb5c6b11e" data-anchor="">
+when(stubCalculator.add(1, 2)).thenReturn(3);</pre>
+
+<p id="block-e0a85e667b0f79bd" data-anchor="">اگر سامانهٔ مورد آزمون به قرارداد implementation واقعی وابسته است، stubbing انتخاب بدی است، چون مجبور می‌شوید جزئیات قرارداد را تکرار کنید و راهی برای تضمین درستی آن ندارید. یعنی نمی‌دانید function stubشده به implementation واقعی fidelity دارد.</p>
+
+<p id="block-50a315e7d1e27663" data-anchor="">با stubbing همچنین نمی‌شود state نگه داشت و این می‌تواند testing بعضی قسمت‌ها را سخت کند. مثلاً با فراخوانی <code dir="ltr">database.save(item)</code> روی implementation واقعی یا fake، شاید بتوانید item را با <code dir="ltr">database.get(item.id())</code> بگیرید، چون هر دو به state داخلی دسترسی دارند. با stubbing چنین کاری ممکن نیست.</p>
+</div></section>
+
+<section data-type="sect3" id="block-b0aac7bcfcde5cb9" data-anchor=""><div id="an_example_of_overusing_stubbing" class="sect3" data-anchor="">
+<h3 id="block-bf34bfb39afa0a28" data-anchor="">نمونه‌ای از stubbing بیش از حد</h3>
+
+<p id="block-be3e4a8bfeae5a43" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-onethreedot_overuse_of" data-fragment="example_onethree-onethreedot_overuse_of">مثال <bdi dir="ltr">13-13</bdi></a> testی را نشان می‌دهد که <span id="idm46445091533032" data-type="indexterm" data-anchor=""></span>بیش از حد از stubbing استفاده می‌کند.</p>
+
+<div id="example_onethree-onethreedot_overuse_of" data-type="example" data-anchor="">
+<h5 id="block-b25b8af860cb8595" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-13</bdi>. </span>استفادهٔ بیش از حد از stubbing</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-e5969a3b81dcc875" data-anchor="">
+<code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">creditCardIsCharged</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Pass in test doubles that were created by a mocking framework.
+</code><code dir="ltr">  </code><strong><code class="n" dir="ltr">paymentProcessor</code></strong><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr">
+</code><code dir="ltr">      </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="nf" dir="ltr">PaymentProcessor</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockCreditCardServer</code></strong><code class="o" dir="ltr">,</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">mockTransactionProcessor</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Set up stubbing for these test doubles.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockCreditCardServer</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isServerAvailable</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="kc" dir="ltr">true</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockTransactionProcessor</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">beginTransaction</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">transaction</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockCreditCardServer</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">initTransaction</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">transaction</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="kc" dir="ltr">true</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockCreditCardServer</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">pay</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">transaction</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">creditCard</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">500</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code dir="ltr">
+</code><code dir="ltr">      </code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="kc" dir="ltr">false</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockTransactionProcessor</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">endTransaction</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="kc" dir="ltr">true</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Call the system under test.
+</code><code dir="ltr">  </code><strong><code class="n" dir="ltr">paymentProcessor</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">processPayment</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">creditCard</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">Money</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">dollars</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">500</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// There is no way to tell if the pay() method actually carried out the
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// transaction, so the only thing the test can do is verify that the
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// pay() method was called.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockCreditCardServer</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">pay</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">transaction</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">creditCard</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">500</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-82c4c804b6134475" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-onefourdot_refactoring" data-fragment="example_onethree-onefourdot_refactoring">مثال <bdi dir="ltr">13-14</bdi></a> همان test را بدون stubbing بازنویسی می‌کند. دقت کنید test کوتاه‌تر است و جزئیات implementation، مثل چگونگی استفاده از <bdi dir="ltr" lang="en">transaction</bdi> processor، در test آشکار نیست. <span id="idm46445091367064" data-type="indexterm" data-anchor=""></span>setup خاصی لازم نیست چون سرور کارت اعتباری رفتار خودش را می‌داند.</p>
+
+<div id="example_onethree-onefourdot_refactoring" data-type="example" data-anchor="">
+<h5 id="block-e67b7ceb127b8d95" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-14</bdi>. </span>Refactoring یک test برای حذف stubbing</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-5720def580478d70" data-anchor="">
+<code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">creditCardIsCharged</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><strong><code class="n" dir="ltr">paymentProcessor</code></strong><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code dir="ltr">
+</code><code dir="ltr">      </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="nf" dir="ltr">PaymentProcessor</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">creditCardServer</code></strong><code class="o" dir="ltr">,</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">transactionProcessor</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Call the system under test.
+</code><code dir="ltr">  </code><strong><code class="n" dir="ltr">paymentProcessor</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">processPayment</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">creditCard</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">Money</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">dollars</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">500</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Query the credit card server state to see if the payment went through.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">creditCardServer</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getMostRecentCharge</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">creditCard</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code dir="ltr">
+</code><code dir="ltr">      </code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">500</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-3776c875756da9b2" data-anchor="">روشن است که نمی‌خواهیم چنین testی با سرور کارت اعتباری بیرونی حرف بزند، پس سرور fake مناسب‌تر است. اگر fake موجود نیست، می‌توانید implementation واقعی را با سرور کارت اعتباری hermetic به کار ببرید، هرچند زمان اجرای test را بالا می‌برد. (در فصل بعد سرور hermetic را بررسی می‌کنیم.)</p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-04f422906d609b93" data-anchor=""><div id="when_is_stubbing_appropriatequestion_ma" class="sect2" data-anchor="">
+<h2 id="block-78814b5b3eb1dc11" data-anchor="">چه وقت stubbing مناسب است؟</h2>
+
+<p id="block-d472d3d10ca86970" data-anchor="">Stubbing به‌عنوان راه‌حل همه‌کاره برای جایگزینی implementation واقعی طراحی نشده است. موقعی مناسب است <span id="idm46445091287928" data-type="indexterm" data-anchor=""></span>که بخواهید function مقدار مشخصی بدهد تا سیستم مورد آزمون به state خاص برسد. مثلاً در <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-onetwodot_using_stubbi" data-fragment="example_onethree-onetwodot_using_stubbi">مثال <bdi dir="ltr">13-12</bdi></a> لازم است سامانه فهرست غیرخالی <bdi dir="ltr" lang="en">transaction</bdi> برگرداند. چون رفتار function داخل test تعریف می‌شود، stubbing می‌تواند return value و خطاهای گوناگونی را شبیه‌سازی کند که شاید از implementation واقعی یا fake نتوان تولید کرد.</p>
+
+<p id="block-4b048961b443896e" data-anchor="">برای روشن ماندن منظور، هر function stubشده باید رابطهٔ مستقیمی با assertionهای test داشته باشد.<span id="idm46445091284776" data-type="indexterm" data-anchor=""></span> پس معمولاً فقط تعداد کمی function را stub کنید، چون تعداد زیاد test را مبهم می‌کند. Testی که stub کردن تعداد زیادی function لازم دارد شاید نشانهٔ stubbing بیش از حد یا پیچیدگی زیاد سامانهٔ مورد آزمون و نیاز به refactoring باشد.</p>
+
+<p id="block-091af67ed502ffa0" data-anchor="">حتی وقتی stubbing مناسب است، implementation واقعی یا fake ترجیح دارند، چون جزئیات implementation را بیرون نمی‌دهند و دربارهٔ درستی کد تضمین بیشتری دارند. ولی stubbing می‌تواند روش معقولی باشد، به شرطی که محدود استفاده شود و test بیش از حد پیچیده نشود.<span id="idm46445091282328" data-type="indexterm" data-anchor=""></span><span id="idm46445091280712" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-4455df4dfd1e8f53" data-anchor=""><div id="interaction_testing-id00047" class="sect1" data-anchor="">
+<h1 id="block-dcc9b4fe3826cbbf" data-anchor="">Interaction testing</h1>
+
+<p id="block-4cf1107bf28a40d0" data-anchor="">همان‌طور که گفتیم interaction testing روشی است برای اعتبارسنجی نحوهٔ فراخوانی function <span id="ix_tstdblint" data-type="indexterm" data-anchor=""></span>بدون اینکه <span id="ix_inttst" data-type="indexterm" data-anchor=""></span>implementation آن واقعاً اجرا شود.</p>
+
+<p id="block-328b6e7e3e95022f" data-anchor="">Mocking framework، interaction testing را آسان می‌کند. برای مفید، خوانا و تاب‌آور ماندن test در برابر تغییر، مهم است فقط وقتی لازم است آن را انجام دهیم.</p>
+
+<section data-type="sect2" id="block-97e0e90f598ca683" data-anchor=""><div id="prefer_state_testing_over_interaction_t" class="sect2" data-anchor="">
+<h2 id="block-73451fc21782ffb2" data-anchor="">اولویت را به state testing بدهید</h2>
+
+<p id="block-523b401aa524c3d2" data-anchor="">در مقایسه با interaction <span id="idm46445091236616" data-type="indexterm" data-anchor=""></span>testing، <span id="idm46445091235272" data-type="indexterm" data-anchor=""></span>بهتر است کد را از راه <a href="https://oreil.ly/k3hSR"><em>state testing</em></a> بسنجیم.</p>
+
+<p id="block-901a5d8e4be8a917" data-anchor="">در state testing، سامانهٔ مورد آزمون را صدا می‌زنید و تأیید می‌کنید مقدار درست برگشته یا state دیگری در سامانه درست تغییر کرده. <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-onefivedot_state_testi" data-fragment="example_onethree-onefivedot_state_testi">مثال <bdi dir="ltr">13-15</bdi></a> نمونه‌ای از state testing است.</p>
+
+<div id="example_onethree-onefivedot_state_testi" data-type="example" data-anchor="">
+<h5 id="block-664f9e3842c4d4fb" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-15</bdi>. </span>State testing</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-41dae472a1cdbc14" data-anchor="">
+<code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">sortNumbers</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">NumberSorter</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">numberSorter</code></strong><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="n" dir="ltr">NumberSorter</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">quicksort</code></strong><code class="o" dir="ltr">,</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">bubbleSort</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Call the system under test.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">List</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">sortedList</code></strong><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">numberSorter</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">sortNumbers</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newList</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">3</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">1</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">2</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Validate that the returned list is sorted. It doesn’t matter which
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// sorting algorithm is used, as long as the right result was returned.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">assertThat</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">sortedList</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">isEqualTo</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newList</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">1</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">2</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">3</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-19f76516f8828536" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-onesixdot_interaction" data-fragment="example_onethree-onesixdot_interaction">مثال <bdi dir="ltr">13-16</bdi></a> سناریوی مشابهی را با interaction testing نشان می‌دهد. توجه کنید test نمی‌تواند معلوم کند اعداد واقعاً مرتب شده‌اند، چون test doubleها نمی‌دانند چگونه مرتب کنند. فقط نشان می‌دهد سامانهٔ مورد آزمون تلاش کرده اعداد را مرتب کند.</p>
+
+<div id="example_onethree-onesixdot_interaction" data-type="example" data-anchor="">
+<h5 id="block-6473889464792319" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-16</bdi>. </span>Interaction testing</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-613c2558714253f1" data-anchor="">
+<code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">sortNumbers_quicksortIsUsed</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Pass in test doubles that were created by a mocking framework.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">NumberSorter</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">numberSorter</code></strong><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr">
+</code><code dir="ltr">      </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="nf" dir="ltr">NumberSorter</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockQuicksort</code></strong><code class="o" dir="ltr">,</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">mockBubbleSort</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Call the system under test.
+</code><code dir="ltr">  </code><strong><code class="n" dir="ltr">numberSorter</code></strong><code class="o" dir="ltr">.</code><code class="na" dir="ltr">sortNumbers</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newList</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">3</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">1</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">2</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Validate that numberSorter.sortNumbers() used quicksort. The test
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// will fail if mockQuicksort.sort() is never called (e.g., if
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// mockBubbleSort is used) or if it’s called with the wrong arguments.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockQuicksort</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">sort</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">newList</code><code class="o" dir="ltr">(</code><code class="mi" dir="ltr">3</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">1</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="mi" dir="ltr">2</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-f58014b3ee72cc8b" data-anchor="">در Google دیده‌ایم تأکید بر state testing بهتر مقیاس می‌گیرد. شکنندگی test را کاهش می‌دهد و تغییر و نگهداری کد را در گذر زمان آسان می‌کند.</p>
+
+<p id="block-e4577ba92e622767" data-anchor="">مشکل اصلی <span id="idm46445091046712" data-type="indexterm" data-anchor=""></span>interaction testing این است که نمی‌تواند نشان دهد سامانهٔ مورد آزمون درست کار می‌کند. فقط بررسی می‌کند functionهای مشخص مطابق انتظار صدا زده شده‌اند. مجبورید دربارهٔ رفتار کد فرض کنید. مثلاً «<em>اگر <code dir="ltr">database.save(item)</code> فراخوانی شود، فرض می‌کنیم item در database ذخیره خواهد شد.</em>» State testing بهتر است چون این فرض را واقعاً بررسی می‌کند، مثلاً item را ذخیره می‌کنید و بعد با query از database می‌فهمید وجود دارد.</p>
+
+<p id="block-6b5ca6a9d8b4bdfe" data-anchor="">عیب دیگر interaction testing این است که از جزئیات implementation سامانه استفاده می‌کند. برای تأیید اینکه function فراخوانی شده، به test می‌گویید سامانهٔ مورد آزمون این function را صدا می‌زند. مانند stubbing، این کد اضافه جزئیات implementation در production code را به test می‌رساند و آن را شکننده می‌کند. بعضی افراد Google به‌شوخی testهایی را که در interaction <span class="keep-together">testing</span> زیاده‌روی می‌کنند <a href="https://oreil.ly/zkMDu"><em>change-detector test</em></a> می‌نامند، چون در واکنش به هر تغییر production code، حتی بدون تغییر رفتار سامانهٔ مورد آزمون، fail می‌شوند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-28e7e3d472abcd58" data-anchor=""><div id="when_is_interaction_testing_appropriate" class="sect2" data-anchor="">
+<h2 id="block-f0c699daa5abdf83" data-anchor="">چه وقت interaction testing مناسب است؟</h2>
+
+<p id="block-6a0929e0697d7d70" data-anchor="">در چند <span id="idm46445091055960" data-type="indexterm" data-anchor=""></span>مورد interaction testing موجه است.</p>
+
+<ul id="block-46b530a2cf5c1a01" data-anchor="">
+	<li id="block-959acdfd652641d1" data-anchor="">
+	<p id="block-e154bd82de943316" data-anchor="">State testing امکان ندارد چون نمی‌توانید از implementation واقعی یا fake استفاده کنید، مثلاً implementation واقعی خیلی کند است و fakeی وجود ندارد. به‌عنوان fallback، interaction testing انجام دهید تا بررسی کنید functionهای خاص فراخوانی می‌شوند. ایدئال نیست، ولی سطح اولیه‌ای از اعتماد می‌دهد که سامانه مطابق انتظار کار می‌کند.</p>
+	</li>
+	<li id="block-6cba84913e1ec550" data-anchor="">
+	<p id="block-fb389a56df22267e" data-anchor="">اختلاف در تعداد یا ترتیب فراخوانی function باعث رفتار نامطلوب می‌شود. Interaction testing مفید است چون شاید این رفتار با state testing سخت سنجیده شود. مثلاً اگر انتظار دارید feature مربوط به caching تعداد فراخوانی به database را کم کند، بررسی کنید دسترسی به object مربوط به database بیش از حد انتظار نیست. با Mockito، شکل کد می‌تواند این‌طور باشد.</p>
+
+	<pre data-type="programlisting" dir="ltr" id="block-9d0c695d4fe3959c" data-anchor="">
+verify(databaseReader, atMostOnce()).selectRecords();</pre>
+	</li>
+</ul>
+
+<p id="block-09aca293518047f7" data-anchor="">Interaction testing به‌طور کامل جای state testing را نمی‌گیرد. اگر در unit test امکان state testing ندارید، جدی به تکمیل test suite با testهای scope بزرگ‌تر فکر کنید که state را بررسی کنند. مثلاً اگر unit test استفاده از database را با interaction testing می‌سنجد، integration testی اضافه کنید که بتواند روی database واقعی state testing انجام دهد. testing با scope گسترده‌تر راهبرد مهمی برای کاهش ریسک است و در <span class="keep-together">فصل بعد</span> درباره‌اش می‌گوییم.</p>
+</div></section>
+
+<section data-type="sect2" id="block-5e2e2cb8573f44a8" data-anchor=""><div id="best_practices_for_interaction_testing" class="sect2" data-anchor="">
+<h2 id="block-ea292e226ab2772b" data-anchor="">رویه‌های مطلوب interaction testing</h2>
+
+<p id="block-7b4a8f43264cb49d" data-anchor="">هنگام انجام <span id="idm46445091022824" data-type="indexterm" data-anchor=""></span>interaction testing، پیروی از این رویه‌ها می‌تواند بخشی از عیب‌هایی را که گفتیم کم کند.</p>
+
+<section data-type="sect3" id="block-8a3ad854a59095cf" data-anchor=""><div id="prefer_to_perform_interaction_testing_o" class="sect3" data-anchor="">
+<h3 id="block-ac4fa5b8fbed662c" data-anchor="">Interaction testing را به functionهایی محدود کنید که state را عوض می‌کنند</h3>
+
+<p id="block-9f3e39d790439fa8" data-anchor="">وقتی سامانهٔ مورد <span id="idm46445091019608" data-type="indexterm" data-anchor=""></span>آزمون functionی را روی dependency صدا می‌زند، فراخوانی <span id="idm46445091018024" data-type="indexterm" data-anchor=""></span>در یکی از دو دسته جا می‌گیرد.</p>
+
+<dl id="block-13c57e8e7de386b0" data-anchor="">
+	<dt id="block-1a03b41560a3310a" data-anchor="">تغییردهندهٔ state</dt>
+	<dd id="block-405cf786dd867d11" data-anchor="">Functionهایی که بیرون از سامانهٔ مورد آزمون side effect دارند. مثلاً <code dir="ltr">sendEmail()</code>، <code dir="ltr">saveRecord()</code> و <code dir="ltr">logAccess()</code>.</dd>
+	<dt id="block-2e05d98c6fe072c9" data-anchor="">بدون تغییر state</dt>
+	<dd id="block-6d9a5bac5361d214" data-anchor="">Functionهایی که side effect <span id="idm46445091013976" data-type="indexterm" data-anchor=""></span>ندارند. دربارهٔ بیرون از سامانهٔ مورد آزمون اطلاعات برمی‌گردانند و چیزی را عوض نمی‌کنند. مثلاً <code dir="ltr">getUser()</code>، <code dir="ltr">findResults()</code> و <code dir="ltr">readFile()</code>.</dd>
+</dl>
+
+<p id="block-87767778bce19102" data-anchor="">عموماً interaction testing را فقط برای functionهای تغییردهندهٔ state انجام دهید. برای functionهای بدون تغییر state معمولاً تکراری است، چون سامانه از مقدار بازگشتی برای کار دیگری استفاده می‌کند که می‌توانید آن را assert کنید. خود interaction برای درستی جزئیات مهمی نیست، چون side effect ندارد.</p>
+
+<p id="block-f6d3e72dc5728988" data-anchor="">Interaction testing برای function بدون تغییر state، test را شکننده می‌کند، چون هر بار الگوی interaction عوض شود باید test را به‌روز کنید. خوانایی هم کمتر می‌شود، چون assertionهای اضافه تشخیص assertionهای مهم برای درستی را سخت می‌کنند. در مقابل، interaction تغییردهندهٔ state کار مفیدی را نشان می‌دهد که کد برای عوض کردن state در جای دیگر انجام می‌دهد.</p>
+
+<p id="block-37073071b83772f9" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-onesevendot_state-chan" data-fragment="example_onethree-onesevendot_state-chan">مثال <bdi dir="ltr">13-17</bdi></a>، interaction testing را هم روی function تغییردهندهٔ state و هم بدون تغییر state نشان می‌دهد.</p>
+
+<div id="example_onethree-onesevendot_state-chan" data-type="example" data-anchor="">
+<h5 id="block-e840466541684936" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-17</bdi>. </span>Interaction با و بدون تغییر state</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-214a4ae2f36f302c" data-anchor="">
+<code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">grantUserPermission</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">UserAuthorizer</code><code dir="ltr"> </code><code class="n" dir="ltr">userAuthorizer</code><code dir="ltr"> </code><code class="o" dir="ltr">=</code><code dir="ltr">
+</code><code dir="ltr">      </code><code class="k" dir="ltr">new</code><code dir="ltr"> </code><code class="nf" dir="ltr">UserAuthorizer</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockUserService</code></strong><code class="o" dir="ltr">,</code><code dir="ltr"> </code><strong><code class="n" dir="ltr">mockPermissionDatabase</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockPermissionService</code></strong><code class="o" dir="ltr">.</code><strong><code class="na" dir="ltr">getPermission</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">FAKE_USER</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">EMPTY</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// Call the system under test.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">userAuthorizer</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">grantPermission</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">USER_ACCESS</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// addPermission() is state-changing, so it is reasonable to perform
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// interaction testing to validate that it was called.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockPermissionDatabase</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><strong><code class="na" dir="ltr">addPermission</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">FAKE_USER</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">USER_ACCESS</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// getPermission() is non-state-changing, so this line of code isn’t
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// needed. One clue that interaction testing may not be needed:
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// getPermission() was already stubbed earlier in this test.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">mockPermissionDatabase</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><strong><code class="na" dir="ltr">getPermission</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">FAKE_USER</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+</div></section>
+
+<section data-type="sect3" id="block-24f99f7c0c06587a" data-anchor=""><div id="avoid_overspecification" class="sect3" data-anchor="">
+<h3 id="block-5260c5b49dda898c" data-anchor="">از تعیین جزئیات بیش از حد دوری کنید</h3>
+
+<p id="block-be79dbe321c6b120" data-anchor="">در <a data-type="xref" data-chapter="ch12" href="#/read/software-engineering-at-google/ch12/unit_testing" data-fragment="unit_testing">فصل <bdi dir="ltr">12</bdi></a> دربارهٔ سود test کردن رفتارها صحبت کردیم. یعنی test method باید <span id="idm46445090897528" data-type="indexterm" data-anchor=""></span>روی اعتبارسنجی یک رفتار در method یا class تمرکز کند و <span id="idm46445090915768" data-type="indexterm" data-anchor=""></span>در یک test به سراغ چند رفتار نرود.</p>
+
+<p id="block-ab67b88933295e5a" data-anchor="">در interaction testing هم همین اصل را اعمال کنید و تعیین نکنید که بیش از حدِ لازم کدام function و argumentها اعتبارسنجی شوند. این کار test را روشن‌تر و مختصرتر می‌کند و در برابر تغییر رفتارهای بیرون از scope هر test مقاوم‌ترش می‌کند. پس اگر روش فراخوانی function عوض شود، test کم‌تری fail می‌شود.</p>
+
+<p id="block-3399fda948497086" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-oneeightdot_overspecif" data-fragment="example_onethree-oneeightdot_overspecif">مثال <bdi dir="ltr">13-18</bdi></a> نمونهٔ interaction testing با تعیین جزئیات بیش از حد است. هدف test تأیید این است که نام کاربر در پیام خوشامدگویی می‌آید، ولی اگر رفتار نامرتبط عوض شود test هم fail می‌شود.</p>
+
+<div id="example_onethree-oneeightdot_overspecif" data-type="example" data-anchor="">
+<h5 id="block-93f5c979f1d98a51" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-18</bdi>. </span>Interaction test با جزئیات بیش از حد</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-a65a3f587e27d645" data-anchor="">
+<code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">displayGreeting_renderUserName</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">mockUserService</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getUserName</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Fake User"</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">userGreeter</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">displayGreeting</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr"> </code><code class="c1" dir="ltr">// Call the system under test.
+</code><code dir="ltr">  </code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// The test will fail if any of the arguments to setText() are changed.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">userPrompt</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><strong><code class="na" dir="ltr">setText</code></strong><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Fake User"</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="s" dir="ltr">"Good morning!"</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="s" dir="ltr">"Version 2.1"</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// The test will fail if setIcon() is not called, even though this
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// behavior is incidental to the test since it is not related to
+</code><code dir="ltr">  </code><code class="c1" dir="ltr">// validating the user name.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">userPrompt</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><strong><code class="na" dir="ltr">setIcon</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">IMAGE_SUNSHINE</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+
+<p id="block-c76e4672cf3f75ba" data-anchor=""><a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/example_onethree-oneninedot_well-specif" data-fragment="example_onethree-oneninedot_well-specif">مثال <bdi dir="ltr">13-19</bdi></a>، interaction testing را با دقت بیشتر در انتخاب argumentها و functionهای مربوط نشان می‌دهد. رفتارها به testهای جدا تقسیم شده‌اند و هر test حداقل لازم را می‌سنجد تا <span id="idm46445090791544" data-type="indexterm" data-anchor=""></span>درستی رفتار مورد آزمون تأیید شود.</p>
+
+<div id="example_onethree-oneninedot_well-specif" data-type="example" data-anchor="">
+<h5 id="block-027c295bf5e80a2f" data-anchor=""><span class="label">مثال <bdi dir="ltr">13-19</bdi>. </span>Interaction testهای دقیق و متمرکز</h5>
+
+<pre data-type="programlisting" dir="ltr" id="block-e491d5bb5e9b60b0" data-anchor="">
+<code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">displayGreeting_renderUserName</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">when</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">mockUserService</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">getUserName</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">thenReturn</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Fake User"</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">userGreeter</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">displayGreeting</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr"> </code><code class="c1" dir="ltr">// Call the system under test.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">userPrompter</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><strong><code class="na" dir="ltr">setText</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">eq</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Fake User"</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">any</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">any</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code><code dir="ltr">
+</code><code class="nd" dir="ltr">@Test</code><code dir="ltr"> </code><code class="kd" dir="ltr">public</code><code dir="ltr"> </code><code class="kt" dir="ltr">void</code><code dir="ltr"> </code><code class="n" dir="ltr">displayGreeting_timeIsMorning_useMorningSettings</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code dir="ltr"> </code><code class="o" dir="ltr">{</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">setTimeOfDay</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">TIME_MORNING</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">userGreeter</code><code class="o" dir="ltr">.</code><code class="na" dir="ltr">displayGreeting</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr"> </code><code class="c1" dir="ltr">// Call the system under test.
+</code><code dir="ltr">  </code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">userPrompt</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><strong><code class="na" dir="ltr">setText</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">any</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">eq</code><code class="o" dir="ltr">(</code><code class="s" dir="ltr">"Good morning!"</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">,</code><code dir="ltr"> </code><code class="n" dir="ltr">any</code><code class="o" dir="ltr">(</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code dir="ltr">  </code><code class="n" dir="ltr">verify</code><code class="o" dir="ltr">(</code><strong><code class="n" dir="ltr">userPrompt</code></strong><code class="o" dir="ltr">)</code><code class="o" dir="ltr">.</code><strong><code class="na" dir="ltr">setIcon</code></strong><code class="o" dir="ltr">(</code><code class="n" dir="ltr">IMAGE_SUNSHINE</code><code class="o" dir="ltr">)</code><code class="o" dir="ltr">;</code><code dir="ltr">
+</code><code class="o" dir="ltr">}</code></pre>
+</div>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-05c07e3e44cccefb" data-anchor=""><div id="conclusion-id00017" class="sect1" data-anchor="">
+<h1 id="block-5a12fa1a49a95870" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-15a6939548ecc4ef" data-anchor="">دیدیم <span id="idm46445090644824" data-type="indexterm" data-anchor=""></span>test double برای سرعت مهندسی <span id="idm46445090643240" data-type="indexterm" data-anchor=""></span>حیاتی است، چون می‌تواند کمک کند کد را جامع test کنید و testها سریع اجرا شوند. از سوی دیگر استفادهٔ نادرست می‌تواند ضربهٔ بزرگی به بهره‌وری بزند، چون test مبهم، شکننده و کم‌اثر می‌سازد. برای همین مهندسان باید رویه‌های مطلوب استفادهٔ مؤثر را بشناسند.</p>
+
+<p id="block-339c9eb009d7461b" data-anchor="">اغلب جواب دقیقی نیست که implementation واقعی بهتر است یا test double یا اینکه کدام روش test double مناسب است. مهندس شاید لازم باشد هنگام انتخاب برای use case خودش، چند trade-off را بسنجد.</p>
+
+<p id="block-64706fc3a6243bb5" data-anchor="">Test double برای کنار آمدن با dependencyهایی که استفاده‌شان در test دشوار است عالی است. اگر بیشترین اطمینان را به کد می‌خواهید، بالاخره باید همان dependency واقعی را هم در test اجرا کنید. فصل بعد testing با scope گسترده‌تر را پوشش می‌دهد که در آن dependency حتی اگر برای unit test مناسب نباشد، مثلاً کند یا nondeterministic باشد، استفاده می‌شود.</p>
+</div></section>
+
+<section data-type="sect1" id="block-40bb21ac4a9e158d" data-anchor=""><div id="tlsemicolondrs-id00116" class="sect1" data-anchor="">
+<h1 id="block-e429a1b45159f4de" data-anchor="">نکته‌های کلیدی</h1>
+
+<ul id="block-5dd018cc51b9e190" data-anchor="">
+	<li id="block-f5585d3b9c0f1b30" data-anchor="">
+	<p id="block-70047b8ac10367a9" data-anchor="">Implementation واقعی را در اولویت بالاتر از test double بگذارید.</p>
+	</li>
+	<li id="block-fd4056d72e37bbc1" data-anchor="">
+	<p id="block-3c619545e35c97bd" data-anchor="">اگر نمی‌شود در test از implementation واقعی استفاده کرد، fake اغلب راه ایدئال است.</p>
+	</li>
+	<li id="block-a2dc2afdc252e177" data-anchor="">
+	<p id="block-96fc0f0c8f8fcc13" data-anchor="">Stubbing بیش از حد test مبهم و شکننده می‌سازد.</p>
+	</li>
+	<li id="block-5d8169f909e3a498" data-anchor="">
+	<p id="block-d9ca4d12ded7e01d" data-anchor="">تا جای ممکن از interaction testing پرهیز کنید. با آشکار کردن جزئیات <span id="idm46445090622920" data-type="indexterm" data-anchor=""></span>implementation سامانهٔ مورد آزمون، test را شکننده می‌کند.</p>
+	</li>
+</ul>
+</div></section>
+</div></section></article>

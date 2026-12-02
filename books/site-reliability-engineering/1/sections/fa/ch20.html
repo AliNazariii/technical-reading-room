@@ -1,0 +1,967 @@
+<article><section data-type="chapter" id="block-2ae45ee756601e45" data-anchor=""><div id="ch20" class="chapter" data-anchor="">
+<h1 id="block-2ff1dc9aaa410687" data-anchor=""><span class="label">فصل <bdi dir="ltr">20</bdi>. </span>SRE چگونه به <bdi dir="ltr" lang="en">AI</bdi> کمک می‌کند؟</h1>
+
+
+<p class="byline" id="block-5eebec9540c878da" data-anchor="">نوشتهٔ Dan Dennison، Isaac Albarrán Muñoz، John Lunney و Rita Lu<br>، <span class="keep-together">با همکاری Garrett Holthaus</span></p>
+
+<p id="block-120d60a0701564bd" data-anchor="">این یکی از دو فصل کتاب است که به نقطهٔ تلاقی <bdi dir="ltr" lang="en">AI</bdi> و Site Reliability Engineering می‌پردازند. در این فصل تمرکزمان بر کاربرد جنبه‌های مختلف SRE در ادارهٔ سرویس‌های <bdi dir="ltr" lang="en">AI</bdi> است. <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21" data-fragment="ch21">فصل <bdi dir="ltr">21</bdi></a> به کاربرد <bdi dir="ltr" lang="en">AI</bdi> در حوزهٔ SRE می‌پردازد.</p>
+
+<p id="block-c2cc5d13cf0ceec9" data-anchor="">Artificial intelligence <span id="id2724" data-type="indexterm" data-anchor=""></span>حوزهٔ فراگیری است که به ساخت ماشین‌هایی با توان استدلال و حل مسئله شبیه انسان می‌پردازد و از expert systemهای ساده تا <bdi dir="ltr" lang="en">agent</bdi>های خودگردانی را در بر می‌گیرد که از <bdi dir="ltr" lang="en">large language model</bdi>ها یا <bdi dir="ltr" lang="en">LLM</bdi>ها به‌عنوان موتور استدلال استفاده می‌کنند. machine learning<span id="id2725" data-type="indexterm" data-anchor=""></span><span id="id2726" data-type="indexterm" data-anchor=""></span> یا ML زیرمجموعهٔ خاصی از <bdi dir="ltr" lang="en">AI</bdi> است که به سیستم‌ها امکان می‌دهد بدون برنامه‌نویسی صریح از الگوهای داده یاد بگیرند و کارهایی مثل تشخیص تصویر و تقلب را انجام دهند. بااین‌حال، این دو حوزه اغلب هم‌پوشانی دارند. این موضوع در فناوری‌هایی مانند <span id="id2727" data-type="indexterm" data-anchor=""></span><span id="id2728" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">LLM</bdi> بیشتر به چشم می‌آید که با deep learning، یکی از روش‌های ML، به قابلیت پیشرفتهٔ <bdi dir="ltr" lang="en">AI</bdi> در فهم و تولید زبان شبیه انسان می‌رسند و عملاً مرز میان یادگیری مبتنی بر داده و رفتار هوشمندانهٔ گسترده‌تر را کمرنگ می‌کنند.</p>
+
+<p id="block-fd9b0042830cad50" data-anchor="">رواج گستردهٔ کاربردهای هوش مصنوعی و machine learning حوزهٔ <span id="ml_sre_erlsup" data-type="indexterm" data-anchor=""></span><span id="ai_sre_erlsup" data-type="indexterm" data-anchor=""></span>SRE را هم تحت تأثیر قرار داده است. اولین تیم SRE پشتیبان برنامه‌های ML در Google در سال <bdi dir="ltr">2009</bdi> برای پشتیبانی از <span id="id2729" data-type="indexterm" data-anchor=""></span>Smart Ad Selection System<sup><a id="id2730-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2730" data-fragment="id2730" role="doc-noteref" data-anchor="">1</a></sup> تأسیس شد. این سیستم پنج سال قبل ایجاد شده بود تا با آموزش روی داده‌های <bdi dir="ltr" lang="en">log</bdi>، برآوردهای تازهٔ click-through rate را در اختیار سامانهٔ مزایدهٔ تبلیغات Google Search بگذارد. از زمان تأسیس آن تیم، تعداد برنامه‌ها، use caseها، سیستم‌های توسعه‌یافته و تیم‌های SRE که برای پشتیبانی از سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> و ML تشکیل شده‌اند به‌سرعت افزایش یافته است.</p>
+
+<p id="block-bedda9e991744591" data-anchor="">امروزه Google SRE از انواع سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> و زیرساخت‌های ML آن‌ها با مدل‌های همکاری متفاوت پشتیبانی می‌کند. بعضی تیم‌های زیرساخت در حوزه‌های مشخص تخصص دارند و تمرکزشان به‌طور ویژه روی <bdi dir="ltr" lang="en">LLM</bdi> serving و <bdi dir="ltr" lang="en">agent</bdi> stack، زیرساخت experiment و storage است. تیم‌های دیگری بیشتر بر مصرف‌کننده تمرکز دارند و برخی هم بیشتر معطوف به مشتریان سازمانی هستند.</p>
+
+<p id="block-3bb45fed74c6c634" data-anchor="">تیم‌هایی که بیشتر از <bdi dir="ltr" lang="en">workflow</bdi> پژوهشگران پشتیبانی می‌کنند، مدل همکاری ترکیبی SRE در پیش گرفته‌اند. آن‌ها هم مانند بخش مشتریان سازمانی بر همکاری بلندمدت تمرکز می‌کنند و هم از رویکرد بخش مصرف‌کننده با اصل «اول mitigation، بعد اطلاع‌رسانی» استفاده می‌کنند تا <span id="id2731" data-type="indexterm" data-anchor=""></span><span id="id2732" data-type="indexterm" data-anchor=""></span>سرعت بالای موردنیاز کسب‌وکار حفظ شود.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9b2ec486ef34d3fe" data-anchor=""><div id="ch20_core_ml_concepts" class="sect1" data-anchor="">
+<h1 id="block-57b924539b8b4ac7" data-anchor="">مفاهیم اصلی ML</h1>
+
+<p id="block-c7068c81fcfb00cc" data-anchor="">پیش از ورود به معماری و سازوکارهای عملیاتی ارائهٔ <bdi dir="ltr" lang="en">AI</bdi>، با چند<span id="ml_term" data-type="indexterm" data-anchor=""></span> تعریف شروع می‌کنیم تا هنگام بررسی stack مرجع روشنی در اختیار داشته باشید. در این فصل به مفاهیم اصلی زیر در ML می‌پردازیم:</p>
+<dl id="block-668f31f638c3fe18" data-anchor="">
+<dt id="block-f6b7016be04f2a25" data-anchor="">Training (ساخت مدل)</dt>
+<dd id="block-95da71ef35758ddd" data-anchor="">
+<p id="block-19b6eb79fb8cc34f" data-anchor="">فرایندی <span id="id2733" data-type="indexterm" data-anchor=""></span>با هزینهٔ محاسباتی زیاد که در آن حجم عظیمی از دادهٔ آماده‌شده را به یک الگوریتم می‌دهند. در این مرحله سیستم الگوها را یاد می‌گیرد و پارامترهای داخلی‌اش، یعنی weight و biasها، را تنظیم می‌کند تا بتواند وظیفهٔ مدنظر را به‌دقت انجام دهد. برای جلوگیری از افت کیفیت مدل در طول زمان، این فرایند اغلب به شکل <bdi dir="ltr" lang="en">pipeline</bdi> خودکار و دوره‌ای production در می‌آید که معمولاً آن را continuous training<span id="id2734" data-type="indexterm" data-anchor=""></span> یا CT می‌نامند.</p>
+</dd>
+<dt id="block-f0e96929483181f6" data-anchor=""><bdi dir="ltr" lang="en">Inference</bdi> (Model Serving)</dt>
+<dd id="block-22b8339a676e655c" data-anchor="">
+<p id="block-09b31a6209f41ea0" data-anchor="">مرحله‌ای که در آن یک مدل آموزش‌دیده <span id="id2735" data-type="indexterm" data-anchor=""></span>در محیطی deploy می‌شود که می‌تواند دادهٔ ورودی تازه و ندیده را دریافت کند و پیش‌بینی، برچسب دسته‌بندی یا پاسخ تولیدشده تحویل دهد.</p>
+</dd>
+<dt id="block-9671f04fa64a203c" data-anchor="">کیفیت و Performance مدل</dt>
+<dd id="block-9116921a3289ffd4" data-anchor="">
+<p id="block-4b6b8f616caaf18b" data-anchor="">سنجش کارایی و reliability یک <span id="id2736" data-type="indexterm" data-anchor=""></span><span id="id2737" data-type="indexterm" data-anchor=""></span>مدل در انجام کاری که برای آن ساخته شده است. این مفهوم accuracy، <bdi dir="ltr" lang="en">precision</bdi> و <bdi dir="ltr" lang="en">recall</bdi> و همچنین پایبندی مدل به قیود fairness و safety را در بر می‌گیرد.</p>
+</dd>
+<dt id="block-2151ec607a9eca5f" data-anchor="">Online Machine Learning</dt>
+<dd id="block-409a89a6258804c7" data-anchor="">
+<p id="block-e5cd297ecc37e6a3" data-anchor="">روشی که در آن یک سیستم <span id="id2738" data-type="indexterm" data-anchor=""></span>مدلش را پیوسته با یک جریان دادهٔ زنده به‌روز می‌کند تا بتواند تقریباً در لحظه خود را با الگوهای در حال تغییر سازگار کند. مدل‌های دیگری، مانند بسیاری از <bdi dir="ltr" lang="en">LLM</bdi>ها، به‌صورت offline روی <bdi dir="ltr" lang="en">dataset</bdi> ثابت آموزش می‌بینند و سپس serve می‌شوند.</p>
+</dd>
+</dl>
+<dl id="block-6a38e0cf9b1178ae" data-anchor="">
+<dt id="block-c356c3fdc9dc6216" data-anchor=""><bdi dir="ltr" lang="en">Token</bdi>ها و <bdi dir="ltr" lang="en">Context Window</bdi></dt>
+<dd id="block-ee813d00cd7a2f5d" data-anchor="">
+<p id="block-45e7d93669b39919" data-anchor="">در generative <bdi dir="ltr" lang="en">AI</bdi>، <span id="id2739" data-type="indexterm" data-anchor=""></span><span id="id2740" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">token</bdi> واحد پایهٔ داده‌ای است که مدل پردازش می‌کند. <bdi dir="ltr" lang="en">token</bdi> اغلب نمایندهٔ بخشی از متن مانند کلمه یا زیرواژه است و در مدل‌های <bdi dir="ltr" lang="en">multimodal</bdi> می‌تواند نمایندهٔ اجزای مجزای تصویر، صدا یا ویدیو نیز باشد. <bdi dir="ltr" lang="en">context window</bdi> حداکثر تعداد <bdi dir="ltr" lang="en">token</bdi>هایی است که مدل می‌تواند در یک request پردازش کند. این پنجره چند جزء دارد و معمولاً شامل <bdi dir="ltr" lang="en">system prompt</bdi>، یعنی دستورهای اولیه و config تعیین‌کنندهٔ رفتار مدل، ورودی فعلی کاربر و سابقهٔ گردآمدهٔ ورودی‌ها و خروجی‌های <span id="id2741" data-type="indexterm" data-anchor=""></span>تولیدشدهٔ قبلی در session جاری است.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d7a1be3f946fa5e3" data-anchor=""><div id="ch20_delivering_ai_and_ml_systems" class="sect1" data-anchor="">
+<h1 id="block-fec3802aa2ebf35a" data-anchor="">ارائهٔ سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> و ML</h1>
+
+<p id="block-42f17bc846e8e64c" data-anchor="">سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> مانند <span id="aisys_arch" data-type="indexterm" data-anchor=""></span><span id="mlsysarch" data-type="indexterm" data-anchor=""></span><span id="archi_aiml" data-type="indexterm" data-anchor=""></span>سیستم‌های متعارف به‌صورت لایه‌ای ساختاربندی می‌شوند. یک معماری مرجع نمونه از سخت‌افزار اختصاصی مانند <bdi dir="ltr" lang="en">GPU</bdi> یا شتاب‌دهنده‌هایی مانند TPU و Trainium شروع می‌شود و شبکه و storage با performance بالا از آن پشتیبانی می‌کنند. بالای آن لایهٔ مدیریت cluster (برای نمونه Kubernetes یا سیستم‌های اختصاصی دیگر برای مدیریت cluster و job) این منابع را orchestrate می‌کند و نیازهای پیچیدهٔ scheduling، از جمله topology awareness و gang scheduling را پوشش می‌دهد که برای training و <bdi dir="ltr" lang="en">inference</bdi> در مقیاس بزرگ حیاتی‌اند.<sup><a id="id2742-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2742" data-fragment="id2742" role="doc-noteref" data-anchor="">2</a></sup> لایهٔ سیستم‌ها و frameworkهای ML عملیات محاسباتی توزیع‌شده را مدیریت می‌کند و تضمین می‌کند فارغ از framework انتخاب‌شده (مانند <bdi dir="ltr" lang="en">PyTorch</bdi> همراه با kernelهای سفارشی)، compilation کد درست برای معماری مدنظر و چیدمان مناسب job را برای کار یادگیری تولید کند.<sup><a id="id2743-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2743" data-fragment="id2743" role="doc-noteref" data-anchor="">3</a></sup> برای مثال، در Google Cloud می‌توان هم JAX<sup><a id="id2744-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2744" data-fragment="id2744" role="doc-noteref" data-anchor="">4</a></sup> و هم <bdi dir="ltr" lang="en">PyTorch</bdi> را برای deployment در <a href="https://oreil.ly/lTyP2">Pathways</a> به <a href="https://oreil.ly/JqivA">Accelerated Linear Algebra یا XLA</a> compile کرد.</p>
+
+<p id="block-4508ba46935dc2eb" data-anchor="">به‌کارگیری platform یکپارچهٔ عمودی مانند نمونهٔ <a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig01" data-fragment="ch20_fig01">شکل <bdi dir="ltr">20-1</bdi></a>، چه در داخل سازمان توسعه پیدا کرده باشد چه از طریق cloud serviceهای پیشرفته در دسترس باشد، به سازمان‌ها کمک می‌کند سطح پایهٔ بالاتری از reliability و کارایی را برای workloadهای <bdi dir="ltr" lang="en">AI</bdi> خود فراهم کنند. وقتی از platformهایی استفاده می‌کنند که سخت‌افزار، library و compiler را یکپارچه می‌کنند، تیم‌ها می‌توانند از راهکارهای سفارشی و غیرقابل‌گسترش فاصله بگیرند و از سرویس‌های متمرکزی بهره ببرند که منابع شتاب‌دهنده‌های گران‌قیمت را به شیوه‌ای پیشرفته مدیریت می‌کنند. این رویکرد اجزای آماده‌ای برای model training و serving فراهم می‌کند و یک «flywheel effect» به وجود می‌آورد که در آن بهبود زیرساخت به همهٔ کاربران سود می‌رساند و به تیم‌های محصول امکان می‌دهد بر منطق اصلی خود تمرکز کنند. در نهایت، انتخاب یک <bdi dir="ltr" lang="en">AI</bdi> stack یکپارچه که reliability از ابتدا در آن لحاظ شده است، کمک می‌کند محیط به‌اندازهٔ لازم observable، scalable و resilient باشد تا نیازهای کار در سرعت بالا را برآورده کند.</p>
+
+<figure id="ch20_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2001-6d94ce20ea96.jpg" alt="نمودار stack معماری یک سیستم ML با نمایش لایه‌ها از سخت‌افزار تا برنامه‌ها و اجزای یکپارچه برای workloadهای scalable در AI." id="block-d0529fec9727d8fc" data-anchor="">
+<figcaption id="block-c4d7769c202d2429" data-anchor=""><span class="label">شکل <bdi dir="ltr">20-1</bdi>. </span>لایه‌های معماری سیستم ML در Google</figcaption>
+</figure>
+
+<p id="block-f72cb6ec12ce8bc7" data-anchor="">در قسمت بالاتر stack، لایهٔ مشترک model <bdi dir="ltr" lang="en">inference</bdi>، جایی که مدل آموزش‌دیده براساس ورودی پیش‌بینی می‌کند، مجموعه‌ای مشترک از primitiveها برای model serving در مقیاس بزرگ فراهم می‌کند. لایهٔ سیستم‌های مدیریت داده، lineage و policy enforcement را هم برای داده‌های آموزش و هم خود مدل‌ها بر عهده دارد. وجود این لایه توصیه می‌شود، اما پیاده‌سازی آن همیشه به گستردگی لازم نیست. در نهایت، لایه‌های <bdi dir="ltr" lang="en">agent</bdi>ها و برنامه‌ها از خروجی مدل استفاده می‌کنند، از راه تماس مستقیم با <bdi dir="ltr" lang="en">API</bdi> تا سیستم‌های agentic پیچیدهٔ چندمرحله‌ای که برای برنامه‌ریزی و استفاده از ابزار از <bdi dir="ltr" lang="en">agent</bdi> framework بهره می‌برند.</p>
+
+<p id="block-b5390ecdfbf7dc05" data-anchor="">از دید SRE، معماری قابل‌اتکای سیستم <bdi dir="ltr" lang="en">AI</bdi> به این <span class="keep-together">اصول</span> متکی است:</p>
+
+<ul id="block-ed5b62bd915e8696" data-anchor="">
+<li id="block-135ad8eac244aa8d" data-anchor="">
+<p id="block-b600df4b137a973a" data-anchor="">جداسازی روشن control plane و data plane</p>
+</li>
+<li id="block-2b9b85eca366b56a" data-anchor="">
+<p id="block-42b03ebdea945ec6" data-anchor="">مدیریت مقاوم منابع برای شتاب‌دهنده‌های پرتقاضا</p>
+</li>
+<li id="block-7999440d80bf2246" data-anchor="">
+<p id="block-aaf4993d02829edb" data-anchor="">observability عالی</p>
+</li>
+<li id="block-c46973caa8c42cf6" data-anchor="">
+<p id="block-a9553413120b4e5c" data-anchor="">چرخهٔ عمر یکپارچه برای مدیریت artifactهای <bdi dir="ltr" lang="en">AI</bdi> (versioning، deployment، <bdi dir="ltr" lang="en">rollback</bdi>)</p>
+</li>
+</ul>
+
+<p id="block-b6ece27988120059" data-anchor="">چون تقاضای <bdi dir="ltr" lang="en">inference</bdi> و حتی training تغییرات زیادی دارد، scalability و elasticity حیاتی‌اند. بارهای <bdi dir="ltr" lang="en">inference</bdi> در <bdi dir="ltr" lang="en">AI</bdi> از طراحی درست autoscaling و load balancing سود زیادی می‌برند. برای تضمین reliability، performance و تشخیص سریع مشکل، stack همچنین باید نیازمندی‌های متعارفی مانند reliability جریان داده و جداسازی failure<span id="id2745" data-type="indexterm" data-anchor=""></span><span id="id2746" data-type="indexterm" data-anchor=""></span><span id="id2747" data-type="indexterm" data-anchor=""></span> domainها را برآورده کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a1d7de764aed9438" data-anchor=""><div id="ch20_application_and_agents" data-anchor="">
+<h2 id="block-c5ec2f03a723a84e" data-anchor="">برنامه‌ها و <bdi dir="ltr" lang="en">Agent</bdi>ها</h2>
+
+<p id="block-921c7dcc71fcc6de" data-anchor="">با توجه به موقعیتشان <span id="id2748" data-type="indexterm" data-anchor=""></span><span id="id2749" data-type="indexterm" data-anchor=""></span><span id="id2750" data-type="indexterm" data-anchor=""></span>در بالای سلسله‌مراتب، سیستم‌های برنامه و <bdi dir="ltr" lang="en">agent</bdi> در طیف <bdi dir="ltr" lang="en">AI</bdi> تا ML به <bdi dir="ltr" lang="en">AI</bdi> نزدیک‌ترند. خود برنامه‌ها شبیه سیستم‌های دیگری هستند که SRE ارائه می‌کند و frontend، وضعیت کاربر و منطق عادی کسب‌وکار را دارند. تفاوت در backend آن‌هاست که <bdi dir="ltr" lang="en">agent</bdi>ها و زیرساخت model serving را برای پیاده‌سازی ویژگی‌های هوشمند در خود جای می‌دهد.</p>
+
+<p id="block-f4e25110ed97058e" data-anchor=""><bdi dir="ltr" lang="en">AI agent</bdi> یک موجودیت نرم‌افزاری است که از توان استدلال مدل برای برنامه‌ریزی و انجام مستقل کارهایی مانند فراخوانی یک <bdi dir="ltr" lang="en">API</bdi> یا query زدن به database استفاده می‌کند تا به هدفی سطح بالا برسد. معمول است برنامه <bdi dir="ltr" lang="en">agent</bdi>های تخصصی‌ای داشته باشد که با مدل و backendهای دیگر تعامل کنند تا نتیجهٔ مدنظر به دست آید. برای نمونه، خودرو خودران برای هدایت، شتاب‌گیری و ترمزگیری <bdi dir="ltr" lang="en">agent</bdi>ها یا اجزای شبیه <bdi dir="ltr" lang="en">agent</bdi> دارد تا به مقصد درخواستی کاربر برسد. اجزا و قابلیت‌های قابل‌استفادهٔ مجدد در platformهای <bdi dir="ltr" lang="en">agent</bdi> وجود دارند و برای توسعهٔ سریع برنامه‌هایی که از فناوری <bdi dir="ltr" lang="en">AI</bdi> استفاده می‌کنند ضروری‌اند. در زمان نگارش، پیشرفت‌های اخیر <bdi dir="ltr" lang="en">AI</bdi> شامل memory management، ارتباط میان <bdi dir="ltr" lang="en">agent</bdi>ها و sandboxing است و این حوزه‌ها همچنان تکامل پیدا می‌کنند.</p>
+
+<p id="block-ec40a059156d2c88" data-anchor="">ازآنجاکه <bdi dir="ltr" lang="en">agent</bdi>ها حاوی کد تخصصی متناسب با محصول هستند، در Google دریافته‌ایم بهتر است برای پشتیبانی از برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> تازه در دامنهٔ یک محصول با تیم SRE موجود آن همکاری کنیم. تشکیل تیم تخصصی جداگانه برای use caseهای <bdi dir="ltr" lang="en">AI</bdi> در همان برنامه ضروری نیست. همین موضوع دربارهٔ <bdi dir="ltr" lang="en">agent</bdi>های مختص برنامه که به آن‌ها نیاز داریم هم صدق می‌کند، چون تخصص لازم برای ادامهٔ کار آن‌ها به حوزهٔ همان محصول مربوط است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-23d3660a03a73960" data-anchor=""><div id="ch20_model_serving" data-anchor="">
+<h2 id="block-9c403220bc9cdc7e" data-anchor="">Model Serving</h2>
+
+<p id="block-57d3ed3d40be780e" data-anchor="">برای <bdi dir="ltr" lang="en">inference</bdi> و پاسخ به برنامه‌ها و <bdi dir="ltr" lang="en">agent</bdi>های فراخواننده، <span id="id2751" data-type="indexterm" data-anchor=""></span><span id="id2752" data-type="indexterm" data-anchor=""></span>به یک model serving stack نیاز است که بتواند queryها را هوشمندانه و براساس مجموعه‌ای از constraintها route کند. برای مثال، خیلی از این stackها چندین اندازه و خانوادهٔ مدل را با configهای متفاوت مانند اندازهٔ <bdi dir="ltr" lang="en">context window</bdi> در دسترس می‌گذارند. این لایهٔ routing ابزاری برای reliability هم هست. اگر مدل اصلی با کمبود capacity یا جهش <bdi dir="ltr" lang="en">latency</bdi> روبه‌رو شود، زیرساخت می‌تواند بی‌وقفه به مدل جایگزین کوچک‌تری با مصرف منابع کمتر fallback کند و عامدانه کمی از کیفیت پاسخ بکاهد تا availability سیستم حفظ شود. همچنین این قابلیت routing اجرای A/B testing زنده را آسان می‌کند. SREها می‌توانند بدون به خطر انداختن تجربهٔ کاربر، ترافیک را با احتیاط به weightهای تازهٔ مدل منتقل کنند.</p>
+
+<p id="block-e66c2d05506d8510" data-anchor="">برای مدیریت این تنوع در constraintهای routing همراه با هزینهٔ محاسباتی و <bdi dir="ltr" lang="en">latency</bdi> بسیار متغیر <bdi dir="ltr" lang="en">AI</bdi> <bdi dir="ltr" lang="en">inference</bdi>، به زیرساخت frontend چندلایه نیاز داریم. این لایه از روش‌های تخصصی و توزیع‌شدهٔ load balancing استفاده می‌کند و اغلب اتصال‌های streaming را مدیریت می‌کند،<sup><a id="id2753-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2753" data-fragment="id2753" role="doc-noteref" data-anchor="">5</a></sup> تا <bdi dir="ltr" lang="en">token</bdi>های تولیدشده را در لحظه برگرداند و تجربهٔ پاسخ‌گویی سریع را حفظ کند. به‌دلیل پیچیدگی این محیط، معمولاً یک یا چند تیم تخصصی SRE زیرساخت model serving را مدیریت می‌کنند. با وجود تنوع زیاد برنامه‌ها، Google دریافته است که یک سیستم یکپارچهٔ model serving برای بیشتر use caseها جواب می‌دهد، <span id="id2754" data-type="indexterm" data-anchor=""></span>از مدل‌های کوچک fraud detection و click-through rate تا بزرگ‌ترین <bdi dir="ltr" lang="en">LLM</bdi>ها.<sup><a id="id2755-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2755" data-fragment="id2755" role="doc-noteref" data-anchor="">6</a></sup></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-810f1951b0ac5dd5" data-anchor=""><div id="ch20_model_creation" data-anchor="">
+<h2 id="block-b6542f69796242f8" data-anchor="">ساخت مدل</h2>
+
+<p id="block-f4912ca621ef1f49" data-anchor="">فراهم‌کردن <span id="mod_stgcreat" data-type="indexterm" data-anchor=""></span><span id="mlmod_stgcreat" data-type="indexterm" data-anchor=""></span>مدل‌های باکیفیت برای serving در production چند مرحلهٔ اصلی دارد.<sup><a id="id2756-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2756" data-fragment="id2756" role="doc-noteref" data-anchor="">7</a></sup> نخست باید دادهٔ ورودی باکیفیتی به‌عنوان شالوده فراهم شود. data processing <bdi dir="ltr" lang="en">pipeline</bdi>های قابل اتکا جریان‌های دادهٔ خام را ingest، نادقتی‌ها، موارد تکراری و داده‌های پرت را پاک و داده را برای مصرف مدل قالب‌بندی می‌کنند. این کار هم برای سیستم‌های online learning و هم batch learning ضروری است. از آنجا که یک مدل ML اساساً با مجموعهٔ دادهٔ آموزش آن تعریف می‌شود، داده در منطق اصلی سیستم compile می‌شود. در نتیجه، اگر failure در <bdi dir="ltr" lang="en">pipeline</bdi> داده‌های ناهنجار، سوگیری یا اطلاعات کهنه وارد کند، ممکن است regressionهایی رخ دهد که به افت تجربهٔ کاربر، خروجی‌های نادرست با اطمینان بالا یا failureهای آبشاری منطقی در <bdi dir="ltr" lang="en">workflow</bdi>های downstream <bdi dir="ltr" lang="en">agent</bdi> بینجامد.</p>
+
+<p id="block-1823023c67d49fe3" data-anchor="">دوم اینکه مدل <span id="mod_trn" data-type="indexterm" data-anchor=""></span><span id="trn_mod" data-type="indexterm" data-anchor=""></span>با این دادهٔ آماده‌شده training می‌بیند. فرایند training می‌تواند از <bdi dir="ltr" lang="en">pipeline</bdi> کاملاً خودکار برای مدل‌های online machine learning که به‌طور پیوسته دادهٔ تازه دریافت می‌کنند، تا آموزش تعاملی و مبتنی بر experiment به دست مهندسان متغیر باشد. در نهایت، باید مدل‌های تازه‌آموزش‌دیده را به‌دقت ارزیابی کرد. این validation علاوه بر کیفیت پیش‌بینی و performance، ویژگی‌های حیاتی دیگری مانند <a href="https://oreil.ly/N7n6S">fairness</a>، <a href="https://oreil.ly/OF43d">safety</a> و مصرف بهینهٔ منابع را می‌سنجد.</p>
+
+<p id="block-b1987fc36be1737f" data-anchor="">model training بسیار کمتر از model serving استاندارد شده است. بخشی از این تفاوت از ساختار بسیار پیچیده‌تر کارها می‌آید و بخشی از اینکه پژوهشگران دائماً رویکردهای مختلف را امتحان می‌کنند. محصولات مختلف هم معمولاً از انواع متفاوتی از framework یا زیرساخت برای model training استفاده می‌کنند. همکاری عمیق SRE معمولاً زمانی شروع می‌شود که مدل از sandbox آزمایشی پژوهشگر به یک <bdi dir="ltr" lang="en">pipeline</bdi> خودکار و دوره‌ای production منتقل شود، همان continuous training که پیش‌تر گفته شد. وقتی سیستم خودکار رایجی برای data ingestion یا model training وجود داشته باشد، مثل آنچه در بخش Ads گوگل داریم، SRE می‌تواند از SLOهای سیستم end-to-end دفاع کند (بخش <a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_service_level_objectives_in_ai_systems" data-fragment="ch20_service_level_objectives_in_ai_systems">«Service Level Objectiveها در سیستم‌های <bdi dir="ltr" lang="en">AI</bdi>»</a> را ببینید). در این <bdi dir="ltr" lang="en">pipeline</bdi>های بالغ، ناتوانی در تولید مدل تازه در یک بازهٔ مشخص معادل outage در production است. بااین‌حال، در مراحل آغازین پژوهش یا هنگام model training دستی، SRE معمولاً نقش مشاوره‌ای محدودتری <span id="id2757" data-type="indexterm" data-anchor=""></span><span id="id2758" data-type="indexterm" data-anchor=""></span><span id="id2759" data-type="indexterm" data-anchor=""></span><span id="id2760" data-type="indexterm" data-anchor=""></span>دارد و روی اقدام‌های راهبردی کار می‌کند که فرایند را در شمار زیادی از محصولات کارآمدتر و مقرون‌به‌صرفه‌تر کنند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-1f31028dd18b5311" data-anchor=""><div id="ch20_how_sre_supports_ai_workloads" class="sect1" data-anchor="">
+<h1 id="block-6edb7dd73587356e" data-anchor="">SRE چگونه از Workloadهای <bdi dir="ltr" lang="en">AI</bdi> پشتیبانی می‌کند؟</h1>
+
+<p id="block-97dc5c6b9c70fc7c" data-anchor="">مأموریت اصلی <span id="id2761" data-type="indexterm" data-anchor=""></span><span id="id2762" data-type="indexterm" data-anchor=""></span>SRE سر جای خود است، اما workloadهای <bdi dir="ltr" lang="en">AI</bdi> در مقایسه با سیستم‌های نرم‌افزاری متعارف پیچیدگی‌های خاصی وارد می‌کنند. توسعهٔ پرشتاب <bdi dir="ltr" lang="en">AI</bdi> که با تغییر و آزمایش پیوستهٔ مدل‌ها و زیرساخت همراه است، به توازنی ظریف میان سرعت و پایداری نیاز دارد. به‌علاوه، ماهیت nondeterministic در <bdi dir="ltr" lang="en">AI</bdi> موجب می‌شود خود کیفیت خروجی به معیاری اصلی برای reliability تبدیل شود.<sup><a id="id2763-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2763" data-fragment="id2763" role="doc-noteref" data-anchor="">8</a></sup> این بخش می‌گوید اصول SRE چگونه برای رسیدگی به این چالش‌ها در تمام چرخهٔ عمر ML سازگار می‌شوند، از تعریف SLO در محیط‌های احتمالاتی تا مدیریت محدودیت‌های شدید capacity در سخت‌افزار شتاب‌دهنده.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-04f8e306004ba8d6" data-anchor=""><div id="ch20_service_level_objectives_in_ai_systems" data-anchor="">
+<h2 id="block-dc17e2b5411a3e1b" data-anchor="">Service Level Objectiveها در سیستم‌های <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-4b068e2e64d4ecc1" data-anchor="">SLOها برای <span id="sre_aisyssup_slo" data-type="indexterm" data-anchor=""></span><span id="aisys_sresup_slo" data-type="indexterm" data-anchor=""></span><span id="slo_aisys" data-type="indexterm" data-anchor=""></span>مدیریت reliability هر سیستمی حیاتی‌اند و سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> هم از این قاعده پیروی می‌کنند. بااین‌حال، ویژگی‌های خاص workloadهای <bdi dir="ltr" lang="en">AI</bdi>، مانند ماهیت nondeterministic و پیچیدگی چندبعدی آن‌ها، ایجاب می‌کنند رویکردی متناسب با هر لایه برای تعریف و اندازه‌گیری یکدست SLOها داشته باشیم.</p>
+
+<p id="block-280039e78eb93d0b" data-anchor="">برای ساده‌کردن این پیچیدگی می‌توانیم SLOهای <bdi dir="ltr" lang="en">AI</bdi> را پیش از اعمال در سراسر stack در چهار دستهٔ اصلی در نظر بگیریم:</p>
+
+<ul id="block-55a14592b36907ba" data-anchor="">
+<li id="block-a19e64c5b07c9319" data-anchor="">
+<p id="block-4a01d36af150a70d" data-anchor=""><em>Availability</em> از uptime ساده فراتر می‌رود. در ML، دسترسی به سخت‌افزار اختصاصی، reliability در control plane که jobهای training را orchestrate می‌کند و اطمینان از اعمال فعال attestationهای security را هم شامل می‌شود.</p>
+</li>
+<li id="block-fbbc952be81fc64c" data-anchor="">
+<p id="block-5923d39e066c0c0c" data-anchor=""><em><bdi dir="ltr" lang="en">Throughput</bdi></em> برای workloadهایی که زمان‌بر و پرمصرف‌اند ضروری است. metric اصلی در اینجا <em>ML goodput</em> است که سهم زمانی را می‌سنجد که منابع تخصیص‌یافته واقعاً صرف محاسبهٔ مفید می‌شوند و وقفه‌ها و سربار سیستم را در نظر می‌گیرد.</p>
+</li>
+<li id="block-0458693d37a55192" data-anchor="">
+<p id="block-890d6e8d9af56fd0" data-anchor=""><em><bdi dir="ltr" lang="en">Latency</bdi></em> metric متعارف request/response است که باید با metricهای مختص تولید خروجی تکمیل شود، مانند <bdi dir="ltr" lang="en">latency</bdi> در scheduling وظایف برای workloadهای offline و <bdi dir="ltr" lang="en">time to first token</bdi> یا <bdi dir="ltr" lang="en">TTFT</bdi> برای مدل‌های مولد streaming. برای online training که تازگی اهمیت دارد، SLOهای <bdi dir="ltr" lang="en">latency</bdi> می‌توانند بر کهنگی داده متمرکز شوند.</p>
+</li>
+<li id="block-fd3f2b48ceeff88c" data-anchor="">
+<p id="block-e3e473c753048e3b" data-anchor=""><em>کیفیت</em> معیار تعیین‌کنندهٔ <bdi dir="ltr" lang="en">AI</bdi> است. چون مدل می‌تواند پاسخی را با موفقیت تولید کند که از نظر واقعی نادرست است، SLIها باید درستی خروجی را بسنجند. این شامل monitoring برای prediction bias، validation در برابر golden <bdi dir="ltr" lang="en">dataset</bdi>ها و نرخ موفقیت استفاده از ابزار در سیستم‌های agentic است.</p>
+</li>
+</ul>
+
+<p id="block-c65ace51d25d6a64" data-anchor="">workloadهای training معمولاً <bdi dir="ltr" lang="en">throughput</bdi>محورند و دوره‌های عدم availability را تحمل می‌کنند. از سوی دیگر، لازم است سخت‌افزار زیرین، runtime آن و خود workloadها هماهنگ با هم کار کنند تا اجرا تا جای ممکن کارآمد باشد. مفهوم پرکاربرد برای سنجش این کارایی <span id="id2764" data-type="indexterm" data-anchor=""></span><span id="id2765" data-type="indexterm" data-anchor=""></span>ML goodput است که به‌طور منظم برای تعریف SLOهای این لایه به کار می‌رود.<sup><a id="id2766-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2766" data-fragment="id2766" role="doc-noteref" data-anchor="">9</a></sup> لایهٔ مدیریت cluster هم SLOهایی برای orchestration قابل‌اتکای jobها و تضمین availability در control plane و <bdi dir="ltr" lang="en">latency</bdi> در scheduling دارد.</p>
+
+<p id="block-ab980a71d4753d38" data-anchor="">به‌ویژه در <span id="oml_dqslo" data-type="indexterm" data-anchor=""></span>online machine learning که مدل‌ها دادهٔ زنده ingest می‌کنند، کیفیت ورودی مستقیم بر reliability مدل اثر می‌گذارد. SLOها باید به‌طور سخت‌گیرانه برای تولیدکنندگان upstream داده، مانند data ingestion <bdi dir="ltr" lang="en">pipeline</bdi>ها، feature storeها یا سیستم‌های telemetry خام اعمال شوند. اگر عملکرد منبع upstream افت کند، وضعیت failure باید از طریق control plane سیستم منتقل شود تا پیش از آنکه مدل آسیب ببیند، مصرف‌کنندگان downstream از جمله jobهای model training یا سرورهای <bdi dir="ltr" lang="en">inference</bdi>، موقتاً متوقف شوند. برای دفاع از SLOهای کیفیت داده بدون فشار بیش از حد به بودجهٔ محاسباتی، SREها از رویکردی چندسطحی برای ارزیابی خودکار استفاده می‌کنند که موارد زیر را در بر می‌گیرد:</p>
+<dl id="block-0cc811ac3ae79283" data-anchor="">
+<dt id="block-080dbe2167bc2886" data-anchor="">ردیابی Dependencyها</dt>
+<dd id="block-02fccb99d0e59465" data-anchor="">
+<p id="block-321c101027a29fcf" data-anchor="">SREها با تحلیل <bdi dir="ltr" lang="en">data lineage</bdi> درخت‌های پیچیدهٔ dependency را ترسیم می‌کنند. اگر تازگی یا حجم داده در جدولی حیاتی در upstream از آستانه‌ای پایین‌تر بیاید، سیستم می‌تواند به‌طور خودکار alert ایجاد کند و فرایندهای ML در downstream را متوقف کند.</p>
+</dd>
+<dt id="block-ea961086aaa73c39" data-anchor="">Monitoring آماری</dt>
+<dd id="block-0b5280bd8386acf1" data-anchor="">
+<p id="block-51677f345f11b685" data-anchor="">برای تشخیص <em>prediction bias</em>، یعنی فاصله‌گرفتن توزیع خروجی پیش‌بینی‌شدهٔ مدل از واقعیت مشاهده‌شده، از بررسی‌های آماری استفاده می‌کنیم که شکل توزیع داده‌های ورودی و خروجی را پیوسته monitor می‌کنند. این بررسی‌ها نشانگرهای کم‌هزینه و بلادرنگ افت کیفیت مدل‌اند.</p>
+</dd>
+<dt id="block-2e9f9510c52d2e4d" data-anchor="">ارزیابی به کمک <bdi dir="ltr" lang="en">AI</bdi></dt>
+<dd id="block-b940db7a89b1e770" data-anchor="">
+<p id="block-5b6812c936781a39" data-anchor="">برای تحلیل دقیق‌تر کیفیت، سیستم‌ها از سازوکارهای <bdi dir="ltr" lang="en">AI</bdi> استفاده می‌کنند، مثلاً آستانه‌های پویای خطا را از داده‌های validation یاد می‌گیرند یا با مدل‌های دیگری به خروجی‌ها امتیاز می‌دهند (model-as-a-judge).<sup><a id="id2767-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2767" data-fragment="id2767" role="doc-noteref" data-anchor="">10</a></sup> این روش‌ها هزینهٔ محاسباتی زیادی دارند، پس معمولاً به‌شکل دوره‌ای یا روی نمونه‌ای از ترافیک اجرا می‌شوند و مکمل <span id="id2768" data-type="indexterm" data-anchor=""></span>monitoring آماری بلادرنگ هستند.</p>
+</dd>
+</dl>
+
+<p id="block-c2ba3ef3d36ddaed" data-anchor="">پس از آنکه مدل از این بررسی‌های سخت‌گیرانهٔ داده و کیفیت عبور کرد، به serving در production می‌رسد. در این مرحله شیوهٔ تعریف SLO به‌کلی عوض می‌شود. از سنجش <bdi dir="ltr" lang="en">throughput</bdi> و درستی آماری <bdi dir="ltr" lang="en">pipeline</bdi>های training به ارزیابی performance آنی و بلادرنگ برنامه می‌رویم.</p>
+
+<p id="block-698c1aad9d0c5a14" data-anchor="">workloadهای model serving که <span id="msw_slo" data-type="indexterm" data-anchor=""></span><span id="slos_modsrvwrklds" data-type="indexterm" data-anchor=""></span>اغلب زیربنای برنامه‌های کاربرمحور بلادرنگ‌اند، به SLOهای سخت‌گیرانه برای availability بالا و <bdi dir="ltr" lang="en">latency</bdi> پایین نیاز دارند. برخلاف training، حتی وقفه یا تأخیر کوتاه می‌تواند تجربهٔ کاربر را به‌طور محسوسی بدتر کند. در لایه‌های سخت‌افزار و مدیریت cluster این نیاز به SLOهایی در سطح زیرساخت تبدیل می‌شود که بر سلامت و سرعت پاسخ‌گویی serving <bdi dir="ltr" lang="en">replica</bdi>های مجزا متمرکزند، یعنی taskهای backend model server که pool زیر load balancer را تشکیل می‌دهند. <bdi dir="ltr" lang="en">latency</bdi> پایین در task scheduling هم بخشی از آن است. مهم‌ترین SLOهای <bdi dir="ltr" lang="en">inference</bdi> در سطح <bdi dir="ltr" lang="en">inference</bdi> platform تعریف می‌شوند. نمونهٔ فعلی Vertex <bdi dir="ltr" lang="en">AI</bdi> Prediction است که مدل‌هایی از آزمایشگاه‌های گوناگون پیشرو در <bdi dir="ltr" lang="en">AI</bdi> را serve می‌کند. این SLOها هدف‌های availability بالای پیش‌بینی و <bdi dir="ltr" lang="en">latency</bdi> پایین را پوشش می‌دهند. معمولاً سربار platform را در percentileهای مختلف می‌سنجند و توان قابل‌اتکا و سریع در model deployment و scaling و <bdi dir="ltr" lang="en">API</bdi>های مدیریتی control plane با availability بالا را هم در بر می‌گیرند.</p>
+
+<p id="block-aa4ad9ee74358af4" data-anchor="">لایه‌های agentic و برنامه، جایی که خروجی‌های مدل مصرف و با منطق دیگر کسب‌وکار ترکیب می‌شوند، به SLOهایی نیاز دارند که تجربهٔ end-to-end کاربر را بازتاب دهند. metricهای خاص model serving مثل <bdi dir="ltr" lang="en">time to first token</bdi> یا <bdi dir="ltr" lang="en">TTFT</bdi> پایهٔ مهمی برای تعریف SLOهایی هستند که تعامل روان کاربر را تضمین کنند. علاوه بر تضمین‌های معمول availability و <bdi dir="ltr" lang="en">latency</bdi>، به SLOهای کیفیت ویژهٔ ML برای نمایش correctness، accuracy و کیفیت نیاز داریم. چون <bdi dir="ltr" lang="en">AI agent</bdi>ها معمولاً زنجیره‌های پیچیده و چندمرحله‌ای استدلال را اجرا می‌کنند، یک <bdi dir="ltr" lang="en">hallucination</bdi> در اوایل دنباله می‌تواند اثر آبشاری داشته باشد و کل <bdi dir="ltr" lang="en">workflow</bdi> را به هم بزند. برای محافظت از این <bdi dir="ltr" lang="en">workflow</bdi>ها، SREها باید نرخ موفقیت استفاده از ابزار در سیستم‌های agentic را ردیابی کنند. برای نمونه، <bdi dir="ltr" lang="en">agent</bdi> با چه reliability می‌تواند جست‌وجوی معتبری در <bdi dir="ltr" lang="en">vector database</bdi> بنویسد، برای دریافت وضعیت کاربر <bdi dir="ltr" lang="en">API</bdi> داخلی را فراخوانی کند یا mutationی در downstream مثل ثبت تیکت ایجاد کند. شاخص‌های مهم دیگر کیفیت شامل اعتبار ساختاری قالب پاسخ، مثل اطمینان از اینکه مدل <bdi dir="ltr" lang="en">JSON</bdi> قابل parse تحویل می‌دهد، و نرخ خطای <bdi dir="ltr" lang="en">workflow</bdi> یا انحراف از کار موردنظر کاربر است.</p>
+
+<p id="block-9c8fd7ac840fa081" data-anchor="">در منابع معمولاً از این اصطلاح‌ها برای آن metricها استفاده نمی‌شود، اما امتیازهای ارزیابی خود مدل نوعی SLI هستند. نتیجهٔ ارزیابی براساس یک آستانه موفق یا ناموفق اعلام می‌شود. به زبان SRE، آن آستانهٔ کمینه SLO است. پس تعریف SLO کیفیت مدل یعنی با ابزارهای ارزیابی خودکار، حدی در یک امتیاز مشخص تعیین کنیم. سپس SRE می‌تواند با عیب‌یابی و رفع موارد افت کیفیت هنگام وقوع، «از SLO دفاع کند».</p>
+
+<p id="block-ffda097f4c73af64" data-anchor="">در نهایت، با افزایش استفاده از سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> در حوزه‌های حساس و تحت نظارت، SLOها باید تضمین‌های security، privacy و compliance را هم پوشش دهند. این موضوع تمام جریان فرایند را از workloadهای <bdi dir="ltr" lang="en">throughput</bdi>محور training تا لایه‌های <bdi dir="ltr" lang="en">inference</bdi>، agentic و برنامه در بر می‌گیرد. اینجاست که evidence و attestation مطرح می‌شوند. <em>Evidencing</em> فرایند اعلام وضعیت security و compliance به مشتری است. حاصل آن «اعلام وضعیت» شفافی است که lineage مدل و اندازه‌گیری‌های وضعیت محیط را در بر می‌گیرد. <em>Attestation</em> تضمین رمزنگاری‌شده‌ای فراهم می‌کند که این وضعیت واقعاً برقرار و اعمال شده است. attestation با تکیه بر hardware root of trust تضمین می‌کند از زمان تولید evidence در مدل و software stack دست‌کاری نشده است. در بعضی محصولات مانند Private <bdi dir="ltr" lang="en">AI</bdi> Compute، failure در attestation از دید کاربر نهایی معادل outage است.<sup><a id="id2769-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2769" data-fragment="id2769" role="doc-noteref" data-anchor="">11</a></sup> در چنین شرایطی تعریف SLO برای خود سیستم‌های attestation حیاتی است. این SLOها تازگی evidence، <bdi dir="ltr" lang="en">latency</bdi> فرایند attestation و availability در serving environment دارای attestation را پوشش می‌دهند. مثلاً ممکن است یک <bdi dir="ltr" lang="en">client</bdi> از ارسال داده به سیستمی که attestation معتبر ارائه نمی‌کند خودداری کند و به این ترتیب availability در attestation <span id="id2770" data-type="indexterm" data-anchor=""></span><span id="id2771" data-type="indexterm" data-anchor=""></span><span id="id2772" data-type="indexterm" data-anchor=""></span><span id="id2773" data-type="indexterm" data-anchor=""></span><span id="id2774" data-type="indexterm" data-anchor=""></span>به بخش کلیدی reliability کلی سرویس تبدیل می‌شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-120269e914df5e96" data-anchor=""><div id="ch20_ai_reliability" data-anchor="">
+<h2 id="block-3745925374818f66" data-anchor="">Reliability در <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-c0a4fdd88bf8bbf7" data-anchor="">reliability در <bdi dir="ltr" lang="en">AI</bdi> در <span id="aisys_rel_measur" data-type="indexterm" data-anchor=""></span>ساده‌ترین بیان یعنی یک سیستم <bdi dir="ltr" lang="en">AI</bdi> بتواند وظیفهٔ مدنظر را به‌طور پایدار انجام دهد و سطح قابل قبولی از accuracy، ثبات و اتکاپذیری را حفظ کند. سیستم <bdi dir="ltr" lang="en">AI</bdi> وقتی قابل اتکاست که فارغ از شرایط کار، نتیجهٔ مورد انتظار را تحویل دهد. با وجود همهٔ نوآوری‌های <bdi dir="ltr" lang="en">AI</bdi>، روش‌های جاافتادهٔ SRE همچنان کاربرد دارند. یعنی رویه‌های اصلی مانند SLO، monitoring و alerting، capacity planning، مدیریت release و تغییر، automation و incident response هنوز لازم‌اند.</p>
+
+<p id="block-862afb8d0b5a98d9" data-anchor="">بااین‌حال، تفاوت مهم برنامه‌های <bdi dir="ltr" lang="en">AI</bdi> این است که پاسخ‌ها در طیفی ارزیابی می‌شوند، از خطای صریح سرور تا اینکه <bdi dir="ltr" lang="en">AI</bdi> «تصمیم بگیرد» پاسخ را رها کند یا پاسخی کم‌کیفیت بدهد، و در نهایت پاسخ‌های باکیفیت. خطای سرور باید <code translate="no" dir="ltr">500</code> باشد، اما دربارهٔ error codeهای مورد استفاده برای queryهایی که رها می‌شوند یا پاسخ افت‌کیفیت‌یافته می‌گیرند ناسازگاری دیده می‌شود، به‌ویژه وقتی serving stack لایه‌های زیادی دارد. بنابراین ممکن است پاسخی در لایهٔ <bdi dir="ltr" lang="en">API</bdi> موفق تلقی شود اما کاربر را راضی نکند، چون نتیجهٔ موردنظرش را تحویل نداده است.</p>
+
+<p id="block-f26dbe02d6aaa447" data-anchor="">برای سنجش نظام‌مند این پاسخ‌های کم‌کیفیت، باید از HTTP status codeهای متعارف فراتر برویم. لازم است لایهٔ serving را instrument کنیم تا وقتی سیستم عمداً کیفیت پاسخ را کاهش می‌دهد، مثلاً هنگام کمبود capacity، request را به مدلی کوچک‌تر و کم‌توان‌تر می‌فرستد، یا وقتی request به safety filter می‌خورد، آن را <bdi dir="ltr" lang="en">log</bdi> کند. در لایهٔ برنامه، با ردیابی feedback صریح کاربر مثل رأی منفی و نشانه‌های رفتاری غیرمستقیم مثل بازنویسی فوری <bdi dir="ltr" lang="en">prompt</bdi> یا رهاکردن session، proxy metricهایی برای کیفیت به دست می‌آوریم. در پایان، می‌توانیم نمونه‌ای از این پاسخ‌های از نظر فنی موفق را به ارزیابی خودکار <bdi dir="ltr" lang="en">asynchronous</bdi>، مثل validation ساختار یا امتیازدهی model-as-a-judge، بفرستیم و افت کیفیتی را که به داوری فردی وابسته بود به SLI قابل‌اندازه‌گیری تبدیل کنیم.</p>
+
+<p id="block-756639afe6fc0763" data-anchor="">یکی از علت‌های چنین پاسخ‌هایی به خروجی‌های احتمالاتی یا چرخه‌های retraining برمی‌گردد. ورودی یکسان ممکن است خروجی‌های مختلفی تولید کند و روش‌های متعارف وابسته به خروجی دقیق را ناکارآمد کند. این پیش‌بینی‌ناپذیری سنجش یکدست performance را دشوار می‌کند و کار observability برای reliability را پیچیده‌تر می‌کند. بنابراین monitoring frameworkها باید بتوانند محدودهٔ خروجی‌های قابل قبول را در نظر بگیرند و بر اعتبارسنجی الگوهای رفتاری تمرکز کنند.</p>
+
+<p id="block-9ce34a0ec79b23c3" data-anchor="">همان‌طور که پیش‌تر گفتیم، علت رایج دیگر پاسخ نامناسب، کاهش کیفیت برای جبران کمبود capacity است. این پرسش مطرح می‌شود که آیا بهتر است این شرایط به‌گونهٔ دیگری نمایش داده شوند. اغلب وقتی capacity محدود است می‌توان کاربران رایگان و requestهای بیش از ظرفیت موجود را به مدل‌های دیگری فرستاد که ممکن است نتیجه‌های کم‌کیفیت‌تری بدهند. تعریف SRE از reliability و تعریف SLOهایی که به کار می‌بریم، کاهش کیفیت ناشی از capacity را در نظر می‌گیرند تا در سراسر stack دیده شود و بتوانیم SLOی end-to-end بسازیم. در جریان همکاری، SREها با مدیران مهندسی محصول روی هدف reliability توافق می‌کنند. پس از توافق، این هدف در لایه‌های پایین‌تر stack جریان پیدا می‌کند تا SLOهای سرویس‌های زیربنایی تعریف شوند. مثل همیشه، این SLOها باید دست‌یافتنی و قابل‌بازنگری باشند. <span id="id2775" data-type="indexterm" data-anchor=""></span>مقادیر اولیه شاید با هدف نهایی محصول یکی نباشند، اما به‌مرور به آن نزدیک می‌شوند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-64b0c1c90c56ec27" data-anchor=""><div id="ch20_practical_observability_and_capacity_challenges" data-anchor="">
+<h2 id="block-e5e911abd50777fe" data-anchor="">چالش‌های عملی Observability و Capacity</h2>
+
+<p id="block-a131caf7f087ccf5" data-anchor="">قابلیت‌های محصول مبتنی بر generative <bdi dir="ltr" lang="en">AI</bdi> <span id="id2776" data-type="indexterm" data-anchor=""></span><span id="id2777" data-type="indexterm" data-anchor=""></span><span id="id2778" data-type="indexterm" data-anchor=""></span><span id="id2779" data-type="indexterm" data-anchor=""></span>معمولاً requestها را با نرخی بسیار کمتر از قابلیت‌های متعارف serve می‌کنند. اما هزینهٔ بالای هر request ایجاب می‌کند SREها به reliability آن‌ها همان‌قدر توجه کنند که به سیستم‌های با نرخ request بالا. این موضوع بر قواعد monitoring و رویه‌های observability اثر دارد، از جمله قواعدی که برای کاهش noise آستانه می‌گذارند یا هزینهٔ queryها را دارای توزیع یکنواخت فرض می‌کنند. چون اندازهٔ query، <bdi dir="ltr" lang="en">latency</bdi> و هزینهٔ محاسباتی می‌توانند از requestی به request دیگر به‌شدت تغییر کنند، باید این ابعاد را با دقت ردیابی کرد تا resource contention پیش نیاید. بدون چنین observability ریزدانه‌ای، هجوم ناگهانی queryهای پیچیده با <bdi dir="ltr" lang="en">token</bdi> زیاد به‌راحتی می‌تواند backend را اشباع کند و برای همهٔ کاربران مشترک سرویس جهش‌های شدید <bdi dir="ltr" lang="en">latency</bdi>، <bdi dir="ltr" lang="en">timeout</bdi> یا افت کیفیت پاسخ به بار بیاورد. این تغییرپذیری شدید به راه‌حل‌های خلاقانه برای provisioning کارآمد و توزیع عادلانهٔ capacity میان کاربران نیاز دارد.</p>
+
+<p id="block-d1c12af06b1506f8" data-anchor="">کمبود فعلی منابع شتاب‌دهنده سطحی از دقت در capacity planning می‌طلبد که تفاوت زیادی با محصولات نرم‌افزاری متعارف دارد. در سیستم‌های متعارف، مقیاس بسیار بزرگ و automation پیشرفته در کنار هم capacity planning را به فرایندی نسبتاً ساده‌تر و کم‌اصطکاک‌تر تبدیل کرده‌اند. اما در <bdi dir="ltr" lang="en">AI</bdi>، قیمت بالای سخت‌افزار ایجاب می‌کند رویه‌های متعارف reliability، مانند provisioning به‌شکل <span class="keep-together"><em>N</em> + <bdi dir="ltr">1</bdi></span>، از نظر هزینهٔ مالی و هزینهٔ فرصت به‌دقت بررسی شوند. شتاب‌دهنده‌ها در مقایسه با زیرساخت محاسباتی متعارف آن‌قدر گران‌اند که بیشتر سازمان‌ها توان فراهم‌کردن همان مقدار ظرفیت اضافه را که برای workloadهای غیر <bdi dir="ltr" lang="en">AI</bdi> دارند، ندارند. علاوه بر این، چون سیستم می‌تواند درحالی‌که از نظر فنی available است پاسخ کم‌کیفیت بدهد، باید load <span id="id2780" data-type="indexterm" data-anchor=""></span><span id="id2781" data-type="indexterm" data-anchor=""></span><span id="id2782" data-type="indexterm" data-anchor=""></span>testing را طوری گسترش داد که آستانه‌های کیفیت را نیز پوشش دهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d63c69503c31b390" data-anchor=""><div id="ch20_launching_an_ai_feature" data-anchor="">
+<h2 id="block-0ab0a43d3e8a2bc7" data-anchor="">عرضهٔ یک قابلیت <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-4120fbcb84dc5a36" data-anchor="">کسانی که <span id="aisys_pqfc_bp" data-type="indexterm" data-anchor=""></span><span id="sre_aiftr_bp" data-type="indexterm" data-anchor=""></span>در خانه با مدل‌ها کار کرده‌اند یا در <bdi dir="ltr" lang="en">AI</bdi> hackathon شرکت کرده‌اند می‌دانند ساخت نسخه‌ای اولیه از «Help me write» در Gmail یا «Take notes for me» در Meet با یک مدل موجود چندان سخت نیست. می‌توانید ظرف چند روز prototype قابل استفاده‌ای بسازید. اما تبدیل آن prototype به قابلیتی آمادهٔ production که کیفیت، predictability، reliability و scalability کافی داشته باشد، مخصوصاً در مقیاس Google، کار کاملاً متفاوتی است.</p>
+
+<p id="block-fc48cf046ca3214d" data-anchor="">یک prototype یا قابلیت ساده ممکن است از روش‌های مستقیم <bdi dir="ltr" lang="en">prompt engineering</bdi> روی مدلی بزرگ استفاده کند تا تولید خروجی را متناسب با use case هدف هدایت کند. رسیدن به کیفیت لازم برای production، به <bdi dir="ltr" lang="en">workflow</bdi>های پیچیده‌تری نیاز دارد که accuracy و performance مدل را بهتر کنند. به این کار <em>hill climbing</em> می‌گویند و <span class="keep-together">به</span> دادهٔ training باکیفیت و چند چرخهٔ iteration نیاز دارد. رویه‌های زیر در SRE برای کاهش ریسک عرضهٔ قابلیت‌های <bdi dir="ltr" lang="en">AI</bdi> و تضمین <span class="keep-together">reliability آن‌ها ضروری‌اند:</span></p>
+<dl id="block-2684036f9f0b6650" data-anchor="">
+<dt id="block-4c363ef025b042f3" data-anchor="">Rollout مرحله‌ای و Experimentation</dt>
+<dd id="block-d92abef5fe1a4a35" data-anchor="">
+<p id="block-5e1e21d5f7dff7ba" data-anchor="">قابلیت‌های <bdi dir="ltr" lang="en">AI</bdi> را به‌تدریج rollout کنید و با آزمایش‌های کوچک شروع کنید. از frameworkهایی استفاده کنید که A/B testing را برای مقایسهٔ نسخه‌ها یا configهای مختلف مدل پشتیبانی می‌کنند. این کار امکان monitoring دقیق performance، کیفیت و تأثیر بر منابع را پیش از deployment در مقیاس کامل فراهم می‌کند.</p>
+</dd>
+<dt id="block-ac430011babbd5f7" data-anchor="">Monitoring جامع</dt>
+<dd id="block-8b895707c9a4b910" data-anchor="">
+<p id="block-faf7f0e0c81975e7" data-anchor="">monitoringی پیاده کنید که هم سلامت سیستم، مثل <bdi dir="ltr" lang="en">latency</bdi>، نرخ خطا و میزان استفاده از منابع، و هم metricهای خاص <bdi dir="ltr" lang="en">AI</bdi> را پوشش دهد. این شامل ردیابی کیفیت خروجی مدل، drift در داده یا پیش‌بینی و بسامد fallback responseها یا خطاهاست.</p>
+</dd>
+<dt id="block-341be1d782c5b57d" data-anchor="">مدیریت Capacity</dt>
+<dd id="block-f74938c03900c5ec" data-anchor="">
+<p id="block-ed88cf11a666aa91" data-anchor="">قابلیت‌های <bdi dir="ltr" lang="en">AI</bdi>، به‌ویژه آن‌هایی که از مدل‌های بزرگ استفاده می‌کنند، ممکن است هزینهٔ محاسباتی چشمگیری داشته باشند. load testing کامل و capacity planning برای کارکرد روان و کنترل هزینه حیاتی است، به‌ویژه برای سخت‌افزار اختصاصی مانند <bdi dir="ltr" lang="en">GPU</bdi> یا TPU.</p>
+</dd>
+<dt id="block-dea5b57c98702760" data-anchor="">سازوکارهای سریع <bdi dir="ltr" lang="en">Rollback</bdi></dt>
+<dd id="block-28099ccb11ce5de2" data-anchor="">
+<p id="block-cad08b0d14b64b1d" data-anchor="">مطمئن شوید در صورت بروز مشکل، رویه‌های به‌خوبی آزموده‌شده‌ای برای بازگشت سریع به نسخهٔ قبلی مدل یا غیرفعال‌کردن قابلیت وجود دارد. model versioning و سیستم‌های مدیریت مدل برای این کار نقش کلیدی دارند.</p>
+</dd>
+<dt id="block-4bf87718955a6098" data-anchor="">Feedback loopهای پیوسته</dt>
+<dd id="block-9cdabca3fa783400" data-anchor="">
+<p id="block-975fc16ac62ac1ff" data-anchor="">عرضه فقط آغاز کار است. <bdi dir="ltr" lang="en">pipeline</bdi>هایی برای ارزیابی پیوسته ایجاد کنید و feedback کاربر و دادهٔ production را به فرایند hill climbing برگردانید تا بهبود و سازگاری ادامه‌دار باشد.</p>
+</dd>
+</dl>
+
+<p id="block-7293c002624fefac" data-anchor="">با ترکیب این چرخه‌های تکرارشوندهٔ <span id="id2783" data-type="indexterm" data-anchor=""></span><span id="id2784" data-type="indexterm" data-anchor=""></span>توسعه و ارزیابی با رویه‌های محکم SRE برای عرضه، تیم‌ها می‌توانند قابلیت‌های <bdi dir="ltr" lang="en">AI</bdi> را با اطمینان بیشتری از ایده‌های امیدوارکننده به سرویس‌های ارزشمند و قابل‌اتکای production تبدیل کنند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-797b2f3ee5c04bdf" data-anchor=""><div id="ch20_how_sre_qualifies_new_architectures_and_models" class="sect1" data-anchor="">
+<h1 id="block-d145d105119c06e8" data-anchor="">SRE چگونه آمادگی معماری‌ها و مدل‌های تازه را ارزیابی می‌کند؟</h1>
+
+<p id="block-ea075b5dbe6f0caf" data-anchor="">تأیید آمادگی مدل‌های ML <span id="id2785" data-type="indexterm" data-anchor=""></span>برای production پیچیدگی‌هایی فراتر از releaseهای معمول نرم‌افزار دارد. تمرکز binary rollout بر درستی کد و performance است. مدل‌های ML به بررسی بیشتری نیاز دارند، چون به شکل پیچیده‌ای به سخت‌افزار مشخص وابسته‌اند، quality regressionهایشان اغلب ظریف است و می‌توانند بر پایداری سیستم و اعتماد کاربر تأثیر گسترده‌تری بگذارند. این regressionهای ظریف ممکن است بر اثر <a href="https://hyrumslaw.com">Hyrum’s law</a> شدت بگیرند، <span id="id2786" data-type="indexterm" data-anchor=""></span>به این صورت که رفتار مشخصی که مستند نشده است برای correctness حیاتی شود. ماهیت ترکیبی همکاری SRE با پژوهشگران <bdi dir="ltr" lang="en">AI</bdi> نوعی آسیب‌پذیری خاص در برابر Hyrum’s law ایجاد می‌کند. SREهای محصولات مصرفی اغلب می‌توانند از طریق میانگین‌گیری آماری از دنبالهٔ بلند dependencyهای مستندنشده صرف نظر کنند، اما ممکن است بعضی پژوهشگران <bdi dir="ltr" lang="en">AI</bdi> برای اعتبار experimentهایشان دقیقاً به همان رفتارها وابسته باشند. تا وقتی فرایندهای CI/CD ویژهٔ <bdi dir="ltr" lang="en">AI</bdi> آن‌قدر بالغ شوند که این تضمین‌های ضمنی را پوشش دهند، سرعت و پایداری سیستم به‌طور طبیعی با تنشی پرپیامد روبه‌رو خواهند بود.</p>
+
+<p id="block-cb990359ed8b2002" data-anchor="">SREها با ایجاد qualification <bdi dir="ltr" lang="en">pipeline</bdi>های قوی نقش مهمی در پرکردن این شکاف دارند. این <bdi dir="ltr" lang="en">pipeline</bdi>ها تضمین می‌کنند وقتی مدل یا نسخهٔ تازه در مقیاس بزرگ deploy می‌شود، ایمن، قابل اتکا، کارآمد و مؤثر است. این کار رویکردی چندوجهی دارد که از سازگاری سخت‌افزار تا رفتارهای ظریف سیستم‌های پیچیدهٔ <bdi dir="ltr" lang="en">AI</bdi> را بررسی می‌کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b9d064008fdf38f1" data-anchor=""><div id="ch20_product_lifecycle_integration" data-anchor="">
+<h2 id="block-398216226cf05ce6" data-anchor="">ادغام با چرخهٔ عمر محصول</h2>
+
+<p id="block-126c78820b4f2317" data-anchor="">سخت‌افزار شتاب‌دهنده <span id="id2787" data-type="indexterm" data-anchor=""></span><span id="id2788" data-type="indexterm" data-anchor=""></span><span id="hrdw_acc_qfp" data-type="indexterm" data-anchor=""></span>آن‌قدر سریع تکامل پیدا می‌کند که محیط‌های production اغلب میزبان چند نسل سخت‌افزار یا حتی platformهای کاملاً متفاوت شتاب‌دهنده‌اند که باید هم‌زمان کار کنند و از libraryهای نرم‌افزاری پایهٔ مشترک بهره ببرند. تجربهٔ جمعی SRE نشان می‌دهد qualification شتاب‌دهنده در سطح platform فرایندی پیوسته است. علت آن سرعت زیاد تغییر و پوشش کم integration test در CI/CD برای dependencyها در لایه‌های گوناگون stack است. آنچه برای یک مدل ML روی شتاب‌دهندهٔ مشخص خوب کار می‌کرد، ممکن است با نسل تازه‌ای از مدل‌ها یا release دیگری از <bdi dir="ltr" lang="en">PyTorch</bdi>، compiler مربوط به XLA یا کتابخانهٔ CUDA به regression در <bdi dir="ltr" lang="en">latency</bdi>، correctness یا هر دو منجر شود. SRE این فرایند را با SLOها پیش می‌برد تا سخت‌افزار و platformهای نرم‌افزاری‌ای که به آن‌ها وابسته است، مانند XLA، قابل اتکا و آمادهٔ workloadهای production باشند. این فرایند qualification عمیقاً با چرخهٔ عمر محصول درآمیخته است و در تمام طول عمر معماری ادامه دارد. همکاری SRE از اوایل چرخهٔ عمر معماری شتاب‌دهندهٔ تازه آغاز می‌شود، اغلب در اواخر مرحلهٔ engineering validation and test یا EVT.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-b001485999c10501" data-anchor=""><div id="ch20_common_testing_strategy_from_evt_forward" data-anchor="">
+<h3 id="block-7e6158a8f3163533" data-anchor="">راهبرد مشترک Testing از EVT به بعد</h3>
+
+<p id="block-75164d86cc0550d6" data-anchor="">از EVT به بعد، در همهٔ مراحل چرخهٔ عمر محصول از همان testها استفاده می‌کنیم. این testها تقریباً به سه دسته تقسیم می‌شوند و به این سؤال‌ها پاسخ می‌دهند: آیا خروجی performance مطلوبی دارد (<bdi dir="ltr" lang="en">latency</bdi> و <bdi dir="ltr" lang="en">throughput</bdi>)؟ آیا خروجی درست است (correctness)؟ خروجی در مقایسه براساس metricهای مختلف چگونه است (کیفیت نسبی خروجی)؟ مقیاس testها متناسب با مقیاس سیستم تحت آزمایش تغییر می‌کند. یعنی اگر تنها یک تراشه را آزمایش کنیم، microbenchmark مناسب‌تر است. اگر سیستم بزرگ‌تری باشد، integration test کامل اجرا می‌کنیم.</p>
+
+<p id="block-b450b334977f4bb2" data-anchor="">چون stack به‌شدت در راستای عمودی یکپارچه است، validation طبیعتاً platform مشترکی را که از مدل‌ها پشتیبانی می‌کند نیز در بر می‌گیرد. frameworkهایی مانند Pathways و compilerهایی مانند XLA جزو آن‌اند. SRE باید مطمئن شود این frameworkها روی سخت‌افزار تازه درست کار می‌کنند و مدل‌هایی که با TorchTPU یا XLA compile شده‌اند، نتیجهٔ درست با performance مطلوب می‌دهند. این validation برای به‌دست‌آوردن قابلیت جایگزینی سخت‌افزار در معماری‌های گوناگون شتاب‌دهنده حیاتی است و هدف اصلی SRE را پیش می‌برد: امکان به‌روزرسانی بی‌وقفه برای بیشترین utilization و کارایی سخت‌افزار.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-649046b93770475b" data-anchor=""><div id="ch20_validation_with_first_party_models" data-anchor="">
+<h3 id="block-4cf4c5dd7a29813b" data-anchor="">Validation با مدل‌های توسعه‌یافته در داخل سازمان</h3>
+
+<p id="block-356e0df08194246f" data-anchor="">با بالغ‌شدن شتاب‌دهندهٔ تازه و ورود آن به مرحلهٔ پایلوت، SRE نقش اصلی را در acceptance testing بر عهده می‌گیرد. این testها از راهبردهای مشترک testing استفاده می‌کنند، اما با مدل‌های واقعی production مشخص می‌کنند آیا تراشهٔ تازه در وضعیت deployشده کار می‌کند یا نه. با نزدیک‌شدن چرخهٔ عمر به general availability یا GA، دامنهٔ testها نیازهای خاص هر محصول را هم پوشش می‌دهد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8bc381620c2320c5" data-anchor=""><div id="ch20_continuous_hardware_qualification" data-anchor="">
+<h2 id="block-0bbae2316a04e164" data-anchor="">ارزیابی پیوستهٔ آمادگی سخت‌افزار</h2>
+
+<p id="block-f565f82e46015306" data-anchor="">ارزیابی آمادگی معماری <span id="id2789" data-type="indexterm" data-anchor=""></span><span id="id2790" data-type="indexterm" data-anchor=""></span>سخت‌افزاری تازه یک‌بار برای همیشه انجام نمی‌شود. software stack روی آن مدام تغییر می‌کند و kernelها، driverها و frameworkهای ML مرتب به‌روز می‌شوند. هر تغییر ممکن است regression ایجاد کند. این regressionها می‌توانند از هر بخش stack، از kernel و device driver تا compiler مربوط به XLA، binary و مدل‌ها بیایند. برای کاهش این خطر، SRE فرایند پیوستهٔ hardware qualification را با استفاده از راهبرد مشترک testing پیش می‌برد.</p>
+
+<p id="block-a5063d3d7163e52a" data-anchor="">هستهٔ راهبرد مشترک testing یک ماتریس جامع است که workload، معماری و topology را پوشش می‌دهد. workloadهای آزمایش‌شده طوری انتخاب می‌شوند که نمایندهٔ مسیرهای واقعی کاربر هم در <bdi dir="ltr" lang="en">inference</bdi> و هم در training باشند. معماری‌ها متناظر با شتاب‌دهنده‌های موجود و معماری CPU هستند. topologyها نیز به آرایش‌های موجود تراشه‌ها مربوط‌اند. برای مدیریت cardinality بالای مسئله، SRE از آمار سیستم‌های production برای شناسایی پرکاربردترین معماری‌ها و topologyها استفاده می‌کند و روی test آن‌ها تمرکز دارد.</p>
+
+<p id="block-70611aaaa8c6e5e9" data-anchor="">این testing پیوسته دادهٔ لازم را فراهم می‌کند تا بتوانیم با اطمینان releaseهای تازهٔ نرم‌افزار، مانند به‌روزرسانی kernel یا driver تازه، پیش از rollout در production بررسی و در صورت لزوم متوقف کنیم. این راهبرد یکپارچه به کشف زودهنگام ناسازگاری‌ها یا مشکلات احتمالی منابع کمک می‌کند و جلوی رسیدن regression به production را می‌گیرد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-42ce65dd6e846ee4" data-anchor=""><div id="ch20_what_it_means_for_accelerators_to_be_slo_eligible" data-anchor="">
+<h2 id="block-40ff172d117b2239" data-anchor="">چه زمانی شتاب‌دهنده‌ها SLO-Eligible هستند؟</h2>
+
+<p id="block-6a9705a99d5fe351" data-anchor="">SLO فقط وقتی <span id="id2791" data-type="indexterm" data-anchor=""></span><span id="id2792" data-type="indexterm" data-anchor=""></span><span id="id2793" data-type="indexterm" data-anchor=""></span>معنا دارد که بتوان از آن دفاع کرد. اصطلاح <em>SLO-eligible</em> به این اشاره دارد که چه <span id="id2794" data-type="indexterm" data-anchor=""></span>معیارهایی باید برای امکان دفاع از SLO برآورده شوند. برای نمونه، سخت‌افزار قبل از release چون هنوز در دست توسعه است پشتیبانی نمی‌شود و سخت‌افزار منسوخ هم دیگر به‌دلیل قدیمی‌بودن، نبود قطعات یا اولویت‌بندی پشتیبانی نمی‌شود.</p>
+
+<p id="block-1aeef68a7007a2c8" data-anchor="">معماری تازه تنها زمانی SLO-eligible شمرده می‌شود که پایداری‌اش را در این فرایند سخت‌گیرانهٔ qualification ثابت کرده باشد. با رسیدن داده‌های qualification testهای پیوسته، SREها و مهندسان platform گام‌به‌گام روی رفع edge caseهایی کار می‌کنند که پیدا شده‌اند. معماری زمانی آمادهٔ تعریف SLO است که دادهٔ منظمی از این testها به دست بیاید و نشان دهد معماری می‌تواند به‌طور پیوسته و قابل اتکا ترافیک production را serve کند. این رویکرد داده‌محور تضمین می‌کند SLOها اهدافی قابل‌دفاع باشند که تجربهٔ کاربر را دقیق بازتاب می‌دهند.</p>
+
+<p id="block-919bb3fd1ada1b1c" data-anchor="">مفهوم SLO eligibility توازن سازنده‌ای میان سرعت و reliability ایجاد می‌کند. با بلوغ فرایندهای چرخهٔ عمر محصول، platformهای تازه زودتر SLO-eligible می‌شوند و platformهای موجود مدت بیشتری در این وضعیت می‌مانند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bedec98a8ad2fb2e" data-anchor=""><div id="ch20_qualification_of_candidate_models" data-anchor="">
+<h2 id="block-cffbf5c6a3485c30" data-anchor="">ارزیابی آمادگی مدل‌های کاندید</h2>
+
+<p id="block-4d9fd0b30b487a78" data-anchor="">model <span id="id2795" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">inference</bdi> platform گوگل تمام مدل‌های تازهٔ ارسالی را وارد فرایند validation خودکاری می‌کند که مجموعه‌ای از بررسی‌ها را انجام می‌دهد، همان‌طور که در <a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig02" data-fragment="ch20_fig02">شکل <bdi dir="ltr">20-2</bdi></a> آمده است. بررسی ساختار مدل، اطمینان از سازگاری همهٔ operationها با serving binaryها و سخت‌افزار هدف و تخمین نیاز پایه به منابع جزو این بررسی‌هاست. با پیداکردن زودهنگام ناسازگاری یا مشکلات احتمالی منابع، می‌توانیم rollout مدل را روان‌تر، performance را پیش‌بینی‌پذیرتر و گذار به نسل‌های تازهٔ سخت‌افزار را بی‌وقفه کنیم. این غربالگری اولیه برای حفظ پایداری و reliability زیرساخت ML serving حیاتی است.</p>
+
+<figure id="ch20_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2002-2dae880f9b50.jpg" alt="نمودار pipeline خودکار چرخهٔ عمر مدل. مراحل توسعه، testing، بررسی آمادگی و deployment را نشان می‌دهد و بر feedback و iteration برای releaseهای قابل‌اتکای مدل تأکید دارد." id="block-484d24a87694e88c" data-anchor="">
+<figcaption id="block-fb36b8500ea11106" data-anchor=""><span class="label">شکل <bdi dir="ltr">20-2</bdi>. </span>جریان استاندارد و خودکار CI/CD برای releaseهای قابل‌اتکای مدل</figcaption>
+</figure>
+
+<p id="block-60c25a6bd03a657f" data-anchor="">rollout وزن‌های مدل اولین نوع تغییری است که به ذهن می‌رسد. تغییرات config می‌توانند تقریباً به‌اندازهٔ خود weightها مهم باشند، چون پارامترها، دستورهای آغازین و <bdi dir="ltr" lang="en">prompt template</bdi>هایی می‌دهند که مدل را مطابق قابلیتی که پیاده می‌کند تنظیم می‌کنند. همهٔ این دارایی‌ها باید به‌تدریج و با automation push شوند و در همان حال، با canary analysis دنبال regression بگردیم.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-023e5f33f6b3b339" data-anchor=""><div id="ch20_performance_and_quality" data-anchor="">
+<h3 id="block-9f8ad325697b76eb" data-anchor="">Performance و کیفیت</h3>
+
+<p id="block-1a581db96a4100a7" data-anchor="">علاوه بر سازگاری پایهٔ <span id="id2796" data-type="indexterm" data-anchor=""></span>زیرساخت، testing سخت‌گیرانه برای regression در performance و کیفیت ضروری است تا مدل ML آمادهٔ production شمرده شود. performance regression testing بر اطمینان از برآورده‌شدن نیازهای عملیاتی سرویس تمرکز دارد. برای این کار، مدل را به‌طور مداوم benchmark و load test می‌کنیم تا metricهای کلیدی مانند serving <bdi dir="ltr" lang="en">latency</bdi>، query <bdi dir="ltr" lang="en">throughput</bdi> و utilization منابع شتاب‌دهندهٔ سخت‌افزاری، از جمله accelerator duty cycle یا زمان مشغول‌بودن و استفاده از high-bandwidth memory یا HBM را اندازه بگیریم. SREها برای تعریف و اعمال استانداردهای performance همکاری می‌کنند تا نسخه‌های تازهٔ مدل یا تغییرات serving stack باعث regressionهایی نشوند که SLOها را به خطر بیندازند یا به مصرف ناکارآمد منابع بینجامند. alertهای خودکار و معیارهای توقف rollout اغلب براساس همین metricهای performance هستند.</p>
+
+<p id="block-1f374a2f7f8ab22d" data-anchor=""><span id="id2797" data-type="indexterm" data-anchor=""></span>quality regression testing به همان اندازه حیاتی است و کارایی و reliability مدل را در انجام وظیفهٔ مدنظر می‌سنجد. این کار از performance خام فراتر می‌رود و خروجی واقعی مدل را ارزیابی می‌کند. معمولاً مجموعه‌ای از evalها به کار می‌رود که برای سنجش اثربخشی مدل در use caseهای اصلی طراحی شده‌اند. هدف این evalها تشخیص افت یا drift در prediction accuracy، <bdi dir="ltr" lang="en">precision</bdi>، <bdi dir="ltr" lang="en">recall</bdi> و fairness است. فرایند اغلب شامل اجرای مدل کاندید روی golden <bdi dir="ltr" lang="en">dataset</bdi>ها و نمونه‌های ارزیابی‌شده به دست انسان است. یا با مقایسهٔ آماری خروجی‌های <a href="https://oreil.ly/EfaKl">vectorized</a> آن با مدل فعلی production، A/B test یا experiment زنده انجام می‌دهیم. انحراف چشمگیر در metricهای کیفیت می‌تواند مانع release شود و بررسی بیشتر دادهٔ training یا لایه‌های زیرین stack را ضروری کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-4c99bb0354484c5d" data-anchor=""><div id="ch20_model_lifecycle" data-anchor="">
+<h3 id="block-b6750e9dc4443837" data-anchor="">چرخهٔ عمر مدل</h3>
+
+<p id="block-9e48a41edb059a4b" data-anchor="">qualification مدل ML <span id="id2798" data-type="indexterm" data-anchor=""></span>باید با تمام چرخهٔ عمر مدل، از توسعه تا deprecation، و با همهٔ لایه‌های serving stack یکپارچه شود. لازمهٔ این کار انجام بررسی‌هایی در سطح سخت‌افزار، زیرساخت، model serving <bdi dir="ltr" lang="en">inference</bdi> و برنامه است. evalهای سطح برنامه بیشترین اهمیت را دارند، چون اثر واقعی و درستی مدل را اغلب فقط در context محصول و منطق کسب‌وکاری که از آن تأثیر می‌گیرد می‌توان ارزیابی کرد. این کار شامل شبیه‌سازی تعامل‌های واقعی کاربر و سنجش اثر مدل بر مسیر کاربر و نزدیکی به نتیجهٔ مورد انتظار، در کنار کیفیت خام خروجی مدل است.</p>
+
+<p id="block-cfca26dc6b6c898d" data-anchor="">با توجه به پیچیدگی و چندوجهی‌بودن این ارزیابی‌ها، automation و استانداردسازی برای مدیریت قابل‌اتکا و کارآمد چرخهٔ عمر مدل ضروری‌اند. SREها از به‌کارگیری platformها و ابزارهایی حمایت می‌کنند که می‌خواهند فرایند end-to-end در deployment و مدیریت مدل را orchestrate و automate کنند. versioning، qualification و یکپارچه‌سازی با راهبرد rollout تدریجی و ایمن مانند canary analysis از بخش‌های آن‌اند. با استانداردکردن بررسی‌های qualification و اجرای خودکار آن‌ها در CI/CD <bdi dir="ltr" lang="en">pipeline</bdi> مدل‌ها، تیم‌ها می‌توانند toil دستی و خطای انسانی را کم کنند و مطمئن شوند همهٔ مدل‌ها پیش از رسیدن به کاربران <span class="keep-together">استانداردهای</span> آمادگی production را برآورده می‌کنند. این رویکرد نظام‌مند validation پیوسته و به‌روزرسانی سریع‌تر و قابل‌اتکاتر را ممکن می‌کند.</p>
+
+<p id="block-160b2d8c6dd2620c" data-anchor="">متأسفانه بعضی سازمان‌ها در برابر ساختار و الزامات مدیریت رسمی <span id="id2799" data-type="indexterm" data-anchor=""></span>چرخهٔ عمر مدل مقاومت می‌کنند، چون معتقدند فرایند و زیرساخت، experimentation، نوآوری و سرعت عرضه را کند می‌کند. شاید این موضوع در مراحل توسعه و پذیرش ابزارهای مدیریت چرخهٔ عمر مدل درست باشد، اما آنچه در production می‌بینیم این است که این ابزارها کنترل‌های مؤثری وارد می‌کنند، اطمینان به CI/CD را افزایش می‌دهند و سرعت پژوهش و عرضه را به‌مراتب بیشتر از چیزی می‌کنند که در نبودشان ممکن است. وجود مرزها کمک می‌کند مشکل زود پیدا شود و feedback قابل اقدام همان لحظه به توسعه‌دهندگان مدل برسد، پیش از اینکه bugها پنهان به production بروند و همان‌جا بمانند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e1a35c6b4c29f25f" data-anchor=""><div id="ch20_ai_workflow_evaluation" data-anchor="">
+<h2 id="block-117b6eeaa8cc9d82" data-anchor="">ارزیابی <bdi dir="ltr" lang="en">Workflow</bdi>های <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-6759022488a8f473" data-anchor="">پدیدآمدن <bdi dir="ltr" lang="en">workflow</bdi>های پیچیدهٔ agentic<span id="id2800" data-type="indexterm" data-anchor=""></span>، که در آن‌ها چند مدل ML، ابزار یا منبع دانش برای رسیدن به هدفی سطح بالاتر به‌ترتیب یا موازی تعامل می‌کنند، چالش‌های مهم تازه‌ای برای qualification به همراه دارد. در سیستم agentic، برخلاف سیستم تک‌مدلی، رفتار تابع کیفیت تک‌تک اجزا و پویایی تعامل میان آن‌هاست. رفتارهای پدیدارشونده، failureهای آبشاری یا نتایج پیش‌بینی‌ناپذیر ممکن است از تعامل مدل‌ها ناشی شوند و روش‌های متعارف qualification متمرکز بر مدل را ناکافی کنند. ارزیابی آمادگی این سیستم‌ها به رویکرد جامع‌تری نیاز دارد که بر reliability و اثربخشی end-to-end کل <bdi dir="ltr" lang="en">workflow</bdi> تمرکز کند.</p>
+
+<p id="block-98d243e8adbb1f78" data-anchor="">SREها <span id="id2801" data-type="indexterm" data-anchor=""></span>رویه‌هایشان را سازگار می‌کنند و روش‌های تازه‌ای می‌سازند تا نیازهای qualification این سیستم‌های پیشرفته را پوشش دهند. ارزیابی معمول کیفیت مدل اغلب safety یا accuracy یک خروجی مجزا را در برابر <bdi dir="ltr" lang="en">dataset</bdi>ی ثابت می‌سنجد، اما qualification یک <bdi dir="ltr" lang="en">agent</bdi> مستلزم ارزیابی حلقه‌های پویای اجراست. این کار اغلب طراحی testهای سناریومحور را در بر می‌گیرد که در آن کل <bdi dir="ltr" lang="en">workflow</bdi> مبتنی بر <bdi dir="ltr" lang="en">agent</bdi> در برابر use caseهای واقع‌گرایانه و edge caseهای احتمالی ارزیابی می‌شود. در کنار accuracy مدل، testها نرخ موفقیت، robustness و ایمنی انجام کل وظیفه را می‌سنجند. برای نمونه، آیا <bdi dir="ltr" lang="en">agent</bdi> می‌تواند برنامه‌ای چندمرحله‌ای را درست تنظیم کند و request کاربر را بدون اقدام بی‌مجوز یا مخرب با موفقیت انجام دهد؟ برای سنجش ظرافت‌های این تعامل‌ها به frameworkهای ارزیابی پیچیده نیاز است که ممکن است شبیه‌سازی، ارزیابی human-in-the-loop یا مقایسه با رفتار baseline را در بر بگیرند. تضمین predictability، controllability و کارکرد ایمن سیستم agentic مستلزم آن است که رفتار سیستم را در کلیتش ارزیابی کنیم. این حوزهٔ تازه‌ای برای reliability هوش مصنوعی در production است.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-bf58dc3c17cd39b4" data-anchor=""><div id="ch20_utilization_efficiency_and_capacity_planning" class="sect1" data-anchor="">
+<h1 id="block-f4b6d3f3952b02df" data-anchor="">Utilization، کارایی و Capacity Planning</h1>
+
+<p id="block-1ae2ea40e7b07a07" data-anchor="">شتاب‌دهنده‌های <bdi dir="ltr" lang="en">AI</bdi> <span id="id2802" data-type="indexterm" data-anchor=""></span><span id="id2803" data-type="indexterm" data-anchor=""></span>در حال حاضر منبع محاسباتی‌ای بسیار پرتقاضا و محدودند. سیستم‌های متعارف مدیریت cluster اغلب این احساس را ایجاد می‌کنند که منابع محاسباتی عادی عملاً نامحدودند، اما شتاب‌دهنده‌های <bdi dir="ltr" lang="en">AI</bdi> مانند <bdi dir="ltr" lang="en">GPU</bdi> و TPU با شرایط اقتصادی و فیزیکی دیگری روبه‌رو هستند. گران‌اند، از نوسان زنجیرهٔ تأمین اثر می‌گیرند و الزامات سخت‌گیرانه‌ای برای برق و خنک‌سازی دارند.</p>
+
+<p id="block-043f269be820d4d5" data-anchor="">با این محدودیت‌ها، capacity planning برای <bdi dir="ltr" lang="en">AI</bdi> بسیار حیاتی‌تر از محصولات متعارف است. کمیابی منابع مجبورمان می‌کند در رویه‌های معمول SRE تجدیدنظر کنیم. مثلاً هزینهٔ مدل متعارف capacity provisioning به‌شکل <em>N</em> + <bdi dir="ltr">1</bdi> ممکن است در <bdi dir="ltr" lang="en">AI</bdi> آن‌قدر بالا باشد که کاربرد نداشته باشد و محصول بدون تضمین سخت‌گیرانهٔ availability عرضه شود. علاوه بر این، تخمین تقاضا دشوار است. برای قابلیت‌های تازه، تعیین capacity موردنیاز TPU به‌ازای query per second یا QPS دشوار است، به‌ویژه وقتی یک query کاربر ممکن است fan-out داشته باشد و چند مدل یا safety check را اجرا کند.</p>
+
+<p id="block-2675c0991921fabb" data-anchor="">زمان تحویل شتاب‌دهنده‌ها نامطمئن است، بنابراین تخصیص آن‌ها به کاربردی مشخص بیشتر به اولویت کسب‌وکار بستگی دارد تا حل یک چالش فنی. تمام‌شدن ظرفیت به خطا یا <bdi dir="ltr" lang="en">latency</bdi> نامقبول منجر می‌شود. پیچیدگی دیگر، همگام‌شدن با عرضهٔ سخت‌افزار تازه است که ساختار هزینه را تغییر می‌دهد و مستلزم تنظیم دوبارهٔ تخصیص‌ها براساس اهداف utilization است.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-53680c57118e0629" data-anchor=""><div id="ch20_accelerator_utilization_and_the_loss_framework" data-anchor="">
+<h2 id="block-5a2dc8b02ffc65f7" data-anchor="">Accelerator Utilization و چارچوب تحلیل اتلاف</h2>
+
+<p id="block-5845896e6daf7673" data-anchor="">با اینکه هدف نهایی <span id="cappln_acchrdw_ume" data-type="indexterm" data-anchor=""></span>کارایی کسب‌وکار است، سنجش مستقیم آن اغلب دشوار است. به‌جای آن از accelerator utilization به‌عنوان proxy metric استفاده می‌کنیم. این metric که تقریباً معادل duty cycle تعریف می‌شود، می‌تواند برای همهٔ شتاب‌دهنده‌های یک محصول aggregate شود. مثلاً ممکن است metric هدف را در صدک ۹۵ یک هفته اندازه بگیریم (7d95 occupancy). اما تکیهٔ صرف بر utilization می‌تواند مشوق پرکردن وقت منابع با کار بی‌حاصل باشد. برای مقابله از یک چارچوب تحلیل اتلاف استفاده می‌کنیم.</p>
+
+<p id="block-e0e7b128a57c3083" data-anchor="">در مدل capacity، از baseline نظری utilization برابر با <bdi dir="ltr">100%</bdi> شروع می‌کنیم. سپس هر انحراف از این baseline را نوعی اتلاف می‌دانیم. با دسته‌بندی این اتلاف‌ها می‌توان فهمید کدام اجتناب‌ناپذیر است و کدام را می‌توان با کار مهندسی کاهش داد. معمولاً آن‌ها را در شش دستهٔ اصلی که در بخش‌های بعد می‌آیند جا می‌دهیم.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-f0cc8cd746fd33b7" data-anchor=""><div id="ch20_max_utilization_loss" data-anchor="">
+<h3 id="block-d5bfebbe59aa7110" data-anchor="">اتلاف ناشی از سقف Utilization</h3>
+
+<p id="block-0b0ce9731a4099ce" data-anchor="">مدل‌های machine learning <span id="met_buseff" data-type="indexterm" data-anchor=""></span>را نمی‌توان با utilization برابر با <bdi dir="ltr">100%</bdi> در تمام منابع سخت‌افزاری موجود به‌شکل مؤثر serve کرد و هم‌زمان از خطاهای جدی <bdi dir="ltr" lang="en">inference</bdi> یا جهش <bdi dir="ltr" lang="en">latency</bdi> در امان بود. سقف دقیق «ایمن» میان مدل‌ها و configها تفاوت زیادی دارد. <bdi dir="ltr" lang="en">inference</bdi> بلادرنگ با SLOهای سخت‌گیرانهٔ <bdi dir="ltr" lang="en">latency</bdi> ممکن است در utilization برابر با <bdi dir="ltr">50%</bdi> به bottleneck در queue برسد، درحالی‌که <bdi dir="ltr" lang="en">batch processing</bdi> ناهمگام را می‌توان با اطمینان به <bdi dir="ltr">90%</bdi> نزدیک کرد. این اختلاف زیاد از ترکیبی از trade-offهای عملیاتی و محدودیت‌های فیزیکی می‌آید. SLOهای سخت‌گیرانهٔ <bdi dir="ltr" lang="en">latency</bdi> به batch size کوچک‌تر و کم‌بازده‌تر نیاز دارند. <bdi dir="ltr" lang="en">autoregressive</bdi> decoding در مدل‌های مولد ذاتاً به <bdi dir="ltr" lang="en">memory bandwidth</bdi> محدود است و صرف توان محاسباتی تعیین‌کننده نیست. مدل‌های بزرگ هم bottleneckهای اجتناب‌ناپذیری در تبادل میان تراشه‌ها و I/O در سطح host ایجاد می‌کنند. فاصلهٔ این سقف تا <bdi dir="ltr">100%</bdi> همان اتلاف ناشی از سقف utilization است.</p>
+
+<p id="block-ccb4481d2b5d9f96" data-anchor="">راه پیشنهادی برای کمینه‌کردن اتلاف ناشی از سقف utilization، load test مکرر مدل‌های اصلی با ترافیک نماینده است. پیاده‌سازی redline canary، یعنی زیرمجموعه‌ای از instanceهای production که بارشان تا بروز failure بالا می‌رود، کمک می‌کند حد واقعی تحمل آن‌ها مشخص شود. در حالت ایدئال، این کار را در فرایند CI/CD خودکار کنید تا regressionهای releaseهای تازهٔ مدل پیدا شوند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-aa42f319991f76ff" data-anchor=""><div id="ch20_unrealized_demand_loss" data-anchor="">
+<h3 id="block-bd92ebdf25dc994a" data-anchor="">اتلاف ناشی از محقق‌نشدن تقاضا</h3>
+
+<p id="block-1be4f01ca53a7ac8" data-anchor="">معمولاً ظرفیت model deployment را براساس تقاضای پیش‌بینی‌شده provision می‌کنیم. اما اگر عرضهٔ قابلیت عقب بیفتد یا استقبال کاربران آهسته‌تر از پیش‌بینی بالا برود، ظرفیت اضافهٔ کنارگذاشته‌شده برای عرضه و overprovisioning خواهیم داشت.</p>
+
+<p id="block-e342904aca9c8d10" data-anchor="">راهکارهای پیشنهادی شامل این مواردند:</p>
+<dl id="block-29a171ef3fdc8292" data-anchor="">
+<dt id="block-52487d424238a16c" data-anchor="">Workloadهای Preemptible</dt>
+<dd id="block-1d2b9308ed7eaedc" data-anchor="">
+<p id="block-739ec145beeb7a3a" data-anchor="">از ظرفیت مربوط به عرضه‌های انجام‌نشده یا ظرفیت ذخیره برای کار ارزشمند اما قابل توقف مانند model training، eval یا <bdi dir="ltr" lang="en">batch processing</bdi> استفاده کنید.</p>
+</dd>
+<dt id="block-23e7038a9c57e47f" data-anchor="">تجمیع Capacity در Pool</dt>
+<dd id="block-3e03017cdd40d21c" data-anchor="">
+<p id="block-f7f4dbade608bdef" data-anchor="">ظرفیت بلااستفاده را برای استفادهٔ تیم‌های دیگر آزاد کنید تا همه سود ببرند و ظرفیت در یک محصول جداگانه محبوس نماند.</p>
+</dd>
+<dt id="block-191076a45613e2d9" data-anchor="">رشد مرحله‌ای</dt>
+<dd id="block-74b92a2acaf768e9" data-anchor="">
+<p id="block-55aff01079dfa2a0" data-anchor="">همگام با رشد واقعی بعد از عرضه، capacity را مرحله‌ای provision کنید و همهٔ <bdi dir="ltr">100%</bdi> را از ابتدا فراهم نکنید.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-9393c2db4277004d" data-anchor=""><div id="ch20_redundancy_n_1_loss" data-anchor="">
+<h3 id="block-a84ca2236a28e593" data-anchor="">اتلاف Redundancy ‏(N + <bdi dir="ltr">1</bdi>)</h3>
+
+<p id="block-db91c8ca42784ea4" data-anchor="">برای تضمین reliability، SREها به‌طور سنتی سیستم را با redundancy برابر با <em>N</em> + <bdi dir="ltr">1</bdi> provision می‌کنند. به این ترتیب، بزرگ‌ترین failure domain جداشده می‌تواند از کار بیفتد و سیستم همچنان پاسخ‌گوی کل تقاضا باشد. برای workloadهای بسیار بزرگ <bdi dir="ltr" lang="en">AI</bdi>، این redundancy بیکار فوق‌العاده گران است.</p>
+
+<p id="block-b8ee47e3762b2702" data-anchor="">راهکارهای پیشنهادی شامل این مواردند:</p>
+<dl id="block-744b9f5535982bfa" data-anchor="">
+<dt id="block-beb30b65e99cb748" data-anchor="">Failure Domainهای کوچک‌تر</dt>
+<dd id="block-b020a742926cf426" data-anchor="">
+<p id="block-ed131c444564e3d1" data-anchor="">انتخاب <em>N</em> بزرگ‌تر درصد سربار ‎+<bdi dir="ltr">1</bdi> را کم می‌کند. بااین‌حال، ریسک از دست‌دادن بیش از یک failure domain را هم بالا می‌برد.</p>
+</dd>
+<dt id="block-a66dc273a1132a88" data-anchor="">کاهش دامنه</dt>
+<dd id="block-09c430814dc08af1" data-anchor="">
+<p id="block-46a817e3015323cf" data-anchor="">دامنهٔ نیازمندی‌های redundancy را متناسب با اهمیت workload یا ردهٔ کاربر محدود کنید.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-bda7acfa4f7063cd" data-anchor=""><div id="ch20_disaggregation_imbalance_loss" data-anchor="">
+<h3 id="block-e84f434da70d5f9f" data-anchor="">اتلاف ناشی از عدم توازن در Disaggregation</h3>
+
+<p id="block-781043d7d52f01d8" data-anchor="">در معماری‌های پیشرفتهٔ model serving مانند disaggregated model serving، مراحل <bdi dir="ltr" lang="en">prefill</bdi> (پردازش <bdi dir="ltr" lang="en">prompt</bdi>) و <bdi dir="ltr" lang="en">decode</bdi> (تولید <bdi dir="ltr" lang="en">token</bdi>) مستقل از هم scale می‌شوند. این کار معمولاً performance بهتری نسبت به interleaved serving دارد، اما اگر توازن این مراحل با ترکیب ترافیک جور نباشد، bottleneck و ظرفیت بلااستفاده به وجود می‌آید.</p>
+
+<p id="block-bb71ae4e444eca3e" data-anchor="">راهکار پیشنهادی این است که bottleneckهای production را پیوسته monitor کنید و نسبت سرورهای <bdi dir="ltr" lang="en">prefill</bdi> به <bdi dir="ltr" lang="en">decode</bdi> را تنظیم کنید. این نسبت‌ها را به کمک load testing با ترکیب ترافیک نماینده تأیید کنید.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-762d99a98488781b" data-anchor=""><div id="ch20_load_balancing_loss" data-anchor="">
+<h3 id="block-0ce558a627ac6308" data-anchor="">اتلاف ناشی از Load Balancing</h3>
+
+<p id="block-3a8f28838a8773b7" data-anchor="">حتی با وجود capacity کافی در مجموع، load balancing ناکارآمد می‌تواند «hot spot» به وجود بیاورد. بعضی <bdi dir="ltr" lang="en">replica</bdi>ها زیر بار می‌مانند و بعضی بیکارند. این مشکل در <bdi dir="ltr" lang="en">AI</bdi> <bdi dir="ltr" lang="en">inference</bdi> شدیدتر است، چون هزینهٔ requestها بسیار غیریکنواخت است و بسته به طول <bdi dir="ltr" lang="en">prompt</bdi> و تعداد گام‌های decoding تفاوت زیادی دارد. علاوه بر این، serving در generative <bdi dir="ltr" lang="en">AI</bdi> به‌طور گسترده به <bdi dir="ltr" lang="en">key-value cache</bdi> یا <bdi dir="ltr" lang="en">KV cache</bdi> متکی است. این ساختارهای حافظه سابقهٔ گفت‌وگو یا پیشوندهای مشترک <bdi dir="ltr" lang="en">prompt</bdi> را نگه می‌دارند تا <bdi dir="ltr" lang="en">token</bdi>ها دوباره محاسبه نشوند. در نتیجه میان routing براساس cache locality و routing برای توزیع یکنواخت محاسبات تضاد جدی ایجاد می‌شود. الگوریتم ساده‌ای مثل Round Robin این تغییرپذیری را در نظر نمی‌گیرد و برای حفظ عملکرد <bdi dir="ltr" lang="en">replica</bdi>های پربار، fleet باید overprovision شود.</p>
+
+<p id="block-e5c5273e113f8a69" data-anchor="">راهکارهای پیشنهادی شامل این مواردند:</p>
+<dl id="block-98e3177718d1a3bc" data-anchor="">
+<dt id="block-ea615b0be1a00c06" data-anchor="">الگوریتم‌های پیشرفته</dt>
+<dd id="block-5b1c885e0803d315" data-anchor="">
+<p id="block-74ffbf1bc2897555" data-anchor="">از Round Robin به‌سوی الگوریتم‌های پویا مانند Least-Loaded یا Peak Exponential Weighted Moving Average یا EWMA بروید که بار فعلی سرور را لحاظ می‌کنند.</p>
+</dd>
+<dt id="block-e2340418f96cd82d" data-anchor="">Routing براساس هزینه</dt>
+<dd id="block-2ed39db4a4cb9fc2" data-anchor="">
+<p id="block-4b61112c61332461" data-anchor="">load balancerهایی پیاده کنید که ویژگی‌های request، مانند تعداد <bdi dir="ltr" lang="en">token</bdi>های ورودی، را برای پیش‌بینی هزینه بررسی کنند و queryهای سنگین را هوشمندانه‌تر توزیع کنند.</p>
+</dd>
+<dt id="block-1b118b5f2b180446" data-anchor="">Traffic Shaping سراسری</dt>
+<dd id="block-84bdd001b1376688" data-anchor="">
+<p id="block-2f5b4a37be8f814e" data-anchor="">از load balancerهای سراسری برای کاهش عدم توازن ترافیک منطقه‌ها استفاده کنید. هر جا <bdi dir="ltr" lang="en">latency</bdi> budget اجازه می‌دهد، بار را به منطقه‌هایی ببرید که utilization کمتری دارند.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-9341ef9dc2c1e303" data-anchor=""><div id="ch20_fragmentation_loss" data-anchor="">
+<h3 id="block-1b1d331cd70a58c5" data-anchor="">اتلاف ناشی از Fragmentation</h3>
+
+<p id="block-08efd2db70b388ae" data-anchor="">هر <bdi dir="ltr" lang="en">LLM</bdi> برای serving حداقلی از منابع لازم دارد. یک instance بزرگ معمولاً از چند instance کوچک و جدا از هم کارآمدتر است. بااین‌حال، <bdi dir="ltr" lang="en">foundation model</bdi>های بزرگ اغلب به ظرفیت اولیهٔ عظیمی نیاز دارند، مثلاً <bdi dir="ltr">100</bdi> تراشه در هر cluster. اگر دو محصول، مثلاً Gmail و Chat، مدل مشترکی را جداگانه deploy کنند و هیچ‌یک کل ظرفیتش را نگیرد، ظرفیت مازاد هر deployment هدر می‌رود.</p>
+
+<p id="block-571081a666175121" data-anchor="">راهکارهای پیشنهادی شامل این مواردند:</p>
+<dl id="block-2d8c9912ed6e4909" data-anchor="">
+<dt id="block-d799a3269777cf29" data-anchor="">یکپارچه‌سازی مدل‌ها</dt>
+<dd id="block-8a74303970e73e5f" data-anchor="">
+<p id="block-e5d9b927e5166d25" data-anchor="">تعداد گونه‌های مدل deployشده در production را محدود کنید.</p>
+</dd>
+<dt id="block-3eb608d27b3f5ad2" data-anchor=""><bdi dir="ltr" lang="en">Prompt Engineering</bdi> به‌جای <bdi dir="ltr" lang="en">Fine-Tuning</bdi></dt>
+<dd id="block-86dbb9261cf1394e" data-anchor="">
+<p id="block-3a4a4d63720191d6" data-anchor="">استفاده از <bdi dir="ltr" lang="en">system prompt</bdi> برای سازگارکردن یک مدل عمومی با چند use case را تشویق کنید تا برای هر قابلیت به deployment مدل تخصصی جداگانه نیاز نباشد.</p>
+</dd>
+<dt id="block-3fdc90582a61d2e8" data-anchor="">Multitenant Serving</dt>
+<dd id="block-f307bf7675fdc515" data-anchor="">
+<p id="block-dcaabf3c6c127e2a" data-anchor="">امکان اشتراک model deploymentها را میان محصولات مختلف بررسی کنید تا fragmentation <span id="id2804" data-type="indexterm" data-anchor=""></span><span id="id2805" data-type="indexterm" data-anchor=""></span><span id="id2806" data-type="indexterm" data-anchor=""></span>در سطح زیرساخت رخ ندهد.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-105e95374773fdf0" data-anchor=""><div id="ch20_centralized_fleet_management_to_enable_agility" data-anchor="">
+<h2 id="block-4e15497e1227b231" data-anchor="">مدیریت متمرکز Fleet برای چابکی</h2>
+
+<p id="block-012ddf8923f660f0" data-anchor="">ادارهٔ fleet بزرگی <span id="id2807" data-type="indexterm" data-anchor=""></span><span id="id2808" data-type="indexterm" data-anchor=""></span>از شتاب‌دهنده‌های گوناگون که بین تیم‌ها و حوزه‌های محصول پخش شده‌اند، ممکن است ناکارآمدی قابل‌توجهی ایجاد کند. منابعی بلااستفاده می‌مانند و جابه‌جایی capacity به جایی که بیشترین نیاز را دارد دشوار می‌شود. با راهبرد متمرکز مدیریت fleet می‌توان poolهای مشترک بزرگی از capacity شتاب‌دهنده ایجاد کرد. تجمیع منابع اثر statistical multiplexing را تقویت می‌کند، اوج تقاضای کاربران مختلف را هموارتر می‌کند و utilization کل fleet را بهبود می‌دهد.</p>
+
+<p id="block-af28be80b43e4d85" data-anchor="">این مدل مشترک که اغلب یک واحد مرکزی آن را مدیریت می‌کند، تخصیص چابک‌تر منابع را ممکن می‌کند. capacity می‌تواند به‌صورت پویا به حوزه‌هایی منتقل شود که تأثیر یا نیاز فوری بیشتری دارند. این رویکرد مرزهای بستهٔ تیم‌ها را از میان برمی‌دارد و مانع می‌شود سخت‌افزار گران در قسمتی از سازمان بیکار بماند، درحالی‌که بخش دیگری کمبود منابع دارد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0e2d8daffbab6055" data-anchor=""><div id="ch20_accelerator_hardware_fungibility" data-anchor="">
+<h2 id="block-97be8113b4a02ae9" data-anchor="">قابلیت جایگزینی سخت‌افزار شتاب‌دهنده</h2>
+
+<p id="block-2911d0c531bde691" data-anchor="">سخت‌افزار <bdi dir="ltr" lang="en">AI</bdi> <span id="acchrdw_fngblt" data-type="indexterm" data-anchor=""></span><span id="hdwr_fng" data-type="indexterm" data-anchor=""></span>با تکامل سریع نسل‌های شتاب‌دهنده و تنوع معماری‌ها شناخته می‌شود. coupling نزدیک workloadهای ML به نوع و نسل مشخص سخت‌افزار یک trade-off دارد: بهینه‌سازی برای platformی معین عمدتاً دستی و زمان‌بر است و باید آن را در برابر میزان انعطافی سنجید که این رویکرد برای capacity planning و scheduling فراهم می‌کند.</p>
+
+<p id="block-2ea69fcf7b22a16b" data-anchor="">hardware fungibility یعنی جزئیات شتاب‌دهندهٔ زیرین را پشت یک لایهٔ انتزاع پنهان کنیم تا workloadها به‌راحتی روی انواع مختلف، مثل TPU و <bdi dir="ltr" lang="en">GPU</bdi>، و نسل‌های گوناگون اجرا شوند. این decoupling برای موارد زیر حیاتی است:</p>
+<dl id="block-aae576d9d9c16c8a" data-anchor="">
+<dt id="block-87df0257bc782810" data-anchor="">تاب‌آوری زنجیرهٔ تأمین</dt>
+<dd id="block-881d648ce37a15b0" data-anchor="">
+<p id="block-61d6e456a0226072" data-anchor="">وابستگی به یک نوع تراشه را کم می‌کند.</p>
+</dd>
+<dt id="block-b57c224599d82c9b" data-anchor="">بهینه‌سازی هزینه</dt>
+<dd id="block-9f44742337b89089" data-anchor="">
+<p id="block-eb02deada64e4c9d" data-anchor="">امکان scheduling فرصت‌طلبانه روی مقرون‌به‌صرفه‌ترین سخت‌افزار موجود را فراهم می‌کند. انعطاف در انتخاب شتاب‌دهنده موقعیت مذاکره را هم بهتر می‌کند و هزینهٔ کل را پایین می‌آورد.</p>
+</dd>
+<dt id="block-b6073a57736d4454" data-anchor="">بهبود قابلیت Scheduling</dt>
+<dd id="block-bc1a80b22fbf0e64" data-anchor="">
+<p id="block-97cd9c61ed16f0d0" data-anchor="">مجموعهٔ منابع در دسترس برای هر job را بزرگ‌تر می‌کند.</p>
+</dd>
+<dt id="block-c25c67864844c25d" data-anchor="">ساده‌تر شدن Capacity Planning</dt>
+<dd id="block-59f96f03985f7dcc" data-anchor="">
+<p id="block-361ff6ed7825ef7e" data-anchor="">برنامه‌ریزی را براساس نیاز محاسباتی کلی ممکن می‌کند و وابستگی آن را به سخت‌افزار مشخص برمی‌دارد.</p>
+</dd>
+</dl>
+
+<p id="block-9da265fe1091ba66" data-anchor="">برای رسیدن به fungibility به انتزاع‌های نرم‌افزاری و پشتیبانی compiler، یا به تیمی اختصاصی برای پیاده‌سازی kernelهای پرسرعتِ مخصوص platform برای هر شتاب‌دهندهٔ هدف نیاز داریم. فناوری‌هایی مانند XLA با compileکردن مدل‌های ML برای اجرای کارآمد روی configهای سخت‌افزاری مختلف نقش حیاتی دارند. همچنین اقدام‌های سطح platform برای استانداردسازی زیرساخت، برق و خنک‌سازی datacenter به افزایش قابلیت جایگزینی <span id="id2809" data-type="indexterm" data-anchor=""></span><span id="id2810" data-type="indexterm" data-anchor=""></span>سخت‌افزار کمک می‌کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-579f7037b27199cc" data-anchor=""><div id="ch20_automating_capacity_planning" data-anchor="">
+<h2 id="block-d265d831f15866d3" data-anchor="">خودکارسازی Capacity Planning</h2>
+
+<p id="block-eac5307492d3c98b" data-anchor="">با بزرگ‌تر شدن سیستم، capacity <span id="id2811" data-type="indexterm" data-anchor=""></span><span id="id2812" data-type="indexterm" data-anchor=""></span>planning دستی برای <bdi dir="ltr" lang="en">LLM</bdi>ها ممکن است از توان تیم خارج شود.</p>
+
+<p id="block-4d304152d55d2a15" data-anchor="">یکی از رویکردهای ممکن این است که <bdi dir="ltr" lang="en">inference</bdi> engine را instrument کنیم تا هزینهٔ هر query را گزارش کند. سپس automation مربوط به capacity، تقاضای organic، یعنی رشد طبیعی و تدریجی ترافیک موجود، را پیش‌بینی می‌کند و عرضه‌های برنامه‌ریزی‌شدهٔ inorganic را به آن می‌افزاید. این عرضه‌ها جهش‌های پله‌ای ناشی از قابلیت‌های تازه، ارتقای مدل یا اضافه‌شدن tenantهای بزرگ‌اند. automation با این ورودی‌ها برنامه‌ای برای deployکردن ظرفیت پیشنهاد می‌دهد. برای تخمین رشد inorganic مورد انتظار از قابلیت تازه، مصرف capacity سرورهایی را که experiment مربوط به آن را روی درصد کوچکی از ترافیک اجرا می‌کنند ردیابی می‌کنیم و هزینه را به deployment کامل تعمیم می‌دهیم. این automation (<a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig03" data-fragment="ch20_fig03">شکل <bdi dir="ltr">20-3</bdi></a>) تعیین اندازهٔ میان‌مدت، یعنی ظرفیت پایه، را بر عهده دارد و autoscaling جهش‌های کوتاه‌مدت را مدیریت می‌کند.</p>
+
+<figure id="ch20_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2003-993e71168e99.jpg" alt="نمودار جریان capacity planning که ارتباط میان تقاضای organic و inorganic، سفارش شتاب‌دهنده، فرایندهای تخصیص و endpointهای production را نشان می‌دهد." id="block-9975e85d1bf5e24a" data-anchor="">
+<figcaption id="block-7bf4ca7f71d1c1c6" data-anchor=""><span class="label">شکل <bdi dir="ltr">20-3</bdi>. </span>خودکارسازی capacity planning</figcaption>
+</figure>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-376c0be977178824" data-anchor=""><div id="ch20_scheduling_primitives" data-anchor="">
+<h2 id="block-782fd3de0c717ddc" data-anchor="">Primitiveهای Scheduling</h2>
+
+<p id="block-47add2513fd6eeca" data-anchor="">schedulerهای متعارف <span id="acchrdw_schd" data-type="indexterm" data-anchor=""></span><span id="mlwrkld_shdlr_ftrs" data-type="indexterm" data-anchor=""></span><span id="schdlrs_mlwrklds" data-type="indexterm" data-anchor=""></span>که برای workloadهای مبتنی بر CPU طراحی شده‌اند اغلب primitiveهای لازم برای مدیریت کارآمد منابع شتاب‌دهندهٔ ML را ندارند. حاصل، bin packing ضعیف و utilization پایین است.<sup><a id="id2813-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2813" data-fragment="id2813" role="doc-noteref" data-anchor="">12</a></sup> workloadهای ML ویژگی‌های خاصی دارند که قابلیت‌های تخصصی scheduling را لازم می‌کنند. چند مورد مهم در ادامه آمده است:</p>
+<dl id="block-a4e5826f552c59dc" data-anchor="">
+<dt id="block-90674737de599407" data-anchor="">Topology-Aware Scheduling</dt>
+<dd id="block-c83534fef2dbd9f1" data-anchor="">
+<p id="block-260451d2da57f675" data-anchor="">بسیاری از jobهای training در مقیاس بزرگ به topology شبکه‌ای مشخص بین تراشه‌های شتاب‌دهنده نیاز دارند. مثلاً TPU sliceهایی که با inter-chip interconnect یا ICI پرسرعت به هم متصل‌اند. scheduler باید این constraintهای topology را بداند تا jobها را روی مجموعه‌ای از ماشین‌ها بگذارد که نیازمندی‌های لازم را برآورده کنند.</p>
+</dd>
+<dt id="block-c154915b6cb3ef08" data-anchor="">Gang Scheduling</dt>
+<dd id="block-da37055917cdf203" data-anchor="">
+<p id="block-7e1e8a713fc14a1d" data-anchor="">برای jobهای training توزیع‌شده که اجزایشان coupling نزدیکی دارند، تمام taskها باید <span class="keep-together">هم‌زمان schedule شوند.</span></p>
+</dd>
+<dt id="block-3d0a34615434e4a8" data-anchor="">Goodput-Aware Scheduling</dt>
+<dd id="block-f1c65c8269b3fcb9" data-anchor="">
+<p id="block-e03529d74c1b676d" data-anchor="">scheduler براساس پیشرفت jobها و احتمال کامل‌شدنشان به آن‌ها اولویت می‌دهد، به‌ویژه در محیط‌هایی با preemption مکرر و رقابت شدید workloadها بر سر منابع.</p>
+</dd>
+<dt id="block-2c0c681caf0356cd" data-anchor="">Defragmentation در Topology شتاب‌دهنده‌ها</dt>
+<dd id="block-a6ef49ddd7f4d32e" data-anchor="">
+<p id="block-ad02a49fc3ca423e" data-anchor="">scheduler جای‌گذاری job را فعالانه مدیریت می‌کند تا گروه‌های بزرگی از شتاب‌دهنده‌های پیوسته برای <span id="id2814" data-type="indexterm" data-anchor=""></span><span id="id2815" data-type="indexterm" data-anchor=""></span> <span id="id2816" data-type="indexterm" data-anchor=""></span>training و <bdi dir="ltr" lang="en">inference</bdi> مدل‌های بزرگ در دسترس بمانند.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ad28440ec391e8e9" data-anchor=""><div id="ch20_job_specific_optimizations" data-anchor="">
+<h2 id="block-aecaca06a457ce99" data-anchor="">بهینه‌سازی‌های ویژهٔ هر Job</h2>
+
+<p id="block-4f7c746e66aa1be8" data-anchor="">علاوه بر بهبود کلی <span id="id2817" data-type="indexterm" data-anchor=""></span><span id="id2818" data-type="indexterm" data-anchor=""></span>کارایی fleet و scheduling، بهینه‌کردن ساختار و نحوهٔ اجرای jobهای منفرد ML می‌تواند سود چشمگیری داشته باشد.</p>
+
+<p id="block-e8a4b52a74f1162d" data-anchor="">bin packing چند مدل در یک واحد serving می‌تواند utilization شتاب‌دهنده را به‌شدت بالا ببرد، به‌ویژه برای workloadهای <bdi dir="ltr" lang="en">inference</bdi> که ترافیک هر مدل به‌تنهایی شاید برای اشباع سخت‌افزار کافی نباشد. لازمهٔ این کار resource <bdi dir="ltr" lang="en">isolation</bdi> مؤثر میان مدل‌ها،<sup><a id="id2819-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2819" data-fragment="id2819" role="doc-noteref" data-anchor="">13</a></sup> bin packing هوشمند مدل‌ها در سرور براساس نیازشان به منابع (HBM و توان محاسباتی) و load و unload پویای مدل‌هاست.</p>
+
+<p id="block-31631bb410aac063" data-anchor="">fleet شتاب‌دهنده‌های ML ممکن است ترکیبی از jobهای حیاتی production و workloadهای کم‌اولویت‌تر را اجرا کند. مثلاً jobهای training و پژوهش در ظرفیت اضافه‌ای اجرا شوند که هنگام افت گاه‌به‌گاه تقاضای serving آزاد می‌شود. سازوکارهای مؤثر preemption لازم‌اند تا jobهای پراولویت هنگام نیاز به منابع دسترسی پیدا کنند. برای jobهای طولانی training، preemption باید همراه با <bdi dir="ltr" lang="en">checkpointing</bdi> مکرر و کارآمد باشد تا کار کمتری از دست برود. توانایی ذخیره و بازیابی سریع state برای حفظ بهره‌وری بالای fleet حیاتی است.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-5a7dd5d9ed9d02e3" data-anchor=""><div id="ch20_energy_consumption_and_sustainability" class="sect1" data-anchor="">
+<h1 id="block-f4af71cc0f3f211f" data-anchor="">مصرف انرژی و پایداری محیط‌زیستی</h1>
+
+<p id="block-3fdc1f55d02b5379" data-anchor="">نیازهای انرژی <span id="aiinf_eccons" data-type="indexterm" data-anchor=""></span><span id="enrgcons_aiinfr" data-type="indexterm" data-anchor=""></span>زیرساخت <bdi dir="ltr" lang="en">AI</bdi> چالشی واقعی برای صنعت ماست. برای SRE موضوعی حاشیه‌ای نیست. در نقطهٔ تلاقی capacity planning، طراحی زیرساخت و محدودیت‌های فیزیکی شبکهٔ برق قرار دارد. رسیدگی به آن مستلزم بازاندیشی در فرض‌های قدیمی دربارهٔ provisioning، اداره و بهینه‌سازی datacenterهاست. این چالش فرصتی هم فراهم می‌کند. SREها باید با استفاده از انعطاف ذاتی workloadهای <bdi dir="ltr" lang="en">AI</bdi>، قابلیت‌های demand response را در برنامه‌های capacity لحاظ کنند تا کل شبکهٔ برق ایمن‌تر شود.<sup><a id="id2820-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2820" data-fragment="id2820" role="doc-noteref" data-anchor="">14</a></sup> این بخش بررسی می‌کند وضعیت انرژی چگونه تغییر کرده، از چه روش‌هایی برای مدیریت مسئولانهٔ برق به‌عنوان محدودیت اصلی منابع استفاده می‌کنیم و برای جلوگیری از failure در صورت بالاتر رفتن مصرف از ظرفیت چه سازوکارهای ایمنی‌ای لازم‌اند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bb2939ad8664a88d" data-anchor=""><div id="ch20_shifting_landscape" data-anchor="">
+<h2 id="block-16d7479b5d42c46e" data-anchor="">تغییر وضعیت انرژی</h2>
+
+<p id="block-64fab5b32dbe0bd4" data-anchor="">الگوی مصرف برق datacenterها با افزایش تمرکز بر workloadهای ML به‌شدت عوض شده است. در گذشته انرژی در مقایسه با محدودیت‌های دیگر سیستم فراوان بود، اما حالا خودش به bottleneck تبدیل شده است. در سطح هر ماشین، دو دلیل دارد. هر ماشین تراشه‌های بیشتری دارد و هر تراشه توان بیشتری مصرف می‌کند. یک ماشین معمولی ML می‌تواند بیش از <bdi dir="ltr">3×</bdi> توان مصرفی یک ماشین CPU-only را مصرف کند.</p>
+
+<p id="block-d4a6c1fb665ccc51" data-anchor="">ماشین‌های ML نیازمندی‌های سخت‌گیرانه‌ای برای <bdi dir="ltr" lang="en">colocation</bdi> دارند. workload کلاسیک CPU-only برای serving می‌تواند مستقل از حضور ماشین‌های دیگر پیش برود. کوچک‌ترین واحد fungibility یک ماشین است. اما workload مربوط به ML training تنها زمانی می‌تواند پیش برود که همهٔ ماشین‌های لازم در همان شبکه یا دست‌کم بسیار نزدیک به هم باشند. کوچک‌ترین واحد fungibility برای آن به‌مراتب بزرگ‌تر و اغلب در حد هزاران ماشین است. معمولاً یعنی هزاران ماشین باید همگی از همان شبکهٔ برق تغذیه شوند. اگر workload به <bdi dir="ltr">1,000</bdi> ماشین نیاز داشته باشد، حداقل توان لازم برای کار مفید حدود <bdi dir="ltr">3,000</bdi> برابر workload کلاسیک CPU است (مصرف <bdi dir="ltr">3×</bdi> برابری × <bdi dir="ltr">1,000</bdi> ماشین). طرح datacenterها برای پاسخ به این نیاز بیشتر به انرژی بزرگ‌تر می‌شود.</p>
+
+<p id="block-342d34b7b5fc7a7a" data-anchor="">الگوهای مصرف هم متفاوت‌اند. workloadهای CPU برای serving معمولاً هر روز الگویی از اوج و افت دارند، اما مصرف workloadهای ML training بیشتر به موج مربعی عظیمی شباهت دارد که توان در آن ده‌ها مگاوات نوسان می‌کند و افزایش یا کاهش آن تقریباً آنی است.<sup><a id="id2821-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2821" data-fragment="id2821" role="doc-noteref" data-anchor="">15</a></sup> جهش یا افت ناگهانی مصرف برق می‌تواند پیامدهای شدیدی داشته باشد. مثلاً نوسان دمای مداوم عمر TPU یا <bdi dir="ltr" lang="en">GPU</bdi> را کم کند و به تجهیزات rack و datacenter آسیب بزند. بیرون از datacenter، شبکهٔ برق و شرکت‌های برق هم ممکن است تحت تأثیر قرار بگیرند. مصرف‌کنندگان بزرگ انرژی مدت‌هاست با تأمین‌کنندگان توافق‌نامه‌های برق قابل قطع دارند. بنابراین تدوین برنامهٔ demand response بخش حیاتی برنامه‌ریزی برای datacenterهای بزرگ، شبکهٔ برق و تولید انرژی است تا سرمایه‌گذاری پرهزینه در زیرساخت کم شود، ازدحام خطوط انتقال کاهش یابد، reliability عملیاتی بهبود پیدا کند و اهداف decarbonization پیش بروند.<sup><a id="id2822-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2822" data-fragment="id2822" role="doc-noteref" data-anchor="">16</a></sup> برای اطلاعات بیشتر دربارهٔ تلاش‌های Google برای <span id="id2823" data-type="indexterm" data-anchor=""></span>پایداری در این زمینه‌ها و حوزه‌های دیگر، <a href="https://sustainability.google">Google Sustainability</a> را دنبال کنید.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0fbddbcdb78f1f64" data-anchor=""><div id="ch20_power_oversubscription" data-anchor="">
+<h2 id="block-f0f1bb1d272b72db" data-anchor="">Oversubscription ظرفیت برق</h2>
+
+<p id="block-f906b1d7ded59bc4" data-anchor="">با تبدیل‌شدن انرژی <span id="id2824" data-type="indexterm" data-anchor=""></span>به bottleneck در سیستم‌های سخت‌افزاری و نرم‌افزاری، راهبردهای سنتی بهینه‌سازی هم باید تغییر کنند. اصل کلی این است که برای ظرفیت موجودِ برق، بیش از تعداد ماشین‌های قابل‌تغذیه provision کنیم.</p>
+
+<p id="block-525803fe4f28d63e" data-anchor="">برای فهم بهتر این موضوع در عمل، به این تشبیه توجه کنید. فروش <bdi dir="ltr">105</bdi> بلیت برای پروازی با فقط <bdi dir="ltr">100</bdi> صندلی مثل provisionکردن <bdi dir="ltr">105</bdi> ماشین است درحالی‌که برق موجود تنها پاسخ‌گوی <bdi dir="ltr">100</bdi> ماشین است. مسافرانی که به‌دلیل تأخیر پیش‌بینی‌نشده یا مشکل دقیقهٔ آخر حاضر نمی‌شوند مانند ماشین‌هایی‌اند که کمتر از ظرفیت کار می‌کنند. در نتیجه برق کمتر از انتظار مصرف می‌شود.</p>
+
+<p id="block-d5979b06ca2f7106" data-anchor="">بعضی مسافران دربارهٔ زمان حرکت انعطاف بیشتری دارند و می‌توانند با پرواز بعدی بروند. آن‌ها شبیه batch jobهایی هستند که در زمان scheduling انعطاف دارند.</p>
+
+<p id="block-d4abbd27ee122b0e" data-anchor="">در حالت failure چه رخ می‌دهد؟ اگر همهٔ <bdi dir="ltr">105</bdi> مسافر حاضر شوند، <bdi dir="ltr">5</bdi> نفر صندلی نخواهند داشت. آن‌ها ناراضی خواهند بود و شرکت هواپیمایی باید غرامت بدهد. بااین‌حال، درآمد فروش بلیت اضافه در روال عادی این هزینه را جبران می‌کند و شرکت حاضر است گاهی این نتیجه را بپذیرد.</p>
+
+<p id="block-b8873de884e16179" data-anchor="">در datacenter ممکن است utilization همهٔ ماشین‌ها هم‌زمان جهش کند. در این صورت شاید برای بالاتر نرفتن از توان نامی power domain لازم باشد اجرای برخی workloadها را به اجبار متوقف کنیم. این می‌تواند availability آن workloadها را کاهش دهد، بدون اینکه لزوماً SLOها نقض شوند. شبیه زمانی است که شرکت هواپیمایی باید به مسافرانِ بدون صندلی غرامت بدهد.</p>
+
+<p id="block-63764fe67dd3141e" data-anchor="">monitoring پیوسته و دقیق توان، همراه با feedback loop حساس به <bdi dir="ltr" lang="en">latency</bdi> برای کاهش توان به‌وسیلهٔ نرم‌افزار، ضروری است تا سریع واکنش نشان دهیم و پیش از قطع circuit breaker مصرف برق را پایین بیاوریم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-38d598ce8a31f2b8" data-anchor=""><div id="ch20_slos" data-anchor="">
+<h2 id="block-57e7940db23dea1a" data-anchor="">SLOها</h2>
+
+<p id="block-8df1d39607831936" data-anchor="">از دست‌رفتن availability به‌علت <span id="id2825" data-type="indexterm" data-anchor=""></span>محدودیت ظرفیت برق، مانند انواع دیگر وقفه، از error budget مربوط به SLO آن workload کم می‌شود. بااین‌حال، در قطعی‌های برق برخلاف سایر منابع وقفه، failureهای هم‌بسته و هم‌زمانِ تعداد زیادی workload رایج است. سرویس‌های حساس به این نوع failure باید در چند power domain مانند rack، ردیف یا bus duct به‌صورت redundant provision شوند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f1bd2698d35f84d9" data-anchor=""><div id="ch20_optimization_principles" data-anchor="">
+<h2 id="block-d56a32ca00495551" data-anchor="">اصول بهینه‌سازی</h2>
+
+<p id="block-7abee257c17858d7" data-anchor="">رابطهٔ <span id="id2826" data-type="indexterm" data-anchor=""></span>میان مصرف توان و utilization ماشین خطی نیست. این موضوع بر نحوهٔ گرفتن بیشترین performance به‌ازای هر واحد توان تأثیر زیادی دارد (<a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig04" data-fragment="ch20_fig04">شکل <bdi dir="ltr">20-4</bdi></a>).</p>
+
+<figure id="ch20_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2004-097e267fd347.jpg" alt="نمودار ارتباط میان GCU utilization و power utilization نرمال‌شده. رشد غیرخطی مصرف توان با utilization ماشین و منحنی میانهٔ power utilization را نشان می‌دهد." id="block-13b91b203a83d712" data-anchor="">
+<figcaption id="block-c9414d0f79db5b8d" data-anchor=""><span class="label">شکل <bdi dir="ltr">20-4</bdi>. </span>Performance به‌ازای هر واحد توان</figcaption>
+</figure>
+
+<p id="block-63b5594c242658d6" data-anchor="">محل برخورد منحنی با محور Y، توان ماشین در حالت idle است (توان مصرفی در utilization برابر با <bdi dir="ltr">0%</bdi>). ماشینی که در utilization برابر با <bdi dir="ltr">0%</bdi> بیکار است باز هم توان قابل‌توجهی مصرف می‌کند. منحنی مصرف توان در utilizationهای بالاتر مسطح‌تر می‌شود. برای نمونه، بالا بردن utilization از <bdi dir="ltr">75%</bdi> به <bdi dir="ltr">80%</bdi> فقط اندکی مصرف توان را افزایش می‌دهد، اما افزایش utilization از <bdi dir="ltr">30%</bdi> به <bdi dir="ltr">35%</bdi> افزایش مصرف بسیار بیشتری دارد. یعنی برای کارایی بیشتر در مصرف توان باید ماشین‌ها تا جای ممکن در utilization بالا کار کنند، به‌طوری‌که FLOPS به‌ازای هر وات بیشینه شود. با وجود این، به دلایل مرتبط با performance، utilization سقف دارد. multitenancy که در workloadهای CPU-only رایج و در ML training کمتر رایج است، غالباً به شکست <bdi dir="ltr" lang="en">isolation</bdi> میان workloadها در سطح ماشین می‌انجامد. نمونه‌های آن رقابت بر سر kernel lock و دسترسی به CPU یا اشباع <bdi dir="ltr" lang="en">memory bandwidth</bdi> است. این مشکلات تنها در <span class="keep-together">utilization بالاتر ماشین</span> خودشان را نشان می‌دهند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8b767f511a23762c" data-anchor=""><div id="ch20_safety_principles" data-anchor="">
+<h2 id="block-41e441c105c1fff9" data-anchor="">اصول ایمنی</h2>
+
+<p id="block-b67e39e7605f64ad" data-anchor="">اصل اصلی <span id="aiinf_ecc_sftcons" data-type="indexterm" data-anchor=""></span>ایمنی در بهینه‌سازی این است که سیستمی بسازیم که تشخیص بدهد چه زمانی مصرف از ظرفیت بیشتر شده و بتواند سریع مصرف را پایین بیاورد، پیش از آنکه قطع circuit breaker فیزیکی زمان بازیابی را بی‌دلیل طولانی کند.</p>
+
+<p id="block-b54f40b9e9e4ed27" data-anchor="">failureهای مربوط به برق، چه از مصرف بیش از حد مانند oversubscription و چه از failure زیرساخت زیربنایی مانند خارج‌شدن یک ترانس از مدار، ناگهانی و بدون توقف کنترل‌شده‌اند. بازیابی از shutdown ناگهانی ماشین‌ها دشوار و طولانی است. راه‌اندازی دوبارهٔ سیستم‌های نرم‌افزاری پیچیده با زنجیره‌های پیچیدهٔ dependency هم زمان بازیابی را زیاد می‌کند.</p>
+
+<p id="block-9c9d82ff1a38e678" data-anchor="">سه راه اصلی برای کاهش مصرف انرژی از طریق کنترل workloadهای نرم‌افزاری وجود دارد. باید آن‌ها را ترکیب کنیم تا میان میزان کاهش توان، زمان واکنش، زمان بازیابی و اثر بر performance توازن برقرار شود. زمان واکنش به‌ویژه مهم است، چون circuit breaker معمولی تنها <em>چند ثانیه</em> اضافه‌بار یا اضافه‌جریان را تحمل می‌کند. سپس مدار قطع می‌شود و برق کل domain بلافاصله قطع می‌شود. گزینه‌ها عبارت‌اند از:</p>
+<dl id="block-9c08a03e3f764486" data-anchor="">
+<dt id="block-d624609c50bd8b38" data-anchor="">Throttling</dt>
+<dd id="block-0d1d06dc57b1da46" data-anchor="">
+<p id="block-0de3cd4142f4ad41" data-anchor="">در ماشین‌های ML، throttling محاسبات شتاب‌دهنده در مقایسه با CPU میزبان یا حافظهٔ شتاب‌دهنده کارآمدترین روش از نظر کاهش توان است، چون پرمصرف‌ترین بخش ماشین را هدف می‌گیرد. توان فوراً، در حد میلی‌ثانیه، کم می‌شود و به‌محض پایان throttling سریع به سطح قبل برمی‌گردد. با این روش می‌توان مصرف توان را به‌صورت ریزدانه تقریباً تا توان idle پایین آورد (مصرف توان در utilization برابر با <bdi dir="ltr">0%</bdi>). بااین‌حال، تعیین رابطهٔ میزان throttling و اثر آن بر performance دشوار است.</p>
+</dd>
+<dt id="block-45b2c0aa54550e44" data-anchor="">پایان‌دادن به Taskها</dt>
+<dd id="block-8491d9b85be8bd30" data-anchor="">
+<p id="block-f614fd3ffb68c79e" data-anchor="">در این رویکرد، workloadها را برحسب اولویت مرتب می‌کنید، taskهای هر رده را به‌نوبت با سیگنال SIGKILL خاتمه می‌دهید و بررسی می‌کنید که آیا مصرف به زیر آستانهٔ ایمن رسیده است. اگر نرسیده باشد به ردهٔ اولویت بعدی می‌روید. اثر چرخهٔ پایان‌دادن به taskها و بررسی مصرف برق در حد چند ثانیه آشکار می‌شود. وقتی همهٔ workloadها از ماشین برداشته شوند، مصرف توان به سطح idle ماشین می‌رسد.</p>
+</dd>
+<dt id="block-4c62534d67cd4571" data-anchor="">Shutdown ماشین</dt>
+<dd id="block-75f497179c8dfe51" data-anchor="">
+<p id="block-ab567579d0637828" data-anchor="">تنها راه حذف مصرف باقی‌مانده در حالت idle، خاموش‌کردن ماشین است. چون ماشین‌ها باید ظرف چند ثانیه خاموش شوند، باید مطمئن شد shutdown مرتب انجام می‌شود و ماشین‌ها بدون مشکل دوباره boot می‌شوند.</p>
+</dd>
+</dl>
+
+<p id="block-8828b5b996a2ab5f" data-anchor="">هدف کلی مدیریت مصرف انرژی این است که افت performance به‌ازای هر kW کاهش توان به حداقل برسد و برای رساندن مصرف به سطح ایمن فقط به‌اندازهٔ لازم توان را کاهش دهیم.</p>
+
+<p id="block-aaaa2fd66336f24a" data-anchor="">با تشخیص رویداد مربوط به برق، برنامهٔ demand response به کار می‌افتد. ابتدا throttling برای کاهش سریع مصرف اعمال می‌شود تا هنگام رویدادهای گذرا مانند افت یا جهش ولتاژ، workloadها تا حد ممکن بی‌دلیل قطع نشوند. اگر رویداد بیش از پنج ثانیه ادامه داشته باشد، دنبالهٔ خاتمهٔ taskها یا رویهٔ shutdown ماشین آغاز می‌شود. انتخاب میان این دو به این بستگی دارد که آیا datacenter در زمان کمبود برق برای تأمین توان idle ماشین‌ها <span id="id2827" data-type="indexterm" data-anchor=""></span><span id="id2828" data-type="indexterm" data-anchor=""></span>provision شده است یا نه.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-0a918bb356cf6ef2" data-anchor=""><div id="ch20_security_and_compliance" class="sect1" data-anchor="">
+<h1 id="block-96073efaa6c63235" data-anchor="">Security و Compliance</h1>
+
+<p id="block-ca886ed339c4a343" data-anchor="">Google مدت‌هاست از <a href="https://saif.google">Secure <bdi dir="ltr" lang="en">AI</bdi> Framework یا SAIF</a> حمایت می‌کند تا <span id="id2829" data-type="indexterm" data-anchor=""></span><span id="id2830" data-type="indexterm" data-anchor=""></span>نگرش درست به ریسک‌های <bdi dir="ltr" lang="en">AI</bdi> را رواج دهد و مطمئن شود سیستم‌ها مسئولانه ساخته و deploy می‌شوند. یکپارچه‌سازی <bdi dir="ltr" lang="en">AI</bdi> و به‌ویژه <bdi dir="ltr" lang="en">LLM</bdi> و generative <bdi dir="ltr" lang="en">AI</bdi> با سیستم‌های production چالش‌های جدید security ایجاد می‌کند و چالش‌های موجود را شدت می‌دهد. برای SREها شناخت و کاهش این ریسک‌ها در مقیاس بزرگ با SAIF برای ساخت و ادارهٔ سرویس‌های ایمن و قابل‌اتکای <bdi dir="ltr" lang="en">AI</bdi> حیاتی است. این بخش چشم‌انداز تهدیدهای production، قابلیت‌های platform برای دفاع و الزامات در حال تکامل compliance را بررسی می‌کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1ce42d83fd18f43b" data-anchor=""><div id="ch20_threats_and_challenges" data-anchor="">
+<h2 id="block-1c43168fda21e5c5" data-anchor="">تهدیدها و چالش‌ها</h2>
+
+<p id="block-66a767c52f1def72" data-anchor="">در سیستم‌های متعارف <span id="aisys_sec_chlngs" data-type="indexterm" data-anchor=""></span><span id="sec_aisyschal" data-type="indexterm" data-anchor=""></span>به‌ندرت binary نرم‌افزار هدف اصلی سرقت است و مهاجمان بیشتر به‌دنبال دادهٔ کاربران‌اند. در سیستم‌های <bdi dir="ltr" lang="en">AI</bdi>، خود مدل و داده‌ای که با آن آموزش دیده نمایندهٔ سرمایه‌گذاری عظیم و دارایی فکری ارزشمندی هستند. دارایی‌های ML می‌توانند هدف اصلی مهاجمان باشند و به کنترل‌های security برای حفاظت در تمام چرخهٔ عمر نیاز دارند. پیشگیری از model exfiltration مستقیم و تشخیص دسترسی بی‌مجوز هم جزو آن است.</p>
+
+<p id="block-f4962e77a4efc7af" data-anchor="">سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> الگوهای معماری و dependencyهایی معرفی می‌کنند که attack surface را به‌طور چشمگیری گسترش می‌دهند. برخلاف <bdi dir="ltr" lang="en">API</bdi>های متعارف با ورودی‌های دارای type سخت‌گیرانه، <bdi dir="ltr" lang="en">API</bdi>های <bdi dir="ltr" lang="en">AI</bdi> اغلب باز و منعطف‌اند و برای پذیرش زبان طبیعی و ورودی‌های بدون ساختار دیگر طراحی شده‌اند. مسئلهٔ اساسی این است که معماری این سیستم‌ها با مخلوط‌کردن منطق کنترل و دادهٔ کاربر یک آسیب‌پذیری بنیادی ایجاد می‌کند. در این محیط، <bdi dir="ltr" lang="en">system prompt</bdi>، که به‌عنوان config پایه و محدودهٔ <span class="keep-together">عملیاتی</span> مدل به کار می‌رود، از همان کانال ورودی کاربر پردازش می‌شود. آمیختگی دستورها و داده باعث می‌شود جلوگیری از تفسیر ورودی مخرب کاربر به‌عنوان override معتبر محدودیت‌های اصلی سیستم فوق‌العاده دشوار باشد. این انعطاف‌پذیری، سیستم‌ها را مستعد <bdi dir="ltr" lang="en">prompt injection</bdi> می‌کند که در آن ورودی‌های مخرب مدل را به کنارگذاشتن دستورهای سیستم یا safety filter وادار می‌کنند. کاهش چنین ریسک‌هایی به لایه‌ای برای بررسی ورودی و خروجی مدل نیاز دارد، مانند Google Cloud Armor.<sup><a id="id2831-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2831" data-fragment="id2831" role="doc-noteref" data-anchor="">17</a></sup></p>
+
+<p id="block-685f2fd74a2b1613" data-anchor="">علاوه بر لایهٔ ورودی، نحوهٔ ترکیب اجزای سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> ریسک‌های دیگری هم دارد، <span class="keep-together">از جمله:</span></p>
+<dl id="block-a17482336390a515" data-anchor="">
+<dt id="block-c9f3ab4f71334a17" data-anchor="">آسیب‌پذیری‌های زنجیرهٔ تأمین</dt>
+<dd id="block-0dd206c1a7de4bf9" data-anchor="">
+<p id="block-07decbf20fafc743" data-anchor="">سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> به زنجیرهٔ تأمین پیچیده‌ای از مدل‌های pretrained، <bdi dir="ltr" lang="en">dataset</bdi>های open source و frameworkهای شخص ثالث متکی‌اند. SREها باید این dependencyهای بیرونی را به‌اندازهٔ import باینری با دقت بررسی کنند، چون weightهای دست‌کاری‌شده و <bdi dir="ltr" lang="en">dataset</bdi>های مسموم می‌توانند backdoorهایی وارد کنند که تشخیصشان با فرایندهای موجود دشوار است.</p>
+</dd>
+<dt id="block-1d5ac7f92176619c" data-anchor="">ریسک‌های Agentic</dt>
+<dd id="block-8539d3810e9b5337" data-anchor="">
+<p id="block-b23af0728ac31922" data-anchor="">رواج <bdi dir="ltr" lang="en">agent</bdi>هایی که از طریق پروتکل‌هایی <span class="keep-together">مانند</span> Model Context Protocol با سیستم‌های بیرونی تعامل دارند مرزهای اعتماد تازه‌ای ایجاد می‌کند. وقتی <bdi dir="ltr" lang="en">agent</bdi>ها به‌صورت <bdi dir="ltr" lang="en">agent</bdi>-to-<bdi dir="ltr" lang="en">agent</bdi> با یکدیگر تعامل داشته باشند، پیچیدگی این روابط چندبرابر می‌شود. مالکان production باید blast radius یک <bdi dir="ltr" lang="en">agent</bdi> <span class="keep-together">خودگردان</span> را در نظر بگیرند که اجازهٔ فراخوانی ابزار یا تغییر state در سیستم‌های دیگر دارد. به <a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig05" data-fragment="ch20_fig05">شکل <bdi dir="ltr">20-5</bdi></a> نگاه کنید که رویکرد defense-in-depth ما را برای رسیدگی به ریسک‌های agentic و dynamic code execution نشان می‌دهد.</p>
+</dd>
+<dt id="block-ab40315f1628ee76" data-anchor="">Dynamic Code Execution</dt>
+<dd id="block-1a6e5884e6f10ecd" data-anchor="">
+<p id="block-c9b4610792ec22c9" data-anchor="">شاید یکی از مهم‌ترین روندها برای پایداری production این باشد که سیستم‌ها برای کارهایی مثل تحلیل داده، همان موقع کد تولید و اجرا می‌کنند. در عمل remote code execution به قابلیت سیستم تبدیل می‌شود. بدون sandboxing سخت‌گیرانه و محدودیت منابع، این قابلیت ریسک زیادی برای کل زیرساخت زیربنایی ایجاد می‌کند.</p>
+</dd>
+</dl>
+
+<figure id="ch20_fig05" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2005-379e89425247.jpg" alt="نمودار رویکرد چندلایهٔ Google به security در AI agent، با تأکید بر اعمال policy در runtime، دفاع مبتنی بر استدلال و testing برای یافتن آسیب‌پذیری." id="block-721573568d2b9d30" data-anchor="">
+<figcaption id="block-9de9a394fe5ea90a" data-anchor=""><span class="label">شکل <bdi dir="ltr">20-5</bdi>. </span>رویکرد ترکیبی defense-in-depth گوگل برای security در <bdi dir="ltr" lang="en">AI agent</bdi>ها<sup><a id="id2832-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2832" data-fragment="id2832" role="doc-noteref" data-anchor="">18</a></sup></figcaption>
+</figure>
+
+<p id="block-e1eb91961a44c872" data-anchor="">این چالش‌های فنی در محیط مقرراتی بی‌ثباتی وجود دارند. مقررات <bdi dir="ltr" lang="en">AI</bdi> هنوز بالغ نیست و سریع تغییر می‌کند، بنابراین الزامات compliance ممکن است هر لحظه عوض شوند. این عدم قطعیت ما را وادار می‌کند نگاه آینده‌نگرانه‌ای به طراحی داشته باشیم. نمی‌توانیم همهٔ فرض‌های compliance را عمیقاً در معماری تثبیت کنیم. باید سیستم‌های منعطفی بسازیم که بتوان وضعیت security را بدون بازطراحی کامل <span id="id2833" data-type="indexterm" data-anchor=""></span><span id="id2834" data-type="indexterm" data-anchor=""></span>stack تغییر داد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f0778410595b164d" data-anchor=""><div id="ch20_scaling_through_the_platform" data-anchor="">
+<h2 id="block-171c11b55698521c" data-anchor="">گسترش کنترل‌ها از طریق Platform</h2>
+
+<p id="block-9a9e11174dc7141d" data-anchor="">ما به‌عنوان مسئولان نهایی <span id="aisys_sec_polthrtmod" data-type="indexterm" data-anchor=""></span>سیستم‌های production در جایگاه ویژه‌ای برای عملیاتی‌کردن الزامات security و compliance قرار داریم. برای این کار، باید به‌طور نزدیک با بخش‌های دیگر مهندسی در تدوین policy و threat modelهای مربوط همکاری کنیم و سپس از پیشینهٔ گسترده‌مان در platformهای production، monitoring و automation استفاده کنیم تا کنترل‌های حاصل را در مقیاس بزرگ و با توجه به reliability و پایداری پیاده کنیم.</p>
+
+<p id="block-b03c8c0f3e2fa66b" data-anchor="">مؤثرترین راه برای رسیدن به این اهداف، هدایت تیم‌ها به‌سمت زیرساخت و platform serviceهای مشترک <bdi dir="ltr" lang="en">AI</bdi> است. همان‌طور که SRE برای کارایی منابع از platformهای مشترک حمایت می‌کند، همین تمرکز امکان اعمال یکدست وضعیت‌های security و الزامات compliance را فراهم می‌کند. با گنجاندن کنترل‌ها مستقیماً در model serving platform، می‌توانیم مطمئن شویم قابلیت‌هایی مانند audit logging، access transparency و constraintهای قابل‌اعمال دیگر در تعداد زیادی از برنامه‌ها و use caseها به کار می‌روند.</p>
+
+<p id="block-259aead5e7215876" data-anchor="">یک نمونه، سرویس Private <bdi dir="ltr" lang="en">AI</bdi> Compute گوگل است که تضمین می‌کند <bdi dir="ltr" lang="en">inference</bdi> payloadها در دسترس افراد داخلی و گردانندگان زیرساخت نیستند. platform با پشتیبانی یکپارچه از trusted execution environment این کار را انجام می‌دهد و workload را تا سطح سخت‌افزار جدا می‌کند. این <bdi dir="ltr" lang="en">isolation</bdi> رمزنگاری‌شده تضمین می‌کند که نه دادهٔ حساس کاربر و نه دارایی فکری ارزشمند مدل هنگام پردازش در حافظه قابل‌مشاهده باشد. در نتیجه ریسک data exfiltration به‌دست افراد داخلی یا از طریق زیرساخت به‌خطر‌افتاده، کاهش می‌یابد.</p>
+
+<p id="block-42909739f01e408a" data-anchor="">بااین‌حال، اجباری‌کردن platform متمرکز می‌تواند هزینهٔ زیادی به کار اضافه کند و انعطاف تیم‌های جداگانه را که مشغول توسعهٔ پرشتاب <bdi dir="ltr" lang="en">AI</bdi> در مرز فناوری‌اند به‌شدت کم کند. توازن این trade-off ضروری است. محدودکردن زودهنگام زیرساخت می‌تواند سرعت لازم کسب‌وکار برای رسیدن به product-market fit را از بین ببرد. بنابراین زمان انتقال اجزای <bdi dir="ltr" lang="en">AI</bdi> stack به platform مشترک را باید با دقت انتخاب کرد و پذیرفت که در مراحل ابتدایی کاوش، راهکارهای سفارشی شاید عملی‌ترین <span id="id2835" data-type="indexterm" data-anchor=""></span>مسیر باشند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d654d5e44c8f4a2b" data-anchor=""><div id="ch20_enhanced_observability_for_ai_security" data-anchor="">
+<h2 id="block-a7494405a5c8d00e" data-anchor="">Observability پیشرفته برای Security در <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-f64162d9dfca7870" data-anchor="">observability متعارف <span id="id2836" data-type="indexterm" data-anchor=""></span><span id="id2837" data-type="indexterm" data-anchor=""></span>برای چالش‌های خاص security و compliance سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> کافی نیست. سیستم‌های <bdi dir="ltr" lang="en">AI</bdi>، مخصوصاً آن‌هایی که <bdi dir="ltr" lang="en">LLM</bdi> و <bdi dir="ltr" lang="en">agent</bdi> دارند، اغلب به شکلی غیرشفاف عمل می‌کنند و درک رفتار و تشخیص فعالیت ناخواسته در آن‌ها دشوار است. برای روشن‌شدن سازوکار این سیستم‌ها و اطمینان از کارکرد ایمنشان باید observability را بهبود دهیم. یعنی علاوه بر زیرساخت، اجزا و لایه‌های انتزاعی مخصوص <bdi dir="ltr" lang="en">AI</bdi> را هم instrument کنیم. لازم است <bdi dir="ltr" lang="en">prompt</bdi>ها و پاسخ‌ها را با redaction مناسب داده‌های حساس به‌تفصیل <bdi dir="ltr" lang="en">log</bdi> کنیم، ورودی‌ها و خروجی‌های ابزار و <bdi dir="ltr" lang="en">API</bdi> فراخوانده‌شده به دست <bdi dir="ltr" lang="en">agent</bdi> را ثبت کنیم و تا جای ممکن trace فرایند تصمیم‌گیری یا «استدلال» داخلی <bdi dir="ltr" lang="en">agent</bdi> را به دست آوریم.</p>
+
+<p id="block-2666b5a54044ae76" data-anchor="">این دادهٔ تخصصی observability به چند دلیل حیاتی است. تحلیل الگوی ورودی و انحراف غیرمنتظره در رفتار <bdi dir="ltr" lang="en">AI</bdi> به تشخیص تلاش احتمالی برای <bdi dir="ltr" lang="en">prompt injection</bdi> کمک می‌کند. با آن می‌توان اقدام‌های <bdi dir="ltr" lang="en">agent</bdi>های خودگردان را audit کرد تا مطمئن شویم با مجوزهای مورد انتظار و نیت کاربر سازگارند. شاید لازم باشد دادهٔ observability برای تشخیص به‌موقع در لحظه پردازش شود. در این صورت، سازوکارهای سریع مانند بررسی semantic drift با <bdi dir="ltr" lang="en">embedding</bdi> یا فیلترهای heuristic و regex مناسب‌ترند. برای تشخیص جامع‌تر می‌توان از روش‌های پیشرفته مانند model-as-a-judge استفاده کرد که در آن مدل پیشرفتهٔ ML، <bdi dir="ltr" lang="en">workflow</bdi> مبتنی بر <bdi dir="ltr" lang="en">AI</bdi> را بررسی می‌کند تا وجود هر نوع ریسک، از جمله ریسک security، مشخص شود.</p>
+
+<p id="block-430f750fbd066a74" data-anchor="">در صورت وقوع incident امنیتی، این داده‌های پرجزئیات برای forensics بسیار ارزشمندند و کمک می‌کنند بفهمیم حمله چگونه رخ داده و چطور از تکرارش جلوگیری کنیم. بدون این عمق شناخت، ایمن‌کردن سیستم‌های پیچیدهٔ <bdi dir="ltr" lang="en">AI</bdi> و اعتماد به آن‌ها تقریباً ناممکن است.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4cb398cc4ba0fa7a" data-anchor=""><div id="ch20_conclusion" class="sect1" data-anchor="">
+<h1 id="block-a08d82601ffeb7d4" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-d60b351c18e72294" data-anchor="">ظهور <bdi dir="ltr" lang="en">AI</bdi> و ML عمیقاً بر مهندسی نرم‌افزار و حوزهٔ SRE اثر گذاشته است. نقش SRE از مدیریت نرم‌افزار deterministic به مهندسی برای workloadهای احتمالاتی <bdi dir="ltr" lang="en">AI</bdi>، با سرعت بیشتر و محدودیت منابع سنگین‌تر از گذشته، گسترش یافته است. اما SREها همیشه برای برقراری همین توازن تلاش کرده‌اند: حل تنش ذاتی میان نیاز حیاتی کسب‌وکار به deployment سریع قابلیت‌ها و الزامات reliability و کارایی عملیاتی.</p>
+
+<p id="block-b5ca57cdbe34dbc0" data-anchor="">اگرچه مفهوم کلی همان است، گذار به پشتیبانی از <bdi dir="ltr" lang="en">AI</bdi> مستلزم تغییرات عمیق فنی و عملیاتی در مجموعه ابزارهای SRE بوده است. reliability دیگر معیاری دودویی نیست و کیفیت و نتایج nondeterministic را هم در بر می‌گیرد که با SLOهای متناسب و metricهای تخصصی <bdi dir="ltr" lang="en">latency</bdi> برای serving سنجیده می‌شوند.<sup><a id="id2838-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2838" data-fragment="id2838" role="doc-noteref" data-anchor="">19</a></sup> qualification <bdi dir="ltr" lang="en">pipeline</bdi>های قوی حالا برای کسب‌وکار حیاتی‌اند تا به‌روزرسانی‌های مکرر مدل و config را با ایمنی deploy و مدیریت کنند و جلوی اتلاف ناشی از تقاضای محقق‌نشده و fragmentation را بگیرند.</p>
+
+<p id="block-32dbd996e8f06225" data-anchor="">رویه‌های این فصل به روزهای آغازین SRE برای <bdi dir="ltr" lang="en">AI</bdi> مربوط‌اند. می‌دانیم در حوزه‌ای نوپا و در حال تحول سریع کار می‌کنیم. همان‌طور که مدل‌ها و معماری‌های زیربنایی به پیشرفت سریع‌تر از نمایی ادامه می‌دهند، انتظار داریم رویه‌های جاافتادهٔ ما بالغ شوند و رویه‌های تازه پدید بیایند. مشتاقیم ببینیم چه پیش می‌آید.</p>
+</div></section>
+<div data-type="footnotes" id="block-29f8a180c6b277e6" data-anchor=""><p id="id2730" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2730-marker" data-fragment="id2730-marker">1</a></sup> سخنرانی اصلی Todd Underwood با عنوان <a href="https://oreil.ly/8vQt1">«SRE for ML: The First <bdi dir="ltr">10</bdi> Years and the Next <bdi dir="ltr">10</bdi>»</a> در SREcon21 را ببینید.</p><p id="id2742" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2742-marker" data-fragment="id2742-marker">2</a></sup> scheduling primitiveها را در بخش <a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_scheduling_primitives" data-fragment="ch20_scheduling_primitives">«Primitiveهای Scheduling»</a> بررسی می‌کنیم.</p><p id="id2743" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2743-marker" data-fragment="id2743-marker">3</a></sup> برای نمونه TorchTPU را در نظر بگیرید. Claudio Basile و همکاران، <a href="https://oreil.ly/rfCCg">«TorchTPU: Running <bdi dir="ltr" lang="en">PyTorch</bdi> Natively on TPUs at Google Scale»</a>، وبلاگ Google for Developers، <bdi dir="ltr">7</bdi> آوریل <bdi dir="ltr">2026</bdi>.</p><p id="id2744" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2744-marker" data-fragment="id2744-marker">4</a></sup> Roy Frostig، Matthew James Johnson و Chris Leary، <a href="https://oreil.ly/uMG89">«Compiling Machine Learning Programs via High-Level Tracing»</a>، کنفرانس SysML، <bdi dir="ltr">2018</bdi>.</p><p id="id2753" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2753-marker" data-fragment="id2753-marker">5</a></sup> Wenxin Zhang و همکاران، <a href="https://oreil.ly/jCFp_">«Distributed Load Balancing with Workload-Dependent Service Rates»</a>، در <em>Proceedings of the 26th ACM Conference on Economics and Computation</em> (<bdi dir="ltr">2025</bdi>).</p><p id="id2755" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2755-marker" data-fragment="id2755-marker">6</a></sup> Christopher Olston و همکاران، <a href="https://oreil.ly/t53PS">«TensorFlow-Serving: Flexible, High-Performance ML Serving»</a>، کارگاه ML Systems در NIPS <bdi dir="ltr">2017</bdi>.</p><p id="id2756" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2756-marker" data-fragment="id2756-marker">7</a></sup> production serving اصطلاحی فنی متمایز از production training است و به مدل‌هایی اشاره دارد که باید سریع پاسخ دهند و ترافیک تعاملی را serve کنند.</p><p id="id2763" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2763-marker" data-fragment="id2763-marker">8</a></sup> برای نمونه، Todd Underwood در ارائهٔ «SRE and ML: Why It Matters» در USENIX SREcon22 EMEA، آمستردام، هلند، اکتبر <bdi dir="ltr">2022</bdi>، کیفیت مدل (performance و correctness) را مرتبط‌ترین SLI برای ML دانست. <a href="https://oreil.ly/9Qr2U"><em>https://oreil.ly/9Qr2U</em></a></p><p id="id2766" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2766-marker" data-fragment="id2766-marker">9</a></sup> Arissa Wongpanich و همکاران، <a href="https://oreil.ly/cDiLV">«Machine Learning Fleet Efficiency: Analyzing and Optimizing Large-Scale Google TPU Systems with ML Productivity Goodput»</a>، پیش‌چاپ، arXiv، <bdi dir="ltr">20</bdi> آوریل <bdi dir="ltr">2025</bdi>.</p><p id="id2767" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2767-marker" data-fragment="id2767-marker">10</a></sup> برای اطلاعات بیشتر، D. Sculley و همکاران، <a href="https://oreil.ly/tJdkL">«Hidden Technical Debt in Machine Learning Systems»</a> را در <em>Proceedings of the 29th International Conference Neural Information Processing Systems (NIPS)</em>، <bdi dir="ltr">2015</bdi> ببینید.</p><p id="id2769" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2769-marker" data-fragment="id2769-marker">11</a></sup> Google Platforms and Devices، Google DeepMind و Google Cloud، <a href="https://oreil.ly/Ta64x">«Google Private <bdi dir="ltr" lang="en">AI</bdi> Compute: Extending On-Device Privacy with the Power of the Cloud»</a> (<bdi dir="ltr">2025</bdi>).</p><p id="id2813" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2813-marker" data-fragment="id2813-marker">12</a></sup> bin packing فرایند scheduling و جای‌گذاری هوشمند چند workload متمایز، مثل مدل‌های منفرد ML، روی مجموعه‌ای از منابع سخت‌افزاری مشترک مثل سرور یا شتاب‌دهنده است. این کار براساس نیازهای هر workload به محاسبات و HBM انجام می‌شود. هدف bin packing به‌حداکثررساندن utilization کل سخت‌افزار و به‌حداقل‌رساندن ظرفیت پراکنده و هدررفته است.</p><p id="id2819" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2819-marker" data-fragment="id2819-marker">13</a></sup> <bdi dir="ltr" lang="en">isolation</bdi> متعارف بر منابعی معمول‌تر (CPU، RAM، I/O و شبکه) تمرکز دارد، اما محیط‌های <bdi dir="ltr" lang="en">AI</bdi> serving بُعد پیچیده‌تری از کمبود منابع را وارد می‌کنند. <bdi dir="ltr" lang="en">isolation</bdi> مؤثر حالا باید ظرفیت و <bdi dir="ltr" lang="en">throughput</bdi> در <em>HBM</em>، <em>bandwidth در PCIe و interconnect</em> که برای جابه‌جایی مداوم weight و activation به کار می‌رود، و <em>duty cycle هسته‌های شتاب‌دهنده</em> را که مستقل از CPU میزبان عمل می‌کنند در نظر بگیرد. نبود <bdi dir="ltr" lang="en">isolation</bdi> برای این منابع می‌تواند باعث تداخل بین مدل‌ها شود. مثلاً مرحلهٔ <bdi dir="ltr" lang="en">prefill</bdi> یک مدل سهم مرحلهٔ <bdi dir="ltr" lang="en">decode</bdi> مدلی دیگر از <bdi dir="ltr" lang="en">memory bandwidth</bdi> را بگیرد.</p><p id="id2820" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2820-marker" data-fragment="id2820-marker">14</a></sup> برای اطلاعات بیشتر دربارهٔ قابلیت‌های demand response، Michael Terrell، <a href="https://oreil.ly/80COk">«A New Milestone for Smart, Affordable Electricity Growth»</a>، <em>News from Google</em>، <bdi dir="ltr">19</bdi> مارس <bdi dir="ltr">2026</bdi> را ببینید.</p><p id="id2821" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2821-marker" data-fragment="id2821-marker">15</a></sup> Houle Gan و Parthasarathy Ranganathan، <a href="https://oreil.ly/TeCki">«Balance of Power: A Full-Stack Approach to Power and Thermal Fluctuations in ML Infrastructure»</a>، شکل <bdi dir="ltr">5</bdi>، <em>Google Cloud Blog</em>، <bdi dir="ltr">12</bdi> فوریهٔ <bdi dir="ltr">2025</bdi>.</p><p id="id2822" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2822-marker" data-fragment="id2822-marker">16</a></sup> Xin Chen و همکاران، <a href="https://oreil.ly/W-E2y">«Electricity Demand and Grid Impacts of <bdi dir="ltr" lang="en">AI</bdi> Data Centers: Challenges and Prospects»</a>، پیش‌چاپ، arXiv، <bdi dir="ltr">2</bdi> ژوئیهٔ <bdi dir="ltr">2026</bdi>.</p><p id="id2831" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2831-marker" data-fragment="id2831-marker">17</a></sup> برای یک codelab و شروع سریع، <a href="https://oreil.ly/RrUnS">«Building a Secure <bdi dir="ltr" lang="en">Agent</bdi> System with Model Armor»</a> نوشتهٔ Abirami Sukumaran را ببینید.</p><p id="id2832" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2832-marker" data-fragment="id2832-marker">18</a></sup> Santiago Díaz، Christoph Kern و Kara Olive، <a href="https://oreil.ly/mypXe">«Google’s Approach for Secure <bdi dir="ltr" lang="en">AI Agents</bdi>: An Introduction»</a> (<bdi dir="ltr">2025</bdi>).</p><p id="id2838" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2838-marker" data-fragment="id2838-marker">19</a></sup> برای اطلاعات بیشتر دربارهٔ ارزیابی کیفیت مدل، به D. Sculley و همکاران، <a href="https://oreil.ly/tJdkL">«Hidden Technical Debt in Machine Learning Systems»</a>، در <em>Proceedings of the 29th International Conference Neural Information Processing Systems (NIPS)</em>، <bdi dir="ltr">2015</bdi>، و Eric Breck و همکاران، <a href="https://oreil.ly/8RVLB">«Data Validation for Machine Learning»</a>، در <em>Proceedings of the 2nd SysML Conference</em>، <bdi dir="ltr">2019</bdi> مراجعه کنید.</p></div></div></section></article>

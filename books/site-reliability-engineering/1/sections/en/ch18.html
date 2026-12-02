@@ -1,0 +1,1221 @@
+<article><section data-type="chapter" id="block-691d9025dfab9643" data-anchor=""><div id="ch18" class="chapter" data-anchor="">
+<h1 id="block-0d1bc6581a1f40bc" data-anchor=""><span class="label">Chapter 18. </span>Platform Engineering in SRE</h1>
+
+
+<p class="byline" id="block-73bc5ca931a4b2fd" data-anchor="">By Chris Jones and Christof Leng<br>
+
+<span class="keep-together">with David Grizzanti and James Brookbank</span></p>
+
+<p id="block-3275628c07f4a7ba" data-anchor="">A system’s lifecycle—from conception to retirement—occurs in an
+ecosystem, not in a vacuum: it communicates with other systems, runs
+on top of another system, is monitored by a system, and so
+on.<sup><a id="id2597-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2597" data-fragment="id2597" role="doc-noteref" data-anchor="">1</a></sup> Indeed, understanding
+and changing the <em>relationships</em> between systems, and even the
+connections within each system, is a large part of an SRE’s
+work.<sup><a id="id2598-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2598" data-fragment="id2598" role="doc-noteref" data-anchor="">2</a></sup></p>
+
+<p id="block-6e207e422e3865ef" data-anchor="">A production platform<span id="prodplat_imp" data-type="indexterm" data-anchor=""></span> is an organization’s abstraction layer for its
+collection of infrastructure: intersystem communication, CI/CD, observability, orchestration, capacity
+management, load balancing, and storage systems, to name a few. It often
+also includes shared operational tools, and it provides the
+context for using these building blocks, sometimes with an opinionated
+approach.</p>
+
+<p id="block-200081e007103a63" data-anchor="">A well-designed production platform turns infrastructure into
+an easy-to-use self-service product for developers and operators; a
+poorly designed (or even undesigned) platform can easily become a
+confusing mess. One organization’s production platform might be very simple: each
+service runs on a shared physical machine, with manual releases done by
+copying the source code, compiling it on the VM, and restarting the
+binary, and with ad hoc monitoring performed by an operator SSHing in as needed to run
+<code translate="no" dir="ltr">top</code> and tail text logs. Another organization’s could be much more
+complex: source code stored in Git with automatic CI/CD to an immutable
+Kubernetes pod for each new commit, with incoming traffic automatically
+cut over from one pod to the next. We’ve described much of Google’s
+production platform elsewhere in this book (see <a data-type="xref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/ch03" data-fragment="ch03">Chapter 3</a>) and in
+<a href="https://sre.google/sre-book/production-environment">the previous edition</a>.</p>
+
+<p id="block-41104e4b9278d365" data-anchor="">While the need for ecosystem coherence increases with
+organizational size and complexity, it’s generally worth thinking
+through how to make your platform’s components work together sensibly
+regardless of your organization’s scale. Ideally, a production platform enforces policy through technology,
+reducing the cognitive overhead for the engineers dealing with the
+infrastructure. The resulting reliability by default helps prevent
+classes of known outages at scale. A production platform also enables
+reliability best practices to be <span id="id2599" data-type="indexterm" data-anchor=""></span>implemented centrally rather than manually in each individual system.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-19c7953c209ac339" data-anchor=""><div id="ch18_platform_engineering" class="sect1" data-anchor="">
+<h1 id="block-0e77320372cae79f" data-anchor="">Platform Engineering</h1>
+
+<p id="block-10f28d04af5eb334" data-anchor="">Platform <span id="id2600" data-type="indexterm" data-anchor=""></span>engineering is
+the process of designing, building, maintaining, and evolving that
+ecosystem, over time, ideally with intent and foresight.<sup><a id="id2601-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2601" data-fragment="id2601" role="doc-noteref" data-anchor="">3</a></sup> Sometimes this
+work is done by—or directed by—a dedicated team, and sometimes it
+emerges organically from the aggregate decisions made over time by
+groups that were each thinking about their own parts of the platform without
+considering the whole—perhaps due to <a href="https://oreil.ly/Rua7B"><em>bounded rationality</em></a> or <a href="https://oreil.ly/w7-yk"><em>local
+rationality</em></a>. (And sometimes, the whole is too large and complex to
+treat as a single entity!)</p>
+
+<p id="block-8ae966813f066500" data-anchor="">SREs are often found on both sides of a production platform. On one side, they are customers of the platform, running services within that ecosystem, which may be internally facing, externally facing, or both. These may be product SREs who own one or a handful of closely related services that often have multiple layers from the frontend to the backend,<sup><a id="id2602-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2602" data-fragment="id2602" role="doc-noteref" data-anchor="">4</a></sup> or infrastructure SREs who operate some or all of the production platform’s shared infrastructure, such as storage, networking, or observability. Both types tend to develop deep expertise in their services, often bearing a large part of the development load.</p>
+
+<p id="block-144fc6db6ba59818" data-anchor="">A third archetype is the <em>horizontal</em> SRE team, which provides advice and consulting support to an entire product organization for incident management and system design, operates shared tools and services, and may set standards for how the organization builds and operates its services.  Because they support many more distinct services,<sup><a id="id2603-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2603" data-fragment="id2603" role="doc-noteref" data-anchor="">5</a></sup> horizontal teams often engage less deeply with each of their services; instead, the 
+<span class="keep-together">primary</span> production responsibility typically remains with the developers of those services. Such horizontal SRE teams tend to be primarily engaged in platform engineering.</p>
+
+<p id="block-23701ac4d8711ebf" data-anchor="">In addition to the technical components of a <span id="id2604" data-type="indexterm" data-anchor=""></span><span id="id2605" data-type="indexterm" data-anchor=""></span>platform, there are
+also policy and sociotechnical decisions to make. Questions that can help
+frame these decisions include:</p>
+
+<ul id="block-83a5cf02a341036d" data-anchor="">
+<li id="block-b1e9c617d351546d" data-anchor="">
+<p id="block-4ed0c38a430e1deb" data-anchor="">How do systems gain access to the platform? Do they need special
+permissions to do so? Do they need to reserve capacity ahead of time?</p>
+</li>
+<li id="block-537ec35faca4a599" data-anchor="">
+<p id="block-55277e269ebc6de8" data-anchor="">How many instances of a system should we run—and where? How can
+we tell if that’s right or if we need to change it?</p>
+</li>
+<li id="block-a013c7f82c0018fe" data-anchor="">
+<p id="block-7a11377b1abbc301" data-anchor="">If we want our system to depend on another system, do we need to
+get permission to access it? Will there be quota limits, and if so, how
+are they set? What can we expect for performance?</p>
+</li>
+<li id="block-baad4b4799fdc425" data-anchor="">
+<p id="block-c1492b5e57985e9f" data-anchor="">Do services that depend on others need to pay for their usage? If so,
+how are they billed, and does that become actual usable revenue for
+those services or is it simply an accounting instrument?</p>
+</li>
+<li id="block-bd00fcb37a062a2a" data-anchor="">
+<p id="block-34c4e1106f6addc6" data-anchor="">Should we have common standards for, say, how to monitor systems or
+how to move data between them, or are teams free to make their own
+choices? Do we want to limit which languages are used in production?</p>
+</li>
+<li id="block-6acdf41ff9d674f0" data-anchor="">
+<p id="block-464d5745427f0043" data-anchor="">Who can access control planes for debugging or changing settings?</p>
+</li>
+<li id="block-be21f9a3ce2342e8" data-anchor="">
+<p id="block-8db00318ac6cb25c" data-anchor="">Should we encourage (or even require) teams to reuse what’s already
+been built, or should they be free to reimplement or replace those
+pieces?</p>
+</li>
+<li id="block-6586a5a88da02b97" data-anchor="">
+<p id="block-c72b9a06516ba247" data-anchor="">Do we want to make it hard to get things wrong, or do we want to make
+it easy to try new things even if they don’t work out?</p>
+</li>
+</ul>
+
+<p id="block-b23b30946f04a745" data-anchor="">There are, of course, a wide range of possible answers to each of
+these questions, and the answers that are appropriate will vary among organizations—and quite possibly even within an organization over time—based on
+risk tolerance, technical capabilities, budgetary and
+organizational considerations, and outright path dependency.</p>
+
+<p id="block-1c21cebefa58048b" data-anchor="">In defining a platform policy through documentation and code, you’re not only specifying how your platform
+will behave but also shaping how its users will approach and interact with
+it, and creating conditions and incentives that
+will influence its future evolution. Some of these effects will be obvious, predictable, and
+desired; others will emerge from the platform’s design, its
+explicit rules, its written and unwritten conventions, and the beliefs (correct
+or not) that its users hold about how it behaves.<sup><a id="id2606-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2606" data-fragment="id2606" role="doc-noteref" data-anchor="">6</a></sup></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-16c6d5069f960622" data-anchor=""><div id="ch18_what_is_a_platform" data-anchor="">
+<h2 id="block-c8e105f31c9a9aa2" data-anchor="">What Is a Platform?</h2>
+
+<p id="block-f1e3b921f47a362d" data-anchor="">A good platform <span id="id2607" data-type="indexterm" data-anchor=""></span><span id="id2608" data-type="indexterm" data-anchor=""></span>bears the responsibility for ensuring that
+infrastructure is reliable: interprocess coordination, task scheduling
+and orchestration, capacity management, and more fine-grained details
+such as message retries and access control. It provides developers with a
+consistent, principled approach to communication, extensibility,
+observability, supportability, and graceful degradation. The design decisions that are made,
+broad and fine, reflect both the lived experiences of the platform’s users
+and the technical opinions of its designers.</p>
+
+<p id="block-9fb6f0a19c42bc82" data-anchor="">When most (or all!) application developers in an organization share the same platform, reliability is likely to be high—after all, everyone is
+depending on it and is, therefore, incentivized to make it
+succeed, setting the stage for a virtuous cycle. A single change to
+scheduling or resource management at the platform layer can affect every application that runs on it, for better or worse. Good SRE practices mitigate risk while enabling
+feature development velocity.</p>
+
+<p id="block-30e71058606ae597" data-anchor="">So, then, what is a production platform? In short, it’s the set of
+infrastructure and utilities that your systems are built on and
+the organizational culture that enables them.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-849183681cb61c87" data-anchor=""><div id="ch18_curating_solutions" data-anchor="">
+<h2 id="block-45e99ea343064bc1" data-anchor="">Curating Solutions</h2>
+
+<p id="block-45c42b71563e732a" data-anchor="">At Google, we codify<span id="tols_dev_cuat" data-type="indexterm" data-anchor=""></span> our reliability principles directly into the software SREs and
+feature developers use every day: an approved deployment system, for
+example, will have automated canary analysis, progressive rollouts, and
+integrated SLO monitoring built in. This approach strikes a critical
+balance between autonomy and standardization, thereby reducing cognitive
+overhead, accelerating onboarding, and ensuring a consistent baseline of
+reliability across the entire organization.</p>
+
+<p id="block-b20d6b689e0e8a63" data-anchor="">Google’s engineering culture has a long-standing tenet: “Don’t bring me
+a solution, bring me requirements.” This principle fostered innovation
+and autonomy, empowering teams to build solutions tailored to their
+specific needs. In the early days of SRE, the same philosophy was applied to
+reliability practices. Teams understood the need for their systems to be
+reliable and were free to build their own monitoring, deployment, and
+alerting systems to meet that requirement.</p>
+
+<p id="block-a112c73758242ce8" data-anchor="">While effective in siloed environments, this model revealed its
+limitations as Google’s systems grew in scale, maturity, and
+interconnectedness. The “requirements only” approach led to
+significant duplication of effort, with countless teams independently
+solving the same fundamental problems. SREs moving between teams faced a
+steep learning curve, needing to master entirely new sets of tools and
+workflows.</p>
+
+<p id="block-eb5ea86e7aaf8440" data-anchor="">The growing cost of ad hoc, team-local experimentation prompted a
+fundamental shift in our governance model: from “requirements only” to
+“requirements plus curated solutions.” This mandate is not for a
+single, monolithic toolchain. Rather, it represents a move toward
+providing a set of vetted, well-supported, and integrated tools that
+provide guidance and assurance for service operations. We curate
+solutions for a given problem, which allows teams to choose the best fit
+for their needs.</p>
+
+<p id="block-2332f7c033bda8e9" data-anchor="">Curation, done well, makes<span id="id2609" data-type="indexterm" data-anchor=""></span> the <em>right</em> way to manage change the <em>easy</em>
+way.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a301a2e528206f10" data-anchor=""><div id="ch18_platform_policies" data-anchor="">
+<h2 id="block-0572a59f4df2ac98" data-anchor="">Platform Policies</h2>
+
+<p id="block-4afb57fff28added" data-anchor="">Style guides <span id="plat_pol" data-type="indexterm" data-anchor=""></span><span id="pol_plat" data-type="indexterm" data-anchor=""></span>are a powerful tool in software engineering to ensure
+sustainability, consistency, and engineer mobility in complex
+codebases.<sup><a id="id2610-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2610" data-fragment="id2610" role="doc-noteref" data-anchor="">7</a></sup> A platform
+policy is a style guide for the production environment. It ensures that
+the use of the infrastructure is consistent across systems. This
+consistency may restrict the choices available to engineers, but it also enables them
+to avoid common pitfalls and makes it easier for them to
+work with systems they are not familiar with. This advantage not only
+increases the mobility of engineers across projects but is also helpful to SREs, who
+are often responsible for many different systems and have to work with
+their upstream and downstream dependencies.</p>
+
+<p id="block-58379219d90b9d2f" data-anchor="">Much like programming language style guides can be enforced through
+linters, a platform policy can be enforced through<span id="id2611" data-type="indexterm" data-anchor=""></span> compliance
+checkers<sup><a id="id2612-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2612" data-fragment="id2612" role="doc-noteref" data-anchor="">8</a></sup> that evaluate the existing
+infrastructure configuration and usage and flag violations for
+engineers. This not only helps increase compliance with the policy but also reduces the cognitive load on engineers: instead of
+needing to remember all the rules and keep track of policy changes, they can rely on the tooling to highlight what needs to be changed, ideally by suggesting a
+fix right away.</p>
+
+<p id="block-aec3960c56f94efd" data-anchor="">There’s nuance to when and how these checks are applied. Checks can be performed in the editor, during config commit, or at runtime—for instance,
+suggesting using a better-supported API, or verifying that a newly added
+dependency declares itself to be sufficiently available for the service
+to use it safely before the code change is committed. Depending on the
+rule, these approaches may have different implementation costs.
+It’s also important to keep in mind how disruptive a check is for the
+engineers’ workflow. A premature check that causes a lot of noise in
+the editor can be as frustrating as a runtime check that requires you to
+redo a complicated rollout when the issue could have been flagged during editing or at commit time.</p>
+
+<p id="block-900d2180aab8d0eb" data-anchor="">Not everything needs to be checked or enforced. When defining a set of
+rules, the key question is not “What rules should we have?” but “What goal are we trying to advance?” Introducing
+a new rule makes sense only if the value of compliance clearly outweighs
+the added end-to-end overhead.</p>
+
+<p id="block-085b48779a516316" data-anchor="">There are also different levels of enforcement. A checker can issue a
+warning that the user can override or cause an error that prevents the
+change. Only use errors when you’re absolutely sure that there is no
+need for exceptions. Even then, an override mechanism (often referred to as “breaking glass”), perhaps requiring approval from the policy owners, should be in place for unforeseen situations.</p>
+
+<p id="block-989484a72abc48a2" data-anchor="">Ideally, platform policies are implemented through a common production
+platform. Rather than developers having to understand and remember every
+detail, leading to approval fatigue and cognitive overload, systems can then simply use the platform defaults and be <span id="id2613" data-type="indexterm" data-anchor=""></span><span id="id2614" data-type="indexterm" data-anchor=""></span>automatically compliant.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d9efad383fde660e" data-anchor=""><div id="ch18_platforms_as_gardens" class="sect1" data-anchor="">
+<h1 id="block-d532051a36420475" data-anchor="">Platforms as Gardens</h1>
+
+<p id="block-dbe6640a8c3da624" data-anchor="">Let’s consider an analogy. If you were to picture a
+garden in your mind,<sup><a id="id2615-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2615" data-fragment="id2615" role="doc-noteref" data-anchor="">9</a></sup> what would you see? Is it a formal French
+garden intended to be viewed at a distance, with hedges and pavers and
+right angles? A desert garden emphasizing succulents? A Japanese garden
+with gentle curves and a bridge over a koi pond? A raised bed to grow
+herbs and vegetables? Or perhaps something else entirely?</p>
+
+<p id="block-8a17bb9ce78a0cd6" data-anchor="">In the same way that all of these are gardens, and the question of what
+belongs in that garden depends on what the garden is intended to be, so
+too must the choices that a platform’s maintainers make depend on what
+the platform is intended to be, do, and make possible for its users to
+accomplish.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8ccaf4046c1300a8" data-anchor=""><div id="ch18_complexity" data-anchor="">
+<h2 id="block-c007494117deaeb6" data-anchor="">Complexity</h2>
+
+<p id="block-725232626efba205" data-anchor="">Consider the <a href="https://oreil.ly/mPTex">Cynefin
+framework</a>, a popular<span id="cynfin_decmkdom" data-type="indexterm" data-anchor=""></span> model to think about the complexity of problems
+and how to take action in different contexts. This framework describes
+five <span id="decmakdoms" data-type="indexterm" data-anchor=""></span>decision-making domains: Clear, Complicated, Complex,
+Chaotic, and Confusion.</p>
+
+<p id="block-fc3dd00c8d13509b" data-anchor="">In the Clear context, established best practices offer an easy-to-follow,
+step-by-step path to a solution. Complicated contexts require additional
+expertise and judgment to make a decision. In Complex environments,
+cause and effect can only be deduced in retrospect; decisions are made
+through probing. Chaos is on the far end of the spectrum, where cause and
+effect can no longer be understood at the systemic level; how a decision
+affects outcomes can only be determined through experimentation.
+Confusion is at the center of the model, where it isn’t clear which
+domain the given problem is in.</p>
+
+<p id="block-1431a4c07aa6f307" data-anchor="">Ideally, we would like our production ecosystems to eventually fall into
+the Clear domain, or at least, the Complicated domain. However, the plethora of options, the complexity of interactions, and the need to experiment and explore rapidly often put production ecosystems into the Complex and sometimes even the
+Chaotic domain. Even worse, we often underestimate the inherent
+complexity of large distributed systems and end up in the Confusion
+domain.</p>
+
+<p id="block-2961cbaa5f3a6b20" data-anchor="">A goal for a <span id="id2616" data-type="indexterm" data-anchor=""></span>production platform, therefore, is to manage and reduce the accidental
+complexity<sup><a id="id2617-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2617" data-fragment="id2617" role="doc-noteref" data-anchor="">10</a></sup>
+of dealing with production, by moving the problems of interacting with,
+controlling, observing, and operating the production ecosystem from
+Chaotic to Complex to Complicated, and finally, to Clear.</p>
+
+<p id="block-058668ab7ed51f9d" data-anchor="">When a platform guides engineers in how to use the production
+environment, their decision-making process becomes clearer and easier.
+They can follow established templates and avoid failure-prone
+experimentation. The decreased need for developers to understand and
+make choices about how to configure a system in order for it to run effectively
+in production can sharply increase developer velocity and productivity,
+allowing developers to concentrate on their subject matter expertise
+rather than spending their time on what appears to be overhead.</p>
+
+<p id="block-4b2728fb6a40e6ef" data-anchor="">Moving topics to a simpler domain <span id="id2618" data-type="indexterm" data-anchor=""></span><span id="id2619" data-type="indexterm" data-anchor=""></span>is a classic 90/10 problem: 10% of the
+problem accounts for 90% of the work. By moving the straightforward 90% of
+how to run in production to the Clear domain, we enable engineers to
+focus their effort on the remaining 10% that requires deep expertise to
+solve.<sup><a id="id2620-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2620" data-fragment="id2620" role="doc-noteref" data-anchor="">11</a></sup></p>
+<aside data-type="sidebar" id="block-75d2691678ca4d90" data-anchor=""><div id="id2621" class="sidebar" data-anchor="">
+<h1 id="block-443485ad5d507aeb" data-anchor="">Management Cybernetics and Systems Thinking</h1>
+<p id="block-afd4a4a9587e134f" data-anchor="">We can apply insights from <span id="id2622" data-type="indexterm" data-anchor=""></span><span id="id2623" data-type="indexterm" data-anchor=""></span><span id="id2624" data-type="indexterm" data-anchor=""></span>management cybernetics<sup><a id="id2625-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2625" data-fragment="id2625" role="doc-noteref" data-anchor="">12</a></sup>
+and systems thinking<sup><a id="id2626-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2626" data-fragment="id2626" role="doc-noteref" data-anchor="">13</a></sup>—particularly how feedback loops and recursion
+affect a system over time—to organizations in order to understand how to more
+effectively build and change sociotechnical systems, including
+production platforms. Some topics that are worth exploring include:</p>
+
+<ul id="block-52d10dff7f3d704e" data-anchor="">
+<li id="block-1c8501166dc8f1d2" data-anchor="">
+<p id="block-2b12bb847b302277" data-anchor=""><a href="https://oreil.ly/nmvKw">System dynamics</a>, a technique for
+modeling a complex system with causal loop diagrams, stock and flow
+diagrams, and simulations.</p>
+</li>
+<li id="block-b20bd9fbd589238f" data-anchor="">
+<p id="block-9f4d07297c1a17c3" data-anchor="">Meadows’s 12 leverage points to intervene in a
+system—particularly buffers, structure of
+stocks and flows, delays, feedback loops, and structure of information
+flows.<sup><a id="id2627-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2627" data-fragment="id2627" role="doc-noteref" data-anchor="">14</a></sup> A system built without these leverage points is likely to be much
+harder to manage than one with leverage consciously designed.</p>
+</li>
+<li id="block-90992630d3711e94" data-anchor="">
+<p id="block-8392499ae2d5442e" data-anchor="">Ashby’s <a href="https://oreil.ly/iPb9z">law of requisite variety</a>, stating that the controller of a system must have at least as many
+potential states as the system it controls.<sup><a id="id2628-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2628" data-fragment="id2628" role="doc-noteref" data-anchor="">15</a></sup> Making a system less complex
+implies that its management can in turn be simpler, and those
+interacting with the system can do so more easily.</p>
+</li>
+<li id="block-fc0d1a465c51806c" data-anchor="">
+<p id="block-d71ac4aa80e28766" data-anchor="">Bainbridge’s observation that, ironically, increased
+automation can worsen the burden on human operators when things go
+wrong.<sup><a id="id2629-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2629" data-fragment="id2629" role="doc-noteref" data-anchor="">16</a></sup></p>
+</li>
+</ul>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4e0ab0bb7c04911f" data-anchor=""><div id="ch18_abstractions_and_coupling" data-anchor="">
+<h2 id="block-78315594322c4b21" data-anchor="">Abstractions and Coupling</h2>
+
+<p id="block-0a1adbff474647c1" data-anchor="">Two of the technical tools <span id="id2630" data-type="indexterm" data-anchor=""></span><span id="id2631" data-type="indexterm" data-anchor=""></span><span id="id2632" data-type="indexterm" data-anchor=""></span>we use in building a platform are
+abstractions and coupling.<sup><a id="id2633-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2633" data-fragment="id2633" role="doc-noteref" data-anchor="">17</a></sup> These allow us to build a
+flexible platform out of simple, well-defined parts put together in
+coherent ways that make sense for the platform’s users.</p>
+
+<p id="block-f8f0313aade2c534" data-anchor=""><em>Coupling</em> refers to how distinct components or systems are connected and interact. Examples
+include making an RPC call from one service to another, or writing and
+then reading state from a shared database. This lets us build larger and
+more complex systems by composing pieces with smaller scope. However, unlimited freedom in coupling leads to systems that
+are difficult to reason about and have nonobvious relationships between components.</p>
+
+<p id="block-e26373f706aa65d8" data-anchor=""><em>Abstractions</em> help us encapsulate complexity within a system;
+only those responsible for maintaining the abstraction need to
+understand what lies behind it. For instance, Google’s Borg cluster
+operating system handles job scheduling and
+task placement, so that its users can specify their jobs’ resource and
+redundancy needs without having to identify specific machines to run on
+or manually restart tasks if they fail or need to be updated to a new
+version.<sup><a id="id2634-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2634" data-fragment="id2634" role="doc-noteref" data-anchor="">18</a></sup> This abstraction hides the underlying implementation details by
+default (although users can still see them if needed), simplifying the
+mental model users must maintain to successfully use the system.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-07fbe9782372529a" data-anchor=""><div id="ch18_control_direct_and_indirect" data-anchor="">
+<h2 id="block-a2a629bac70387ed" data-anchor="">Control: Direct and Indirect</h2>
+
+<p id="block-1a9e37602b86c07b" data-anchor="">Gardeners can shape what’s in a garden by intervening in two ways:</p>
+
+<ul id="block-07e3538e4039cef3" data-anchor="">
+<li id="block-19eb1d556265e9f2" data-anchor="">
+<p id="block-a93e984c2c6bb074" data-anchor="">Directly, by<span id="id2635" data-type="indexterm" data-anchor=""></span> acting on the garden—removing a weed, planting a tree
+in a precise spot described on the plan, or pruning a hedge</p>
+</li>
+<li id="block-636cf98a0dc1cb6e" data-anchor="">
+<p id="block-4217ee1fdc80a9db" data-anchor="">Indirectly, by creating the conditions for the garden to grow in a
+particular 
+<span class="keep-together">way—improving</span> the soil, ensuring there’s an adequate water supply, or encouraging pollinators with attractive flowers</p>
+</li>
+</ul>
+
+<p id="block-0c6a09c7d64f6c1b" data-anchor="">The two modes differ in the degrees of precision and effort needed to
+achieve a given outcome: you can’t guarantee that bees and butterflies will come
+to your garden, but you can make it more likely that they will do so.
+Similarly, while you may be able to shape a garden pond more precisely with a child’s sand shovel, it will take much
+more effort than using a backhoe.</p>
+
+<p id="block-557e547ebf5aa70e" data-anchor="">In the same way, we can both directly and indirectly affect our
+production platform. For instance, as a direct control, we can configure a service to run
+with our desired level of task redundancy, and the platform will update
+it accordingly. Or, as an indirect control, we can write a policy that
+all services running in production must have a responsible owner with a
+suitable on-call rotation and record that information in a central
+database. Over time, though, we’ll inevitably end up with many services for which
+the information is out of date, due to organizational changes—let
+alone the services for which it was never entered in the first place, for whatever reason. We can try to
+remedy this <em>drift</em> by periodically auditing the state of production
+against the database. However, this will require significant manual effort, and
+once the audit is complete, drifting will start again.</p>
+
+<p id="block-ef384f3ccc52c7ef" data-anchor="">The obvious, albeit potentially expensive, alternative is to automate. Automatically checking and enforcing a platform’s rules means that we
+don’t need to intervene directly. We can start by verifying, when we
+start running a job that receives user-facing traffic, that an on-call
+rotation exists. We can then check the rotation’s properties: Are there
+people in the rotation? Does its alert routing and escalation
+configuration meet our standards? And so on.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-17ba81100a53f7ac" data-anchor=""><div id="ch18_choices_and_cognitive_load" data-anchor="">
+<h2 id="block-54974a741012031d" data-anchor="">Choices and Cognitive Load</h2>
+
+<p id="block-6ac7105fd2b185c7" data-anchor="">Setting strong defaults and <span id="id2636" data-type="indexterm" data-anchor=""></span>bounding choices in production reduces
+cognitive load by reducing the number of decisions users of your production
+platform need to understand and make.
+Limiting the acceptable languages and dependencies in your environment,
+for instance, allows you to concentrate on better supporting the
+preferred set, increases interoperability between systems, and reduces the
+degree of unfamiliarity that a developer may encounter when working with
+a new-to-them service—though at the cost of reducing flexibility. This
+consistency enables engineer mobility and makes it easier to move
+services between teams. The latter is especially important to SRE
+because onboarding a new service that uses very different technical
+choices from the services SREs already support can quickly lead to
+cognitive overload.</p>
+
+<p id="block-0da46a9e5b30bcc8" data-anchor="">Setting and enforcing a policy—ideally automatically—means that less
+intervention is needed. When every option is on the table, every
+decision requires a thorough review. This takes time and effort, can lead to unnecessary conflict, and, most importantly, increases
+cognitive load. When you need to
+<a href="https://bikeshed.org">bikeshed every small choice</a>, you
+risk missing the bigger picture. Setting a policy for available options frees up
+cognitive bandwidth to discuss the more subtle and complex implications
+specific to the service at hand and its business domain. It can be very
+valuable to institute a sensible and safe default, so that there’s no
+need to consult an expert in straightforward cases. Instead of spending
+time arguing about which monitoring tool should be used and how it
+should be configured, teams can invest that time in discussing which SLOs
+make sense for the service and how that impacts its architectural
+design. Removing unnecessary choices uplevels the work.</p>
+
+<p id="block-7bc7c74fb4f6fdee" data-anchor="">Of course, no platform can or should fully eliminate choice. Different
+systems have different needs, and a one-size-fits-everyone approach will
+not work for anyone. The goal isn’t to prevent people from making choices altogether; it’s to keep the impact from suboptimal choices at a tolerable
+level.</p>
+
+<p id="block-b6257f560b2896a7" data-anchor="">Strong defaults make sense where deep expertise and careful consideration are needed
+to justify choosing something else—for instance, most services
+probably want to use your default JVM tuning, but there may be some
+services with distinct needs that should use other settings. In other
+cases, presenting a small menu of options is more appropriate—for
+instance, whether a database should be located within a region, across a
+continent, or globally. Remove options outright when their downsides
+heavily outweigh the benefits of offering a choice.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5a1ba367035fff2b" data-anchor=""><div id="ch18_incentives_rule_everything_around_us" data-anchor="">
+<h2 id="block-d4688ca4daa3ac6e" data-anchor="">Incentives Rule Everything Around Us</h2>
+
+<p id="block-161d710dda5e2f26" data-anchor="">Nobody will use your <span id="id2637" data-type="indexterm" data-anchor=""></span>production platform or follow your platform policy just because <em>you</em> think that it’s a good idea. People are driven
+by incentives. Your platform needs to align with their incentives, or it
+won’t be successful.</p>
+
+<p id="block-0c9fec0f169d223d" data-anchor="">A naive approach might be to set a policy and threaten
+punishment for anyone who doesn’t comply. Avoiding punishment is indeed
+an incentive, but this strategy usually comes at the cost of
+organizational pushback or people actively trying to game the system.
+It’s generally unproductive and unsustainable.</p>
+
+<p id="block-62a039c0bb972f0b" data-anchor="">It’s much better to make it easy and obviously beneficial to follow
+good production practices. When engineers see clear benefits from
+following a platform policy or using a platform, such as reduced operational toil or fewer outages, they will do so
+willingly—especially if it’s straightforward.</p>
+
+<p id="block-5fc9f28891b02884" data-anchor="">If your platform reduces the implementation cost of a service or the
+cognitive load of dealing with the infrastructure, engineers are much
+more likely to adopt it. This creates a positive feedback
+loop: things that are easy to use will be used more often and eventually
+become the norm, while things that are hard to use will be avoided and eventually abandoned.</p>
+
+<p id="block-c0ba28508493e042" data-anchor="">As Daria Barteneva notes, “SRE’s job is to change the game so the good
+outcome becomes the rational one.”<sup><a id="id2638-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2638" data-fragment="id2638" role="doc-noteref" data-anchor="">19</a></sup></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cd02f6dcc212dc96" data-anchor=""><div id="ch18_paths_and_guardrails" data-anchor="">
+<h2 id="block-a07c134681be6345" data-anchor="">Paths and Guardrails</h2>
+
+<p id="block-09f77e52bec1b97e" data-anchor="">Gardens often have paths. Some are paved and easy to follow, intended
+for getting visitors from one place to
+another quickly. Others are winding and scenic: perhaps a rough dirt trail they can walk along to enjoy the journey or a view.
+There might even be paths intended not for visitors but for the
+garden’s maintainers—for example, to allow them to reach the middle of a large flower bed or to
+access storage spaces.</p>
+
+<p id="block-dccb95a8c08c8c0d" data-anchor="">A <em>desire path</em> is a route that people want to take; it’s often shorter
+or apparently easier to follow than the officially provided routes. Designers
+sometimes regularize these informal, user-created routes to make them
+supported features of the landscape. In a production platform, desire
+paths often arise as tacit knowledge shared informally by developers and
+users about how to develop and configure systems. However, platform
+engineers can create <em>golden paths</em>, intended <span id="gldnpthwrkflws" data-type="indexterm" data-anchor=""></span>to make it easy and
+obvious how to do something.</p>
+
+<p id="block-7ac6cf8c76779ae9" data-anchor="">A
+<a href="https://oreil.ly/OmOIe">golden
+path</a> consists of a well-supported template for a common workflow and
+its supporting documentation. The process to get started is self-service
+and on-demand. An engineer who wants to use the template can start right
+away, without seeking permission from others or having to do extensive
+research.</p>
+
+<p id="block-a0bfa878ab444aba" data-anchor="">Golden paths can exist for many use cases. Typical examples include a
+CI/CD pipeline or monitoring and alerting templates. Because such paths implement an organization’s specific needs and institutional knowledge, no two will look exactly alike.</p>
+
+<p id="block-59552af8bcf6b0ae" data-anchor="">Golden paths are opinionated: they provide clear instructions
+on how to complete the task at hand. They reduce the cognitive load on the user by providing an abstraction layer on top of the infrastructure
+that exposes only the decisions the user actually has to make. That
+abstraction must always be transparent and not hide the underlying
+infrastructure, however, because at some point the user may need to fully
+understand how to maintain, optimize, and debug the
+infrastructure. The smaller the gap between these two layers, the easier
+the transition.</p>
+
+<p id="block-b93cba2d39b2cd97" data-anchor="">Golden paths provide clear incentives for developers. They make it a lot
+easier to get started and reduce the risk of mistakes—doing something
+wrong in a domain that they may not fully understand—yet they do not
+impede eventually mastering the infrastructure. Golden paths are also desirable for SREs, because they foster
+consistency across services, which facilitates onboarding, maintenance, and troubleshooting. They provide an incentive for central
+governance teams as well, because they provide a central place to update best
+practice guidance. Additionally, the consistency among services that use
+golden paths simplifies rolling out large-scale changes across the
+existing ecosystem when a policy changes.</p>
+
+<p id="block-02047a16a641def5" data-anchor="">Sometimes you want people <em>not</em> to go somewhere in a garden—perhaps it would be
+unsafe, like at a cliff’s edge, or it would undermine the value of the
+space (say, if people inadvertently stepped in a flowerbed or eroded the soil).
+There are a range of tools, from indirect to direct, available for this, including:</p>
+
+<ul id="block-b5a9a3099b65395f" data-anchor="">
+<li id="block-1d3b69f62da0754c" data-anchor="">
+<p id="block-c6656600415bc6ed" data-anchor="">Subtly designing the landscape to draw attention toward certain
+aspects while deemphasizing others<sup><a id="id2639-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2639" data-fragment="id2639" role="doc-noteref" data-anchor="">20</a></sup></p>
+</li>
+<li id="block-982347f7ad881157" data-anchor="">
+<p id="block-68722935248486cc" data-anchor="">Posting signs directing users to their next destination or warning against
+entering off-limits spaces</p>
+</li>
+<li id="block-97bbf1e945abd83d" data-anchor="">
+<p id="block-765b67825220a3d7" data-anchor="">Using short ornamental fences to demarcate flowerbeds or tall
+guardrails to make it clear that going farther is unsafe</p>
+</li>
+</ul>
+
+<p id="block-48b56b040eb1c2d8" data-anchor="">These have clear parallels in a production platform environment, where tools include:</p>
+
+<ul id="block-4f885edb014ac670" data-anchor="">
+<li id="block-6f3e375c1f5d4697" data-anchor="">
+<p id="block-685de52c9d8a1001" data-anchor="">Golden paths and antipaths (with corresponding documentation)</p>
+</li>
+<li id="block-86d2528d4b563168" data-anchor="">
+<p id="block-f4e47f50a98c02bd" data-anchor="">Hints and warnings delivered in the IDE as code is being written</p>
+</li>
+<li id="block-352a99cc488b002b" data-anchor="">
+<p id="block-9da5cfee96ebb046" data-anchor="">Warnings delivered at compile time or runtime, advising about suboptimal
+but not unsafe conditions</p>
+</li>
+<li id="block-c24b2410269135e1" data-anchor="">
+<p id="block-17e1ddea9d2ad3d4" data-anchor="">Errors delivered at compile time <span id="id2640" data-type="indexterm" data-anchor=""></span>or runtime, explicitly preventing unsafe 
+<span class="keep-together">behaviors</span></p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-12855f5acb912367" data-anchor=""><div id="ch18_exceptions" data-anchor="">
+<h2 id="block-423b089baba9ae11" data-anchor="">Exceptions</h2>
+
+<p id="block-98aa4d1b6050dc1e" data-anchor="">A production platform <span id="prodplat_manexcpts" data-type="indexterm" data-anchor=""></span>creates common solutions for common problems. The best ones cover a wide variety of use cases, but none is likely to meet <em>every</em> need within an organization. There will always be a long
+tail of rare and exceptional cases that are entirely justified but fall outside the common case.</p>
+
+<p id="block-4dc003108c4c9ade" data-anchor="">Sometimes an edge case may simply be a use case that the platform
+designers have overlooked. Sometimes a given service needs advanced
+features for technical or business reasons that are outside the scope of
+the platform. Sometimes refactoring an existing service to fully conform
+with the platform would be prohibitively expensive. Sometimes a new
+project takes an innovative approach or uses a new technology that the
+platform does not (yet) support.</p>
+
+<p id="block-b964ef813f11e8c3" data-anchor="">If your platform is not able to accommodate these exceptions, adoption may suffer, undermining its value proposition. And if you compel the organization to use the platform, engineers may be forced to create technical debt to work around its limitations—or, worse, find themselves unable to meet legitimate business
+needs.</p>
+
+<p id="block-feec214eca8e6de5" data-anchor="">Therefore, you need <em>escape hatches</em> for <span id="id2641" data-type="indexterm" data-anchor=""></span>legitimate use cases that fall outside the platform’s general guidance. In the simplest case, all you
+need to provide is a mechanism to override platform defaults or access
+infrastructure features that are usually hidden behind the platform
+abstraction. In these situations, a transparent platform abstraction that does not obscure the underlying infrastructure is a huge advantage.</p>
+
+<p id="block-6f9e2e55eba3bed5" data-anchor="">Similarly, you may need to use infrastructure, tools, or technologies
+that are outside the platform’s scope or recommendations—for example, a
+different data management system or CI/CD tool. These cases should be rare,
+but the broader and more complex the business needs of your organization, the more likely it is that these exceptions will come up. A
+technical need may be driven by the business domain, such as requiring a graph
+database when your platform only supports relational and NoSQL
+databases, or the engineers might want to try some new and promising
+tool or technology, such as a new programming language.</p>
+
+<p id="block-fb488b5c9f6b65f8" data-anchor="">There’s a fundamental trade-off here. On the one hand, allowing too much
+variety and too many exceptions creates unnecessary complexity and
+inconsistency in the form of costly technical debt. On the other hand, a
+too-restrictive environment impedes developer productivity and business
+velocity while encouraging a different kind of technical debt in the form
+of workarounds.</p>
+
+<p id="block-5cff8ed60cbc336b" data-anchor="">The challenge is to distinguish necessary and justified exceptions
+from unnecessary and potentially damaging deviations. Exceptions that are
+noncritical and easily reversible, like overriding default
+configuration settings, should be self-service. For higher-stakes
+exceptions, like using a new technology that does not
+integrate with the platform, a human review process is recommended. The
+approvers for these kinds of exceptions should be chosen by those
+organizationally responsible for prioritizing and staffing the work
+needed to address the risks such exceptions could raise, based on the
+severity of the objection. When the impact is local and limited, the
+local technical leadership can decide. When the risk to reliability,
+security, or future cost is substantial, approval from a central
+team of experts may be required. It is critical to keep an eye on the
+process overhead this introduces, because in some cases it can outweigh both
+the value of the exception itself as well as the benefits of consistency the policy seeks to achieve.</p>
+
+<p id="block-629f2555a01e7c17" data-anchor="">In any case, you should be able to identify and enumerate existing exceptions. This allows you to understand how
+widespread a particular type of exception is and to track efforts to migrate unnecessary or excessive exemptions back to compliant usage—for example, through centrally driven
+large-scale changes. This provides an important feedback loop to identify
+shortcomings in the platform, detect <span id="id2642" data-type="indexterm" data-anchor=""></span>misuse, and guide its future development.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-82122bb08c27aab7" data-anchor=""><div id="ch18_feedback" data-anchor="">
+<h2 id="block-1f86f3f65ab24526" data-anchor="">Feedback</h2>
+
+<p id="block-b8a7dc12bcbd0493" data-anchor="">Building a production<span id="prodplat_usrpers_manfedbk" data-type="indexterm" data-anchor=""></span><span id="fdbk_prodpltusr" data-type="indexterm" data-anchor=""></span> platform, at its core, involves treating the production
+environment like a product. As with any product development, feedback
+loops are essential to success. There are
+essentially three different user personas for a platform: the developer,
+the operator, and the end user.</p>
+
+<p id="block-b1cc3a568e2ab450" data-anchor="">For the developer, ease of adoption, velocity, and maintenance are the
+most important goals. Adoption (and attrition) are often directly
+measurable, but they do not necessarily provide good insights into the why.
+Velocity and maintenance are much harder to measure. Focus groups and
+surveys can help to bridge these gaps. A combination of quantitative and
+qualitative measures usually works best. As mentioned in the previous section, counting
+exceptions is another tool to assess the platform’s internal product-market fit. It’s also important to measure the cost to
+developers, such as onboarding time or the size and complexity of required boilerplate
+configuration.</p>
+
+<p id="block-2530176e58e10c64" data-anchor="">If developers are creating their own informal desire paths through your
+production environment, it’s worth asking why they’re doing so. Which
+use cases aren’t being fully met by the environment? Is there something
+you need to add or change?</p>
+
+<p id="block-9fd209ef570ebbcf" data-anchor="">For the operators, who could be pure system operators, SREs, or
+developers, the cognitive load, toil, and operability of the
+platform are key. Cognitive load is hard to measure, but the amount of
+training needed or the number of services an operations team can support
+in parallel are reasonable proxies. Toil can be approximated through metrics such as
+hours spent on operations, ticket and alert volume, the number of manual
+operations in production, and the number of manual
+configuration or infrastructure changes. Self-reported operator satisfaction, for example, through customer satisfaction
+(CSAT) surveys, is another important metric.</p>
+
+<p id="block-34ad655ce9e2dfaa" data-anchor="">Both the developer and operator experience are examples of engineering
+productivity. Google has published its approach to measuring engineering
+productivity in more detail elsewhere.<sup><a id="id2643-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2643" data-fragment="id2643" role="doc-noteref" data-anchor="">21</a></sup></p>
+
+<p id="block-9b4f77dcc397eb81" data-anchor="">The final persona is the end user (or, more generally, the business side
+of things). They care about the reliability, velocity, and efficiency of
+the services that run on the platform. For reliability, SLOs are the
+tool of choice for most SREs. Sometimes, the number of
+incidents and total incident time can also be worthwhile
+metrics;<sup><a id="id2644-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2644" data-fragment="id2644" role="doc-noteref" data-anchor="">22</a></sup>
+it matters how often you get paged and how long you’re firefighting.
+Velocity can be measured by deployment frequency and lead time for
+changes, which are part of the widely used <a href="https://dora.dev">DORA
+metrics</a>. Efficiency is less directly visible to the end user, but it
+matters because it impacts the machine resource cost, which in turn
+affects the cost of the service. Unfortunately, it’s very difficult to
+measure the value of problems and crises averted; use proxies to get
+reasonable estimates for decision makers.</p>
+
+<p id="block-ad42f509db6994a1" data-anchor="">As we know from Agile development, short and frequent feedback loops are
+critical to building successful products. A great way of infusing
+firsthand experience from the developer and operator personas into the
+development of the production platform is to involve SREs, who might either serve as advisors (see <a data-type="xref" data-chapter="ch06" href="#/read/site-reliability-engineering/ch06/ch06_spotify_s_distributed_reliability_engagement_model" data-fragment="ch06_spotify_s_distributed_reliability_engagement_model">“Spotify’s Distributed Reliability Engagement Model”</a>) or become platform
+engineers themselves. It is important that they know the breadth of
+platform use cases from the customer’s perspective and that this
+experience is recent; otherwise, you risk your platform slowly
+drifting away from the needs of <span id="id2645" data-type="indexterm" data-anchor=""></span><span id="id2646" data-type="indexterm" data-anchor=""></span>its users.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-dff8701597e3896f" data-anchor=""><div id="ch18_from_gardens_to_ecosystems" data-anchor="">
+<h2 id="block-c932441904eb333b" data-anchor="">From Gardens to Ecosystems</h2>
+
+<p id="block-031cd0817ff7645c" data-anchor="">Some platforms are too large and complex to be likened to small gardens that are
+capable of being seen and understood in their
+entirety.<sup><a id="id2647-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2647" data-fragment="id2647" role="doc-noteref" data-anchor="">23</a></sup> In fact, we would venture that most production platforms likely
+fall into this category. Instead, we should think of them as
+<em>ecosystems</em>—too unwieldy and with too many interrelations and
+interdependencies to be thoroughly <em>understood</em> in any sensible meaning
+of the term. Rather than a gardener, a platform engineer in such an
+environment is perhaps better likened to a forester or a reclamation
+scientist: a practitioner with an understanding of many parts of the
+ecosystem they’re responsible for, and a healthy respect for the emergent properties within it.</p>
+
+<p id="block-acd25d1b561894a8" data-anchor="">A critical question is how we can tell whether a garden or an ecosystem—whether botanic or synthetic—is healthy. In a garden, we might look at
+whether the plants are brown or wilted, whether there are
+weeds popping up,<sup><a id="id2648-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2648" data-fragment="id2648" role="doc-noteref" data-anchor="">24</a></sup> or whether some plants are overgrown and casting too much shade on others.</p>
+
+<p id="block-96cdd5ae946c050a" data-anchor="">Think about what <span id="id2649" data-type="indexterm" data-anchor=""></span>indicators can tell you whether your users want to use
+your platform, whether they’re happy doing so, and whether they’re
+productive in the process. Can you survey your platform’s users to find out how
+often they need to seek an exception or find that there’s something
+they want to do that the platform won’t let them do? Can you measure how long it
+takes them to do routine tasks,<sup><a id="id2650-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2650" data-fragment="id2650" role="doc-noteref" data-anchor="">25</a></sup> like starting a job on the platform, and track how those measures
+change over time as you evolve the platform? Take the data collected
+from both the platform and its users into account: they are complementary, and
+you won’t have a full understanding of your platform’s health without
+both.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4ca65de5410a3635" data-anchor=""><div id="ch18_platforms_as_ecosystems" class="sect1" data-anchor="">
+<h1 id="block-a36a4ecda64e2fc6" data-anchor="">Platforms as Ecosystems</h1>
+
+<p id="block-587b1b4e1000eb8d" data-anchor="">A key theme in <span id="id2651" data-type="indexterm" data-anchor=""></span><span id="id2652" data-type="indexterm" data-anchor=""></span>DevOps is “shifting left”<sup><a id="id2653-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2653" data-fragment="id2653" role="doc-noteref" data-anchor="">26</a></sup>—addressing quality attributes such as reliability, security, and
+testability early in the software development lifecycle, to reduce
+the cost of identifying and remediating issues after a system has been
+designed and code written or deployed. While this can help lower the total
+cost of developing and operating a system, it is often the case that
+those responsible for designing and building the system must become
+experts in these domains, or at least consult with other domain
+experts, such as SREs. This introduces a scaling bottleneck that may
+well be intractable.<sup><a id="id2654-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2654" data-fragment="id2654" role="doc-noteref" data-anchor="">27</a></sup></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-c1bb16305bca9b5c" data-anchor=""><div id="ch18_shifting_left_and_shifting_down" data-anchor="">
+<h2 id="block-f7fbd79d2730af57" data-anchor="">Shifting Left and Shifting Down</h2>
+
+<p id="block-988ce6e30f540631" data-anchor="">Rather than<span id="id2655" data-type="indexterm" data-anchor=""></span> requiring every developer team to become proficient in
+every domain, we can factor out common design patterns and
+requirements so that they are addressed by domain experts, and everyone
+else can reuse those capabilities in their own systems. You can think of
+this as similar to using shared software libraries instead of having
+each team write its own string-handling routines. We call the process
+of embedding capabilities such as reliability into platforms
+<a href="https://oreil.ly/ovgbj">“shifting
+down”</a>. As shown in <a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_fig01" data-fragment="ch18_fig01">Figure 18-1</a>, it enables SRE teams to scale their impact across a much wider area.</p>
+
+<figure id="ch18_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1801-c49327e4f40b.jpg" alt="Diagram illustrating &quot;shifting down&quot; by showing how feature development and quality assurance transition between feature development and platform engineering stages." id="block-5e7b377a2444d65f" data-anchor="">
+<figcaption id="block-4e9544bc52541082" data-anchor=""><span class="label">Figure 18-1. </span>Shifting down</figcaption>
+</figure>
+
+<p id="block-5e4775c61948cc5b" data-anchor="">Reliability capabilities get built or purchased, then added to over
+time. Gradually iterating on these features is preferable to trying to build too many of them into the platform all at once.<sup><a id="id2656-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2656" data-fragment="id2656" role="doc-noteref" data-anchor="">28</a></sup> As new services are introduced to the platform, they
+take advantage of these capabilities at greater maturity levels.</p>
+
+<p id="block-c53c9facc5657dae" data-anchor="">Shifting left and shifting down are complements rather than competitors:
+we want to address quality attributes as early as possible <em>and</em> do so in a common way. <em>Abstractions</em> and <em>coupling</em> (discussed briefly in <a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_abstractions_and_coupling" data-fragment="ch18_abstractions_and_coupling">“Abstractions and Coupling”</a>) are tools to do this
+with well-defined parts coming together in a coherent whole; this topic is
+addressed in more depth in the upcoming <a href="https://learning.oreilly.com/library/view/~/9781098169428"><em>Platform Engineering at Google</em></a>.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4bac9f4cc70e9724" data-anchor=""><div id="ch18_effectiveness" data-anchor="">
+<h2 id="block-32a0749991bdab79" data-anchor="">Effectiveness</h2>
+
+<p id="block-0084a0ccf8436989" data-anchor="">Leah Hargreaves (speaking as Leah Rivers) and James Brookbank<span id="id2657" data-type="indexterm" data-anchor=""></span><span id="id2658" data-type="indexterm" data-anchor=""></span><span id="id2659" data-type="indexterm" data-anchor=""></span> introduce the concept of<span id="prodplat_relcons" data-type="indexterm" data-anchor=""></span> an “ecosystem effectiveness
+zone,” differentiating ecosystem types along the dimensions of consequence of failure and degree of oversight and assurance for quality attributes.<sup><a id="id2660-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2660" data-fragment="id2660" role="doc-noteref" data-anchor="">29</a></sup> They argue that as the consequence of failure increases from minor to
+catastrophic, so too should the degree of oversight and assurance that a
+platform provides (<a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_fig02" data-fragment="ch18_fig02">Figure 18-2</a>).</p>
+
+<figure id="ch18_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1802-559a71d8e484.jpg" alt="Diagram displaying the &quot;Ecosystem Effectiveness Zone&quot; where the consequence of failure increases with a higher degree of oversight and assurance, illustrating risks from human error and overly restrictive systems." id="block-3fc5cf21f4e30ac7" data-anchor="">
+<figcaption id="block-f18759d8590b07a1" data-anchor=""><span class="label">Figure 18-2. </span>The ecosystem effectiveness zone</figcaption>
+</figure>
+
+<p id="block-4217f748cf539d2d" data-anchor="">Hargreaves and Brookbank provide a typology ranging from “YOLO” to “Assured” (<a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_fig03" data-fragment="ch18_fig03">Figure 18-3</a>), depending on the degree of assurance a platform can provide to its
+users about the platform’s quality attributes.<sup><a id="id2661-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2661" data-fragment="id2661" role="doc-noteref" data-anchor="">30</a></sup> This typology is intentionally <em>not</em> a maturity model:
+an Assured platform is by no means necessarily better than a Guided
+platform. Instead, the idea is that the constraints a platform puts on its use
+should be matched to how bad the consequences of a failure to meet those constraints would
+be. For instance, a platform intended to support safety-critical
+operations should have stronger guarantees, and therefore fewer degrees
+of freedom, than one that supports purely optional or peripheral
+activities; the first would likely be “Engineered” or “Assured,” while the second fits “Ad hoc” or perhaps even “YOLO.”</p>
+
+<figure id="ch18_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1803-8affc0e516ce.jpg" alt="Diagram showing typology of platform assurance levels from &quot;YOLO&quot; to &quot;Assured,&quot; indicating increasing oversight and assurance based on potential consequences of failure." id="block-ecf3e2c8a880ec3f" data-anchor="">
+<figcaption id="block-bf697ab8e394d9d8" data-anchor=""><span class="label">Figure 18-3. </span>A typology for platform assurance</figcaption>
+</figure>
+
+<p id="block-786cfc337faeaca9" data-anchor="">Google takes a risk-driven approach to the design and building of its
+development ecosystems.<sup><a id="id2662-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2662" data-fragment="id2662" role="doc-noteref" data-anchor="">31</a></sup>
+Simply put, systems needing more nines of reliability should get more
+investment. At a deeper design level, this means matching quality
+attributes that services need (such as reliability for SRE, but also
+security, performance, etc. for other teams) to the appropriate levels
+of investment, taking into account the overall ecosystem criticality.
+Not unexpectedly, the greatest overlap between SRE and platform
+engineering roles within Google is therefore building reliability capabilities
+into our platforms as part of the relevant engineering teams. This ensures that while smaller-scale and less critical applications may not have (or need)
+dedicated SRE teams, they can still take advantage of reliability
+features built into our ecosystems.</p>
+
+<p id="block-3469f9b76b7870b3" data-anchor="">With Cloud customers, we have seen that a very similar pattern exists
+for their platform teams.<sup><a id="id2663-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2663" data-fragment="id2663" role="doc-noteref" data-anchor="">32</a></sup>
+Alongside core roles such as product manager and software engineer, there
+are frequently SREs (or entire SRE teams, depending on scale) working
+within platform teams. Their responsibilities can span a wide variety of
+activities—from more obvious SRE work, such as defining and managing
+services, to less obvious areas, such as cost management—since
+<a href="https://sre.google/sre-book/eliminating-toil">sublinear scaling</a> is as
+important for platforms<span id="id2664" data-type="indexterm" data-anchor=""></span><span id="id2665" data-type="indexterm" data-anchor=""></span> as it is for SREs.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-a574cf3b78e2ee72" data-anchor=""><div id="ch18_frameworks" class="sect1" data-anchor="">
+<h1 id="block-c3b5f329972259b9" data-anchor="">Frameworks</h1>
+
+<p id="block-ad6cd5e586651012" data-anchor="">Since the first <span id="prodplat_appfrmwrks" data-type="indexterm" data-anchor=""></span><span id="appfrmwrks_prodplat" data-type="indexterm" data-anchor=""></span>edition of this book was published, Google has spent considerable
+resources to develop and converge on common <em>application
+frameworks</em> as part of its production
+platform.<sup><a id="id2666-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2666" data-fragment="id2666" role="doc-noteref" data-anchor="">33</a></sup> Rather than developing a server as a blank slate, developers
+now generally start with a framework and attach their business logic to
+it. The framework is then responsible for managing the lifecycle of the
+running binary—initialization, setting up RPC channels to
+dependencies, authentication and authorization, logging, and the control
+plane—while developers can focus on the domain they know best.</p>
+
+<p id="block-afd702696bbcee4e" data-anchor="">Using common frameworks helps us shift capabilities down into shared
+code and infrastructure. For example, instead of having many teams reinvent
+exponential backoff with jitter or reimplement request
+hedging<sup><a id="id2667-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2667" data-fragment="id2667" role="doc-noteref" data-anchor="">34</a></sup> with slightly different
+bugs each time, we can push this into the framework, where experts on the
+topic can build the definitive implementation so—ideally—nobody
+else has to worry about it again. If that sounds like libraries, it’s no
+accident: these are libraries on a larger scale, embodying the domain
+knowledge that experts in quality attributes like reliability or
+security have built over the years, so that individual developer teams
+can simply rely on them without having to first realize that a problem even
+exists, then figure out how to solve the problem.</p>
+
+<p id="block-872069073ef23f35" data-anchor="">Google uses a monolithic shared code repository,<sup><a id="id2668-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2668" data-fragment="id2668" role="doc-noteref" data-anchor="">35</a></sup>
+or monorepo, for almost all of its products; being open source,
+Android and Chrome are the major exceptions. This allows us to share
+code and not have to worry about drift between versions of a library
+between products: generally, everyone builds everything using the most
+recent version—what <em>Software Engineering at Google</em> refers to as the
+<a href="https://oreil.ly/rpTV9">“One-Version
+Rule”</a> combined with the
+<a href="https://oreil.ly/O1wuN">“Live
+at Head” model</a>. While monorepos aren’t necessarily the right answer for all
+organizations, tools such as Git submodules can provide many of the
+One-Version Rule’s benefits without requiring everything to be in one place.<sup><a id="id2669-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2669" data-fragment="id2669" role="doc-noteref" data-anchor="">36</a></sup></p>
+
+<p id="block-a97153f9ebfec434" data-anchor="">Frameworks are particularly powerful with a monorepo, since you can roll
+out changes across all the systems that use the framework, often without
+directly involving each system’s owners. For instance, if
+there’s a common module that handles user authentication and
+authorization, you can more easily migrate ACL storage to a new backend
+by making the necessary changes in the module and waiting for systems to
+build and deploy new versions containing the updates. If the framework
+provides visibility into which module versions are running in
+production (<em>introspection</em>, 
+<span class="keep-together">considered</span> in <a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18_legibility_and_introspection" data-fragment="ch18_legibility_and_introspection">“Legibility and Introspection”</a>), it
+becomes possible to tell when it’s safe to decommission the old ACL storage
+backend—or help teams deploy newer versions of their systems on a
+more regular cadence.<sup><a id="id2670-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2670" data-fragment="id2670" role="doc-noteref" data-anchor="">37</a></sup> This complements
+the ability to perform
+<a href="https://oreil.ly/3kkvX">large-scale changes</a>
+across the codebase for global cleanup and migrations.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d7c1c4bf6de245d2" data-anchor=""><div id="ch18_seeing_like_a_state_machine" class="sect1" data-anchor="">
+<h1 id="block-addadb01d5a2a3a8" data-anchor="">Seeing Like a State Machine</h1>
+
+<p id="block-763a794bf6956dc8" data-anchor="">Once you have a production <span id="id2671" data-type="indexterm" data-anchor=""></span><span id="id2672" data-type="indexterm" data-anchor=""></span>platform, it’s useful to understand the state
+of the systems running within it. One aspect of this is building or
+integrating monitoring and observability tooling into the platform.
+Another is increasing standardization and uniformity of control and
+communication surfaces (e.g., common RPC interfaces, overload management,
+etc.). This creation or imposition of order on a system to make it
+easier to understand and control is known as, to use James C. Scott’s
+term,<sup><a id="id2673-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2673" data-fragment="id2673" role="doc-noteref" data-anchor="">38</a></sup> making the system <em>legible</em>.</p>
+
+<p id="block-9b9a75d8cdd93b44" data-anchor="">Scott also distinguishes between universal knowledge generally
+applicable to systems (<em>techne</em>) and knowledge applicable to a specific
+system (<em>metis</em>). A fundamental proposition of “shifting down” is that
+by encoding <em>techne</em> about how to run systems in the production
+environment in the platform itself, we can free up developers’ attention
+to focus on the <em>metis</em> needed for their systems to work.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8235c72b7398ae8d" data-anchor=""><div id="ch18_legibility_and_introspection" data-anchor="">
+<h2 id="block-b45b9de991fb2e8a" data-anchor="">Legibility and Introspection</h2>
+
+<p id="block-3ed39a2f53f6c75c" data-anchor="">Ideally, those who have <span id="id2674" data-type="indexterm" data-anchor=""></span><span id="id2675" data-type="indexterm" data-anchor=""></span><span id="id2676" data-type="indexterm" data-anchor=""></span>responsibility for running systems in an
+ecosystem develop a great deal of knowledge about how to do so
+effectively; indeed, that is a large part of the argument for the
+existence of SRE as a dedicated role. It’s often infeasible for SRE to
+scale to cover all of an organization’s services with deep engagements
+and knowledge transfer conducted by individual SREs, because SRE
+typically comprises a small fraction of the organization’s developers. As
+a result, one approach to ensuring that the whole organization benefits
+from the knowledge that SRE has developed over time, both from first
+principles and through learning from incidents, is to encode that
+knowledge into policies and best practices that product developers can
+use and embed in the platform. However, that results in product
+developers needing to apply mandates whose origins and rationales they
+are unfamiliar with, or spend significant time and effort becoming experts themselves.</p>
+
+<p id="block-0c3380d532fb8ee6" data-anchor="">We can escape this quagmire by making risk in our production environment
+<em>legible</em> to the organization. We can start by writing down the accumulated
+knowledge SRE has developed as opinionated <em>insights</em> about
+production<sup><a id="id2677-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2677" data-fragment="id2677" role="doc-noteref" data-anchor="">39</a></sup>—for instance, that:</p>
+
+<ul id="block-0dc03e7010af1776" data-anchor="">
+<li id="block-e8570c41e7319793" data-anchor="">
+<p id="block-b08487e635ec2258" data-anchor="">All customer-facing services and their dependencies should run in
+at least two points of presence.</p>
+</li>
+<li id="block-a1f2ffa3efef9da6" data-anchor="">
+<p id="block-9179d83381491ad5" data-anchor="">Each such service should have an alerting configuration that
+sends alerts to an active team rather than into the void.</p>
+</li>
+<li id="block-164008443aa13d9f" data-anchor="">
+<p id="block-1a7b7e4893b60d23" data-anchor="">Each service should define SLOs.</p>
+</li>
+<li id="block-eec01270a828e5a7" data-anchor="">
+<p id="block-0cde12d4303923ec" data-anchor="">On-call teams’ incident load should be below a given threshold.</p>
+</li>
+</ul>
+
+<p id="block-1ec9d2dcaf49eb77" data-anchor="">By introspecting the production <span id="id2678" data-type="indexterm" data-anchor=""></span><span id="id2679" data-type="indexterm" data-anchor=""></span>environment and the configuration (as
+code, checked into a repository) that is running in production, our
+telemetry can collect data points, or signals, about the state of production systems and use them to derive insights into the types and amount of production risk they face.</p>
+
+<p id="block-425b50b4ae0cf070" data-anchor="">This process gives an overview of the health of each system in the
+production environment, so that its owners can easily identify what best
+practices SRE recommends they adopt. When aggregated and rolled up, it
+can also provide the organization’s leadership with a view of what known
+reliability risks that organization’s systems are facing in production.
+Making reliability risks more legible to leadership enables better-informed choices about what to focus on to reduce the
+organization’s technical debt—the cost of paying down technical debt
+isn’t necessarily a problem for leadership, but uncertainty about
+what technical debt exists, how risky it is, and how hard it will be
+to pay down makes investment decisions more challenging.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e343dd08212ef235" data-anchor=""><div id="ch18_remediation" data-anchor="">
+<h2 id="block-f3e3060ccca0cb24" data-anchor="">Remediation</h2>
+
+<p id="block-69f8b9b2dde2a5ab" data-anchor="">Having identified <span id="id2680" data-type="indexterm" data-anchor=""></span><span id="id2681" data-type="indexterm" data-anchor=""></span><span id="id2682" data-type="indexterm" data-anchor=""></span>sources of risk in our production environment and
+cataloged systems against those risks, we can start reducing risk. We
+can do this through a standard burndown process, filing bugs against each
+system and asking its developers to take appropriate action. Alternatively, in some
+cases, we may be able to remediate the issue by proposing changes to the system’s
+configuration and sending them to its owners for review. AI’s
+increasing capabilities also make it a potentially powerful tool for
+doing this.</p>
+
+<p id="block-47579e101c427d4c" data-anchor="">If we are sufficiently confident that the proposed changes are correct, we can apply
+them automatically. For instance, given a policy that every
+customer-facing service and its transitive dependencies should have
+overload protection enabled—a feature provided by Google’s platform but
+not turned on by default for historical reasons—we can identify the
+services that aren’t protected and apply the corresponding changes
+across the codebase.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-57ba89dc5572ef07" data-anchor=""><div id="ch18_green_fields_and_brown_fields" data-anchor="">
+<h2 id="block-b688f69a91b72394" data-anchor="">Green Fields and Brown Fields</h2>
+
+<p id="block-f1bfa08f9dcf0d99" data-anchor="">We can often <span id="prodplat_appbstprct_grnbrn" data-type="indexterm" data-anchor=""></span><span id="grnfld_bstprct_limrsk" data-type="indexterm" data-anchor=""></span><span id="brnfld_bstprct_limrsk" data-type="indexterm" data-anchor=""></span>apply best practices and policies to greenfield systems—that is, new code—with assertions against the systems’ configuration,
+so that it’s impossible to submit noncompliant changes to the production
+configuration repository. This prevents replicating
+the same risk with new systems.</p>
+
+<p id="block-163af74938a997c9" data-anchor="">But we often want to treat existing (brownfield) systems differently. We probably don’t want to suddenly stop them from making
+changes in production as we roll out new best practices and policies.
+Instead, we’d like to bring them into conformance gradually, at a speed
+that reflects how important we believe the policy is for
+reducing risk.</p>
+
+<p id="block-14301757c399f3a3" data-anchor="">When adding a new best practice conformance check, you should probably
+default to exempting existing systems from being required to comply.
+Store that exemption in a central place in the configuration repository—for instance, a structured file per system—including a reason for
+the exemption and when the exemption expires, if applicable. As an example, we might exempt the Shakespeare service from some
+conformance checks as follows:</p>
+<pre translate="no" dir="ltr" id="block-ee5e3c8579d5fa61" data-anchor="">[
+    {
+        "exemption":{
+            "policy":"//policy/release/schedule/daily-releases",
+            "service":[
+                "shakespeare/search",
+                "shakespeare/frontend"
+            ],
+            "bug":123456789,
+            "validUntil":"2038-01-19 03:14:06 (UTC)",
+            "reason":"LEGACY",
+            "comments":["Shakespeare is timeless."],
+        }
+    },
+    {
+        "exemption":{
+            "policy":"//policy/location/colocate-storage-with-serving",
+            "service":[
+                "shakespeare/storage"
+            ],
+            "bug":123456789,
+            "validUntil":"2030-06-30 00:00:00 (UTC)",
+            "reason":"CAPACITY",
+            "comments":[]"Frontend cache is currently sufficient for SLO.",
+                "No need to replicate on-disk everywhere.  Revisit periodically."
+        }
+    }
+]</pre>
+
+<p id="block-d634919818e57862" data-anchor="">This practice reduces the cost of rolling out a policy, because we can
+defer the cost of becoming compliant until it’s more convenient for the
+system’s maintainers—perhaps they’d like to simultaneously apply the
+policy across multiple systems they own, or perhaps they’re busy working
+on an urgent feature that everyone agrees is more pressing. Platform
+engineers can tweak the level of permissiveness for brownfield systems
+depending on how quickly we want the production environment to converge; this is
+eventual consistency for production best practices. Some options might
+include:</p>
+
+<ul id="block-d46e4c4a33a6b19f" data-anchor="">
+<li id="block-93359725fde6f337" data-anchor="">
+<p id="block-7b6061ca8564153e" data-anchor="">Permit noncompliance indefinitely.</p>
+</li>
+<li id="block-29efbe5e654fff9c" data-anchor="">
+<p id="block-8871e7247126a80c" data-anchor="">Permit noncompliance with periodic review and acceptance of the risk
+by 
+<span class="keep-together">leadership.</span></p>
+</li>
+<li id="block-0db47d1914ba57be" data-anchor="">
+<p id="block-9a7b1a325140a242" data-anchor="">Require compliance on any substantive change to the system.</p>
+</li>
+<li id="block-1949cf1424176203" data-anchor="">
+<p id="block-14eda22bfa5dd7e5" data-anchor="">Require compliance by a deadline.</p>
+</li>
+</ul>
+
+<p id="block-1bec4df8ac1089f7" data-anchor="">These exceptions need to be cataloged and
+made legible to the organization so that it can make
+intelligent decisions about the risks posed by existing
+systems. This helps us determine whether it’s worth investing resources to
+remediate those risks, or whether to simply let existing nonconformance
+continue and eventually disappear when systems get replaced.<sup><a id="id2683-marker" data-type="noteref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2683" data-fragment="id2683" role="doc-noteref" data-anchor="">40</a></sup></p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-6f91f2fef2574da4" data-anchor=""><div id="ch18_conclusion" class="sect1" data-anchor="">
+<h1 id="block-ac1b2b5e10cbc13e" data-anchor="">Conclusion</h1>
+
+<p id="block-34d72b9be14ba9d4" data-anchor="">The process of building an effective platform is product management.</p>
+
+<p id="block-90bdf2c81a6d1b48" data-anchor="">Your production environment is a product for anyone who is going to use
+it. It’s helpful to make your organization’s production ecosystem
+something you think about and actively manage, rather than letting it become
+burdened by past choices.</p>
+
+<p id="block-ed21ae9e66a75933" data-anchor="">For SREs, a well-engineered platform serves as the ultimate lever for
+scaling their impact across an organization. By “shifting down” core
+reliability principles directly into the platform, SREs
+avoid becoming a scaling bottleneck where they have to teach every
+development team how to implement operational best practices. Instead,
+the platform provides golden paths that establish consistency across
+services, drastically reducing the cognitive load on SREs as they onboard, maintain, and troubleshoot unfamiliar systems. This centralized
+consistency also makes it significantly easier to roll out large-scale
+reliability updates across the entire ecosystem. Ultimately, production
+platforms provide baseline reliability by default, freeing SREs from
+reinventing foundational wheels so they can focus their expertise on
+complex, domain-specific challenges that drive feature velocity.</p>
+</div></section>
+<div data-type="footnotes" id="block-f16ee479412e226b" data-anchor=""><p id="id2597" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2597-marker" data-fragment="id2597-marker">1</a></sup> It is also a product of a specific organization with its own processes and culture, which is itself a system.</p><p id="id2598" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2598-marker" data-fragment="id2598-marker">2</a></sup> This is particularly true of a breadth-first SRE team; see <a data-type="xref" data-chapter="ch07" href="#/read/site-reliability-engineering/ch07/ch07_the_what_impact" data-fragment="ch07_the_what_impact">“The ‘What’: Impact”</a>.</p><p id="id2601" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2601-marker" data-fragment="id2601-marker">3</a></sup> For an in-depth discussion of Google’s platform engineering practice, see James Brookbank, Leah Hargreaves, and Salim Virji (eds.), <a href="https://www.oreilly.com/library/view/platform-engineering-at/9781098169428/"><em>Platform Engineering at Google</em></a> (O’Reilly, forthcoming).</p><p id="id2602" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2602-marker" data-fragment="id2602-marker">4</a></sup> For instance, SRE teams supporting external products like Google Search.</p><p id="id2603" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2603-marker" data-fragment="id2603-marker">5</a></sup> It’s common for a horizontal SRE team to support dozens of services, each of which may be composed of many microservices, while providing shared platform services to even more.</p><p id="id2606" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2606-marker" data-fragment="id2606-marker">6</a></sup> Recall <a href="https://www.hyrumslaw.com">Hyrum’s law</a>: “With a sufficient number of users of an API, it does not matter what you promise in the contract: all observable behaviors of your system will be depended on by somebody.”</p><p id="id2610" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2610-marker" data-fragment="id2610-marker">7</a></sup> See <a href="https://oreil.ly/wpysH">Chapter 8</a> in Hyrum Wright, Titus Winters, and Tom Manshreck (eds.), <a href="https://www.oreilly.com/library/view/software-engineering-at/9781492082781/"><em>Software Engineering at Google: Lessons
+Learned from Programming Over Time</em></a> (O’Reilly, 2020).</p><p id="id2612" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2612-marker" data-fragment="id2612-marker">8</a></sup> For instance, <a href="https://www.openpolicyagent.org">Open Policy Agent</a>.</p><p id="id2615" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2615-marker" data-fragment="id2615-marker">9</a></sup> Whether a system should be open or closed to third parties (often referred to as a “walled garden”) is beyond the scope of this chapter.</p><p id="id2617" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2617-marker" data-fragment="id2617-marker">10</a></sup> <em>Accidental</em> complexity is the complexity introduced by implementation or tools, as opposed to <em>essential</em> complexity, which is irreducible and inherent to the problem to be solved. See Fred Brooks, <a href="https://oreil.ly/TWIFD">“No Silver Bullet—Essence and Accident in Software Engineering”</a>, in <em>Proceedings of the IFIP Tenth World Computing Conference</em> (1986): 1069–76; and Ian Duncan, <a href="https://oreil.ly/eNqRk">“Accidental or Essential? Understanding Complexity in Software Design”</a>, Engineering blog, May 26, 2025.</p><p id="id2620" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2620-marker" data-fragment="id2620-marker">11</a></sup> See, for instance, Dan Hon’s observations on <a href="https://oreil.ly/-FJBG">Bluesky</a>.</p><p id="id2625" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2625-marker" data-fragment="id2625-marker">12</a></sup> See Stafford Beer, <em>Brain of the Firm</em> (Allen Lane, 1972) and <em>The Heart of Enterprise</em> (Wiley, 1979).</p><p id="id2626" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2626-marker" data-fragment="id2626-marker">13</a></sup> See Donella Meadows, <em>Thinking in Systems</em> (Chelsea Green Publishing, 2008).</p><p id="id2627" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2627-marker" data-fragment="id2627-marker">14</a></sup> Ibid.</p><p id="id2628" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2628-marker" data-fragment="id2628-marker">15</a></sup> See W. Ross Ashby, <em>An Introduction to Cybernetics</em> (John Wiley and Sons, 1956).</p><p id="id2629" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2629-marker" data-fragment="id2629-marker">16</a></sup> Lisanne Bainbridge, “Ironies of Automation”, <em>Automatica</em> 19, no. 6 (1983): 775–79.</p><p id="id2633" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2633-marker" data-fragment="id2633-marker">17</a></sup> These are covered in more detail in James Brookbank, Leah Hargreaves, and Salim Virji’s forthcoming book <em>Platform Engineering at Google</em>.</p><p id="id2634" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2634-marker" data-fragment="id2634-marker">18</a></sup> Borg is very similar to the open source <a href="https://kubernetes.io">Kubernetes system</a>.</p><p id="id2638" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2638-marker" data-fragment="id2638-marker">19</a></sup> See Daria Barteneva’s talk <a href="https://oreil.ly/uSE1b">“Reliability Equilibrium: The Hidden Playbook Behind SRE Influence”</a> at SREcon26 Americas.</p><p id="id2639" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2639-marker" data-fragment="id2639-marker">20</a></sup> For instance, Disney theme parks use shades of green and blue—“Go Away Green” and “Blending Blue”—to camouflage wiring, utility boxes, and support structures against landscaping and the sky, so that visitors remain immersed in the environment. See John Hench, <em>Designing Disney: Imagineering and the Art of the Show</em> (Disney Editions, 2003).</p><p id="id2643" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2643-marker" data-fragment="id2643-marker">21</a></sup> See <a href="https://oreil.ly/57CMn">Chapter 7</a> in Wright et al. (eds.), <em>Software Engineering at Google: Lessons Learned from Programming Over Time</em>.</p><p id="id2644" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2644-marker" data-fragment="id2644-marker">22</a></sup> See also Štěpán Davidovič, <a href="https://sre.google/resources/practices-and-processes/incident-metrics-in-sre"><em>Incident Metrics in SRE: Critically Evaluating MTTR and Friends</em></a> (O’Reilly, 2021).</p><p id="id2647" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2647-marker" data-fragment="id2647-marker">23</a></sup> Consider, though, whether even a small garden can be <em>fully</em> understood.</p><p id="id2648" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2648-marker" data-fragment="id2648-marker">24</a></sup> A weed, of course, is just a plant where you don’t want it.</p><p id="id2650" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2650-marker" data-fragment="id2650-marker">25</a></sup> Or even to figure out how to do those tasks.</p><p id="id2653" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2653-marker" data-fragment="id2653-marker">26</a></sup> For more on this, see the <a href="https://oreil.ly/Ol_cL">“Shifting Left” section</a> in Chapter 1 of Wright et al. (eds.), <em>Software Engineering at Google</em>.</p><p id="id2654" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2654-marker" data-fragment="id2654-marker">27</a></sup> See the <a href="https://oreil.ly/gXtzw">“Policies That Don’t Scale” section</a> in Chapter 1 of Wright et al. (eds.), <em>Software Engineering at Google</em>.</p><p id="id2656" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2656-marker" data-fragment="id2656-marker">28</a></sup> James Brookbank and Steve McGhee, <a href="https://sre.google/resources/practices-and-processes/enterprise-roadmap-to-sre"><em>Enterprise Roadmap to SRE: How to Build and Sustain an SRE Function</em></a> (O’Reilly, 2022), 31–32.</p><p id="id2660" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2660-marker" data-fragment="id2660-marker">29</a></sup> Leah Rivers and James Brookbank, <a href="https://oreil.ly/Xd35f">“Shift Down: A Practical Guide to Platform Engineering”</a> at PlatformCon NYC (2025).</p><p id="id2661" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2661-marker" data-fragment="id2661-marker">30</a></sup> These attributes are also often referred to as “nonfunctional,” as distinguished from the functional attributes describing what a system’s business logic is intended to do.</p><p id="id2662" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2662-marker" data-fragment="id2662-marker">31</a></sup> See Christoph Kern, <a href="https://oreil.ly/SHtMb">“Developer Ecosystems for Software Safety”</a>, <em>Communications of the ACM</em> 67, no. 6 (2024): 52–60.</p><p id="id2663" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2663-marker" data-fragment="id2663-marker">32</a></sup> Per <a href="https://oreil.ly/VGGIA">Team Topologies</a>, a platform team is “a grouping of other team types that provide a compelling internal product to accelerate delivery by developers.”</p><p id="id2666" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2666-marker" data-fragment="id2666-marker">33</a></sup> See Chris Nokleberg and Brad Hawkes, <a href="https://oreil.ly/sS6Vj">“Best Practice: Application Frameworks”</a>, <em>ACM Queue</em> 18, no. 6 (2021): 52–77.</p><p id="id2667" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2667-marker" data-fragment="id2667-marker">34</a></sup> See Jeffrey Dean and Luiz André Barroso, <a href="https://oreil.ly/vtiUU">“The Tail at Scale”</a>, <em>Communications of the ACM</em> 56, no. 2 (2013): 74-80.</p><p id="id2668" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2668-marker" data-fragment="id2668-marker">35</a></sup> See Rachel Potvin and Josh Levenberg, <a href="https://oreil.ly/hUWkc">“Why Google Stores Billions of Lines of Code in a Single Repository”</a>, <em>Communications of the ACM</em> 59, no. 7 (2016): 78–87.</p><p id="id2669" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2669-marker" data-fragment="id2669-marker">36</a></sup> See the <a href="https://oreil.ly/JmDf_">discussion of monorepos in Chapter 16</a> of Wright et al. (eds.), <em>Software Engineering at Google</em>.</p><p id="id2670" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2670-marker" data-fragment="id2670-marker">37</a></sup> A “build horizon” that prevents binaries built before a given date can force the issue, so that migrations become tractable; Google <span id="id2684" data-type="indexterm" data-anchor=""></span><span id="id2685" data-type="indexterm" data-anchor=""></span>generally uses a six-month horizon.</p><p id="id2673" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2673-marker" data-fragment="id2673-marker">38</a></sup> James C. Scott, <em>Seeing Like a State: How Certain Schemes to Improve the Human Condition Have Failed</em> (Yale University Press, 1998). See also Laura Nolan, <a href="https://oreil.ly/ld__d">“Seeing Like an SRE: Site Reliability Engineering as High Modernism”</a>, <em>;login:</em>, April 28, 2021.</p><p id="id2677" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2677-marker" data-fragment="id2677-marker">39</a></sup> These insights need owners, explanations, and periodic reconsideration; the reasons and trade-offs underlying insights can and do change over time as products, customer expectations, capabilities, and costs evolve.</p><p id="id2683" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/id2683-marker" data-fragment="id2683-marker">40</a></sup> This means we don’t have to spend any effort on changing the<span id="id2686" data-type="indexterm" data-anchor=""></span><span id="id2687" data-type="indexterm" data-anchor=""></span><span id="id2688" data-type="indexterm" data-anchor=""></span> system to make it compliant, which is frequently attractive.</p></div></div></section></article>

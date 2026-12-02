@@ -1,0 +1,1537 @@
+<article><section data-type="chapter" id="block-45e8e2c3488cb75c" data-anchor=""><div id="ch21" class="chapter" data-anchor="">
+<h1 id="block-a69ab2e26c888158" data-anchor=""><span class="label">Chapter 21. </span>How AI Supports SRE</h1>
+
+
+<p class="byline" id="block-e6654ea4ffd99587" data-anchor="">By Boris Arnoux, Chris Wasik, 
+<span class="keep-together">Clément Baïsse,</span> 
+<span class="keep-together">Daniel Marshall,</span> Ioannis Papapanagiotou, 
+<span class="keep-together">Ramón Medrano Llamas,</span> 
+<span class="keep-together">Ruslan Meshenberg,</span> Stevan Malesevic, 
+<span class="keep-together">Thomas C. Hubschman, and William Thurston</span><br>
+
+<span class="keep-together">with Garrett Holthaus</span></p>
+
+<p id="block-bb7c2aacc8617024" data-anchor="">The integration of AI into Site Reliability Engineering is a fundamental
+shift in how we engineer, operate, and build production systems.
+However, discussing how AI is used in SRE presents a unique challenge:
+everything is changing so fast, it’s hard to write down anything we’re
+certain will stay true.</p>
+
+<p id="block-ff828267850118a7" data-anchor="">As we write this, many organizations are reporting that increasingly large
+percentages of their new code is written by AI, and agents are beginning
+to autonomously navigate complex troubleshooting flows. Just a year ago,
+AI code generation was helpful but required significant human
+interaction. Two years ago, agentic tool use by language models was
+unreliable and brittle. The next year is likely to bring
+similarly large advances in AI capability and deployment, rendering
+any specific tool or “how-to” guide written today outdated within months.</p>
+
+<p id="block-e0398e472a61ef70" data-anchor="">Therefore, while this chapter introduces the tools of today, we focus
+heavily on the durable principles of an AI-first approach. To remain
+relevant, SRE organizations must prioritize finding opportunities where
+AI capabilities truly match business problems, and structure teams to
+adapt as those capabilities evolve.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-a45be6fbf30b5e24" data-anchor=""><div id="ch21_complexity_scale_and_risk" class="sect1" data-anchor="">
+<h1 id="block-ea438602547e80c6" data-anchor="">Complexity, Scale, and Risk</h1>
+
+<p id="block-8ae0fd57fbc45f97" data-anchor="">To understand how <span id="serv_complex" data-type="indexterm" data-anchor=""></span>to apply AI to SRE, we must first appreciate the new
+pressures bearing down on our systems. Microservice architectures played
+a key role in scaling our teams and infrastructure, but they came at a
+cost: interactions between components have become exponentially more
+complex. Modern services now sprawl across vast geographical topologies,
+diverse hardware, and an increasingly intricate regulatory landscape.
+The sheer cognitive load required to understand these systems has become
+a reliability risk in itself.</p>
+
+<p id="block-c2807435febd6386" data-anchor="">This complexity is compounded by an accelerated rate of change. Business
+demands have long driven a constant stream of updates, but the emergence
+of AI-driven development has fundamentally altered the equation.
+Developers can now deliver dramatically more system change, faster than
+ever before. This velocity is a double-edged sword: as feature
+delivery accelerates, the rate of failures is likely to as well. We are
+pushing larger, faster changes into systems that are already difficult
+to understand.</p>
+
+<p id="block-3e25ab387191ca0b" data-anchor="">Standard automation—scripts, runbooks, and simple logic—is excellent at
+executing known tasks, but it is brittle. It frequently fails when faced with the
+novel, effectively nondeterministic failure modes of complex
+distributed systems. AI offers a way through this complexity. It can
+process unstructured signals, infer intent, and navigate complex
+topologies without rigid rules.</p>
+
+<p id="block-73ad5958310da51b" data-anchor="">However, this power comes with a fundamental trade-off. Unlike a script
+that either succeeds or fails with a specific error code, <span id="id2839" data-type="indexterm" data-anchor=""></span>AI operates
+probabilistically. It deals in confidence intervals and best guesses,
+not deterministic execution trees. When we introduce this probabilistic
+nature into high-scale, high-speed production environments, we introduce
+the risk of probabilistic failure at scale. At human interaction scales,
+ambiguous processes are typically noticed and caught after one or a few
+deterministic errors. With AI, the scale of interaction can be amplified
+across all of production, and even a 1% error rate can quickly lead to
+catastrophic impacts. As a result, we cannot simply sprinkle AI on top
+of existing processes. Given the magnitude of the change, we must
+rebuild our approach to reliability from the ground up and prioritize a
+cultural shift within our teams to manage this new class of risk. Many
+organizations will need to shift from a culture of verifiable
+correctness to one comfortable operating within<span id="id2840" data-type="indexterm" data-anchor=""></span> a spectrum of quality and
+safety, embracing nondeterminism.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-25589a5f6a02862d" data-anchor=""><div id="ch21_structuring_for_evolution" class="sect1" data-anchor="">
+<h1 id="block-b7e0c796f778dc6a" data-anchor="">Structuring for Evolution</h1>
+
+<p id="block-be3df6fb9ba31da4" data-anchor="">To navigate<span id="serv_complex_capab" data-type="indexterm" data-anchor=""></span><span id="ai_infra_capned" data-type="indexterm" data-anchor=""></span> this rapid progression, organizations must cultivate three
+distinct 
+<span class="keep-together">capabilities.</span></p>
+
+<p id="block-52d5f7b342db0ee5" data-anchor=""><em>Experimentation</em> functions as a discovery and validation mechanism. A
+dedicated portion of the organization should be asking if current AI
+capabilities match present needs, and then running experiments to
+confirm they match. This group tests the bleeding edge of model and
+agent capabilities with the goal of failing fast and identifying the
+moment a capability becomes viable. At the current rate of change in AI
+and model capabilities, a failed AI experiment today may be followed by
+success in only a few months, so it’s best to regard experimental
+results as provisional, rather than final.</p>
+
+<p id="block-f123088b075011c3" data-anchor="">Once an experiment completes, the organization must determine if the
+outcome is ready for <em>productionization</em> and broader deployment. When
+broader deployment is warranted, this involves rigorous engineering to
+build the guardrails, evaluation pipelines, and integration with
+existing infrastructure necessary to harden experiments into
+production-grade reliability tools. Ongoing validation and monitoring of
+behavior and impact is necessary, as AI capabilities can progress
+dynamically and unevenly. As an example, a more capable model
+driving existing processes may take more action than expected in
+production, leading to undesirable outcomes if not effectively validated
+and monitored.</p>
+
+<p id="block-44813649d5df8d16" data-anchor="">Finally, rapid change requires <em>enablement</em> and change management. An
+AI-first transition creates significant human friction, requiring a
+dedicated focus on training and culture. We must rebuild the intuition
+of senior engineers accustomed to deterministic systems while upskilling
+junior engineers who may <span id="id2841" data-type="indexterm" data-anchor=""></span><span id="id2842" data-type="indexterm" data-anchor=""></span>never triage an incident without an AI
+assistant.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-058e3da80b4fac44" data-anchor=""><div id="ch21_the_hierarchy_of_production_health" class="sect1" data-anchor="">
+<h1 id="block-6d991dc21c2c922d" data-anchor="">The Hierarchy of Production Health</h1>
+
+<p id="block-1887e62c07e19c7f" data-anchor="">We organize our AI strategy <span id="id2843" data-type="indexterm" data-anchor=""></span><span id="id2844" data-type="indexterm" data-anchor=""></span>around the hierarchy of production health introduced in <a data-type="xref" data-chapter="ch01" href="#/read/site-reliability-engineering/ch01/ch01" data-fragment="ch01">Chapter 1</a>. This
+hierarchy prioritizes the foundational elements that remain constant
+regardless of how quickly AI progresses and how fast change comes. We
+will explore AI in SRE by following this hierarchy:</p>
+<dl id="block-bcfbb014de411750" data-anchor="">
+<dt id="block-bf1b6d2e6d5cbc59" data-anchor="">1. Sociotechnical foundations (psychological safety and continuous improvement)</dt>
+<dd id="block-a59229f3ada3b94a" data-anchor="">
+<p id="block-96eb18dc57da5f2a" data-anchor="">Before we can
+deploy AI agents to manage production, we must establish the governance,
+safety, and cultural frameworks that allow humans to trust the resulting
+changes and be in a good position to suggest improvements.</p>
+</dd>
+<dt id="block-5f65a5580260a93a" data-anchor="">2. Situational awareness</dt>
+<dd id="block-36668fc9f61062ca" data-anchor="">
+<p id="block-58b98e2bf7d760dc" data-anchor="">We move beyond simple monitoring to deep
+understanding, using AI to perceive intent and impact amid the noise.</p>
+</dd>
+<dt id="block-d05787dd995c7a7e" data-anchor="">3. Continuous preparedness</dt>
+<dd id="block-1797ce20f4d45080" data-anchor="">
+<p id="block-07f942debfdc436e" data-anchor="">When systems fail, AI acts as a partner for
+incident management, mitigation, and learning.</p>
+</dd>
+<dt id="block-719066187492dcd9" data-anchor="">4. Infrastructure design</dt>
+<dd id="block-7ad67437c4618003" data-anchor="">
+<p id="block-4ad935e4645ab344" data-anchor="">We engineer the environment to be robust,
+using standardized interfaces, adaptive release engineering, and toil
+elimination.</p>
+</dd>
+<dt id="block-c0f474c9ea807489" data-anchor="">5. Resilient products</dt>
+<dd id="block-86f7753927ebfb8e" data-anchor="">
+<p id="block-1f985984f5d8539a" data-anchor="">Reliability is baked into the product from day
+zero through AI-augmented design and testing.</p>
+</dd>
+<dt id="block-26be302d82116a9b" data-anchor="">6. Emergent reliability</dt>
+<dd id="block-f16a7755b492132a" data-anchor="">
+<p id="block-0f6a533c663a6626" data-anchor="">The ultimate goal is a system that is reliable
+by default, where autonomy reduces the need for manual interventions.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-7d31f3c7e9f2c421" data-anchor=""><div id="ch21_psychological_safety_and_continuous_improvement" class="sect1" data-anchor="">
+<h1 id="block-28ff710ef2c848a0" data-anchor="">Sociotechnical Foundations</h1>
+
+<p id="block-4c61cac8148ec342" data-anchor="">A crucial<span id="id2845" data-type="indexterm" data-anchor=""></span><span id="ai_trst" data-type="indexterm" data-anchor=""></span><span id="psysaf_cult" data-type="indexterm" data-anchor=""></span> first step in allowing humans to trust AI and improve it is establishing true psychological safety: a blameless environment where
+engineers are able and willing to take informed risks to
+advance the state of what’s possible in production.</p>
+
+<p id="block-729303288f9b120e" data-anchor="">This transformation relies on a positive feedback loop: as we pivot from
+deterministic automation to probabilistic production management, a
+strong culture of blamelessness becomes a prerequisite to success.
+Organizations must avoid the trap of mandating mechanical AI
+adoption before integrating sufficient safety and governance measures,
+as doing so undermines both trust and the long-term viability of these
+practices.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d4138e8ce0b85c14" data-anchor=""><div id="ch21_the_role_of_humans" data-anchor="">
+<h2 id="block-bb7ee9ffb65a6ce1" data-anchor="">The Role of Humans</h2>
+
+<p id="block-07a349dd5d63747b" data-anchor="">As AI becomes <span id="hierprodh_soctech_hum" data-type="indexterm" data-anchor=""></span><span id="ai_incus_rolhum" data-type="indexterm" data-anchor=""></span>the method of choice for reliably and scalably automating
+workflows traditionally performed by domain experts, concern naturally
+arises. Engineers worry whether AI will replace them, whether it can match
+human reliability benchmarks, and whether they can trust nondeterministic
+architectures during critical outages. These concerns are natural
+reactions to a radical shift that challenges decades of established
+reliability best practices. Our current workflows are designed with
+specific assumptions about human intervention—assumptions that AI often
+invalidates. To enact such a drastic change, technological evolution is
+not sufficient; we require sociotechnical change management.</p>
+
+<p id="block-500429b32ee4fb79" data-anchor="">In these early days, given the rapid evolution and improvement of state-of-the-art models, there is considerable uncertainty and discussion about the future role of humans. From human
+in the loop to human over the loop, will humans get <em>out</em> of the loop?</p>
+
+<p id="block-932cb0f143c92ddc" data-anchor="">Our hypothesis, which we ground in history, is that AI will not replace
+humans in the field of SRE: quite the opposite. Humans possess deep
+domain expertise and, crucially, judgment. AI augments this with
+machine-speed response times and always-on coverage. We are already
+seeing that domain experts armed with AI insight detect issues faster,
+diagnose them more accurately, and remediate them more thoroughly than
+their unaided colleagues. Furthermore, operations that were previously
+too costly to justify—such as large-scale migrations or broad code
+refactoring—are becoming viable, offering benefits at scale for a
+fraction of their pre-AI costs.</p>
+
+<p id="block-54a0e623079365c0" data-anchor="">The demand for production expertise currently outstrips supply. AI
+assistance helps bridge this gap by enabling more engineers to assume
+production responsibilities. It allows junior engineers to integrate
+best practices into their daily work, acting as a training accelerant
+rather than a threat. The trade-off here is that AI creates yet another
+level of abstraction, separating engineers from what’s happening on the
+machine level. AI is fundamentally different from previous shifts in the
+industry (such as GUIs and IaC). Not only is it a faster-moving
+transformation, but its impact is not limited to any one practice or
+industry—we’re seeing AI adoption and the resulting changes
+proliferating rapidly into every knowledge-based domain.</p>
+
+<p id="block-7008c05f9fb3e9cf" data-anchor="">We foresee a dynamic similar to the economic concept of
+<a href="https://oreil.ly/H81tN">the Jevons paradox</a>, which <span id="id2846" data-type="indexterm" data-anchor=""></span>suggests that as technology increases the efficiency with
+which a resource is used, the total consumption of that resource rises
+rather than falls. As AI is showing early promises of reducing the cost
+of reliability for individual services, organizations are unlikely to
+reduce headcount. Instead, they will likely consume these efficiency
+gains by either absorbing the growth of the compute and datacenter
+resources required to power them, or demanding higher reliability
+across a broader portfolio of services—either way, increasing the total
+scope of SRE work.</p>
+
+<p id="block-a7952d08aa95da71" data-anchor="">The role itself, however, will undergo significant changes. Since the
+creation of the discipline, SREs have been on a relentless quest to
+automate mundane and repetitive work. AI allows us to make a significant
+dent in this toil, freeing engineers to focus on the creative aspects of
+their roles: architecting, designing, and hardening production-grade
+systems rather than simply operating them. This shift brings SRE closer
+to its ultimate goal of engineering reliable-by-default systems. Humans
+will remain essential to mission-critical operations, but instead of
+executing static playbooks, they will engage primarily at critical
+junctures where their expertise and judgment are decisive. These human-driven interactions are captured and included in model training and
+future iterations, ensuring the AI aligns more closely with human
+judgment. This interaction cycle allows both engineers and AI
+systems to continuously<span id="id2847" data-type="indexterm" data-anchor=""></span><span id="id2848" data-type="indexterm" data-anchor=""></span> improve.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4f33061e90737e5b" data-anchor=""><div id="ch21_safety_and_reliability_of_ai_solutions" data-anchor="">
+<h2 id="block-964b805dc3c07afe" data-anchor="">The Safety and Reliability of AI Solutions</h2>
+
+<p id="block-dacd0201341f365a" data-anchor="">Introducing AI agents <span id="hierprodh_soctech_rsk" data-type="indexterm" data-anchor=""></span><span id="ai_sysrsk" data-type="indexterm" data-anchor=""></span>into the production environment fundamentally
+changes the risk profile of our systems. Unlike traditional software
+that executes deterministic logic, AI agents operate with a degree of
+nondeterminism and autonomy. The primary challenge in applying this to
+production management is the absence of a safe execution environment. In
+software development, a coding agent can safely make a mistake within a
+local repository; the worst-case scenario is a failed build. In
+production, however, an agent interacts with live user traffic, real
+revenue streams, and critical data. A mistake here—like incorrectly
+identifying a healthy cluster as unhealthy and draining it—causes an
+immediate, tangible outage.</p>
+
+<p id="block-5bdeda0d2f5e8544" data-anchor="">This risk is compounded by the sheer volume of interaction. As AI
+accelerates software development, we anticipate a massive increase in
+the volume of changes heading toward production—potentially orders of
+magnitude higher than today. We are already seeing SREs in our teams
+struggle to keep up with this rate of change with their current
+processes. In response, our SREs are now using AI in production just to
+keep up with AI in development. The safety <span id="id2849" data-type="indexterm" data-anchor=""></span><span id="id2850" data-type="indexterm" data-anchor=""></span>of these production agents is
+paramount.</p>
+
+<p id="block-d5f79e4ba41b1e6f" data-anchor="">To entrust AI <span id="id2851" data-type="indexterm" data-anchor=""></span><span id="id2852" data-type="indexterm" data-anchor=""></span>with production access, we require a safety architecture
+built on three pillars: <em>transparency, contextual awareness</em>, and
+<em>progressive authorization</em>.</p>
+
+<p id="block-2b1495156ec81bc7" data-anchor="">These pillars do not exist in a vacuum; they are extensions of
+established SRE practices. For example, AI safety boundaries can be
+directly tied to error budgets. If a service’s error budget is depleted,
+the safety architecture can automatically downgrade the AI from
+autonomous execution back to a human-in-the-loop advisory
+role until the budget recovers.</p>
+
+<p id="block-dfa58e3f51d85f7e" data-anchor="">When implementing this architecture, teams should prioritize
+foundational controls first: strict least-privilege access for AI agents
+and dry-run auditing capabilities. Only once these day-zero controls are
+proven should teams layer on complex, dynamic anomaly detection and
+automated mitigation capabilities.</p>
+
+<p id="block-b40d7a204ab99094" data-anchor="">To entrust an AI agent with production access, first, the AI must be transparent. It is not enough for an agent to
+execute a mitigation; it must explain its reasoning, the signals it
+used, and its confidence level. This transparency allows human operators
+to verify the “why” behind the action in real time. Second, the agent
+must possess contextual awareness. A specific command might be safe on a
+Tuesday morning when customer traffic is low but catastrophic during a
+peak traffic event. Therefore, every action must undergo a
+real-time risk assessment that considers the surrounding
+context—including deployment freezes, error budgets, and active
+incidents—before execution.</p>
+
+<p id="block-b69288eb77d51d2d" data-anchor="">Finally, we rely on progressive authorization. We do not grant agents
+root access on day one. Instead, trust is earned. Agents typically begin
+with read-only access, diagnosing issues without the ability to change
+state. Only after demonstrating consistent success in evaluation
+pipelines and real usage do they graduate to proposing actions for human
+approval, and eventually to autonomous execution for low-risk tasks.
+This graduated approach reduces the risk that the agent’s autonomy
+exceeds its proven competence and ensures that mistakes made and the
+human corrections applied feed into the process of continuous
+improvement.</p>
+
+<p id="block-110f91173b0a008d" data-anchor="">This dynamic evaluation system <span id="ai_servrel" data-type="indexterm" data-anchor=""></span><span id="hier_stf_rel" data-type="indexterm" data-anchor=""></span>treats AI performance as a service
+reliability problem. AI helpfulness and accuracy can be tracked using
+standard SLOs. For example, an AI agent might have an SLO for
+“mitigation proposal latency,” while safety constraint violations
+consume an “AI error budget” that, if exceeded, pauses autonomous
+operations.</p>
+
+<p id="block-8cec7d29f52168b2" data-anchor="">Even with mature agents, absolute human control remains essential. We
+require break-glass mechanisms to immediately block an agent’s access to
+production if it begins misbehaving. We have found engineers are more
+able to engage with agents confidently and in a psychologically safe way
+when they have the ability to quickly stop any actions that are underway
+or planned.</p>
+
+<p id="block-0e4b46ee144e5d8b" data-anchor="">Crucially, we introduce the principle of <em>reversible
+operations</em>: a production action is not taken unless the agent knows how
+to undo that action. If an agent pushes a configuration change to fix
+latency, it must immediately monitor the result over an appropriate,
+context-aware time window. If the service fails to reach expected health
+thresholds after accounting for normal warmup periods, it must
+autonomously trigger the inverse operation to restore the previous
+state. The action, validation, and potential rollback are treated as a
+single transaction that either succeeds completely or is fully reverted.
+While the principle of reversible actions is foundational to SRE, in
+practice—and especially across the broader industry—widespread adoption
+of the rollback approach remains rare. The industry norm is often to
+rely on “fixing forward” during crises. Paradoxically, AI agents
+provide the forcing function to finally implement strict reversibility:
+because agents lack the human intuition required to safely navigate a
+fix-forward scenario, the requirement for automated, guaranteed
+rollbacks becomes absolute.<sup><a id="id2853-marker" data-type="noteref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/id2853" data-fragment="id2853" role="doc-noteref" data-anchor="">1</a></sup></p>
+
+<p id="block-4b7d7961620306d0" data-anchor="">The reliability of these safety mechanisms depends entirely on the
+quality of the underlying technical foundations. An agent is only as
+good as the data it perceives. Therefore, we must ensure high-fidelity
+access to system topology, dependency maps, service lifecycle events,
+and historical incident data. This is often managed via real-time
+retrieval-augmented generation (RAG) platforms, which provide the agent
+with the immediate state of the world at the time of action.
+Additionally, agents must interact with the world through clean,
+standardized interfaces. Tools should be exposed via protocols like the
+Model Context Protocol (MCP), which allow agents to interact
+deterministically with infrastructure APIs. As we move toward
+multi-agent systems, we also require standardized Agent-to-Agent (A2A)
+communication protocols, allowing specialized agents to coordinate with
+generalist agents without human mediation. Orchestrating
+these collections of agents—reliably launching, monitoring and connecting them—emerges as a first-class infrastructure challenge that
+must be solved to operate safely at scale.</p>
+
+<p id="block-40d1f68c1edbd1e5" data-anchor="">Ultimately, we must close the loop between operation and improvement.
+Ensuring reliability requires moving beyond static test suites to
+dynamic evaluation systems that assess agents on safety, helpfulness,
+and accuracy. Just as a traditional service uses an availability SLO
+(e.g., 99.9% uptime) and an error budget to govern deployment velocity,
+an AI agent should have a helpfulness SLO (e.g., 95% of suggestions
+accepted by humans) and a safety SLO. These AI evaluation signals must
+be integrated into established reliability frameworks. For example, when
+an AI agent exhausts its safety error budget, it is automatically
+degraded from autonomous execution back to human-in-the-loop mode,
+treating AI impact assessment exactly like any other service
+degradation. This feedback loop (shown in <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig01" data-fragment="ch21_fig01">Figure 21-1</a>) allows us to
+retrain models and refine prompts, helping to ensure that our agents
+become smarter and safer<span id="id2854" data-type="indexterm" data-anchor=""></span><span id="id2855" data-type="indexterm" data-anchor=""></span> with every incident they assist.</p>
+
+<figure id="ch21_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2101-fe9da8c98d36.jpg" alt="Diagram illustrating the AI operations safety architecture and feedback loop, highlighting the process from AI agent proposal to risk assessment and human approval, with pathways for execution and feedback for model refinement." id="block-145a941a9124a697" data-anchor="">
+<figcaption id="block-48b86132699fed40" data-anchor=""><span class="label">Figure 21-1. </span>AI operations safety architecture and feedback loop</figcaption>
+</figure>
+
+<p id="block-7e8187b3580b5701" data-anchor="">With these safety architectures and feedback loops established, we
+create the psychological safety and continuous improvement necessary for
+humans to trust the resulting changes. Only then can we move on to utilizing these agents to achieve superior
+situational awareness of our complex systems.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-420807b0d3a1397d" data-anchor=""><div id="ch21_situational_awareness" class="sect1" data-anchor="">
+<h1 id="block-3d0e9417ec61ed91" data-anchor="">Situational Awareness</h1>
+
+<p id="block-aa1ce8005cf038d6" data-anchor="">With the safety foundations in place, the next layer in the hierarchy is knowing what is
+happening. AI fundamentally changes how we perceive the system, allowing
+us to move from metrics to meaning. Rather than replacing traditional
+observability signals, AI synthesizes
+them, correlating disparate data streams to provide high-level semantic
+context and actionable insights.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9c123e7504e40540" data-anchor=""><div id="ch21_from_metrics_to_meaning" data-anchor="">
+<h2 id="block-1c3e3de54b0cbc89" data-anchor="">From Metrics to Meaning</h2>
+
+<p id="block-cb0ac1cadc153f3f" data-anchor="">Incident detection <span id="hier_sitawar" data-type="indexterm" data-anchor=""></span><span id="sitawar_incdet" data-type="indexterm" data-anchor=""></span><span id="incdetanal" data-type="indexterm" data-anchor=""></span>has traditionally relied on well-established
+telemetry—metrics, logs, and traces—to identify production issues. While
+essential, these methods are often blind to issues that are novel,
+subtle, or emerging, or that primarily manifest as user-perceived problems
+rather than clear deviations in observability signals. Pre-AI detection systems are
+typically overbroad or scoped to known failure modes, with alerting
+logic accumulating reactively over a product’s lifetime. This strategy
+scales poorly; humans cannot predict every new failure mode before it
+occurs.</p>
+
+<p id="block-cba49cb529cd77dc" data-anchor="">Furthermore, what you measure isn’t always what the customer
+experiences. Without granular knowledge of every customer’s use case,
+SLOs remain approximations. A 0.1% error rate may seem negligible in
+aggregate, but for a customer that calls an API 1,000 times per
+operation, that rate guarantees failure in almost every attempt. There
+may also be customers whose requests are serviced in a way that leads to
+much higher error rates than our high-level dashboards reveal. For
+example, most of a 0.1% error rate might originate from just 1% of
+customers with a unique usage pattern that fails 10% of the time. It is
+in these context-dependent gaps—where metrics look green but users are
+in pain—that AI has the highest potential to revolutionize our
+situational awareness.</p>
+
+<p id="block-5f35c84167fd9be5" data-anchor="">In <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_implicit_slos" data-fragment="ch08_implicit_slos">“Implicit SLOs”</a>, we discussed how customer
+expectations anchor around historical performance. Consequently, a great
+deal of research was applied to anomaly detection using traditional
+machine learning techniques to close this gap. However, as illustrated in
+<a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig02" data-fragment="ch21_fig02">Figure 21-2</a>, distinguishing benign anomalies from true failures proved
+difficult in noisy production environments. A new feature launch, a
+regional traffic migration, or load-shedding mechanisms kicking in can
+all look, mathematically, like anomalies. These statistical approaches
+failed to find widespread adoption because they lacked an understanding
+of user intent—did the user actually get the outcome they were
+expecting?</p>
+
+<figure id="ch21_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2102-b378edd1a30a.jpg" alt="Diagram comparing network traffic over time between an ideal scenario with a clear anomaly and a reality scenario with dynamic fluctuations caused by events like feature launches and regional traffic migrations." id="block-aa9548aa85baaa21" data-anchor="">
+<figcaption id="block-d010bbde23f40a9b" data-anchor=""><span class="label">Figure 21-2. </span>Network traffic over time: ideal versus reality</figcaption>
+</figure>
+
+<p id="block-8ea1726fa0d2e60e" data-anchor="">One often untapped data source aligns well with user intent: written
+customer feedback. Historically, processing unstructured feedback from
+support tickets, social media, and forums was too slow to be an
+operational signal, but language models have fundamentally changed this
+dynamic. Unlike traditional metrics, this information is rich in
+context, often taking the form of “I tried to do X, with environment Y,
+and got outcome Z.”</p>
+
+<p id="block-30ee28bb80fef333" data-anchor="">By clustering feedback based on common properties like time range,
+operation, environment, or region, AI provides a highly reliable signal
+for emerging outages. The semantic reasoning capabilities of language
+models allow them to piece together fragmented reports that individually
+lack sufficient detail but collectively describe a clear failure
+pattern. These clusters offer distinct advantages over traditional
+alerts: the volume of the cluster serves as a natural severity signal,
+and the intrinsic effort required <span id="id2856" data-type="indexterm" data-anchor=""></span><span id="id2857" data-type="indexterm" data-anchor=""></span>to write feedback acts as a noise
+filter.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-18faf4fb69423ee5" data-anchor=""><div id="ch21_case_study_detectr" data-anchor="">
+<h2 id="block-d5e399468470354e" data-anchor="">Case Study: Detectr</h2>
+
+<p id="block-621c7c18cc177263" data-anchor="">To illustrate how these<span id="sitawar_incdet_dp" data-type="indexterm" data-anchor=""></span><span id="incdetanal_dp" data-type="indexterm" data-anchor=""></span> concepts move from theory to production, let’s look
+at Detectr, Google SRE’s Gemini-powered platform that analyzes and
+organizes user feedback to detect user-reported outages. This is
+essential to monitoring modern systems, as many have intermittent failure
+modes with differential impact affecting only some users and some use
+cases. As we add AI to these customer-facing systems, they will fail
+probabilistically and partially. Ultimately, end users are likely to be
+the first people to detect these targeted, partial failures. Detectr
+doesn’t just provide a way of addressing user feedback; it harnesses
+that feedback to allow end-to-end quality measurement with grounding in
+real human users.</p>
+
+<p id="block-7d74d70498ca188f" data-anchor="">Detectr aggregates signals across social media, customer support,
+product forums, and other human sources. It functions as an important
+backstop to traditional monitoring and is designed to catch novel issues
+that slip through the metric-based net. As shown in <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig03" data-fragment="ch21_fig03">Figure 21-3</a>, this is
+done through a multipass AI pipeline that generates structured outage
+reports:</p>
+<dl id="block-432f34b346b16519" data-anchor="">
+<dt id="block-15a7b2b18d93d3a7" data-anchor="">1. Augment</dt>
+<dd id="block-bcb368f75c0169c8" data-anchor="">
+<p id="block-14d9cfd008864eaf" data-anchor="">Internal information about the system state is attached
+from the time of the complaint.</p>
+</dd>
+<dt id="block-61b7733ed1db0f88" data-anchor="">2. LLM filter</dt>
+<dd id="block-c3083a01fd4dfba2" data-anchor="">
+<p id="block-08b25dd9108c5870" data-anchor="">Irrelevant posts are removed and data is categorized.</p>
+</dd>
+<dt id="block-0cb00365188f781a" data-anchor="">3. Embedding cluster</dt>
+<dd id="block-668ed12534f2da75" data-anchor="">
+<p id="block-bc5fd534ae248d96" data-anchor="">Loose embedding clustering is performed to reduce
+the search space.</p>
+</dd>
+<dt id="block-c0d0408d2015b01b" data-anchor="">4. LLM cluster</dt>
+<dd id="block-0c1dae976f11eb13" data-anchor="">
+<p id="block-53daa8e7fe9dcd9d" data-anchor="">Related reports are grouped together to identify
+potential outages.</p>
+</dd>
+<dt id="block-9b93e32a7b4c7214" data-anchor="">5. LLM report</dt>
+<dd id="block-f7ee26df91541351" data-anchor="">
+<p id="block-7879011bb7bdc79c" data-anchor="">A structured report is generated for triage.</p>
+</dd>
+<dt id="block-9666e1c21338c304" data-anchor="">6. Notification</dt>
+<dd id="block-f7bc8d181066d9fe" data-anchor="">
+<p id="block-31e0d8091fce5875" data-anchor="">The report can be delivered through normal mechanisms
+like email, tickets, or paging.</p>
+</dd>
+</dl>
+
+<p id="block-54027a0485a64711" data-anchor="">This process transforms messy, unstructured user feedback into
+structured, actionable outage notifications that can be sent to the
+appropriate teams.</p>
+
+<figure id="ch21_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2103-ef4d4623b532.jpg" alt="Diagram of a data processing pipeline transforming unstructured data through LLM filtering and clustering into actionable alerts." id="block-48009ce6e2d36a54" data-anchor="">
+<figcaption id="block-d5756691bed88f2e" data-anchor=""><span class="label">Figure 21-3. </span>A pipeline for scalably processing unstructured data</figcaption>
+</figure>
+
+<p id="block-d298712335a7f3e4" data-anchor="">In early 2026, Detectr matured from a prototype into core
+infrastructure. It has been adopted by teams across all major Google
+products and has successfully served as the primary method of escalation
+for many outages. We estimate Detectr’s value with measurements taken
+during Q4 2025 and Q1 2026—it reduced the impact of these events on customers
+by thousands of cumulative hours, thanks to earlier detection and deeper
+understanding. As Ruslan Meshenberg, VP of SRE, commented:</p>
+<blockquote id="block-6a572678086baa7c" data-anchor="">I think Detectr has been one of the most meaningful projects/products under the AI Ops Program this year. [It’s] already shown
+significant business impact for multiple PAs—YouTube, Maps, Ads, GCP [Google Cloud]—providing significantly earlier detection for issues/outages and thus
+allowing SRE/SWE teams to address the issues earlier. The combination
+of revenue saved and reputation of reliability upheld by virtue of
+using Detectr cannot be overstated. It’s on a clear trajectory to
+become used almost universally across all Google PAs. As the executive
+sponsor of the AI Ops Program, I think it’s becoming one of the biggest
+breakout hits of 2025.</blockquote>
+
+<p id="block-045ac80c01265b9f" data-anchor="">This success illustrates the productionization phase of AI adoption we
+discussed in <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_structuring_for_evolution" data-fragment="ch21_structuring_for_evolution">“Structuring for Evolution”</a>. Detectr began as an experiment in
+semantic reasoning, but its value came from rigorous
+engineering—building the guardrails, filters, and integration pipelines
+that turned an experiment into a<span id="id2858" data-type="indexterm" data-anchor=""></span><span id="id2859" data-type="indexterm" data-anchor=""></span> durable reliability tool.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0fd5c8cb8191a343" data-anchor=""><div id="ch21_ai_impact_assessment" data-anchor="">
+<h2 id="block-b6281f4991436f70" data-anchor="">AI Impact Assessment</h2>
+
+<p id="block-44515e218cc33f94" data-anchor="">Finally, <span id="id2860" data-type="indexterm" data-anchor=""></span><span id="id2861" data-type="indexterm" data-anchor=""></span>situational awareness requires understanding the <em>scope</em> of the
+impact. Complexity in modern services often obscures the blast radius of
+an incident, making targeted customer communication difficult.</p>
+
+<p id="block-9fcb7a69b75480c0" data-anchor="">We use AI to bridge the gap between technical symptoms and customer
+impact. An AI agent can review an incident summary, map it to the most
+likely location and service, and correlate it with an asset management
+system to determine the most likely set of impacted customers.
+Furthermore, AI-based matching systems can correlate incoming customer
+cases with active incidents in real time, automatically detecting if a
+new report is a symptom of a known outage. This moves impact assessment
+from a post-incident estimate to a real-time operational signal,
+allowing SREs to communicate clearly with everyone who is affected.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-00645218b54e26c5" data-anchor=""><div id="ch21_emergency_preparedness" class="sect1" data-anchor="">
+<h1 id="block-f08a7bdcae02d50d" data-anchor="">Continuous Preparedness</h1>
+
+<p id="block-7dcabeaae67cd427" data-anchor="">Once we know the <span id="contprp_incidresp" data-type="indexterm" data-anchor=""></span>system is broken, we must fix it. This layer covers the
+reaction to failure: managing the complexity of the incident, mitigating
+the impact, and ensuring we learn from the failure to prevent
+recurrence.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5751cbfbff43c9c8" data-anchor=""><div id="ch21_managing_incident_complexity" data-anchor="">
+<h2 id="block-e150be61354547bc" data-anchor="">Managing Incident Complexity</h2>
+
+<p id="block-c65da09a6185a595" data-anchor="">A well-executed <span id="hier_contprp_inccom" data-type="indexterm" data-anchor=""></span><span id="aignts_incspcinsght" data-type="indexterm" data-anchor=""></span><span id="incresp_aignt_incspc" data-type="indexterm" data-anchor=""></span>incident response is a race against business loss and
+customer impact. In our most impactful incidents, it is common for the
+number of responders to grow, and with it the communication
+overhead. We want everyone involved in an incident to understand their role
+and concentrate on their assigned task. Reducing overhead and
+distraction is an important goal, and AI can help significantly here.</p>
+
+<p id="block-f364c7602060c2ae" data-anchor="">Instead of asking the incident commander to manually summarize the state
+of the world for new joiners, AI agents monitor the communication surfaces
+used during the incident, such as traditional incident response tools, chat spaces,
+videoconferences, and tracking documents. They then consolidate and
+summarize this stream of information to ensure the right information is
+shared at the right time. Furthermore, agents support increased context
+sharing between humans participating in the incident (e.g., during shift
+changes), preventing context loss and eliminating the toil
+of manually creating handoff documents.</p>
+
+<p id="block-9270eebf0b59da0b" data-anchor="">The need for dynamic, real-time, actionable context extends beyond
+communication to the tools we use during incident response. Historical
+monitoring dashboards were often static, displaying a predefined set of
+metrics based on rules defined months or years previously. This approach does
+not tailor to specific incidents and rarely provides a single view that
+responders can use to understand the current state. As a result, the
+people working on the incident typically needed to open multiple
+dashboards—each with multiple graphs that might or might not be
+important—and manually interact with them based on dimensions relevant
+to the incident, such as location, time, or customer segment.</p>
+
+<p id="block-726e69c730ad1a2d" data-anchor="">To manage this complexity and speed up understanding during an incident, we
+use AI to generate incident-specific insights and tailor the set of
+graphs on the fly. The AI agents use multiple approaches to
+decide what graphs need to be on the dashboard:</p>
+<dl id="block-2a0b18e52544e00c" data-anchor="">
+<dt id="block-919088817b6382bc" data-anchor="">Historical similarity</dt>
+<dd id="block-67cc30989f8ab01d" data-anchor="">
+<p id="block-9edc402958eff3f6" data-anchor="">Using embeddings on the incident context and
+comparing distance to historical incidents to find graphs that were
+useful in the past</p>
+</dd>
+<dt id="block-c0d8b8999e19209e" data-anchor="">Playbook context</dt>
+<dd id="block-6f2ddd402d67ca91" data-anchor="">
+<p id="block-950aaf2ced084eac" data-anchor="">Extracting graphs mentioned in the playbooks
+triggered by the alert</p>
+</dd>
+<dt id="block-fc19f9d1ef610e9c" data-anchor="">Intent matching</dt>
+<dd id="block-13932ef12cbbcfe9" data-anchor="">
+<p id="block-788b895381dd63b7" data-anchor="">Selecting graphs that meet the logical intent of
+the incident description</p>
+</dd>
+</dl>
+
+<p id="block-f47449631b3e7877" data-anchor="">Once the agent has created the set of dashboards, the responder is
+presented with suggestions of relevant dashboards and views that
+show impact, related systems, and potential early signals of trouble.
+Because agents can search quickly across many signals and many sources of
+context, this capability has driven a measurable reduction in
+the time it takes to mitigate<span id="id2862" data-type="indexterm" data-anchor=""></span><span id="id2863" data-type="indexterm" data-anchor=""></span><span id="id2864" data-type="indexterm" data-anchor=""></span> incidents across Google.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-91cf073fca66cd05" data-anchor=""><div id="ch21_mitigation_vs_root_cause_analysis" data-anchor="">
+<h2 id="block-1ec69423ea0a68a3" data-anchor="">Mitigation Versus Root Cause Analysis</h2>
+
+<p id="block-70eca0d04a0f4103" data-anchor="">When applying AI to<span id="hier_contprp_incresgls" data-type="indexterm" data-anchor=""></span><span id="incresp_aignt_rspgls" data-type="indexterm" data-anchor=""></span> incident response, it is important to distinguish
+between two distinct<span id="id2865" data-type="indexterm" data-anchor=""></span><span id="id2866" data-type="indexterm" data-anchor=""></span> phases with different goals: <em>mitigation</em> of impact
+and <em>root cause analysis of contributing factors</em>, where we search for
+deeper understanding.</p>
+
+<p id="block-81ad24489cf2b7b5" data-anchor="">For many services, finding the right mitigation strategy is often a
+process of selection rather than discovery. At Google, our incident
+response AI system analyzes alert types, error codes, system metrics,
+time of day, and system characteristics, and identifies the most
+appropriate action from a predefined set, such as “rollback,”
+“drain,” or “upscale.” In this phase, deep understanding is
+secondary to speed. Determining which mitigation is effective and safe
+is the primary concern. By presenting a high-confidence recommendation
+to the human operator, like “95% confidence that a rollback will
+mitigate,”<sup><a id="id2867-marker" data-type="noteref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/id2867" data-fragment="id2867" role="doc-noteref" data-anchor="">2</a></sup> the AI
+provides a practical path to reducing incident and customer impact while
+ensuring our human experts apply judgment.</p>
+
+<p id="block-c28aa26a794b5f86" data-anchor="">In contrast, root cause analysis requires deep investigation. Here, the
+AI acts as a detective, generating hypotheses based on system topology
+and dependencies to identify where an incident may have originated. It
+traces anomalies back through distributed systems to identify the source
+of errors, automating the tedious work of sifting through logs. To do
+this effectively, the AI uses observability data to ground the
+investigation in fact, topology data to establish the domain of the
+problem, and anomaly detection <span id="id2868" data-type="indexterm" data-anchor=""></span><span id="id2869" data-type="indexterm" data-anchor=""></span>systems to pinpoint deviations.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d511f636b210bf18" data-anchor=""><div id="ch21_learning_from_failure" data-anchor="">
+<h2 id="block-88fe1f769d087972" data-anchor="">Learning from Failure</h2>
+
+<p id="block-f3a5c588e0d19d75" data-anchor="">The final, and <span id="id2870" data-type="indexterm" data-anchor=""></span>arguably most important, step of preparedness is ensuring
+we do not repeat the same mistakes. We leverage rich historical data
+from incidents to drive continuous improvement and systematically
+eliminate risk through structured learning.</p>
+
+<p id="block-f80f82e65b4d77f0" data-anchor="">This process begins with the incident report. As explained in <a href="https://sre.google/sre-book/postmortem-culture">Chapter 15</a> of the first
+edition of this book,
+incident reports support a culture of learning from failures, but
+creating them involves the manual toil of collecting timestamps, chat
+logs, and graphs. We leverage AI to remove this tax on learning by
+automatically drafting incident reports, tagging risks, and suggesting
+action items. This ensures that the documents are created faster and follow
+a consistent structure, enabling humans to spend their time discussing
+the lessons learned rather than formatting the timeline.</p>
+
+<p id="block-f2dc6500727a72fa" data-anchor="">We can extend this learning beyond individual documents to the entire
+corpus of historical data. AI processes historical incidents to derive
+metainformation such as common root causes, successful mitigations, and
+violations of production principles. This aggregate view ensures that
+appropriate risk tagging—which humans can easily miss—always exists,
+driving smarter engineering investments.</p>
+
+<p id="block-9faf1fa305fe3114" data-anchor="">This intelligence ultimately feeds back into the code and documentation.
+AI can identify clusters of similar issues to drive effective
+deduplication, preventing multiple engineers from investigating the same
+bug, and can even suggest code-level fixes based on similar past
+resolutions. Taking this insight gathered from data, we optimize our
+playbooks to ensure our operational knowledge endures. Playbooks often
+become stale, drifting out of sync with code and topology. To address
+this drift, AI systems continuously review existing playbooks against
+real-world usage during incidents. If an incident occurs for which no
+playbook exists, the system uses the incident data and the human actions
+taken to autogenerate a draft playbook, ensuring that the next time the
+pager fires, the on-call engineer is better prepared than the last.
+Currently, many individual systems are delivering on small portions of
+the overall pictures, but the end goal is to<span id="id2871" data-type="indexterm" data-anchor=""></span> create an autonomous
+end-to-end experience.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4a4d6f42d8e7543f" data-anchor=""><div id="ch21_infrastructure_design" class="sect1" data-anchor="">
+<h1 id="block-071f76d9c0d77423" data-anchor="">Infrastructure Design</h1>
+
+<p id="block-09eb565b390ac63c" data-anchor="">This layer is about <span id="id2872" data-type="indexterm" data-anchor=""></span><span id="id2873" data-type="indexterm" data-anchor=""></span>engineering the environment the service operates in.
+It is a powerful tool to improve production health, covering release
+procedures, testing, and the elimination of toil. The approaches shared
+can be applied independently of each other, and the order in which you
+pursue them should be driven by your organization’s specific needs and
+priorities.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d41f14c014f70a1b" data-anchor=""><div id="ch21_adaptive_change_management" data-anchor="">
+<h2 id="block-4e0a92e114ce5b09" data-anchor="">Adaptive Change Management</h2>
+
+<p id="block-c92a0d4cbe5d56cb" data-anchor="">SRE is commonly <span id="id2874" data-type="indexterm" data-anchor=""></span><span id="id2875" data-type="indexterm" data-anchor=""></span><span id="id2876" data-type="indexterm" data-anchor=""></span>involved in decisions around deployment: choosing
+locations, provisioning dependencies, and setting initial scaling
+factors. Historically, these decisions relied on human intuition and
+static heuristics. Today, we use AI to connect signals from service
+taxonomy, dependency health, and historical demand to extract optimal
+deployment values mathematically.</p>
+
+<p id="block-b0fdb6cc1fe144c8" data-anchor="">This shift extends to the safety of deployments. Minimizing customer
+impact during a change is a critical SRE responsibility, often managed
+by static policies like “wait 30 minutes between deployments to different failure domains.”
+However, static policies are often too slow for urgent fixes, while being
+too fast to stop subtle regressions. We are seeing success in using AI
+to correlate signals and adaptively change the speed of a deployment
+through its own risk judgments, dynamically optimizing the balance
+between safety and velocity.</p>
+
+<p id="block-0d010107c29d53c4" data-anchor="">Once deployed, the environment must be maintained. Modern platforms
+provide a large amount of diversity in possible configuration options,
+and demand on our services is often dynamic, making a service’s optimal
+configuration a moving target. We use AI systems to continuously review
+running infrastructure against best practices. By interpreting
+high-level availability policies, these systems can generate and apply
+code-level configuration changes at scale, ensuring that the fleet does
+not drift from its intended design.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-24133c973473a164" data-anchor=""><div id="ch21_the_elimination_of_toil" data-anchor="">
+<h2 id="block-301a0a9b54faa298" data-anchor="">Eliminating Toil</h2>
+
+<p id="block-249c8eabf4ce1b50" data-anchor="">The <a href="https://sre.google/sre-book/eliminating-toil">first edition of this book</a> defined toil as work that is manual,
+repetitive,<span id="hier_infstr_toil" data-type="indexterm" data-anchor=""></span><span id="infstr_toil" data-type="indexterm" data-anchor=""></span><span id="toil_elim" data-type="indexterm" data-anchor=""></span> automatable, tactical, devoid of enduring value, and scales linearly with service
+growth. While most of this definition
+continues to hold true, AI now offers us the ability to automate the
+automation process itself.</p>
+
+<p id="block-69b0f5e08479ec18" data-anchor="">The first challenge in reducing toil is seeing it clearly. Human
+identification of toil is prone to recency bias—we remember the annoying
+task from this morning, not the chronic time sink from last month. We
+now use AI to perform real-time analysis of ticket streams, reviewing
+human actions, investigation steps, and mitigation strategies. By
+clustering this data, the system identifies high-volume areas ripe for
+automation that humans might miss. Even if you do not have a
+well-defined system to track tickets and unplanned work, AI is very
+capable of deriving insights about unplanned work from emails, chats,
+docs, etc.</p>
+
+<p id="block-7f972acbed7d4eb0" data-anchor="">Simultaneously, we tackle the noise at the source. An AI ticket
+interceptor reviews incoming issues, finding similar past tickets and
+calculating the probability of 
+<span class="keep-together">duplication.</span> Aggregating these duplicates
+improves the quality of handling, giving the human owner better context
+and drastically reducing the volume of busywork in the queue.</p>
+
+<p id="block-7e2605691b9a9c46" data-anchor="">Once a cluster of toil is identified, we move to automation. AI generates playbooks from the successful actions taken by
+humans in the past. An agent then processes these playbooks, executing
+the steps needed to address new tickets autonomously. While autonomous
+execution is powerful, guardrails need to be put in place to determine
+what actions are allowed to be fully autonomous and when
+a human in the loop is needed in terms of reviews and approvals. If the
+agent encounters a novel situation, it falls back to requesting human
+help.</p>
+
+<p id="block-3dcea82a28c0ff55" data-anchor="">Crucially, this system includes a self-tuning loop. If a ticket resolved
+by an agent is reopened by a human, it enters an evaluation phase. The
+system analyzes why the automated fix failed and retunes the playbook,
+ensuring the agent has better context available the next time it takes
+action.</p>
+
+<p id="block-fec4dd9fa80796f9" data-anchor="">For toil that cannot be fully automated, AI focuses on enrichment.
+Historical data shows that a significant portion of ticket resolution
+time is wasted searching for missing information. We have built systems
+that process historical interactions to understand what context is
+required for different issue types. When a new ticket arrives, the
+system intercepts it, checks for necessary information, and immediately
+asks the submitter to fill in the gaps before transferring ownership to
+an SRE. This simple step <span id="id2877" data-type="indexterm" data-anchor=""></span><span id="id2878" data-type="indexterm" data-anchor=""></span><span id="id2879" data-type="indexterm" data-anchor=""></span>eliminates the time-consuming back and forth of
+context gathering.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-315923f17a86ba35" data-anchor=""><div id="ch21_verifying_resilience" data-anchor="">
+<h2 id="block-1bca441cfb3f36f0" data-anchor="">Verifying Resilience</h2>
+
+<p id="block-57680efac45ea2ec" data-anchor="">Finally, <span id="hier_infstr_resil" data-type="indexterm" data-anchor=""></span><span id="infstr_resil" data-type="indexterm" data-anchor=""></span><span id="resil_verf" data-type="indexterm" data-anchor=""></span>infrastructure design requires proving that the system can
+survive failure. Natural disasters, cyberattacks, power events, and
+cooling failures are inevitable; survival is engineered against those
+constraints. AI is transforming how we decide what to test, how we
+review plans, and how we analyze results.</p>
+
+<p id="block-ee3537ab6321e9f1" data-anchor="">We classify resilience tests according to a structured taxonomy of
+resilience properties, such as
+datacenter isolation or traffic management. This taxonomy allows us to
+partition the comprehensive scope of factors required to validate
+service resilience.</p>
+
+<p id="block-519037f87f3ab0d9" data-anchor="">Often, test authors start with an organic idea for a specific failure
+scenario rather than a formal property, so the specific resilience
+property they are evaluating may not be immediately apparent. To address
+this, the AI reviews every draft test plan and suggests the properties best
+aligned with the specific scenario. By automatically categorizing tests,
+it saves time for authors and ensures that data accuracy remains high
+across the entire corpus of resilience tests.</p>
+
+<p id="block-a2b1b9c9550cee79" data-anchor="">Google employs a rigorous review and approval process so that tests run
+in production are sufficiently safe. This often involves a series of
+preliminary tests that seek to incrementally increase the blast radius of a
+failure. To help onboard new test authors to this process, the AI conducts a
+preliminary review of all test plans against established safety
+guidelines and identifies potential deficiencies that might
+expose systems to unnecessary risk (such as an overly aggressive
+deployment strategy, insufficient user segmentation, or the lack of
+lower-risk preliminary tests). This automated preliminary review reduces
+the burden on expert human reviewers by ensuring that only sufficiently
+well-formulated test plans are presented for their assessment.</p>
+
+<p id="block-b0fdaed4060602c7" data-anchor="">After tests are run, the AI analyzes the results by performing a comparative
+analysis between the steady-state behavior of the service and the
+behavior observed during the test. Depending on the specific resilience
+property under evaluation, the model selects distinct metrics to
+validate that the test produced a measurable impact while confirming that the
+system survived.</p>
+
+<p id="block-6e0713bcd04ab440" data-anchor="">For example, if a test is designed to verify that a system allows for
+the loss of a whole datacenter, the results must show that traffic
+served by the downed cluster dropped to zero and that other clusters picked
+up the resulting load. In this case, while aggregate global traffic
+metrics might remain constant, the AI verifies the traffic shift across
+clusters during the execution window. This confirms that the system was
+resilient to the specific fault introduced.</p>
+
+<p id="block-0626644cbf0548cb" data-anchor="">Perhaps the most powerful application of AI in this space is determining
+where the largest resilience gaps exist. We <span id="id2880" data-type="indexterm" data-anchor=""></span>feed the system recent
+incident data to identify which resilience properties could have
+mitigated those specific outages. We then compare this data against the
+set of recently executed tests to surface gaps in our testing. This
+identifies precisely where resilience must be engineered and where the
+incident needs to be replayed with new protections in place.</p>
+
+<p id="block-6a96634a0170adcf" data-anchor="">In addition to the insights into testing gaps, proposals often come from
+centrally defined resilience campaigns that seek to scale lessons
+learned from a single system to the broader organization. Regardless of
+the source, once models have identified areas for validation, we present
+these suggestions to teams to target their investments.</p>
+
+<p id="block-9cf2d563e1f62afe" data-anchor="">Prioritizing the verification that past failure scenarios have been
+remediated alongside centrally directed resilience campaigns is still a
+largely human-driven exercise. This involves weighing the cost and
+desired depth of verification, the likelihood of incident recurrence,
+and impact of the failure. Complex or high-impact failures may warrant
+larger-scale verification efforts, while smaller incidents may only
+necessitate more localized testing or verification. We are also
+experimenting with AI-driven meta-analyses of incidents across teams or
+larger groups, helping teams focus their testing budgets on the
+highest-impact verification efforts.</p>
+
+<p id="block-7e7fd9bdc9e31e37" data-anchor="">Finally, we move from identification to generation. Rather than simply
+asking teams to address a gap, we are experimenting with having AI draft
+detailed test plans for them to review and execute. As the corpus of
+available tests and templates grows, models use them as inspiration,
+leading to higher-quality and <span id="id2881" data-type="indexterm" data-anchor=""></span><span id="id2882" data-type="indexterm" data-anchor=""></span><span id="id2883" data-type="indexterm" data-anchor=""></span>more impactful test plans being validated
+across the fleet.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d3943afb08932f4c" data-anchor=""><div id="ch21_resilient_products" class="sect1" data-anchor="">
+<h1 id="block-674487b5a6797c73" data-anchor="">Resilient Products</h1>
+
+<p id="block-89daf84e181046ff" data-anchor="">Production <span id="id2884" data-type="indexterm" data-anchor=""></span><span id="id2885" data-type="indexterm" data-anchor=""></span>health starts at the very beginning of software development.
+Delivery of resilient products is the fundamental goal; the earlier
+reliability practices are applied, the more effective our efforts
+become. In practice, this resilience is defined and measured using SLOs
+that closely track user experience metrics, such as request success
+rates, latency percentiles, and data freshness. By anchoring design
+decisions to these concrete SLOs, teams can quantify the impact of
+architectural choices and ensure that reliability is an engineered
+property rather than an afterthought.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-683fd740d497660a" data-anchor=""><div id="ch21_ai_as_an_sre_force_multiplier" data-anchor="">
+<h2 id="block-29df4f80e370e26c" data-anchor="">AI as an SRE Force Multiplier</h2>
+
+<p id="block-3730fb3ea1a94cf9" data-anchor="">AI represents<span id="id2886" data-type="indexterm" data-anchor=""></span><span id="id2887" data-type="indexterm" data-anchor=""></span> the next step in SRE automation, evolving from basic
+workflow automation to autonomous systems requiring minimal human
+intervention. These systems establish a continuous learning loop:
+post-incident analyses, real-time production metrics, and historical
+performance data are continuously fed back into the AI models. This
+ensures that the AI-driven design and review processes are grounded in
+real-world production realities, helping to prevent the recurrence of
+known failure modes. However, there is a misconception that the primary
+goal of AI is simply to eliminate toil. While reducing operational
+overhead is an important first step, it has a mathematical ceiling, with
+the earliest wins being the most valuable.</p>
+
+<p id="block-85462d19999997b9" data-anchor="">Automating toil is often the first application of AI in
+operations, but measuring its success merely in hours saved fundamentally
+misunderstands the value of the AI tools. If an SRE team maintains a
+healthy toil baseline of 25%, even a massive 5× increase in processing
+that toil will yield only a modest improvement in traditional engineering
+productivity. Beyond that improvement, AI makes some existing best
+practices ROI-positive to deploy, leading to increased standardization,
+security, and reliability. However, the true promise of AI in operations
+is not about doing the same work with fewer people; rather, it’s about
+opening up entirely new capabilities. With the ever-growing scale and
+complexity of SRE-managed systems, AI acts as a cognitive lever allowing
+SREs to perform the kind of systemic, proactive engineering work that
+was previously out of reach.</p>
+
+<p id="block-f0591dc1b0a5291f" data-anchor="">The logical next step is to tap into the immense opportunity that lies
+in scaling our ability to design autonomous and reliable systems in the
+first place. Beyond daily maintenance, the majority of Google SRE work
+is in developing and transforming large systems. By applying AI to these
+human-driven tasks—designing new components, managing migrations, and
+reviewing code—we unlock a force multiplier that far exceeds the gains
+from simple ticket automation.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a08744a7e56521d0" data-anchor=""><div id="ch21_ai_design_and_launch_reviews" data-anchor="">
+<h2 id="block-51c3e2f84735eba7" data-anchor="">AI Design and Launch Reviews</h2>
+
+<p id="block-5497c6337e7078c0" data-anchor="">SRE teams <span id="id2888" data-type="indexterm" data-anchor=""></span><span id="id2889" data-type="indexterm" data-anchor=""></span>play a key role in reviewing design documents to ensure they
+meet production standards. This process often requires significant human
+effort, and the quality of the outcome tends to depend heavily on the
+experience level of the specific reviewer.</p>
+
+<p id="block-4d5fd498602f4d45" data-anchor="">To address this, we created an AI design review system. This system is
+based on a model trained on our internal knowledge base of reliable
+system designs, as well as specific insights from past incident reports.
+It scans design documents to check that known production principles are
+addressed and known risks are avoided. While this approach does not
+eliminate the need for human judgment, it significantly improves
+throughput by performing a first-level review. It enables humans to
+spend less time on basic compliance checks and more time on complex
+architectural decisions, while ensuring that even low-risk designs meet
+a minimum bar of quality without requiring a human bottleneck.</p>
+
+<p id="block-359ca2d88ddb297d" data-anchor="">Similarly, we augment the launch review process. Compliance for launches
+is often a tedious task involving checklists and manual verification. We
+now use AI agents to filter and raise signals from the actual production
+prototype being considered for launch. By automatically analyzing the
+prototype’s behavior against reliability standards, the agent makes
+reviews more thorough and cost-effective, preventing fragile services
+from ever entering the fleet.</p>
+
+<p id="block-ba8ce76562a1fab9" data-anchor="">Finally, as models improve, we are moving from reactive review to
+proactive exploration. We are experimenting with AI systems that
+autonomously scan large, complex codebases to detect risky patterns and
+critical weaknesses before they manifest as incidents. This scales the
+impact of our incident reports: instead of a lesson learned being
+applied to one service, AI can identify every other service in the fleet
+that shares the same vulnerability, and proactively open a bug to fix
+it. This is the beginning of true self-healing design, where the system
+improves itself based on the collective experience of the entire
+organization.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-67cde9b10f1c60d7" data-anchor=""><div id="ch21_emergent_reliability" class="sect1" data-anchor="">
+<h1 id="block-5be66907a14b5b5f" data-anchor="">Emergent Reliability</h1>
+
+<p id="block-1114c0e6129ab299" data-anchor="">The ultimate goal is to make production health inherent to all
+infrastructure, development, processes, and culture. Software becomes
+reliable by default.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-21ee1cf2dd8fc34f" data-anchor=""><div id="ch21_the_path_to_autonomy" data-anchor="">
+<h2 id="block-aa68a2fa1f126784" data-anchor="">The Path to Autonomy</h2>
+
+<p id="block-39076ca6dc348c25" data-anchor="">Adopting AI in SRE is <span id="hier_emerrel_auton" data-type="indexterm" data-anchor=""></span><span id="emrgnt_auton" data-type="indexterm" data-anchor=""></span>not a binary switch; it is a structured journey
+from standard human-operated tooling to fully autonomous systems. To
+guide this evolution safely and effectively, we use a maturity model, as illustrated in <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_table_01" data-fragment="ch21_table_01">Table 21-1</a>.
+This model helps achieve <em>emergent reliability</em>, where systems become
+more reliable by design, minimizing manual interventions. The levels are
+defined by the degree of automation across key operational functions:
+monitoring, investigation, approval, actuation, and self-directed
+operations.</p>
+<table id="ch21_table_01" data-anchor="">
+<caption id="block-510147b1dbe94de9" data-anchor=""><span class="label">Table 21-1. </span>Levels of autonomy</caption>
+<thead>
+<tr>
+<th id="block-eb3d1794aca43b31" data-anchor="">Action → Level ↓</th>
+<th id="block-72e9e375f6d39e9d" data-anchor="">Monitor</th>
+<th id="block-36cc4e096be6f76a" data-anchor="">Investigate</th>
+<th id="block-78f46c4834221fd0" data-anchor="">Approve</th>
+<th id="block-996b109efded6b28" data-anchor="">Actuate</th>
+<th id="block-ca9acd1363fa766e" data-anchor="">Self-direct</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-30f5d18c50691901" data-anchor=""><p id="block-a293e4c7b91bd945" data-anchor="">L0: Manual</p></td>
+<td id="block-ee94e7c58872575d" data-anchor=""><p id="block-8eca77a01f854355" data-anchor="">Automation</p></td>
+<td id="block-a1e080fccf7ea059" data-anchor=""><p id="block-f9a70f04ee9f83d9" data-anchor="">Human</p></td>
+<td id="block-dbfcee4595cecd1c" data-anchor=""><p id="block-4465ac9aeb2a64a8" data-anchor="">Human</p></td>
+<td id="block-a0baeacecdd7adc7" data-anchor=""><p id="block-8cedc6fea7df7723" data-anchor="">Human</p></td>
+<td id="block-3339d9f0b43d803e" data-anchor=""><p id="block-950f923fa5b3d731" data-anchor="">Human</p></td>
+</tr>
+<tr>
+<td id="block-03a63e3dbbe3dc33" data-anchor=""><p id="block-938f8293a4441837" data-anchor="">L1: Assisted</p></td>
+<td id="block-1f34d40998a20296" data-anchor=""><p id="block-a7f804a19a9953fd" data-anchor="">Automation</p></td>
+<td id="block-0871833040b8d1a3" data-anchor=""><p id="block-4b355ff8ce59a27d" data-anchor="">Automation</p></td>
+<td id="block-b18c30ffa78f1647" data-anchor=""><p id="block-49c62e78669f36fd" data-anchor="">Human</p></td>
+<td id="block-1274d2feaf6668a8" data-anchor=""><p id="block-b3c73f5b460b13b2" data-anchor="">Human</p></td>
+<td id="block-c7567f10b25e7dd0" data-anchor=""><p id="block-45b9cb429c69ffe8" data-anchor="">Human</p></td>
+</tr>
+<tr>
+<td id="block-88e77ef061d639bb" data-anchor=""><p id="block-a3818e033f2fa257" data-anchor="">L2: Partial</p></td>
+<td id="block-7f4be0270721a502" data-anchor=""><p id="block-2c43722e5c0bc010" data-anchor="">Automation</p></td>
+<td id="block-5d5074e0fa356062" data-anchor=""><p id="block-813b6758c297186b" data-anchor="">Automation</p></td>
+<td id="block-477fe148ca06de27" data-anchor=""><p id="block-357560d1ff9b6ac6" data-anchor="">Human</p></td>
+<td id="block-003acc8e0296e256" data-anchor=""><p id="block-e103464d263ab1a9" data-anchor="">Automation</p></td>
+<td id="block-fc6af3377bb6cf59" data-anchor=""><p id="block-34915f0382d661e3" data-anchor="">Human</p></td>
+</tr>
+<tr>
+<td id="block-ef8fe62c8b8674c9" data-anchor=""><p id="block-9f6947df99c9edff" data-anchor="">L3: High</p></td>
+<td id="block-c1a9e8ea48bf4f1b" data-anchor=""><p id="block-92ff543f7634bef4" data-anchor="">Automation</p></td>
+<td id="block-8ffa97017b7fbae3" data-anchor=""><p id="block-725b09b0aeadd804" data-anchor="">Automation</p></td>
+<td id="block-e0066e8641f4d831" data-anchor=""><p id="block-8b59b5dc9cf47079" data-anchor="">Automation</p></td>
+<td id="block-6e91eebfa843a203" data-anchor=""><p id="block-993dd2bcae70c724" data-anchor="">Automation</p></td>
+<td id="block-dfb1ddf1d935afba" data-anchor=""><p id="block-221a673e3ee3bfe7" data-anchor="">Human</p></td>
+</tr>
+<tr>
+<td id="block-303fa1f40f140de5" data-anchor=""><p id="block-d0bcb217d4df804e" data-anchor="">L4: Full</p></td>
+<td id="block-722425fc4923e76a" data-anchor=""><p id="block-54cff1c5d2b003b2" data-anchor="">Automation</p></td>
+<td id="block-4ebb73c63d28b10a" data-anchor=""><p id="block-7f6323b493941352" data-anchor="">Automation</p></td>
+<td id="block-75e92d2ad61429c6" data-anchor=""><p id="block-f30144f303461d5d" data-anchor="">Automation</p></td>
+<td id="block-893f86655ac7a23d" data-anchor=""><p id="block-c14e43857e285f9a" data-anchor="">Automation</p></td>
+<td id="block-8248c350e1c5648b" data-anchor=""><p id="block-8182d9858eac1f29" data-anchor="">Automation</p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-9948c0d6cfa112d5" data-anchor="">The five levels of increasing autonomy are:</p>
+<dl id="block-f4416a41000e6606" data-anchor="">
+<dt id="block-fda15e5c4130fccf" data-anchor="">L0: Manual Execution</dt>
+<dd id="block-9e329ad358c75f6d" data-anchor="">
+<p id="block-45da134c4625d97a" data-anchor="">All activities are human-driven. Humans must
+<em>investigate</em> alerts, <em>approve</em> any course of action, <em>actuate</em> the
+changes, and handle any <em>operational resolution</em> that is required.</p>
+</dd>
+<dt id="block-2139e904d178af38" data-anchor="">L1: Assisted</dt>
+<dd id="block-942cd04198283384" data-anchor="">
+<p id="block-ed7e509a2d2df4ae" data-anchor="">Automation extends to <em>monitoring</em> and
+<em>investigation</em>. The AI agent can analyze data and provide insights or
+suggestions (an AI-driven incident hypothesis), but a human is still
+required to <em>approve</em> any action and manually <em>actuate</em> it.</p>
+</dd>
+<dt id="block-8ed402b4c00bac01" data-anchor="">L2: Partial Autonomy (Human Approval)</dt>
+<dd id="block-d05b5bcaa92f7440" data-anchor="">
+<p id="block-3ba61b69928bf233" data-anchor="">Systems can <em>monitor</em>,
+<em>investigate</em>, and even <em>actuate</em> changes. However, a human must
+explicitly <em>approve</em> any plan before the system proceeds with an
+actuation. Partial Autonomy is called for when a safety check fails, or it can be a short-lived safety net as we build trust in the AI system.</p>
+</dd>
+<dt id="block-4bb13b5800f898e1" data-anchor="">L3: High Autonomy</dt>
+<dd id="block-22753401114281df" data-anchor="">
+<p id="block-5f61ff11e975a778" data-anchor="">Automation covers <em>monitoring</em>, <em>investigation</em>,
+<em>approval</em>, and <em>actuation</em> for specific, well-defined scenarios. The AI
+agent can independently detect, decide, and act within predefined bounds without human approval, though humans are often notified. Humans still
+handle novel situations requiring <em>operational resolution</em>. Safety relies
+heavily on technical controls and guardrails.</p>
+</dd>
+<dt id="block-fbdb23531a2e02b2" data-anchor="">L4: Full Autonomy</dt>
+<dd id="block-2d4c918115330b84" data-anchor="">
+<p id="block-00a717bd7f3d8d0c" data-anchor="">An AI agent can:</p>
+
+<ul id="block-a0360c9bc92cc5be" data-anchor="">
+<li id="block-31ef8c4617f229f3" data-anchor="">
+<p id="block-04e3232962b95c44" data-anchor="">Devise and execute a sequence of actions to diagnose, mitigate, and
+resolve incidents—especially those not covered by simple, linear
+playbooks.</p>
+</li>
+<li id="block-134605c6612f54d0" data-anchor="">
+<p id="block-8bff1274245b6132" data-anchor="">Continuously monitor the impact of its interventions on the system’s
+state and performance.</p>
+</li>
+<li id="block-059adcde8a692015" data-anchor="">
+<p id="block-3bcca6cbd1e3531f" data-anchor="">Adapt its strategy in real time based on the observed outcomes. This
+includes the ability to attempt alternative mitigations if initial
+actions are ineffective, or to initiate rollbacks if an action has
+adverse effects.</p>
+</li>
+<li id="block-e4dfe69337f4bd8c" data-anchor="">
+<p id="block-3973c825f21a41f0" data-anchor="">Manage the entire incident lifecycle until the system is confirmed to
+be back in a stable and desired state, going beyond just the initial
+trigger and actuation.</p>
+</li>
+</ul>
+</dd>
+</dl>
+
+<p id="block-10c5c67f40a46d3e" data-anchor="">As systems move toward higher levels of autonomy, the potential risks
+and failure modes associated with autonomous actions, particularly in
+complex production environments, increase significantly. These risks
+must be managed through rigorous testing and strict technical
+guardrails.</p>
+
+<p id="block-3a2f31d80c422ecc" data-anchor="">Moving a system to a higher level of autonomy is a significant decision
+that must be gated by rigorous evaluation, demonstrated reliability, and
+robust safety mechanisms. Prerequisites for progressing to higher levels
+include comprehensive test coverage, well-defined rollback mechanisms,
+established error budgets, and a history of successful operations at the
+current level of autonomy. Key safety principles include risk-scaled
+rigor, thorough evaluations, secure APIs, auditability, and clear human
+oversight and override capabilities.</p>
+
+<p id="block-b351bab319d5c6fa" data-anchor="">It is critical to remember that the goal is not for every system to
+reach L4. The appropriate level of autonomy depends on the specific
+context, balancing benefits like increased reliability and reduced toil
+against potential risks. When determining the appropriate level,
+consider factors such as system criticality, organizational risk
+tolerance, operational maturity, and the cost of failure. An AI system
+at a lower level of autonomy, when properly implemented, can provide
+substantial value and may be preferable to a higher-level system if the
+risks outweigh the <span id="id2890" data-type="indexterm" data-anchor=""></span><span id="id2891" data-type="indexterm" data-anchor=""></span>benefits.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-57299e890d76c7ab" data-anchor=""><div id="ch21_case_study_ai_operator" data-anchor="">
+<h2 id="block-73ef68b1f33cd489" data-anchor="">Case Study: AI Operator</h2>
+
+<p id="block-e171daf18e77fa86" data-anchor="">To better understand <span id="hier_emerrel_aiop" data-type="indexterm" data-anchor=""></span><span id="emrgnt_aiop" data-type="indexterm" data-anchor=""></span><span id="aiopcs" data-type="indexterm" data-anchor=""></span>the journey through SRE autonomy levels, let’s look
+at AI Operator, an initiative within Google SRE to automate the handling
+of routine and predictable production incidents. AI-driven operations
+tools like AI Operator are becoming essential to managing the scale and
+complexity of modern systems.</p>
+
+<p id="block-557ed7a5a1ffcbeb" data-anchor="">AI Operator functions as an AI agent designed to be the first responder
+to production alerts. It ingests alert signals and leverages a set of
+extensible modules to perform multiple investigations. Its reasoning
+process (as shown in <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig04" data-fragment="ch21_fig04">Figure 21-4</a>) is guided by examples derived from how
+human experts have effectively investigated similar past incidents. This
+allows the agent to form and test hypotheses to perform root cause
+analysis. Once the analysis is complete, AI Operator can select from a
+catalog of available mitigation actions. Based on preconfigured
+permissions, it then executes the chosen mitigation.</p>
+
+<figure id="ch21_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2104-6af63881b84b.jpg" alt="Diagram illustrating the AI Operator&#x27;s workflow for handling production alerts, including tasks such as reading server errors, fetching job details, and investigating task failures." id="block-e5d41d6f44e97a55" data-anchor="">
+<figcaption id="block-ac2231702750c950" data-anchor=""><span class="label">Figure 21-4. </span>AI Operator chain of thought</figcaption>
+</figure>
+
+<p id="block-56cf60895cd1b3e7" data-anchor="">AI Operator’s path through the SRE autonomy levels illustrates a safe
+and progressive approach to AI adoption in production:</p>
+<dl id="block-ef4b5dfef48807c5" data-anchor="">
+<dt id="block-f7c870677648d858" data-anchor="">Level 1: Assisted</dt>
+<dd id="block-b50ccc6438f8a926" data-anchor="">
+<p id="block-d06426706f2c520b" data-anchor="">From the outset, AI Operator provides assistive
+capabilities. It automatically performs <em>monitoring</em> and <em>investigation</em>
+on incoming alerts, correlates signals, checks for similar past
+incidents, and summarizes its findings. This gives human on-callers
+immediate context and potential diagnostic paths, accelerating
+their understanding. The on-caller still handles <em>approval</em>,
+<em>actuation</em>, and any <em>complex planning</em>.</p>
+</dd>
+<dt id="block-c9585c043e43c55f" data-anchor="">Level 2: Partial Automation</dt>
+<dd id="block-21f53216037ca605" data-anchor="">
+<p id="block-4a795224bd2952d6" data-anchor="">After its investigation, AI Operator
+proposes concrete mitigation actions with clear justification. These
+actions can range from draining network traffic from a cluster to
+rolling back a software or configuration update. The system handles
+<em>monitoring</em> and <em>investigation</em> and can <em>actuate</em> the changes, but
+requires human <em>approval</em>. The exact commands and the reasoning are
+presented to a human SRE, who must review and explicitly approve the
+action before it is executed. <em>Complex planning</em> remains manual. This
+human-in-the-loop model provides safety while still significantly
+speeding up mean time to mitigation for common incident patterns.</p>
+</dd>
+<dt id="block-fce1f0271155dd6d" data-anchor="">Level 3: High Automation</dt>
+<dd id="block-92f3adeb6cb31b57" data-anchor="">
+<p id="block-5f1e183444cc55bf" data-anchor="">AI Operator provides Level 3 capabilities
+for specific, well-understood scenarios. These are low-risk actions
+where the system handles <em>monitoring</em>, <em>investigation</em>, <em>approval</em>, and
+<em>actuation</em>. Examples include autonomously restarting a single aberrant
+task within a large job or clearing a specific type of cache known to
+cause transient issues. Promotion of any action to Level 3 requires
+rigorous validation in a dedicated evaluation framework, demonstrating a
+very high success rate and excellent safety record during Level 2 operations.
+Humans are typically informed of actions taken. <em>Complex planning</em> for
+novel issues remains a human task.</p>
+</dd>
+<dt id="block-ca7f0c2d7b84ea4e" data-anchor="">Level 4: Full Autonomous</dt>
+<dd id="block-972daa0eeb2ad5b4" data-anchor="">
+<p id="block-dfdfd7bb05eec7d3" data-anchor="">The long-term vision for AI Operator is to
+achieve Level 4 autonomy across a wide range of scenarios. This involves
+enabling the system to autonomously handle complex tasks within its operational domain,
+such as sophisticated traffic management and multistep mitigations,
+from end to end. Reaching this state of full automation
+for advanced use cases is a significant goal, contingent on further
+advancements in AI reasoning, real-time risk assessment, and provable
+safety guarantees.</p>
+</dd>
+</dl>
+
+<p id="block-53c8af8a6be3ae41" data-anchor="">AI Operator has self-improving capabilities. Through an evaluation
+framework that analyzes incident metadata and compares automated actions
+against ideal human responses (referred to as <em>golden data</em>), the system
+can identify areas for improvement. Techniques like
+<a href="https://oreil.ly/tvWcB">LLM-as-a-judge</a> help refine
+its investigation logic and decision making over time, creating a
+virtuous feedback loop.</p>
+
+<p id="block-72a10e3bc87b8614" data-anchor=""><a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig05" data-fragment="ch21_fig05">Figure 21-5</a> shows the evaluation framework in action. On the left side, the agent
+correctly diagnosed the problem and mitigated it. On the right side, the
+agent incorrectly diagnosed the problem and therefore failed to mitigate
+it. Our LLM judge generated a critique and provided a suggestion of how to improve the agent.</p>
+
+<figure id="ch21_fig05" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2105-40da2a7190a7.jpg" alt="Diagram comparing two scenarios using LLM-as-a-Judge: one where the AI operator successfully diagnoses and mitigates an issue, and another where both diagnosis and mitigation fail, with critiques for improvement." id="block-903a75294ed87cfe" data-anchor="">
+<figcaption id="block-dc3ac76a588fcd11" data-anchor=""><span class="label">Figure 21-5. </span>Using AI Operator’s LLM-as-a-Judge framework</figcaption>
+</figure>
+
+<p id="block-1da60b0d843da228" data-anchor="">The impact of AI Operator is already being felt, and it is shifting
+the very nature of on-call work. Rather than simply acting as a faster
+set of hands for routine tasks, it serves as an analytical
+partner capable of instantly synthesizing signals across vast,
+interconnected infrastructure layers. Delegating the overwhelming
+volume of data correlation and initial hypothesis testing to AI empowers human
+engineers to operate at a higher level of abstraction.
+Teams adopting the tool are resolving incidents more quickly; perhaps
+more importantly, they are gaining the capacity to tackle novel
+reliability challenges, design resilient architectures, and safely
+manage a scale of operations<span id="id2892" data-type="indexterm" data-anchor=""></span><span id="id2893" data-type="indexterm" data-anchor=""></span><span id="id2894" data-type="indexterm" data-anchor=""></span> that would otherwise outstrip human
+capability.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-217c5c128f84caf5" data-anchor=""><div id="ch21_the_organizational_shift" data-anchor="">
+<h2 id="block-577291e4fc190979" data-anchor="">The Organizational Shift</h2>
+
+<p id="block-13163771e88db082" data-anchor="">Achieving emergent <span id="hier_emerrel_bpc" data-type="indexterm" data-anchor=""></span><span id="emrgnt_bpc" data-type="indexterm" data-anchor=""></span>reliability requires more than just new technology;
+it requires a fundamental shift in business processes, incentives, and
+culture. Every journey will be different, as these challenges are deeply
+rooted in the specifics of an organization. There is no specific
+framework or recipe that will work universally. To illustrate the
+magnitude of this challenge, we can look at how Google SRE has been
+evolving since the first edition of this book was published, and how AI is
+fundamentally reshaping the organization today while keeping it anchored
+to its original mission.</p>
+
+<p id="block-57c06a761ef42dd6" data-anchor="">Since its inception in 2003, the SRE organization has continually reinvented itself to
+adjust to the growing scale and complexity of our systems. This
+evolution was driven by product needs: the early days of Search and Ads
+forged the premises of error budgets, Gmail introduced the requirement
+for stateful user data management, the explosion of YouTube pushed the
+boundaries of networking, and the launch of Google Cloud shifted us from
+managing internal infrastructure to user-facing B2B solutions.</p>
+
+<p id="block-65473f988b347086" data-anchor="">Technological step changes also drove adaptation. The shift to mobile,
+for example, forced SRE to extend its focus beyond server-centric SLOs to include client-side
+reliability and to adjust change management strategies for app store
+release patterns. However, these evolutions were largely organic. The
+integration of AI represents a unique disruption because it challenges
+the operating model we have spent the past 10 years perfecting.</p>
+
+<p id="block-d9ac4a400fb4268c" data-anchor="">For the last decade, Google SRE focused heavily on <em>platform
+engineering</em>. We acknowledged the inefficiencies of fragmentation and
+prioritized standardization, centralization, and aggressive
+deduplication. We built a culture where standardization was the gold
+standard.</p>
+
+<p id="block-337aebd9c2e2efbd" data-anchor="">AI disrupts this cycle. The transformation is happening toward the end
+of a normalization cycle, forcing us to pivot when our organizational
+inertia is pulling toward stability. The pace of technological change
+is unprecedented: while personal computing performance roughly doubled
+every two years, the capabilities of applied AI have improved by at least an order
+of magnitude in the last two years alone. Integrating this
+superexponential acceleration into a five-year strategy requires us to
+think very differently about how we organize.</p>
+
+<p id="block-eccea3ee6b34552d" data-anchor="">To find the right product-market fit for AI, we had to encourage
+individual teams to experiment closer to their specific products. We
+intentionally sponsored incubator structures and accepted the
+duplication of solutions—anathema to traditional SRE thinking—to
+maximize learning velocity. We defined graduation paths to promote local
+solutions to broader use only after they had proven their value. This
+decentralized approach allows us to navigate the standardization
+versus innovation polarity by letting the most effective patterns emerge
+from the bottom up.</p>
+
+<p id="block-7b31ed65316c08f9" data-anchor="">This shift creates a significant human challenge. We found that the
+primary hurdle was not teaching junior engineers to use AI; it was
+rebuilding the intuition of our senior engineers. In a world where a
+human mistake can bring a service down, SREs are rightfully
+conservative. The idea of having fundamentally probabilistic systems
+interacting with complex production environments is scary.</p>
+
+<p id="block-c0eb5cbb3498be70" data-anchor="">To overcome this, we had to help some of our most senior engineers learn
+new habits and techniques. We needed to build trust and confidence
+iteratively, training people to use the tools of today to build the
+tools of tomorrow. This is not just about learning to use a model; it is
+about building confidence in changing daily behaviors, and using a
+rigorous approach to understand and mitigate any novel risks that are
+emerging from the new patterns.</p>
+
+<p id="block-c2bf62ca9b6cc4d5" data-anchor="">Enabling this transformation involves standard engineering, data
+pipelines, and integration rather than pure modeling. At Google’s scale,
+the challenge is meeting users where they are. Rather than building a
+single, monolithic AI approach, we treat the transformation as a
+collection of microfeatures integrated into existing workflows.</p>
+
+<p id="block-f56dc8a280ea8a6a" data-anchor="">One of the main challenges of SRE remains identifying and solving
+problems that occupy the ideal intersection of being worth the effort
+and being technically achievable. Just like 10 years ago, the path to success lies
+in identifying achievable targets and iterating. This pragmatic approach
+of chipping away at complex problems is better achieved with strong
+domain expertise. SRE was built on the premise that you hire engineers
+to do the work, and then to engineer it away. This principle remains
+true today. AI simply expands<span id="id2895" data-type="indexterm" data-anchor=""></span><span id="id2896" data-type="indexterm" data-anchor=""></span> the definition of <em>what</em> can be engineered
+away.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-17b622d07cd686d4" data-anchor=""><div id="ch21_conclusion" class="sect1" data-anchor="">
+<h1 id="block-5967fd5abd7f5048" data-anchor="">Conclusion</h1>
+
+<p id="block-b087da04b09a8a4a" data-anchor="">The integration of AI into Site Reliability Engineering marks a
+fundamental shift, transforming both the practice and the systems we
+manage. It is a transformation occurring at a velocity that defies our
+traditional planning cycles, forcing us to rethink how we build and
+operate software.</p>
+
+<p id="block-3e411480c79d09b4" data-anchor="">This chapter describes how we have navigated this shift by organizing our
+strategy around the hierarchy of production health:</p>
+<dl id="block-7260c10ec4975e42" data-anchor="">
+<dt id="block-095da92707f846aa" data-anchor="">Sociotechnical foundations (psychological safety and continuous improvement)</dt>
+<dd id="block-91e287e6e2c78206" data-anchor="">
+<p id="block-f8fcf396a0f0401b" data-anchor="">Establishing the governance, technical
+guardrails, and cultural frameworks necessary to trust AI in the loop</p>
+</dd>
+<dt id="block-62c18e21e488a445" data-anchor="">Situational awareness</dt>
+<dd id="block-0d71fec036cbb36a" data-anchor="">
+<p id="block-079250138ea08ba0" data-anchor="">Moving beyond static metrics to true semantic
+understanding, using tools like Detectr to perceive user intent amid
+the noise</p>
+</dd>
+<dt id="block-2027b078d55db3c1" data-anchor="">Continuous preparedness</dt>
+<dd id="block-07c90e1a0811e182" data-anchor="">
+<p id="block-0316095b27bd5883" data-anchor="">Positioning AI as a partner in incident
+management, using real-time dashboards to mitigate impact, and
+transforming root cause analysis from a search problem into a solved
+problem</p>
+</dd>
+<dt id="block-7a4ca9629c4fb10c" data-anchor="">Infrastructure design</dt>
+<dd id="block-a5e1f53074d88bc5" data-anchor="">
+<p id="block-baf10bb1d7c3fa63" data-anchor="">Engineering the environment to be robust by
+eliminating toil through autonomous agents and verifying resilience
+through AI-generated testing</p>
+</dd>
+<dt id="block-d860ded953c2a568" data-anchor="">Resilient products</dt>
+<dd id="block-d067e9ac0be34465" data-anchor="">
+<p id="block-bcb876733b030cc2" data-anchor="">Baking reliability into the product from day
+zero by using AI as a force multiplier in design and code review</p>
+</dd>
+<dt id="block-cdc8f4b34c393f83" data-anchor="">Emergent reliability</dt>
+<dd id="block-e8cda283f530d917" data-anchor="">
+<p id="block-179969bdbde23550" data-anchor="">The ultimate goal, where autonomy and
+reliability become inherent properties of the system, reducing the need
+for manual intervention</p>
+</dd>
+</dl>
+
+<p id="block-b7ec4df2eee437c3" data-anchor="">The landscape of AI changes rapidly. By focusing on the enduring principles of human augmentation, measured autonomy, continuous evaluation,
+and the foundational reliability of the AI systems themselves, this
+chapter provides a stable framework for SRE teams to navigate this new
+era and continue to deliver highly reliable services.</p>
+</div></section>
+<div data-type="footnotes" id="block-47bae345fdf686d5" data-anchor=""><p id="id2853" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/id2853-marker" data-fragment="id2853-marker">1</a></sup> Note that this implies additional work is required in the case of destructive migrations.</p><p id="id2867" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/id2867-marker" data-fragment="id2867-marker">2</a></sup> If the confidence is below a certain threshold, it’s best to not present the mitigation at all to the on-caller.</p></div></div></section></article>

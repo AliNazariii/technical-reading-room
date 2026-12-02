@@ -1,0 +1,204 @@
+<article><div id="book-content" data-anchor=""><div id="sbo-rt-content" data-anchor=""><h2 id="ch15" class="h2" data-anchor=""><span class="ash">Chapter 15</span>. Clean Tests</h2>
+<div class="image" id="block-bae5936c918c49a7" data-anchor=""><img data-resource="assets/f0260-01-c735895bca90.jpg" alt="Images" width="590" height="529" id="block-f41577c98d7db323" data-anchor=""></div>
+<p id="block-5be075908bb57742" data-anchor="">Clean tests are readable, fast, isolated, repeatable, self-verifying, timely, and designed. Readability is perhaps even more important in unit tests than it is in production code. What makes tests readable? The same things that make all code readable: clarity, simplicity, and density of expression. In a test, you want to say a lot with as few expressions as reasonable.</p>
+<p id="block-a8e437defd0297e9" data-anchor="">Consider this code from FitNesse. These three tests are difficult to understand and can certainly be improved. First, there is a terrible amount of duplicate code in the repeated calls to <code dir="ltr">addPage</code> and <code dir="ltr">assertSubString</code>. More importantly, this code is just loaded with details that interfere with the expressiveness of the test.</p>
+<pre class="pre1" dir="ltr" id="block-a76cdd192a3d260e" data-anchor=""><code dir="ltr"><code dir="ltr">   public void testGetPageHierarchyAsXml() throws Exception</code> {
+     crawler.addPage(root, PathParser.parse("PageOne"));
+     crawler.addPage(root, PathParser.parse("PageOne.ChildOne"));
+     crawler.addPage(root, PathParser.parse("PageTwo"));
+
+     request.setResource("root");
+     request.addInput("type", "pages");
+     Responder responder = new SerializedPageResponder();
+     SimpleResponse response =
+       (SimpleResponse) responder.makeResponse(
+          new FitNesseContext(root), request);
+     String xml = response.getContent();
+
+     assertEquals("text/xml", response.getContentType());
+     assertSubString("&lt;name&gt;PageOne&lt;/name&gt;", xml);
+     assertSubString("&lt;name&gt;PageTwo&lt;/name&gt;", xml);
+     assertSubString("&lt;name&gt;ChildOne&lt;/name&gt;", xml);
+   }
+
+   public void testGetPageHierarchyAsXmlDoesntContainSymbolicLinks()
+   throws Exception {
+     WikiPage pageOne =
+       crawler.addPage(root, PathParser.parse("PageOne"));
+     crawler.addPage(root, PathParser.parse("PageOne.ChildOne"));
+     crawler.addPage(root, PathParser.parse("PageTwo"));
+
+     PageData data = pageOne.getData();
+     WikiPageProperties properties = data.getProperties();
+     WikiPageProperty symLinks =
+       properties.set(SymbolicPage.PROPERTY_NAME);
+     symLinks.set("SymPage", "PageTwo");
+     pageOne.commit(data);
+
+     request.setResource("root");
+     request.addInput("type", "pages");
+     Responder responder = new SerializedPageResponder();
+     SimpleResponse response =
+       (SimpleResponse) responder.makeResponse(
+          new FitNesseContext(root), request);
+     String xml = response.getContent();
+
+     assertEquals("text/xml", response.getContentType());
+     assertSubString("&lt;name&gt;PageOne&lt;/name&gt;", xml);
+     assertSubString("&lt;name&gt;PageTwo&lt;/name&gt;", xml);
+     assertSubString("&lt;name&gt;ChildOne&lt;/name&gt;", xml);
+     assertNotSubString("SymPage", xml);
+   }
+
+   public void testGetDataAsHtml() throws Exception {
+     crawler.addPage(root, PathParser.parse("TestPageOne"), "test page");
+
+     request.setResource("TestPageOne");
+     request.addInput("type", "data");
+     Responder responder = new SerializedPageResponder();
+     SimpleResponse response =
+       (SimpleResponse) responder.makeResponse(
+          new FitNesseContext(root), request);
+     String xml = response.getContent();
+
+     assertEquals("text/xml", response.getContentType());
+     assertSubString("test page", xml);
+     assertSubString("&lt;Test", xml);
+   }</code></pre>
+<p id="block-104f9b844712c4d8" data-anchor="">For example, look at the <code dir="ltr">PathParser</code> calls. They transform strings into <code dir="ltr">PagePath</code> instances used by the crawlers. This transformation is completely irrelevant to the test at hand and serves only to obfuscate the intent. The details surrounding the creation of the responder and the gathering and casting of the response are also just noise. Then there’s the ham-handed way that the request URL is built from a resource and an argument. (I helped write this code 20 years ago, so I feel free to roundly criticize it.)</p>
+<p id="block-b45fbb6f3e454fe1" data-anchor="">In the end, this code was not designed to be read. The poor reader is inundated with a swarm of details that must be understood before the tests make any real sense.</p>
+<p id="block-e6bae1d5c85e8aaa" data-anchor="">Now consider the improved tests below. These tests do the exact same thing, but they have been refactored into a much cleaner and more explanatory form.</p>
+<pre class="pre1" dir="ltr" id="block-70222e0a1d910ead" data-anchor=""><code dir="ltr">  public void testGetPageHierarchyAsXml() throws Exception {
+    makePages("PageOne", "PageOne.ChildOne", "PageTwo");
+
+    submitRequest("root", "type:pages");
+
+    assertResponseIsXML();
+    assertResponseContains(
+      "&lt;name&gt;PageOne&lt;/name&gt;",
+      "&lt;name&gt;PageTwo&lt;/name&gt;",
+      "&lt;name&gt;ChildOne&lt;/name&gt;");
+  }
+
+  public void
+  testSymbolicLinksAreNotInXmlPageHierarchy() throws Exception {
+    WikiPage page = makePage("PageOne");
+    makePages("PageOne.ChildOne", "PageTwo");
+
+    addLinkTo(page, "PageTwo", "SymPage");
+
+    submitRequest("root", "type:pages");
+
+    assertResponseIsXML();
+    assertResponseContains(
+      "&lt;name&gt;PageOne&lt;/name&gt;",
+      "&lt;name&gt;PageTwo&lt;/name&gt;",
+      "&lt;name&gt;ChildOne&lt;/name&gt;"
+    );
+    assertResponseDoesNotContain("SymPage");
+  }
+
+  public void testGetDataAsXml() throws Exception {
+    makePageWithContent("TestPageOne", "test page");
+
+    submitRequest("TestPageOne", "type:data");
+
+    assertResponseIsXML();
+    assertResponseContains("test page", "&lt;Test");
+  }</code></pre>
+<p id="block-46276cb009f9b941" data-anchor="">The Arrange/Act/Assert (AAA)<sup><a id="fn15_1" data-chapter="ch15" href="#/read/clean-code/ch15/fn15_1a" data-fragment="fn15_1a" data-anchor="">1</a></sup> pattern is made obvious by the structure of these tests. Each of the tests is clearly split into three parts. The first part (<em>Arrange</em>) builds up the test data, the second part (Act) operates on that test data, and the third part (<em>Assert</em>) checks that the operation yielded the expected results.</p>
+<p class="footnote" id="block-b0b4301f622aa4da" data-anchor=""><sup><a id="fn15_1a" data-chapter="ch15" href="#/read/clean-code/ch15/fn15_1" data-fragment="fn15_1" data-anchor="">1</a></sup> <a href="https://automationpanda.com/2020/07/07/arrange-act-assert-a-pattern-for-writing-good-tests/">https://automationpanda.com/2020/07/07/arrange-act-assert-a-pattern-for-writing-good-tests/</a></p>
+<p id="block-1278df53cadd6a6f" data-anchor="">Notice that the vast majority of annoying detail has been eliminated. The tests get right to the point and use only the data types and functions that they truly need. Anyone who reads these tests should be able to work out what they do very quickly, without being misled or overwhelmed by details.</p>
+<h3 id="ch15lev1sec1" class="h3" data-anchor="">Domain-Specific Testing Language</h3>
+<p id="block-c88708470d8af6af" data-anchor="">The tests above demonstrate the technique of building a domain-specific language for your tests. Rather than using the APIs that programmers use to manipulate the system, we build up a set of functions and utilities that make use of those APIs and that make the tests more convenient to write and easier to read. These functions and utilities become a specialized API used by the tests. They are a testing language that programmers use to help them write their tests and to help those who must read those tests later on.</p>
+<h4 id="ch15lev2sec1" class="h4" data-anchor="">Composed Assertions</h4>
+<p id="block-07070c78401969af" data-anchor="">The functions <code dir="ltr">assertResponseIsXML</code> and <code dir="ltr">assertResponseContains</code> are part of that domain-specific testing language. These kinds of assertion functions are called <em>composed assertions</em>.</p>
+<p id="block-1f7deee460a1afa8" data-anchor="">Testing APIs like these are not designed up front; rather, they evolve from the continued refactoring of test code that has gotten too tainted by obfuscating detail. Just as you saw me refactor the original tests, so too will disciplined developers refactor their test code into more succinct and expressive forms.</p>
+<h4 id="ch15lev2sec2" class="h4" data-anchor="">Composed Test Results</h4>
+<p id="block-457167ff215d9e7a" data-anchor="">Another technique for creating a domain-specific testing API is to create composed test results. These are used when the test results are needlessly complex and can be compressed down into a smaller form that is easy to understand.</p>
+<p id="block-8f5f0eba16ce992d" data-anchor="">Consider the tests I wrote as part of an environment control system I was prototyping. Without going into the details, you can tell that this test checks that the low-temperature alarm, the heater, and the blower are all turned on when the temperature is “way too cold.”</p>
+<pre class="pre1" dir="ltr" id="block-a1b732ec81d5ccfe" data-anchor=""><code dir="ltr">  @Test
+  public void turnOnLoTempAlarmAtThreshold() throws Exception {
+    hw.setTemp(WAY_TOO_COLD);
+    controller.tic();
+    assertTrue(hw.heaterState());
+    assertTrue(hw.blowerState());
+    assertFalse(hw.coolerState());
+    assertFalse(hw.hiTempAlarm());
+    assertTrue(hw.loTempAlarm());
+  }</code></pre>
+<p id="block-2d504e9a050a4110" data-anchor="">There are, of course, lots of details here. For example, what is that <code dir="ltr">tic</code> function all about? In fact, I’d rather you not worry about that while reading this test. I’d rather you just worry about whether you agree that the end state of the system is consistent with the temperature being “way too cold.”</p>
+<p id="block-86f929cda8ef35c3" data-anchor="">Notice, as you read the test, that your eye needs to bounce back and forth between the name of the state being checked and the <em>sense</em> of the state being checked. You see <code dir="ltr">heaterState</code>, and then your eyes glissade left to <code dir="ltr">assertTrue</code>. You see <code dir="ltr">coolerState,</code> and your eyes must track left to <code dir="ltr">assertFalse</code>. This is tedious and unreliable. It makes the test hard to read.</p>
+<p id="block-67d5f8ac78b3abe9" data-anchor="">To make matters worse, this is one of 14 very similar tests. Imagine how your eyes will cross as you try to read all that.</p>
+<p id="block-b4cdee1fe32dec91" data-anchor="">I improved the reading of these tests greatly by transforming them as follows.</p>
+<pre class="pre1" dir="ltr" id="block-c290f978aacf2ab7" data-anchor=""><code dir="ltr">  @Test
+  public void turnOnLoTempAlarmAtThreshold() throws Exception {
+    wayTooCold();
+    assertEquals("HBchL", hw.getState());
+  }</code></pre>
+<p id="block-3235a64102bdcda0" data-anchor="">Of course, I hid the detail of the <code dir="ltr">tic</code> function by creating a <code dir="ltr">wayTooCold</code> function. But the thing to note is the strange string in the <code dir="ltr">assertEquals</code>. Uppercase means “on,” lowercase means “off,” and the letters are always in the following order: {heater, blower, cooler, hi-temp-alarm, lo-temp-alarm}.</p>
+<p id="block-a8179761028db70f" data-anchor="">Once you know the meaning, your eyes glide across that string and you can quickly interpret the results. Reading the test becomes almost a pleasure. Just take a look at a few of these tests and see how easy they are to comprehend.</p>
+<pre class="pre1" dir="ltr" id="block-92f320abe760e997" data-anchor=""><code dir="ltr">  @Test
+  public void turnOnCoolerAndBlowerIfTooHot() throws Exception {
+    tooHot();
+    assertEquals("hBChl", hw.getState());
+  }
+  @Test
+  public void turnOnHeaterAndBlowerIfTooCold() throws Exception {
+    tooCold();
+    assertEquals("HBchl", hw.getState());
+  }
+  @Test
+  public void turnOnHiTempAlarmAtThreshold() throws Exception {
+    wayTooHot();
+    assertEquals("hBCHl", hw.getState());
+  }
+  @Test
+  public void turnOnLoTempAlarmAtThreshold() throws Exception {
+    wayTooCold();
+    assertEquals("HBchL", hw.getState());
+  }</code></pre>
+<p id="block-f16eb1d6a978b678" data-anchor="">The <code dir="ltr">getState</code> function that creates the composed test result is shown below.</p>
+<pre class="pre1" dir="ltr" id="block-df79f40dc08eb2de" data-anchor=""><code dir="ltr">  public String getState() {
+    String state = "";
+    state += heater ? "H" : "h";
+    state += blower ? "B" : "b";
+    state += cooler ? "C" : "c";
+    state += hiTempAlarm ? "H" : "h";
+    state += loTempAlarm ? "L" : "l";
+    return state;
+  }</code></pre>
+<h4 id="ch15lev2sec3" class="h4" data-anchor="">Dual Standard</h4>
+<p id="block-e006fbbf6a027d5d" data-anchor="">You might complain that composing the test result in this fashion is wasteful of computing resources. After all, I didn’t even use a <code dir="ltr">StringBuffer</code> or <code dir="ltr">StringBuilder</code> to do the concatenation.</p>
+<p id="block-5d421f04b1fbdfcf" data-anchor="">This application is clearly an embedded real-time system, and it is likely that computer and memory resources are very constrained. However, the test environment runs in my laptop and is not constrained at all.</p>
+<p id="block-d192a8ba67f20e41" data-anchor="">That is the nature of the dual standard between test and production. There are things that you might never do in a production environment that are perfectly fine in a test environment. Usually they involve issues of memory or CPU efficiency. But they never involve issues of cleanliness.</p>
+<h4 id="ch15lev2sec4" class="h4" data-anchor="">The Single Assert Rule</h4>
+<p id="block-1fe12b69924d41a1" data-anchor="">This rule states that a good test asserts one and only one thing. This is often misunderstood to mean that a test should have only a single assertion statement. In reality, a test can have many assertion statements and still assert one logical fact.</p>
+<p id="block-04e5cf62e4ef2ceb" data-anchor="">For example, consider the first set of environment controller <span class="size">tests above.</span> They may be hard to read with all those assertions, but they are asserting a single logical fact. Indeed, that is why we could refactor them with composed test results. Or, consider the refactored assertions in in the <code dir="ltr">pageHierarchy</code> example above. They are asserting the single logical fact that the response is an XML document that has certain contents.</p>
+<p id="block-c6d1fe54cc78654b" data-anchor="">You might find this confusing, or at least subjective. After all, the contents of the document and the type of the document are different facts, aren’t they?</p>
+<p id="block-8116544c26c75199" data-anchor="">The confusion arises because the Single Assert Rule is poorly named.</p>
+<h4 id="ch15lev2sec5" class="h4" data-anchor="">The Single Act Rule</h4>
+<p id="block-7c5d4302746e932a" data-anchor="">The rule should really be called the Single Act Rule. The Arrange-Act-Assert pattern says that every test should be composed of three elements: the arrangement, the action, and the assertion. The first arranges the data to be tested. The second is the action upon that data that we wish to test. The third is the assertion that the data has been properly transformed by the action.</p>
+<p id="block-8fd7eff983d69e54" data-anchor="">The goal of the Single Assert Rule is to make sure that each test is testing one and only one action. We want to avoid tests that arrange, act, assert, act, assert. We also want to avoid tests that arrange, act, act, assert, assert. We want every action tested individually because we don’t want downstream assertions to be corrupted by upstream actions. We want every test to stand alone.</p>
+<h3 id="ch15lev1sec2" class="h3" data-anchor="">F.I.R.S.T.</h3>
+<p id="block-bc8bccd015c57e5c" data-anchor="">Here is a simple memory aid for the desired characteristics of tests.</p>
+<h4 id="ch15lev2sec6" class="h4" data-anchor="">Fast</h4>
+<p id="block-d6970e2d1ff7fb23" data-anchor="">Tests should be fast. They should run quickly. When tests run slow, you won’t want to run them frequently. If you don’t run them frequently, you won’t find problems early enough to fix them easily. You won’t feel as free to clean up the code. Eventually the code will begin to rot. So consider the speed of the tests to be a design imperative. Design your tests to be fast. Very fast.</p>
+<h4 id="ch15lev2sec7" class="h4" data-anchor="">Isolated</h4>
+<p id="block-f94459aff8637e60" data-anchor="">This is a restatement of the Single Act Rule<em>.</em> Tests should not depend on each other. One test should not set up the conditions for the next test. You should be able to run each test independently and run the tests in any order you like. When tests depend on each other, the first one to fail causes a cascade of downstream failures, making diagnosis difficult and hiding downstream defects.</p>
+<h4 id="ch15lev2sec8" class="h4" data-anchor="">Repeatable</h4>
+<p id="block-ac0bb5be53f7d3f3" data-anchor="">Tests should be repeatable in any environment. You should be able to run the tests in the production environment, in the QA environment, and on your laptop while riding home on the train without a network. If your tests aren’t repeatable in any environment, then you’ll always have an excuse for why they fail. You’ll also find yourself unable to run the tests when the environment isn’t available.</p>
+<h4 id="ch15lev2sec9" class="h4" data-anchor="">Self-Validating</h4>
+<p id="block-852b8245e1192ae2" data-anchor="">The tests should have a boolean output. Either they pass or they fail. You should not have to read through a log file to tell whether the tests pass. You should not have to manually compare two different text files to see whether the tests pass. If the tests aren’t self-validating, then failure can become subjective and running the tests can require a long manual evaluation.</p>
+<h4 id="ch15lev2sec10" class="h4" data-anchor="">Timely</h4>
+<p id="block-1cff2e242166e1ee" data-anchor="">The tests need to be written in a timely fashion. Unit tests should be written along with the production code that makes them pass. If you write tests long after the production code, then you may find the production code to be too hard to test. Timely tests cause the design of the production code to be testable.</p>
+<h3 id="ch15lev1sec3" class="h3" data-anchor="">Test Design</h3>
+<p id="block-dcec7502cec3a480" data-anchor="">As we saw in <a data-chapter="ch09" href="#/read/clean-code/ch09/ch09" data-fragment="ch09">Chapter 9</a>, “<a data-chapter="ch09" href="#/read/clean-code/ch09/ch09" data-fragment="ch09">The Clean Method</a>,” tests need to be designed to reduce their coupling to the production code. This makes sure that changes to the requirements affect as few tests as possible.</p>
+<p id="block-b490a7d13a3618c5" data-anchor="">Suppose you are working on a large system composed of hundreds of modules. Suppose a single change to that system forces you to make changes to a majority of those modules. That system is poorly designed—by definition.</p>
+<p id="block-596938a1777dabb4" data-anchor="">The principles and rules of software design, when carefully followed, prevent—or at least mitigate—that nightmare scenario.</p>
+<p id="block-6aea2936a812220f" data-anchor="">Now imagine you have a well-designed system with hundreds of modules and a test suite with thousands of unit tests. Suppose a single change to that system breaks hundreds of those tests. That is a very poorly designed suite of tests.</p>
+<p id="block-734b84c9f37988a4" data-anchor="">The principles and rules of software design apply to the tests as much as they apply to the production code. Coupling must be minimized. One change to the signature of a function in the production code must not cause hundreds of tests to be altered, just as it must not cause hundreds of other modules to be altered.</p>
+<h3 id="ch15lev1sec4" class="h3" data-anchor="">Conclusion</h3>
+<p id="block-dbc72e89f4984a50" data-anchor="">We have barely scratched the surface of this topic. My book <em>Clean Craftsmanship</em> goes very deep into the topic of clean and well-designed tests. Tests are as important to the health of a project as the production code is. Perhaps they are even more important, because tests preserve and enhance the flexibility, maintainability, and reusability of the production code. So keep your tests constantly clean and well designed. Work to make them expressive and succinct. Invent testing APIs that act as domain-specific languages that help you write the tests.</p>
+<p id="block-66839ad1b1d84408" data-anchor="">If you let the tests rot, then your code will rot too. Maintain your disciplines and keep your tests clean.</p>
+</div></div></article>

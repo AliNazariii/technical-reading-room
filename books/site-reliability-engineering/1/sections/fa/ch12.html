@@ -1,0 +1,1309 @@
+<article><section data-type="chapter" id="block-ed5a28784cfb7683" data-anchor=""><div id="ch12" class="chapter" data-anchor="">
+<h1 id="block-d17cabe93bbd13e9" data-anchor=""><span class="label">فصل <bdi dir="ltr">12</bdi>. </span>Safety engineering برای SRE <span class="keep-together">با STPA و CAST</span></h1>
+
+
+<p class="byline" id="block-87696748a659f0af" data-anchor="">نوشتهٔ Garrett Holthaus، Ruben Barroso و Tim Falzone<br> <span class="keep-together">با همکاری Theo Klein</span></p>
+
+<p id="block-997d08ae0ac8c79e" data-anchor="">Incident response سنتی روی اصلاح چیزی که خراب شده تمرکز دارد. اگر قطعی بزرگی بدون خرابی حتی یک مؤلفه رخ دهد چه؟ این فصل بررسی می‌کند <a href="https://sre.google/resources/practices-and-processes/stpa">Google چگونه تفکر سیستمی و safety engineering را به کار می‌گیرد</a> تا رویکردی پیش‌دستانه به reliability داشته باشد و پیش از رخداد incident آن را پیش‌بینی کند و جلویش را بگیرد.</p>
+
+<p id="block-c4a4f8a2561e4cca" data-anchor="">در یکی از روزهای پرماجرای <bdi dir="ltr">2019</bdi>، اگر برای جست‌وجوی مکان‌های ژاپن سراغ Google Maps می‌رفتید احتمالاً <span id="pstmrt-shrtc" data-type="indexterm" data-anchor=""></span>آن‌ها را پیدا نمی‌کردید. مثل قطعی‌های دیگر، SRE page شد و برای mitigation با توسعه‌دهندگان محصول همکاری کرد. وقتی مسئله رفع شد و Maps در ژاپن به حالت عادی برگشت، postmortem نوشتیم. در میان postmortemها، نمونهٔ بسیار خوبی بود. دقیق بررسی شده بود و توضیح روشن و کاملی از مشکل‌های زیربنایی و توالی رویدادهای منجر به incident می‌داد. توضیح می‌داد تصمیم‌گیری انسان چگونه در آن نقش داشت، بدون اینکه کسی را سرزنش کند. اقدام‌ها را تعیین و اولویت‌بندی کرد و چند تیم مهندسی، از جمله SRE، پروژه‌هایی را برای جلوگیری از تکرار این نوع مشکل شروع کردند.</p>
+
+<p id="block-8fb1923cbad7859e" data-anchor="">هیچ‌وقت از چنین رخدادی خوشحال نمی‌شویم و تا اینجا ظاهراً incident response و نتیجهٔ یادگیری سازمان موفق بود. هنوز چند نفر تردیدهایی داشتند. با وجود postmortem کامل، مسئول SRE و director توسعهٔ محصول که مسئول سیستم بودند حس نمی‌کردند مشکل‌ها آن‌قدر خوب درک شده‌اند که از تکرار همان اتفاق جلوگیری کنند. چیزی در تصمیم‌گیری به‌شدت پیچیده‌ای که به incident Google Maps رسید گره‌خورده بود و می‌خواستند دقیق‌تر نگاه کنند. دغدغهٔ خاص این بود که incident بدون خرابی هیچ‌یک از نرم‌افزارها رخ داد. پیش از incident هیچ failure یا خطایی در هیچ بخش سیستم نبود. جز چند تغییر فرایند و تلاش کلی برای ساخت mitigation بهتر، postmortem پیشنهاد زیادی <span id="id1939" data-type="indexterm" data-anchor=""></span>نداشت.</p>
+
+<p id="block-2662e959040d140c" data-anchor="">این incident حدود رویکردهای سنتی و واکنشی مانند postmortem، production readiness review، unit test و integration test را آشکار کرد. این روش‌ها ضروری‌اند و برای پیش‌بینی incident پیچیدهٔ نرم‌افزار کافی نیستند. سرزنش انسان‌ها بابت اشتباه ساده به نظر می‌رسد و می‌دانیم هم ضعیف و هم مضر است. محدودیت‌های <span id="id1940" data-type="indexterm" data-anchor=""></span><span id="id1941" data-type="indexterm" data-anchor=""></span>رویکرد واکنشی ارتباط زیادی با <em>مدل‌های علّیت حادثه</em> یا به‌اختصار <em>مدل‌های علّیت</em> دارند. مدل علّیت مجموعه‌ای از باورها دربارهٔ علت رخداد حادثه است. همان‌طور که بعدتر می‌بینیم، برای فهم نکته‌های مهم دربارهٔ incident سرویس Google Maps در ژاپن مدل علّیت تازه‌ای به کار بردیم که به بهبودهای مهم سیستم انجامید.</p>
+
+<p id="block-adfdcfe462735537" data-anchor="">مفید است بدانیم در صنایع دیگر، اصطلاح <em>accident</em> به «رویداد منجر به زیان» و <em>incident</em> به «وضعیت نامطلوب بدون زیان» گفته می‌شود. در صنعت نرم‌افزار اغلب اولی incident و دومی near miss نام دارد. در این فصل تعریف incident در صنعت نرم‌افزار را به کار می‌بریم.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-993001c89362b8cb" data-anchor=""><div id="ch12_limits_of_traditional_causality_models" class="sect1" data-anchor="">
+<h1 id="block-4e7715e21cd9c0fb" data-anchor="">محدودیت‌های مدل‌های سنتی علّیت</h1>
+
+<p id="block-5f2de3d59e266d01" data-anchor="">مدل علّیت غالب <span id="causmod_lce" data-type="indexterm" data-anchor=""></span><span id="lcecausmod" data-type="indexterm" data-anchor=""></span>در صنعت نرم‌افزار <em>زنجیرهٔ خطی رویدادها</em> است که نخستین بار نزدیک صد سال پیش تعریف شد. در این مدل علت incident دنباله‌ای از failure مؤلفه‌ها یا رویدادهاست که هر رویداد به رویداد بعدی می‌انجامد. در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig01" data-fragment="ch12_fig01">شکل <bdi dir="ltr">12-1</bdi></a>، incident فرضی یک سرویس production به توالی رویدادهایی تقسیم شده که برای توضیح چرایی incident در نظر گرفته شده‌اند. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig01" data-fragment="ch12_fig01">شکل <bdi dir="ltr">12-1</bdi></a> همچنین اقدام‌های پیشگیری از هر failure را نشان می‌دهد، راهبردی که معمولاً <span id="id1942" data-type="indexterm" data-anchor=""></span><em>defense in depth</em> نام دارد.</p>
+
+<figure id="ch12_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1201-27a117a4717a.jpg" alt="نمودار توالی خطی رویدادها در incident فرضی یک سرویس production که هر رویداد و اقدام پیشگیرانهٔ متناظرش را نشان می‌دهد." id="block-39adc7549316643b" data-anchor="">
+<figcaption id="block-d0b03ba8e6906b68" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-1</bdi>. </span>توالی رویدادها در incident فرضی یک سرویس production، همراه با اقدام‌های پیشگیرانه (defense in depth)</figcaption>
+</figure>
+
+<p id="block-f7345101f11dc407" data-anchor="">اولین رویداد در زنجیرهٔ علّی معمولاً <em>root cause</em> نام می‌گیرد. بنابراین root cause این incident سرویس production واردشدن bug به کد است. همان‌طور که در ادامه نشان می‌دهیم، تعیین root cause تا حدی دلبخواه است و تقریباً همیشه می‌شود زنجیرهٔ علّی را بیشتر به عقب برد. گاهی این کار به علت‌هایی می‌رسد که به‌سادگی نمی‌شود رویداد نامید. تمرکز postmortem مبتنی بر مدل زنجیرهٔ رویدادها بر شناسایی مؤلفه‌هایی است که «نادرست» رفتار کردند. از این دید، جلوگیری از تکرار incident نیاز به اقدام‌هایی دارد که زنجیرهٔ علّی را قطع کنند.</p>
+<aside data-type="sidebar" id="block-929a7784ec8c3422" data-anchor=""><div id="ch12_root_causes_or_contributing_factors" class="sidebar" data-anchor="">
+<h1 id="block-ced24088ded378c8" data-anchor="">Root cause یا عوامل مؤثر؟</h1>
+<p id="block-a21f3786c5fe3de5" data-anchor=""><em>Root cause</em> اصطلاح پرکاربردی <span id="id1943" data-type="indexterm" data-anchor=""></span><span id="rcanasis" data-type="indexterm" data-anchor=""></span>برای توصیف عواملی است که در نهایت قطعی ایجاد کردند. <a href="https://oreil.ly/joB0O">بخش‌هایی از جامعهٔ SRE اصطلاح‌های دیگری را ترجیح می‌دهند</a>، مانند <em>عوامل مؤثر</em> یا <em>عوامل آغازگر</em>، چون root cause را به‌خصوص در حالت مفرد گمراه‌کننده می‌دانند.</p>
+
+<p id="block-c07c5d08a6b289a9" data-anchor="">در سیستم پیچیده، توزیع‌شده و اجتماعی‌ـ‌فنی به‌ندرت یک root cause برای مسئله‌ای وجود دارد. عوامل بسیاری در نتیجهٔ نامطلوب نقش دارند. معمولاً برای جلوگیری از تکرارِ مسئله باید همه را پیدا کرد و به آن‌ها پرداخت. اگر جست‌وجوی root cause را پس از یافتن اولین عامل مرتبط متوقف کنید، عوامل مؤثر دیگر را از دست می‌دهید. بدتر اینکه در بعضی فرهنگ‌های سازمانی، علتِ مفردِ ادعایی سریع پیدا می‌شود: خطای انسانی.<sup><a id="id1944-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1944" data-fragment="id1944" role="doc-noteref" data-anchor="">1</a></sup> ما SREها می‌دانیم سرزنش افراد مشکل را حل نمی‌کند.</p>
+
+<p id="block-555be2ccc2282318" data-anchor="">پس از بحث طولانی تصمیم گرفتیم با وجود مشکلات گفته‌شده، برای کم کردن سربار معرفی اصطلاح تازه، <em>root cause</em> و فعل <em>root causing</em> را در این فصل به کار ببریم. فکر نمی‌کنیم تغییر نام مشکل واقعی فرهنگ سازمانی را حل کند. تأکید می‌کنیم که تقریباً همیشه چند عامل در incident نقش دارند، همان‌طور که علف هرز اغلب سیستم ریشه‌ای پیچیده‌ای دارد. با پذیرفتن مجموعهٔ تازه‌ای از باورها دربارهٔ دلیل incident، همان‌طور که در این فصل نشان می‌دهیم، می‌توانیم نقص‌های طراحی سیستم را عمیق‌تر بفهمیم.</p>
+</div></aside>
+
+<p id="block-e938c55e1e2713b4" data-anchor="">وقتی root cause برگزیده برای زنجیرهٔ رویدادها عمل یا بی‌عملی انسان را در بر می‌گیرد، root cause analysis می‌تواند دشوار باشد. حتی در فرهنگ بدون سرزنش، پرهیز از سرزنش فرد نباید مانع فهم دلایل عمل او شود. اگر در «تغییری که bug دارد ثبت شد» توقف کنیم، یادگیری کامل نیست. اثربخشی اقدام اصلاحی سنجهٔ واقعی یادگیری است. پس سؤال دقیق‌تری بپرسیم: آیا اقدامی ساده مثل اطمینان از اینکه تست bug مشخصی را می‌گیرد، از incidentهای مشابه بعدی جلوگیری می‌کند؟</p>
+
+<p id="block-efeeb742f01aa47f" data-anchor="">محدودیت اصلی مدل زنجیرهٔ رویدادها فرض نادرست آن است که ترتیب زمانی رویدادها را نشانهٔ رابطهٔ علّی می‌داند. در سیستم پیچیده، حذف رویداد قبل برای جلوگیری از رویداد بعد کافی نیست، چون شاید از راه‌های دیگری هم رخ دهد. Timeline نیز آنچه را رخ داده شرح می‌دهد و <em>عوامل علّی</em> پشت رویدادها را توضیح نمی‌دهد. علّیت در incident پیچیده از شناسایی اینکه کدام رویداد قبل از دیگری بود ظریف‌تر است.</p>
+
+<p id="block-a8b0a75b0f1edfd3" data-anchor="">مثلاً چرا مهندس کدی حاوی bug ثبت کرد؟ ممکن است حاصل ترکیبی از عوامل زیر باشد:</p>
+
+<ul id="block-c75b89729467901a" data-anchor="">
+<li id="block-287c38e3d35a9b0f" data-anchor="">
+<p id="block-527546f138bf4410" data-anchor="">مهارت کدنویسی مهندس</p>
+</li>
+<li id="block-5ebe705f787dbfdf" data-anchor="">
+<p id="block-954e3f13f98d0722" data-anchor="">مدل ذهنی مهندس، یعنی برداشتش از شیوهٔ کار سیستم شامل فرایند release و rollout</p>
+</li>
+<li id="block-95ef11f27d4da17d" data-anchor="">
+<p id="block-70d05b9b73be4d29" data-anchor="">شیوه‌های توسعهٔ نرم‌افزار شرکت، مانند تست و code review</p>
+</li>
+<li id="block-11fbcde437f1dd24" data-anchor="">
+<p id="block-059b1baa41bbe908" data-anchor="">ابزارهای توسعهٔ نرم‌افزار در شرکت</p>
+</li>
+<li id="block-da09a38f4080c1c2" data-anchor="">
+<p id="block-dd07db799e0b43e2" data-anchor="">پیچیدگی کد</p>
+</li>
+<li id="block-a624cc88aace9131" data-anchor="">
+<p id="block-7813b71f1e3b4275" data-anchor="">فشارهای محیطی مانند موعد عرضه یا فشار محیط کار</p>
+</li>
+</ul>
+
+<p id="block-49bffaa31ff58ce1" data-anchor="">تحلیل مبتنی بر علّیت زنجیرهٔ رویدادها به‌ندرت این سؤال‌ها را می‌پرسد، چون هدف اصلی‌اش فقط شناسایی root cause یا علت‌هاست. این بازتاب تمایل انسان به یافتن توضیح ساده برای <span id="id1945" data-type="indexterm" data-anchor=""></span>incident پیچیده است که گاهی <em>وسوسهٔ یافتن root cause</em> نام می‌گیرد.<sup><a id="id1946-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1946" data-fragment="id1946" role="doc-noteref" data-anchor="">2</a></sup> ایراد <span id="id1947" data-type="indexterm" data-anchor=""></span><span id="id1948" data-type="indexterm" data-anchor=""></span>این طرز فکر آن است که عوامل علّی را اغلب نمی‌توان به زنجیرهٔ خطی تبدیل کرد.</p>
+
+<p id="block-62d22e9d857c8328" data-anchor="">اکنون مدل دیگری را برای توضیح چرایی accident و incident بررسی می‌کنیم.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-74d073fb89f5b9e8" data-anchor=""><div id="ch12_stamp_a_modern_causality_model_for_complex_systems" class="sect1" data-anchor="">
+<h1 id="block-0b879633b3fe7cea" data-anchor="">STAMP: مدل مدرن علّیت برای سیستم‌های پیچیده</h1>
+
+<p id="block-707321c0f536c616" data-anchor="">همان‌طور که دیدیم، مدل علّیت زنجیرهٔ رویداد برای تحلیل سیستم‌های بسیار پیچیدهٔ امروز، به‌خصوص نرم‌افزاری با احتمال میلیاردها خط کد، کافی نیست. به مدل مدرن علّیت نیاز داریم و مدلی مؤثر بر پایهٔ نظریهٔ سیستم‌ها در اختیار داریم.</p>
+
+<p id="block-3e0cc7d52da29874" data-anchor="">حوزهٔ <span id="id1949" data-type="indexterm" data-anchor=""></span>نظریهٔ سیستم‌ها از دههٔ ۱۹۵۰ پیشرفت کرد، وقتی افراد دریافتند تقسیم سیستم‌های هرچه پیچیده‌تر به اجزای سازنده برای تحلیل کامل ویژگی‌هایشان کافی نیست. ویژگی‌های سیستم که از تعامل مؤلفه‌های متعدد مانند سرویس، محصول، زیرساخت و انسان‌های در تعامل با آن‌ها در شرکت نرم‌افزاری می‌آیند، اغلب <span id="id1950" data-type="indexterm" data-anchor=""></span><em>emergent property</em> نامیده می‌شوند. فقط با تحلیل کل سیستم می‌توان این ویژگی‌ها را فهمید. نکتهٔ مهم، <em>ایمنی یک emergent property است</em>. مثلاً از روی مشخصات <bdi dir="ltr" lang="en">API</bdi> نمی‌توان گفت ایمن است یا نه، مگر اینکه سیستم پیرامون آن و شیوهٔ استفاده از <bdi dir="ltr" lang="en">API</bdi> را در آن سیستم بفهمیم. به بیان دیگر، برای پیش‌بینی incidentهای احتمالی <bdi dir="ltr" lang="en">API</bdi> باید آن را در زمینهٔ کل سیستم دید.</p>
+
+<p id="block-01f26c5e270869f2" data-anchor=""><a href="https://oreil.ly/QkYqB"><em>System-Theoretic Accident Model and Processes</em> (STAMP)</a> مدل <span id="stampcausmod" data-type="indexterm" data-anchor=""></span><span id="scausmod" data-type="indexterm" data-anchor=""></span><span id="causmods_stmp" data-type="indexterm" data-anchor=""></span>مدرن علّیتی است که incident را به طراحی سیستمی نسبت می‌دهد که رفتار مؤلفه‌هایش را ایمن محدود نکرده است. در STAMP، رویداد از اثر چند عامل علّی بر رفتار مؤلفه حاصل می‌شود. <em>عامل علّی</em> عنصری <span id="cslfact" data-type="indexterm" data-anchor=""></span>در طراحی سیستم است که می‌تواند به رفتار ناایمن انسان یا automation و احتمالاً incident منجر شود. STAMP مفهوم root cause واحد را در بنیاد رد می‌کند و می‌پذیرد incident به‌ندرت از اشتباه یک انسان یا خرابی یک مؤلفه می‌آید. اغلب نقص طراحی اجازه می‌دهد رفتار ناایمن پدیدار شود. خطای انسانی و نرم‌افزاری در نتیجه نشانه‌اند و برای پیشگیری از آن‌ها باید بر سیستم بزرگ‌تری که افراد و نرم‌افزار در آن کار می‌کنند تمرکز کرد.</p>
+
+<p id="block-1c43b60e80c36fbb" data-anchor=""><a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig02" data-fragment="ch12_fig02">شکل <bdi dir="ltr">12-2</bdi></a> این موضوع را با incident فرضی سرویس production که پیش‌تر معرفی کردیم نشان می‌دهد.</p>
+
+<figure id="ch12_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1202-91d9a8189676.jpg" alt="نمودار incident فرضی سرویس production که در STAMP اثر عوامل علّی مختلف بر رفتار مؤلفه‌ها را نشان می‌دهد تا توالی رویداد بدون فرض علّیت درک شود." id="block-3706811bf94cf81e" data-anchor="">
+<figcaption id="block-2a7c5b7988ffe10a" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-2</bdi>. </span>شناسایی عوامل علّی مؤثر بر رفتار مؤلفه‌هایی که به رویداد نامطلوب می‌انجامند، با STAMP</figcaption>
+</figure>
+
+<p id="block-26cb24907dc3c840" data-anchor="">به هر رویداد می‌توان timestamp داد و آن‌ها را بر اساس زمان مرتب کرد. این ترتیب به‌خودی‌خود دلالت بر رابطهٔ علّی میان رویدادها ندارد، برخلاف فرض زنجیرهٔ خطی رویدادها.</p>
+
+<p id="block-11f13282791ae267" data-anchor="">چه عامل‌های علّی احتمالی می‌توانند به rollout یک release معیوب در incident فرضی سرویس production برسند؟ در STAMP، تصمیم مهندسان عامل علّی نبود. طراحی سیستم اجازه داد عامل‌های علّی بر تصمیم آن‌ها اثر بگذارند. چند نمونهٔ ممکن عبارت‌اند از:</p>
+
+<ul id="block-ccfccff6d6e13c9b" data-anchor="">
+<li id="block-5430c1d7b1cbebef" data-anchor="">
+<p id="block-3515772c0e9a2223" data-anchor="">نبود تست باعث شد مهندسان bug را پیدا نکنند.</p>
+</li>
+<li id="block-6c0974ac30421ec9" data-anchor="">
+<p id="block-6b47380153f1350c" data-anchor="">Bug دیده نشد چون بازبینان به‌سبب پیچیدگی codebase نمی‌توانستند تغییرهای رفتاری سرویس را مؤثر ارزیابی کنند.</p>
+</li>
+<li id="block-36b835787c00a471" data-anchor="">
+<p id="block-842c74d7a39ff05b" data-anchor="">Rollout سراسری باعث شد مهندسان اثر bug را تا وقتی دیگر دیر شده بود نفهمند.</p>
+</li>
+<li id="block-0721a658b9611fc1" data-anchor="">
+<p id="block-7966c6dc9fae7736" data-anchor="">مدیران به زمان‌بندی فشردهٔ عرضهٔ قابلیت جدید فشار آوردند.</p>
+</li>
+</ul>
+
+<p id="block-46dcc54e667f3518" data-anchor="">این عوامل علّی توضیح می‌دهند چرا تصمیم ادامهٔ rollout، <span id="id1951" data-type="indexterm" data-anchor=""></span><span id="id1952" data-type="indexterm" data-anchor=""></span><span id="id1953" data-type="indexterm" data-anchor=""></span><span id="id1954" data-type="indexterm" data-anchor=""></span>که حالا ناایمن به نظر می‌رسد، آن زمان به چشم مهندسان معقول بود.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-e089f708b119915f" data-anchor=""><div id="ch12_stpa_and_cast_analysis_methods_based_on_stamp" class="sect1" data-anchor="">
+<h1 id="block-0992a7dc1234b170" data-anchor="">STPA و CAST: روش‌های تحلیل مبتنی بر STAMP</h1>
+
+<p id="block-27d8325ebb6d5f96" data-anchor="">حالا که مدل علّیت متناسب‌تری با سیستم پیچیدهٔ نرم‌افزاری امروز داریم، به شیوه‌های تحلیل ایمنی سیستم بر پایهٔ آن نیاز داریم. دو رویکرد <span id="hazanalys" data-type="indexterm" data-anchor=""></span><span id="accidanals" data-type="indexterm" data-anchor=""></span><span id="causmod_analysmeth" data-type="indexterm" data-anchor=""></span>وجود دارد. <em>Hazard analysis</em> آینده‌نگر است و بر یافتن همهٔ راه‌های احتمالی رخداد accident یا incident در طراحی مشخص سیستم تمرکز دارد. <em>Accident analysis</em> گذشته‌نگر است و در پی فهمیدن این است که چرا accident یا incident رخ داد.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-307d990a702f44e7" data-anchor=""><div id="ch12_stpa_forward_looking_hazard_analysis" data-anchor="">
+<h2 id="block-6dd48b5010ac4275" data-anchor="">STPA: تحلیل آینده‌نگر hazard</h2>
+
+<p id="block-2343115650755129" data-anchor="">روش آینده‌نگر <span id="id1955" data-type="indexterm" data-anchor=""></span><span id="stpahaz" data-type="indexterm" data-anchor=""></span>بر پایهٔ STAMP، System-Theoretic Process Analysis (STPA) است. STPA روش top-down برای hazard analysis است که نقص‌های سیستماتیک را هم در کنار failure مؤلفه شناسایی می‌کند. مطابق تعریف STAMP، ایدهٔ اصلی این است که حادثه از کنترل ناکافی نحوهٔ تعامل‌ها در سیستم پیچیده به وجود می‌آید. incident فرضی سرویس production را در نظر بگیرید. تعامل‌های زیادی هم میان انسان و نرم‌افزار و هم بین سیستم‌های نرم‌افزاری بزرگ، وقوع incident را ممکن کردند. در هر کدام از این نقاط تعامل می‌شد در طراحی constraintی به کار برد که از آسیب بیشتر جلوگیری کند. نکتهٔ اصلی STPA این است که می‌توان این تعامل‌ها را دقیق بررسی کرد و پیش از رخداد بد constraint مناسب را پیدا و اجرا کرد.</p>
+
+<p id="block-074401e762fcb3e7" data-anchor="">STPA به‌عنوان روش پیش‌دستانهٔ ارزیابی ایمنی این ویژگی را دارد که حتی وقتی فقط طرحی روی کاغذ دارید می‌توانید اجرایش کنید. طراحی مستحکم سیستم جلوی نتیجهٔ ناپذیرفتنی را می‌گیرد، حتی اگر مهندسان سعی کنند کد حاوی bug ثبت کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6ee5a2f59223329b" data-anchor=""><div id="ch12_cast_backward_looking_accident_analysis" data-anchor="">
+<h2 id="block-30b2cac9455cb126" data-anchor="">CAST: تحلیل گذشته‌نگر حادثه</h2>
+
+<p id="block-2ad8ca4d69eacd40" data-anchor="">روش گذشته‌نگر بر پایهٔ STAMP، Causal Analysis based on Systems Theory (CAST) است. CAST <span id="id1956" data-type="indexterm" data-anchor=""></span>هدف تحلیل حادثه یا postmortem را از جست‌وجوی failure به درک این می‌برد که چرا کل سیستم جلوی incident را نگرفت. CAST در سه جنبهٔ مهم با شیوه‌های دیگر postmortem فرق دارد:</p>
+
+<ul id="block-f63fa9f675e7f0a4" data-anchor="">
+<li id="block-7fc9d76c0f0ad8a3" data-anchor="">
+<p id="block-7f460ba536e3429e" data-anchor="">دنبال فهمیدن این است که چرا طراحی سیستم رفتار ناایمن را ممکن کرد و علّیت را فرایند پیچیده‌ای برخاسته از تعامل مؤلفه‌ها می‌بیند.</p>
+</li>
+<li id="block-72f1d3432cad6b69" data-anchor="">
+<p id="block-71d070a8072d45c0" data-anchor="">با تمرکز بر اینکه چرا تصمیم‌ها در زمان خود معقول بودند incident را توضیح می‌دهد. CAST با فرهنگ postmortem بدون سرزنش همسو است.</p>
+</li>
+<li id="block-6a6a7ffd4e177db7" data-anchor="">
+<p id="block-2edb43c8bc295f3d" data-anchor="">بر طراحی سیستم تمرکز دارد و خطای انسانی را نشانهٔ نقص طراحی می‌داند.</p>
+</li>
+</ul>
+
+<p id="block-eec8c6f9497741b9" data-anchor="">CAST فهم عمیق عوامل علّی را ممکن می‌کند و اجازه می‌دهد سیستم‌ها را دوباره طراحی کنیم تا رفتاری را که به incident انجامید تغییر دهیم یا حذف کنیم.</p>
+
+<p id="block-66b60a2045f9305d" data-anchor=""><a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_table_01" data-fragment="ch12_table_01">جدول <bdi dir="ltr">12-1</bdi></a> تفاوت روش‌های STPA و CAST را خلاصه می‌کند. بخش‌های بعد هر روش را عمیق‌تر <span id="id1957" data-type="indexterm" data-anchor=""></span><span id="id1958" data-type="indexterm" data-anchor=""></span><span id="id1959" data-type="indexterm" data-anchor=""></span>بررسی می‌کنند و نمونه‌های کاربرد آن را نشان می‌دهند.</p>
+<table id="ch12_table_01" data-anchor="">
+<caption id="block-7759dc49412c8e06" data-anchor=""><span class="label">جدول <bdi dir="ltr">12-1</bdi>. </span>مقایسهٔ STPA و CAST</caption>
+<thead>
+<tr>
+<th id="block-96248396519682a5" data-anchor=""></th>
+<th id="block-921ac12b54b23337" data-anchor="">STPA</th>
+<th id="block-3d0acf422f9d2f0b" data-anchor="">CAST</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-a812dfd293321ecb" data-anchor=""><p id="block-09c7a1a121147ae2" data-anchor=""><strong>تمرکز تحلیل</strong></p></td>
+<td id="block-af7166bee61959ff" data-anchor=""><p id="block-198151f3b08ecbdf" data-anchor="">روش hazard analysis</p></td>
+<td id="block-633f7b62e1cbf7ae" data-anchor=""><p id="block-4b505c9c22b5c0b6" data-anchor="">روش accident analysis</p></td>
+</tr>
+<tr>
+<td id="block-b09f66697a49fc89" data-anchor=""><p id="block-b96d7a416d72e6ec" data-anchor=""><strong>آینده‌نگر یا گذشته‌نگر</strong></p></td>
+<td id="block-c3ae2f722f7edc8e" data-anchor=""><p id="block-baa7f6c64e1e4b31" data-anchor="">آینده‌نگر: پیش‌بینی incident پیش از رخداد</p></td>
+<td id="block-bc477c7d3873dbff" data-anchor=""><p id="block-9506c1942cf018bc" data-anchor="">گذشته‌نگر: تحلیل علت‌های incident رخ‌داده</p></td>
+</tr>
+<tr>
+<td id="block-b75fefe92e31935f" data-anchor=""><p id="block-ea271ead2a68344a" data-anchor=""><strong>افراد درگیر</strong></p></td>
+<td id="block-9bfc0c40ec69ea01" data-anchor=""><p id="block-c14773fc47204036" data-anchor="">در تحلیل با صاحبان سیستم، یعنی متخصصان موضوع، کار کنید</p></td>
+<td id="block-cbdc8f42684485f6" data-anchor=""><p id="block-546b1f26c69fda25" data-anchor="">در تحلیل با افراد درگیر incident، از جمله صاحبان سیستم‌های مربوط، کار کنید</p></td>
+</tr>
+<tr>
+<td id="block-16524c3e055de71d" data-anchor=""><p id="block-58dcce018373505d" data-anchor=""><strong>دامنه</strong></p></td>
+<td id="block-201368d838065a95" data-anchor=""><p id="block-4f7b18e1777c865e" data-anchor="">سیستم‌های موجود production و طرح‌های پیشنهادی سیستم</p></td>
+<td id="block-9aa0802e4a4d352b" data-anchor=""><p id="block-8d49f1958d42942d" data-anchor="">سیستم به‌شکلی که حین incident بود</p></td>
+</tr>
+</tbody>
+</table>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-57e85594da080c36" data-anchor=""><div id="ch12_stpa_a_method_for_anticipating_incidents" class="sect1" data-anchor="">
+<h1 id="block-95c6c78c8c90b892" data-anchor="">STPA: روشی برای پیش‌بینی incident</h1>
+
+<p id="block-22a8e0a9169de6a5" data-anchor="">اینجا مرور سطح بالایی <span id="hazana_stpa" data-type="indexterm" data-anchor=""></span>از چهار مرحلهٔ STPA ارائه می‌کنیم. برای توضیح بخش‌هایی از فرایند از incident فرضی سرویس production استفاده می‌کنیم.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9d6b881b07f26906" data-anchor=""><div id="ch12_step_1_scope_the_analysis" data-anchor="">
+<h2 id="block-a4805c6e7fd161f5" data-anchor="">مرحلهٔ <bdi dir="ltr">1</bdi>: دامنهٔ تحلیل را مشخص کنید</h2>
+
+<p id="block-16104492b37fb355" data-anchor="">در مرحلهٔ <bdi dir="ltr">1</bdi>، <span id="id1960" data-type="indexterm" data-anchor=""></span>دامنهٔ تحلیل و نتیجه‌های ناپذیرفتنی‌ای را مشخص می‌کنیم که سیستم باید از آن‌ها دوری کند. تعیین دامنه شامل شناسایی ذی‌نفعان سیستم، از جمله SREها، توسعه‌دهندگان، شرکت، مشتری، کاربر و دیگران است. ذی‌نفعان سپس هدف‌های کلی سیستم و <em>زیان‌ها</em> یا نتایج ناپذیرفتنی‌ای را تعیین می‌کنند که می‌خواهند از آن‌ها دوری کنند. در بسیاری از محصولات نرم‌افزاری، این‌ها نتیجه‌های سطح بالای کسب‌وکار مانند از دست رفتن توان برآوردن هدف سیستم‌اند که معمولاً <em>loss of mission</em> می‌نامیم. یک نمونه این است که کاربر Google Maps امکان مسیریابی در دنیای واقعی را از دست بدهد. زیان‌های دیگر از دست رفتن درآمد، اعتماد به برند و مانند آن‌اند.</p>
+
+<p id="block-2dc7633fb391310f" data-anchor="">بخش بعدی این مرحله <span id="id1961" data-type="indexterm" data-anchor=""></span>شناسایی <em>hazard stateها</em> است. Hazard state وضعیت قابل‌تشخیصی از سیستم است که در بدترین شرایط می‌تواند منجر به زیان شود. برای Google Maps یک hazard state وقتی است که نقشهٔ منتشرشده با دنیای واقعی ناسازگار باشد. این وضعیت لزوماً منجر به زیان نمی‌شود، مثلاً اگر سریع پیدایش کنیم و پیش از اثر بر کاربران درستش کنیم. با گذر زمان احتمال اثر منفی بیشتر می‌شود. (برای اطلاعات بیشتر دربارهٔ hazard state و فایدهٔ آن برای SREها، مقالهٔ <a href="https://oreil.ly/OLrkl">«The Evolution of SRE at Google»</a> از <span id="id1962" data-type="indexterm" data-anchor=""></span><span id="id1963" data-type="indexterm" data-anchor=""></span>Tim Falzone و Ben Treynor Sloss در <em>;login:</em> را ببینید.)</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-79b5542c599e8057" data-anchor=""><div id="ch12_step_2_model_the_system" data-anchor="">
+<h2 id="block-e78956993b40ef10" data-anchor="">مرحلهٔ <bdi dir="ltr">2</bdi>: سیستم را مدل کنید</h2>
+
+<p id="block-1a30e92bf55bab56" data-anchor="">در مرحلهٔ <bdi dir="ltr">2</bdi> یک <em>hierarchical control structure</em> یا به‌اختصار <em>control structure</em> می‌سازیم که رفتار <em>functional</em> سیستم را مدل می‌کند. این تفاوت محوری <span id="stpafuncbehav" data-type="indexterm" data-anchor=""></span><span id="hcsm" data-type="indexterm" data-anchor=""></span>با مدل‌های رایج دیگر در مهندسی نرم‌افزار است. معمولاً مدل‌هایی که SREها می‌سازند و به کار می‌برند <em>مدل‌های ساختاری</em> سیستم هستند و سلسله‌مراتب کلاس یا جریان داده بین سرویس‌های متصل به شبکه را توصیف می‌کنند. مدل انتزاعی functional رفتار را ثبت می‌کند و عناصر ساختاری متفاوتی را که هدف رفتاری مشترکی دارند کنار هم می‌گذارد. شاید پنج تیم متفاوت بتوانند روی سرور در حال اجرا update را deploy کنند. از دید عملکرد می‌شود آن‌ها را در یک موجودیت انتزاعی برای deploy به‌روزرسانی گروه‌بندی کرد، هرچند ساختار بسیار متفاوتی داشته باشند و سازوکار و feedback متفاوتی را به کار ببرند.</p>
+
+<p id="block-94464190c8fe9fb4" data-anchor="">STPA به این موجودیت‌های انتزاعی functional، <em>controller</em> می‌گوید. هر controller مسئولیت‌هایی برای پیشگیری از بعضی hazard stateها دارد. مثلاً در Google Maps باید controllerی مسئول اطمینان از سازگاری نقشهٔ منتشرشده با دنیای واقعی باشد. برای تصمیم دربارهٔ کار، controller نرم‌افزاری یا سخت‌افزاری <em>control algorithm</em> دارد، مثلاً اینکه مدل منتشرشده چطور به‌روز شود. انسان‌ها <em>تصمیم‌گیری</em> می‌کنند. Controller باوری فعلی دربارهٔ وضعیت سیستم دارد که <em>process model</em> یا برای انسان <em>mental model</em> نامیده می‌شود، مثلاً باور به اینکه مدل منتشرشده فعلاً با دنیای واقعی سازگار است. این باور گاهی ممکن است نادرست باشد.</p>
+
+<p id="block-a20b93e1d3996a1f" data-anchor="">هر controller اقدام‌هایی برای انجام مسئولیت خود می‌کند که در STPA <em>control action</em> خوانده می‌شوند. اقدام بر اساس control algorithm و mental model یا process model، چه صحیح چه نادرست، انجام می‌شود که با <em>feedback</em> به‌روز می‌شود. ایمنی تصمیم به درستی control algorithm یا تصمیم‌گیری و دقت mental model یا process model نسبت به وضعیت واقعی سیستم بستگی دارد. این دقت به feedbackی وابسته است که مدل را به‌روز می‌کند، یعنی اینکه آیا <span id="id1964" data-type="indexterm" data-anchor=""></span>درست، کامل و به‌موقع است.</p>
+<aside data-type="sidebar" id="block-fa61338b58288b31" data-anchor=""><div id="id1965" class="sidebar" data-anchor="">
+<h1 id="block-96b0a466c3068fab" data-anchor="">مدیریت پیچیدگی با hierarchical control structure</h1>
+<p id="block-6e534ed165f2f00f" data-anchor="">سیستم نرم‌افزاری معمول آن‌قدر پیچیده است که درک عمیق کافی برای استدلال دربارهٔ مسائل احتمالی طراحی تقریباً از توان انسان خارج است. Hierarchical control structure با abstraction و control-feedback loopها اجازه می‌دهد سیستم پیچیده را با تعداد کمی controller نمایش دهیم. معمولاً در تحلیل‌های Google <bdi dir="ltr">5</bdi> تا <bdi dir="ltr">10</bdi> کادر می‌بینیم. نمودار dataflow شاید <bdi dir="ltr">10</bdi> برابر کادر و پیکان داشته باشد و معمولاً انسان‌ها را در سیستم نشان نمی‌دهد. در تجربهٔ ما گردهم‌آوردن SREها و توسعه‌دهندگان محصول از چند تیم برای ساخت control structure اغلب به درک مشترک عمیق‌تر سیستم میان همه می‌انجامد. بعد control structure در بررسی تغییر بعدی یا افزودن قابلیت به زبان مشترک تبدیل می‌شود و احتمال مشکل طراحی به‌خاطر برداشت متفاوت تیم‌ها از سیستم پایین می‌آید.</p>
+</div></aside>
+
+<p id="block-9896f2f6731c68eb" data-anchor="">با مثال incident فرضی سرویس production، جزء بنیادی control structure را بررسی کنیم: یک control-feedback loop منفرد (در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig03" data-fragment="ch12_fig03">شکل <bdi dir="ltr">12-3</bdi></a>). مشخصاً تصمیم <bdi dir="ltr" lang="en">rollback</bdi> سرویس production به نسخهٔ قبلی نرم‌افزار را پس از rollout نسخهٔ release دارای bug بررسی می‌کنیم.</p>
+
+<figure id="ch12_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1203-8d8ac487ddcd.jpg" alt="نمودار control-feedback loop پایه که مهندسان را به‌عنوان تصمیم‌گیرندگانِ کنترل‌کنندهٔ فرایند سرویس production نشان می‌دهد." id="block-ae2450fdd06d026c" data-anchor="">
+<figcaption id="block-e696cbd1cdea6dcb" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-3</bdi>. </span>Control-feedback loop پایه برای مدل‌سازی سیستم در STPA</figcaption>
+</figure>
+
+<p id="block-bf6061095671ea13" data-anchor="">برای تحلیل همین حلقهٔ ساده کافی است. یک تصمیم‌گیر انسانی <span id="id1966" data-type="indexterm" data-anchor=""></span>(controller با عنوان «مهندسان») بخشی از سیستم (فرایند کنترل‌شدهٔ «سرویس production») را کنترل می‌کند. control structure معمول از چند حلقهٔ control-feedback از همین نوع تشکیل شده است. در این مثال ساده، مهندسان که می‌توانند تیم توسعهٔ محصول، SREها یا هر دو باشند، فرایند تصمیم‌گیری دربارهٔ زمان <bdi dir="ltr" lang="en">rollback</bdi> به نسخهٔ قبلی را دنبال می‌کنند. مثلاً:</p>
+
+<ul class="simplelist" id="block-45a67c7cf39f742a" data-anchor="">
+<li id="block-29f137685124179e" data-anchor="">
+<p id="block-f07b9c2741dd26c1" data-anchor=""><em>اگر</em> ترکیبی از هشدارها و escalationهای مشتری ببینم که ناسالم بودن سرویس production را نشان می‌دهند، و بعد سریع شروع مشکل را با rollout اخیر یک نسخه همبسته کنم،</p>
+</li>
+<li id="block-370fe1a72645d3eb" data-anchor="">
+<p id="block-cfb4473e3e8738a1" data-anchor=""><em>آن‌وقت</em> نسخهٔ تازه را <bdi dir="ltr" lang="en">rollback</bdi> می‌کنم، چون معتقدم اثر incident را کم می‌کند.</p>
+</li>
+</ul>
+
+<p id="block-6be58866e9cb78b4" data-anchor="">بعداً در مرحلهٔ <bdi dir="ltr">3</bdi> دقیق بررسی می‌کنیم در چه contextهایی تصمیم <bdi dir="ltr" lang="en">rollback</bdi> می‌تواند سیستم را وارد hazard stateهایی کند که در مرحلهٔ <bdi dir="ltr">1</bdi> تعریف شدند. حتی از همین مدل ساده پیداست که ایمنی تصمیم به باور مهندسان دربارهٔ وضعیت سرویس production، یعنی mental model آن‌ها، بستگی دارد. این mental model از feedback خود production مانند پاسخ خطا و escalation مشتری شکل می‌گیرد. انتخاب <bdi dir="ltr" lang="en">rollback</bdi> هم با چیزهایی هدایت می‌شود که مهندسان در تصمیم‌گیری به آن تکیه دارند، مثل رویه، playbook و دانش تخصصی. مسئولیت حفظ هدف‌های performance سرویس مانند availability و <bdi dir="ltr" lang="en">latency</bdi> هم مستقیماً بر تصمیم اثر دارد. وقتی وضعیت فعلی سرویس production این هدف‌ها را به خطر می‌اندازد، <bdi dir="ltr" lang="en">rollback</bdi> اغلب پاسخ لازم است.</p>
+
+<p id="block-b1593f14fbf6b6f6" data-anchor="">فرض کنید سرویس production یک <bdi dir="ltr" lang="en">API</bdi> پیاده می‌کند. هدف اصلی سیستم را می‌توان «انجام درخواست <bdi dir="ltr" lang="en">API</bdi>» خلاصه کرد. سرویس production باید معیارهای مشخصی برآورده کند: پاسخ به همهٔ درخواست‌های ورودی <bdi dir="ltr" lang="en">client</bdi> در حد <bdi dir="ltr" lang="en">latency</bdi> تعیین‌شده، اطمینان از مطابقت همهٔ پاسخ‌ها با مشخصات <bdi dir="ltr" lang="en">API</bdi>، <span class="keep-together">حفظ</span> نرخ پایین کدهای خطای سرور، اطمینان از درستی و freshness دادهٔ پاسخ و مانند آن.</p>
+
+<p id="block-808a072653b8e3c2" data-anchor="">بدون مهندسی که سرویس production را <em>کنترل کند</em>، هدف‌های سیستم به دلایل زیادی ممکن است نقض شوند؛ bug نرم‌افزاری، وضعیت محیطی مثل اختلال شبکه یا سخت‌افزار، درخواست غیرعادی مثل درخواست بیش از حد بزرگ یا بدون مجوز، و موارد دیگر. می‌توانیم این را از این دید ببینیم که controller رفتار controlled process را <em>محدود می‌کند</em> تا سیستم هدف‌هایش را برآورده کند. controller علاوه بر هدف‌هایی که خودش دنبال می‌کند یا حفظ می‌کند، در سیستم مسئولیتی دارد و برای انجام آن اقدام‌هایی می‌کند که controlled process را محدود می‌کنند. در این مثال، مهندسان باید مطمئن شوند سرویس production به درخواست ورودی پاسخ بی‌خطا می‌دهد. برای انجام مسئولیت، رفتار سرویس production را محدود می‌کنند تا وارد حالت ناایمن نشود. یک راه انجامش <bdi dir="ltr" lang="en">rollback</bdi> سرویس خطادار به نسخهٔ قبلی است.</p>
+
+<p id="block-61e3ff7a866914f0" data-anchor="">حتی اگر <span id="id1967" data-type="indexterm" data-anchor=""></span>تحلیل STPA را جلوتر نبریم، این مدل اطلاعات زیادی دارد که مدل ساختاری شبکه ندارد. feedback loop پویا کمک می‌کند دربارهٔ <em>چرایی</em> رخ‌دادن <bdi dir="ltr" lang="en">rollback</bdi> فکر کنیم. می‌توانیم مدل انتزاعی functional را با سیستم واقعی مقایسه کنیم و چنین پرسش‌هایی بپرسیم:</p>
+
+<ul id="block-7634f7bfd843555a" data-anchor="">
+<li id="block-673fcc0aeafba38b" data-anchor="">
+<p id="block-d65040bce719c1d1" data-anchor="">چه کسی در سیستم مسئول <bdi dir="ltr" lang="en">rollback</bdi> است؟ بیش از یک نفر یا تیم است؟</p>
+</li>
+<li id="block-951a57a6358ef0d1" data-anchor="">
+<p id="block-6bd39833291e72ba" data-anchor="">آیا این موجودیت‌ها فرایند تصمیم‌گیری یکسان دارند؟</p>
+</li>
+<li id="block-19b8eec62eac956c" data-anchor="">
+<p id="block-ea23723df6cb48a8" data-anchor="">برای تصمیم به <bdi dir="ltr" lang="en">rollback</bdi> معیارهای یکسانی را در نظر می‌گیرند؟</p>
+</li>
+<li id="block-5ddcf43a7eb5f067" data-anchor="">
+<p id="block-4b59386481442900" data-anchor="">Feedback یکسانی دریافت می‌کنند؟</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3d3c66d8c7cbd914" data-anchor=""><div id="ch12_step_3_identify_unsafe_control_actions" data-anchor="">
+<h2 id="block-e3f3ba07d16fdee6" data-anchor="">مرحلهٔ <bdi dir="ltr">3</bdi>: unsafe control action را شناسایی کنید</h2>
+
+<p id="block-dc3cfc198a8469a7" data-anchor="">مرحلهٔ <bdi dir="ltr">3</bdi> از <span id="id1968" data-type="indexterm" data-anchor=""></span><span id="id1969" data-type="indexterm" data-anchor=""></span>این شیوهٔ پرسش استفاده می‌کند و همهٔ راه‌های احتمالی ناموفق‌شدن تصمیم‌گیری را به‌شکل رسمی بررسی می‌کند. هر control action یا تصمیم مدل را تک‌تک تحلیل می‌کنیم. Context حیاتی است و control action بسته به آن می‌تواند ایمن یا ناایمن باشد. STPA فقط بر contextهایی تمرکز می‌کند که در آن‌ها control action می‌تواند به یک یا چند hazard state شناسایی‌شده در مرحلهٔ <bdi dir="ltr">1</bdi> بینجامد. این‌ها را <em>unsafe control action</em> یا UCA می‌نامد.</p>
+
+<p id="block-68af25dd3c83c335" data-anchor="">تصمیم <bdi dir="ltr" lang="en">rollback</bdi> کردن یا نکردن سرویس production به نسخهٔ قبلی به‌خودی‌خود صفت ایمن یا ناایمن ندارد. ولی <bdi dir="ltr" lang="en">rollback</bdi> نکردن به نسخهٔ قبلی <em>وقتی نسخهٔ فعلی بیش از حد قابل‌قبول خطا ایجاد می‌کند</em>، یعنی همان context تعیین‌کننده، hazard می‌سازد و هدف انجام درخواست <bdi dir="ltr" lang="en">API</bdi> نقض می‌شود. زمان control action هم باید بررسی شود. بسته به context، خیلی زود یا دیر انجام‌دادن اقدام یا انجامش برای مدت نامناسب هم ممکن است ناایمن باشد.</p>
+
+<p id="block-63b701c00b8f169c" data-anchor="">با بررسی همهٔ control actionهای سیستم، می‌توانیم UCAهای دیگری را پیش‌بینی کنیم که می‌توانند در incident نقش داشته باشند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0e09d0f9b2f405a8" data-anchor=""><div id="ch12_step_4_build_causal_scenarios" data-anchor="">
+<h2 id="block-998053ea9e9da0ff" data-anchor="">مرحلهٔ <bdi dir="ltr">4</bdi>: سناریوهای علّی بسازید</h2>
+
+<p id="block-6d93cda21bf35907" data-anchor="">در نهایت در مرحلهٔ <bdi dir="ltr">4</bdi>، <span id="id1970" data-type="indexterm" data-anchor=""></span><span id="id1971" data-type="indexterm" data-anchor=""></span><em>سناریوهای علّی</em> می‌سازیم. چرا controller نرم‌افزاری یا انسان در سیستم ممکن است unsafe control action شناسایی‌شده در مرحلهٔ <bdi dir="ltr">3</bdi> را انجام دهد؟ بازخورد بد گرفتند یا feedback لازم برای تصمیم ایمن به‌کلی غایب بود؟ process model یا mental model نادرستی از وضعیت فعلی سیستم داشتند؟ اگر بله، چرا؟ سعی کردند کار درست کنند ولی به‌دلیل اختلال ارتباط، اقدام ایمنشان لغو شد یا از دست رفت؟ یا شاید کار درست را کردند و سیستم به‌شکل ناایمن و غیرمنتظره‌ای واکنش نشان داد.</p>
+
+<p id="block-1da8324723fc7367" data-anchor="">برای incident فرضی سرویس production این UCA نمونه را شناسایی کردیم:</p>
+
+<ul class="simplelist" id="block-cb1ce14bd994ef1c" data-anchor="">
+<li id="block-982925d14157f924" data-anchor="">
+<p id="block-7293393d17bc73db" data-anchor="">مهندس وقتی سرویس بیش از حد قابل‌قبول خطا می‌دهد، آن را به نسخهٔ قبلی <bdi dir="ltr" lang="en">rollback</bdi> نمی‌کند.</p>
+</li>
+</ul>
+
+<p id="block-0f47db647685d9cc" data-anchor="">مهندس شاید از خطاها خبر داشته باشد یا نه. در این مثال فرض کنیم خبر دارد. بنابراین سناریوی کلی این است که مهندس با وجود آگاهی از خطاها سرویس را <bdi dir="ltr" lang="en">rollback</bdi> نمی‌کند. حالا می‌توانیم سناریو را به متخصصان سیستم نشان دهیم و دربارهٔ دلیل‌های احتمالی‌اش ایده‌پردازی کنیم. چند دلیل ممکن در ادامه می‌آید:</p>
+
+<ul id="block-ffb5b0e898243b36" data-anchor="">
+<li id="block-7d5849ffd71d3b63" data-anchor="">
+<p id="block-91d5d18525fd1b03" data-anchor="">مهندس طبق عادت اول سراغ debugging مسئله می‌رود که مدت نامعلومی طول می‌کشد، در حالی که می‌تواند بلافاصله <bdi dir="ltr" lang="en">rollback</bdi> کند و بعد debug کند.</p>
+</li>
+<li id="block-66b1b620259fce4f" data-anchor="">
+<p id="block-c4ec0d47c7226356" data-anchor="">مهندس از تغییرهایی در سیستم خبر دارد که نسخهٔ قبلی را ناسازگار می‌کنند. تنها گزینه‌اش roll forward با اصلاح است که زمان می‌برد.</p>
+</li>
+<li id="block-edf81111409ed587" data-anchor="">
+<p id="block-1fc384268357cc99" data-anchor="">مهندس مجوز لازم برای <bdi dir="ltr" lang="en">rollback</bdi> سرویس production به نسخهٔ قبلی را ندارد.</p>
+</li>
+<li id="block-0bb2eecd53d5642d" data-anchor="">
+<p id="block-515b479a0536ee63" data-anchor="">سیستم release به‌تازگی راه افتاده و مهندس سازوکار تازهٔ <bdi dir="ltr" lang="en">rollback</bdi> سرویس production را نمی‌شناسد.</p>
+</li>
+</ul>
+
+<p id="block-c1ce7eac0223fca3" data-anchor="">این سناریوهای علّی پیش‌بینی می‌کنند incident دقیقاً چگونه می‌تواند رخ دهد. با فهرست سناریوها، اکنون می‌توانیم اولویت‌بندی کنیم، راهکار مهندسی بسازیم که فضای سناریوها را کارآمد بپوشاند تا دسته‌های بزرگی از incident پیشگیری شوند، و سنجیده تصمیم بگیریم کدام سناریوها را می‌توانیم صرفاً دستی تشخیص دهیم و رفع کنیم. هدف نهایی اطمینان از این است که سیستم دچار هیچ‌یک از زیان‌های فهرست‌شده در مرحلهٔ <bdi dir="ltr">1</bdi> نشود.</p>
+
+<p id="block-06a32f38cb3a87b0" data-anchor="">در ادامه نمونه‌ای واقعی از کاربرد این مدل در تحلیل incident را مرور می‌کنیم.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-b34b07775d7411c5" data-anchor=""><div id="ch12_stpa_maps_data_updates_approval_process" class="sect1" data-anchor="">
+<h1 id="block-53a68effb0add148" data-anchor="">کاربرد STPA در فرایند <span class="keep-together">تأیید</span> به‌روزرسانی دادهٔ Maps</h1>
+
+<p id="block-09d5b251b8b3607d" data-anchor="">بعد از incident عمده، <span id="id1972" data-type="indexterm" data-anchor=""></span><span id="gog_mduainc" data-type="indexterm" data-anchor=""></span>در محیط سریع فناوری معمولاً تحلیل گذشته‌نگر <span id="id1973" data-type="indexterm" data-anchor=""></span>CAST را به‌دلیل سرعت و هزینهٔ کمتر انتخاب می‌کنند. از عوامل این انتخاب:</p>
+<dl id="block-277bd77be682aff1" data-anchor="">
+<dt id="block-b18738e0983c41ff" data-anchor="">مشارکت محدود</dt>
+<dd id="block-0c40bd5e9bab5bed" data-anchor="">
+<p id="block-7b0154dd789917c7" data-anchor="">CAST فقط به subject matter expertهایی (SME) با شناخت مستقیم از incident یا سیستم درگیر نیاز دارد و تعداد شرکت‌کنندگان را کم می‌کند. STPA اغلب نمایندگانی از تیم‌ها و نقش‌های بیشتری می‌خواهد و گرفتن تأیید مدیران برایش دشوارتر می‌شود.</p>
+</dd>
+<dt id="block-b0c04d7326579a5b" data-anchor="">دامنهٔ محدود</dt>
+<dd id="block-a513ed4c27c845b5" data-anchor="">
+<p id="block-4f75bad0b38b06f4" data-anchor="">CAST دقیقاً روی تصمیم‌های مشخص مؤثر بر incident تمرکز دارد و تحلیل عمیق انجام می‌دهد. STPA تحلیل عمیق و گستردهٔ همهٔ تصمیم‌هایی است که می‌توانند hazard بسازند.</p>
+</dd>
+</dl>
+
+<p id="block-733334ef792f4c5e" data-anchor="">تیم در incident این مثال تصمیم گرفت STPA انجام دهد. می‌خواست ببیند آیا STPA همان نقص‌های postmortem را می‌یابد و مهم‌تر اینکه آیا می‌توان این شناخت را با روشی آینده‌نگر گرفت که پیش از incident به‌شکل پیش‌دستانه کاربرد داشته باشد. تیم همچنین می‌خواست hazardهای درگیر را عمیق‌تر بفهمد. فکر می‌کرد این شاید در شناسایی hazardها و سناریوهای علّی دیگر کمک کند و احتمالاً جلوی incidentهای آینده را بگیرد. از <a href="https://oreil.ly/wdA39">دکتر John Thomas</a>، متخصص STPA و مدیر اجرایی Partnership for Systems Approaches to Safety and Security در MIT، کمک گرفتند تا کار را هدایت کند. بعد چند هفته برای یادگیری و اجرای STPA وقت گذاشتند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ac12abb0e00c73fd" data-anchor=""><div id="ch12_google_maps_incident_in_japan" data-anchor="">
+<h2 id="block-063083d8960d403f" data-anchor="">Incident مربوط به Google Maps در ژاپن</h2>
+
+<p id="block-98de710e552d9334" data-anchor="">پیش از مرور STPA <span id="id1974" data-type="indexterm" data-anchor=""></span>فرایند تأیید به‌روزرسانی دادهٔ Maps، ببینیم در incident چه رخ داد.</p>
+
+<p id="block-01ceabfe65a83463" data-anchor="">در <bdi dir="ltr">2019</bdi>، Google کاری را برای گذار از دادهٔ third-party به دادهٔ تحت مالکیت Google برای نقشهٔ ژاپن شروع کرد. در ظاهر به نظر می‌رسید incident مربوط به Maps وقتی رخ داد که Google تغییر بزرگی در عوارض نقشهٔ نشان‌دهندهٔ تقسیمات اداری داخلی ژاپن، مانند استان و بخش شهرداری، اعمال کرد. این عوارض جغرافیایی مجموعه‌ای از چندضلعی‌های تودرتو هستند که همهٔ عوارض دیگر ژاپن را در بر می‌گیرند. یعنی هر عارضهٔ دیگر روی نقشه مثل مدرسه، جاده، پارک و ساختمان اداری با این عوارض اداری رابطه دارد. در جست‌وجو از این رابطه‌ها استفاده می‌کنیم تا نتیجهٔ درست برگردد. مثلاً عارضه‌ای شاید در بخش Chūō باشد که در استان Osaka و آن هم در منطقهٔ Kansai ژاپن است. Incident وقتی رخ داد که همهٔ پیوندهای مکان‌ها و تقسیمات اداری آن‌ها حذف شدند. بدون این رابطه‌ها، نتیجهٔ جست‌وجو در بهترین حالت گیج‌کننده و در بدترین حالت کاملاً نادرست بود.</p>
+
+<p id="block-6c5c7e71caa33153" data-anchor="">فرایند به‌روزرسانی دادهٔ Maps پویاست. بعد از به‌روزرسانی عوارض، <bdi dir="ltr" lang="en">pipeline</bdi> روزانهٔ تعمیر <bdi dir="ltr" lang="en">snapshot</bdi>ی از وضعیت کنونی Maps می‌گیرد، اتصال‌های میان عوارض را بررسی می‌کند و در صورت نیاز پیوندی می‌سازد، حذف یا به‌روز می‌کند. در incident، افرادی که تقسیمات اداری ژاپن را به‌روز می‌کردند <em>عمداً</em> تمام اتصالات موجود میان عوارض جغرافیایی مثل مدارس و راه‌ها و عوارض اداری مربوط به آن‌ها را حذف کردند. دلیل معقولی داشتند. با توجه به مقیاس تغییر، پاک‌کردن همهٔ اتصالات و تکیه بر <bdi dir="ltr" lang="en">pipeline</bdi> تعمیر برای بازسازی از بازسازی دستی امن‌تر به نظر می‌رسید. تیم می‌دانست بعضی عوارض موقتاً ارتباط اداری نخواهند داشت و در جست‌وجو نمایش داده نمی‌شوند. فرض کرده بودند <bdi dir="ltr" lang="en">pipeline</bdi> روزانهٔ تعمیر فوراً اجرا می‌شود و اتصال‌ها را برمی‌گرداند. از دید تیم عوارض به‌روزشده درست به نظر می‌رسیدند. incident به این دلایل رخ داد:</p>
+
+<ul id="block-18c3d2428bdee40b" data-anchor="">
+<li id="block-1964a88b38bf2c6f" data-anchor="">
+<p id="block-4dee6e3a75bcf564" data-anchor="">به‌علت dependency در داده، به‌روزرسانی به مجموعه‌های کوچک‌تر تغییر تقسیم شد که به‌ترتیب و مستقل ثبت شدند. این باعث شد dashboardها افت تدریجی <bdi dir="ltr" lang="en">consistency</bdi> را نشان دهند و آن افت برای جلب توجه به مسئله کافی نبود.</p>
+</li>
+<li id="block-6fff4e006167d5b0" data-anchor="">
+<p id="block-0702ab2c010e264f" data-anchor="">اولین دستهٔ به‌روزرسانی درست بعد از تکمیل فرایند روزانهٔ تعمیر اعمال شد. بنابراین اتصال‌های حذف‌شده تا روز بعد تعمیر نمی‌شدند و <span id="id1975" data-type="indexterm" data-anchor=""></span>قابلیت جست‌وجو دچار اختلال ماند.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-373e8ca79b4b910c" data-anchor=""><div id="id687" data-anchor="">
+<h2 id="block-e7000ec4fbc1a511" data-anchor="">اجرای STPA</h2>
+
+<p id="block-ad91fcc3a3316c6c" data-anchor="">حالا ببینیم تیم چطور <span id="stpa_gmi_procdesc" data-type="indexterm" data-anchor=""></span><span id="gogmap_appstpa" data-type="indexterm" data-anchor=""></span>با STPA فرایند تأیید به‌روزرسانی دادهٔ Maps را عمیق‌تر بررسی کرد و سناریوهای علّی بیشتری یافت. روایت زیر از دید تیم تحلیل STPA است.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0c3869f0c4563210" data-anchor=""><div id="ch12_step_1" data-anchor="">
+<h3 id="block-4c999987a7f0f7a8" data-anchor="">مرحلهٔ <bdi dir="ltr">1</bdi></h3>
+
+<p id="block-5964417059623739" data-anchor="">در مرحلهٔ <bdi dir="ltr">1</bdi> این hazard را شناسایی کردیم:</p>
+<blockquote id="block-dad936e0c873015f" data-anchor="">
+<p id="block-3d695bac03634f91" data-anchor="">نقشهٔ منتشرشده با دنیای واقعی ناسازگار است.</p></blockquote>
+
+<p id="block-79381e480a092386" data-anchor="">وقتی دستهٔ به‌روزرسانیِ حذف‌کنندهٔ همهٔ اتصالات اداری اعمال شد، فرایند تأیید به‌روزرسانی دادهٔ Maps وارد این hazard state شد. این hazard تنها در شرایط خاص به زیان می‌انجامد. اینجا زمانی که کاربران دنبال عوارضی در ژاپن بگردند که اتصال به تقسیمات اداری‌شان ندارند. می‌توان سیستم را برای پیشگیری از این hazard state طراحی کرد یا اگر عملی نیست، دست‌کم مطمئن شد hazard را می‌گیریم و سریع mitigation می‌کنیم.</p>
+<aside data-type="sidebar" id="block-d4290afeaec1e11c" data-anchor=""><div id="id1976" class="sidebar" data-anchor="">
+<h1 id="block-60155f83440f8ab4" data-anchor="">نمونهٔ موفق: سنجش ناسازگاری</h1>
+<p id="block-93ad801339bc603f" data-anchor="">برای فهم داستان، باید بدانیم Google Maps برای ساخت «digital twin» دنیای واقعی از <bdi dir="ltr" lang="en">data model</bdi> با <bdi dir="ltr" lang="en">eventual consistency</bdi> استفاده می‌کند. این مدل دوره‌ای و مکرر در search <bdi dir="ltr" lang="en">index</bdi> مربوط به Google منتشر می‌شود. فرض زمان طراحی این بود که هر ناسازگاری در مدل داده و بنابراین hazard، هم از نظر زمان و هم مکان محدود می‌ماند و فرایندهایی پیوسته برای تعمیر ناسازگاری اجرا می‌شوند. هنگام مصاحبه با متخصصان سیستم، تیم تحلیل STPA فهمید هیچ‌کس این فرض طراحی را اعتبارسنجی نکرده بود. یکی از بزرگ‌ترین شگفتی‌های فرایند این بود که هر دو بخش فرض نادرست از آب درآمدند. ناسازگاری‌ها بر تعداد بسیار زیادی عارضه اثر می‌گذاشتند و گاهی چندین هفته طول می‌کشیدند. یکی از پیشنهادهای حاصل، ساخت heuristic ساده‌ای برای سنجش لحظه‌ای میزان ناسازگاری بود.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-b37f53a2e6c50646" data-anchor=""><div id="ch12_step_2" data-anchor="">
+<h3 id="block-f332ab4234898ecc" data-anchor="">مرحلهٔ <bdi dir="ltr">2</bdi></h3>
+
+<p id="block-d0f8a6b527aa0192" data-anchor="">در مرحلهٔ <bdi dir="ltr">2</bdi> یک control structure برای سیستم ساختیم. control-feedback loopهای اصلی نرم‌افزاری و انسانی را مدل کردیم. مانند بسیاری از سیستم‌های پیچیده، انسان‌ها در مرز طراحی سیستم تصمیم‌های مهم می‌گرفتند. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig04" data-fragment="ch12_fig04">شکل <bdi dir="ltr">12-4</bdi></a> بخشی از control structure را نشان می‌دهد که فرایند انسانی تأیید به‌روزرسانی دادهٔ Maps را مدل می‌کند.</p>
+
+<figure id="ch12_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1204-b48e2b357cec.jpg" alt="نمودار فرایند انسانی تأیید به‌روزرسانی دادهٔ Maps که نقش متخصصان دادهٔ مکانی، تأییدکنندگان و SMEها را نشان می‌دهد." id="block-e8e9d41631ff1fdf" data-anchor="">
+<figcaption id="block-b09dcec0dfbd245a" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-4</bdi>. </span>Control structure برای فرایند انسانی تأیید به‌روزرسانی دادهٔ Maps</figcaption>
+</figure>
+
+<p id="block-515084fa2facaad2" data-anchor="">به‌روزرسانی پیچیدهٔ دادهٔ Maps از فرایند بررسی و تأیید با حضور چند تیم می‌گذرد. ابتدا متخصص دادهٔ مکانی تغییر را آماده می‌کند. وقتی تغییر آماده شد برای تیم بازبینان می‌فرستد. این تیم دو گروه دارد: تأییدکنندگان و SMEها. مسئولیت تصمیم انتشار تغییر در نهایت با تأییدکنندگان است. اغلب با SMEهای محلی در نواحی جغرافیایی تحت پوشش به‌روزرسانی همکاری می‌کنند تا از درستی تغییر مطمئن شوند.</p>
+
+<p id="block-212bd258966216df" data-anchor="">کارهای به‌خصوص دشوار و اغلب بسیار گسترده که باید با دقت آماده و ارزیابی شوند با متخصصان دادهٔ مکانی است. همان‌طور که پیش‌تر گفتیم، به‌روزرسانی همهٔ تقسیمات اداری ژاپن از همین نوع بود. متخصصان دادهٔ مکانی چندین دور داده را ارزیابی کردند تا مطمئن شوند به‌روزرسانی نقشهٔ درست ژاپن را نتیجه می‌دهد. وقتی باور داشتند تغییر آمادهٔ ثبت است، از راه معمول برای تأیید به‌روزرسانی داده توسط تیم بازبینان و انتشار آن اقدام کردند. بازبینان هم از SMEهای ساکن ژاپن خواستند در بررسی درستی تغییرها کمک کنند. این مجموعهٔ حیاتی تعامل‌های متخصصان دادهٔ مکانی، تأییدکنندگان و SMEها قبلاً هیچ‌وقت مدل نشده بود و در postmortem پس از incident هم تحلیل نشد. در STPA آن‌ها را تحلیل کردیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-475626512ab8864a" data-anchor=""><div id="ch12_step_3" data-anchor="">
+<h3 id="block-7c02876495d25e9e" data-anchor="">مرحلهٔ <bdi dir="ltr">3</bdi></h3>
+
+<p id="block-645dd0419c1aea95" data-anchor="">برای تحلیل این جزء کوچک control structure، هر control action را که با پیکان رو به پایین در مدل آمده بررسی کردیم. برای هر اقدام، contextهایی را نوشتیم که در آن اقدام به hazard state می‌رسد و فهرستی از unsafe control actionها ساختیم.</p>
+
+<p id="block-584edcbceecdf212" data-anchor="">یک نمونه UCA که برای اقدام «تأیید» نوشتیم این بود:</p>
+<blockquote id="block-2f0934c175c176ac" data-anchor="">
+<p id="block-959afe78ec417292" data-anchor="">تأییدکنندهٔ تیم بازبینی وقتی به‌روزرسانی داده را تأیید می‌کند که SMEها آن را <em>تأیید نکرده‌اند</em>.</p></blockquote>
+
+<p id="block-bc74bfc731993dbe" data-anchor="">اگر SMEها تغییر را تأیید نکرده‌اند، تأیید انتشار تغییر توسط تیم بازبینی ناایمن است. این UCA می‌تواند به hazard state ناسازگاری Maps با دنیای واقعی بینجامد.</p>
+
+<p id="block-28fbbee753a9342a" data-anchor="">وقتی این UCA را نوشتیم خیلی محتمل به نظر نمی‌رسید. چرا تیم بازبینی باید چنین کاری کند؟ وقتی در مرحلهٔ <bdi dir="ltr">4</bdi> همین را پرسیدیم، پاسخ‌های جالبی گرفتیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0abf498cfd2c5da9" data-anchor=""><div id="ch12_step_4" data-anchor="">
+<h3 id="block-556b5a2106a53c1b" data-anchor="">مرحلهٔ <bdi dir="ltr">4</bdi></h3>
+
+<p id="block-541a38b22f1fab1f" data-anchor="">در مرحلهٔ <bdi dir="ltr">4</bdi> هرکدام از UCAها را مرور و سناریوی علّی مشخصی ساختیم که توضیح بدهد چطور رخ می‌دهد. Control structure توضیح‌دار در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig05" data-fragment="ch12_fig05">شکل <bdi dir="ltr">12-5</bdi></a> نشان می‌دهد STPA چطور امکان می‌دهد سؤال‌هایی را نظام‌مند بسازیم که اغلب شکاف یا آسیب‌پذیری سیستم را نشان می‌دهند. در این مورد می‌توانیم دربارهٔ فرایند تأیید بپرسیم، مثلاً بازبین پیش از تأیید چه باید بداند، و دربارهٔ feedback متخصصان بپرسیم، مثلاً اگر دیر برسد یا ناقص باشد چه؟ <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig05" data-fragment="ch12_fig05">شکل <bdi dir="ltr">12-5</bdi></a> نشان می‌دهد control structure چگونه در سامان‌دهی و طرح سؤال دربارهٔ جنبه‌های گوناگون فرایند پویای تأیید به‌روزرسانی کمک می‌کند.</p>
+
+<figure id="ch12_fig05" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1205-c64cf8d575a5.jpg" alt="نمودار فرایند تأیید به‌روزرسانی داده که پرسش‌های مربوط به تصمیم‌گیری تیم بازبینی و زمان رسیدن feedback از SMEها را برجسته می‌کند." id="block-6b8ab67a1d6be02a" data-anchor="">
+<figcaption id="block-7cbfd3df405c1f48" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-5</bdi>. </span>استفاده از control structure برای طرح پرسش دربارهٔ فرایند تأیید به‌روزرسانی دادهٔ Maps</figcaption>
+</figure>
+
+<p id="block-b41ea28bff6d0ba0" data-anchor="">در ساخت این سناریوهای علّی، با عضوی از تیم بازبینی ملاقات کردیم و دربارهٔ فرایند تأیید پرسیدیم. پرسیدیم آیا شرایطی هست که تیم بدون تأیید صریح SME اجازهٔ انتشار به‌روزرسانی داده را بدهد. جواب بسیار غیرمنتظره بود. تیم بازبینی رویه‌ای نانوشته ولی جاافتاده داشت: تلاش می‌کرد ظرف <bdi dir="ltr">24</bdi> ساعت برای تغییر feedback بگیرد. اگر در این مدت نگرانی‌ای مطرح نمی‌شد، تغییر تأیید می‌شد. توضیح دادند رویه به‌مرور در واکنش به فشار برای بیشترکردن freshness دادهٔ نقشه شکل گرفته است.</p>
+
+<p id="block-5f6db10be0035cff" data-anchor="">با ادامهٔ بررسی دریافتیم تیم بازبینی چند فرض مهم هم داشت. یکی که در مرحلهٔ <bdi dir="ltr">1</bdi> گفتیم این بود که هر مشکل تازه سریع پیدا و اصلاح می‌شود. دیگری اینکه هر دادهٔ تازه‌ای که به نقشه می‌رسد احتمالاً در مجموع کیفیت داده را بهتر می‌کند. هر فرض تا حدی نادرست بود، چون با توانمندی‌های سیستم همخوانی نداشت. تیم‌های توسعهٔ محصول هم فرض‌های نادرستی دربارهٔ میزان validation و بررسی به‌روزرسانی‌های بزرگ داده داشتند. به‌همین دلیل به‌غلط فکر می‌کردند مجموعهٔ کنترل‌های دفاعی آن زمان برای مدیریت هر به‌روزرسانی مشکل‌دار کافی است.</p>
+
+<p id="block-9130082ca7033b60" data-anchor="">این یافته‌ها غافلگیرمان کردند، ولی کمک کردند بفهمیم در incident مربوط به Maps چه رخ داد. اجرای STPA درک دقیق‌تری از عوامل علّی داد. متخصص دادهٔ مکانی تغییر بزرگ عوارض ژاپن را آماده و ارزیابی کرد و بعد برای تأیید به تیم بازبینی فرستاد. تیم بازبینی هم از متخصص موضوعی در ژاپن برای بررسی به‌روزرسانی کمک خواست. بازبین مستقر در آمریکا درخواست را پنج‌شنبه فرستاد و درخواست جمعه به ژاپن رسید که تعطیل بود. SME تا هفتهٔ بعد آن را ندید. وقتی دوشنبه صبح تغییرها را بازبینی کرد، فوراً پاسخ داد به‌روزرسانی نباید ثبت شود. تجربه‌اش نشان می‌داد تعمیر خودکار اتصال‌های غایب شاید چند روز طول بکشد. این مستقیماً با فرض اولیهٔ تیم بازبینی و متخصص دادهٔ مکانی که اتصال‌ها بعد از اعمال به‌روزرسانی سریع درست می‌شوند، تعارض داشت.</p>
+
+<p id="block-d33d7708bb2d1ee6" data-anchor="">در همین حال در آمریکا <bdi dir="ltr">24</bdi> ساعت سپری شده بود و تیم بازبینی تغییر را از قبل تأیید کرده بود. وقتی feedback متخصص ژاپن به تیم بازبینی رسید، متخصصان دادهٔ مکانی ثبت تغییرها را شروع کرده بودند و مدتی بود سیستم در hazard state قرار داشت.</p>
+
+<p id="block-f875d4a6f6a91202" data-anchor="">نتیجه آشکارا نادرست بود و بعد از رخداد به‌آسانی می‌شود نقص این تصمیم‌گیری را دید. هیچ‌کس قبلاً هیچ‌کدام از این موارد را مستند نکرده بود. تا وقتی تصمیم گرفتیم STPA انجام دهیم، این پرسش‌ها هرگز طرح نشده بودند. روشن بود باید نرم‌افزار را تا جای ممکن مستحکم و resilient کنیم. ناایمن بودن فرایند تصمیم‌گیری انسانی هم ما را در موقعیت بسیار دشواری قرار می‌دهد. با شروع از فرایند بازبینی، چند راه برای تقویت آن پیدا کردیم. افزودن آن‌ها به دیگر بهبودهای ناشی از STPA، مثلاً پیاده‌کردن monitoring و alerting برای ناسازگاری داده، طراحی کلی سیستم را نسبت به پیش از تحلیل <span id="id1977" data-type="indexterm" data-anchor=""></span><span id="id1978" data-type="indexterm" data-anchor=""></span>بسیار ایمن‌تر کرد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-12670a4d4fdef6d8" data-anchor=""><div id="ch12_results_and_return_on_investment" data-anchor="">
+<h3 id="block-8c397e4e3b070a6e" data-anchor="">نتایج و بازگشت سرمایه</h3>
+
+<p id="block-728b64e32042d873" data-anchor="">تمام فرایند STPA را <span id="id1979" data-type="indexterm" data-anchor=""></span><span id="id1980" data-type="indexterm" data-anchor=""></span>دو مهندس انجام دادند که پنج هفته به‌صورت پاره‌وقت و با پشتیبانی متخصص روی تحلیل کار کردند. بیش از <bdi dir="ltr">30</bdi> زیرسیستم عمدهٔ نرم‌افزاری را تحلیل و تعامل‌های بیش از دوازده تیم مهندسی را بررسی کردیم. STPA تعداد <bdi dir="ltr">56</bdi> سناریوی علّی یافت که شکاف‌های سیستم را نشان می‌دادند. این شکاف‌ها را با رخدادهای گذشته، به‌خصوص incident سرویس Maps در ژاپن که چند ماه پیش رخ داده بود، مقایسه کردیم. STPA تقریباً همهٔ نقص‌های کشف‌شده در postmortem را شناسایی کرد. نقص‌های اضافه‌ای که آشکار شدند می‌توانستند دست‌کم چهار incident عمدهٔ دیگر و تعداد زیادی incident متوسط یا کوچک ایجاد کنند.</p>
+
+<p id="block-143330839db40111" data-anchor="">چون STPA سناریوهای زیادی شناسایی کرد، پیشنهادهای بسیار بیشتری برای بهبود فرایند تأیید به‌روزرسانی دادهٔ Maps داد: <bdi dir="ltr">34</bdi> پیشنهاد در مقایسه با فقط <bdi dir="ltr">7</bdi> پیشنهاد postmortem. این به توسعه‌دهندگان محصول امکان داد راهکارهای مؤثری طراحی کنند که سهم بسیار بیشتری از فضای سناریوها را پوشش دهد. اگر تلاش مشابهی صرف تعداد نسبتاً کم نقص‌های شناسایی‌شده در postmortem می‌شد، بسیاری از سناریوهای STPA ممکن بود بدون mitigation بمانند.</p>
+
+<p id="block-adf114126f803d15" data-anchor="">در ازای سرمایه‌گذاری نسبتاً کوچک، بازده بسیار خوب بود. یکی از <em>کندترین</em> پروژه‌های STPA ما هم بود، چون باید روش را در حین کار یاد می‌گرفتیم. از آن زمان با کسب تجربه و ساده‌ترکردن فرایند، بازده بهتری دیده‌ایم. مهم‌تر اینکه توانسته‌ایم نقص طراحی را در سیستم‌های پیچیدهٔ <span id="id1981" data-type="indexterm" data-anchor=""></span>نرم‌افزاری، پیش از آنکه به incident برسند، پیش‌دستانه شناسایی و اصلاح کنیم.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-1839caa1a2205d95" data-anchor=""><div id="ch12_cast_a_new_method_for_postmortems" class="sect1" data-anchor="">
+<h1 id="block-dc09c07e036440ba" data-anchor="">CAST: روشی تازه برای postmortem</h1>
+
+<p id="block-3c149bea0549a99b" data-anchor="">Postmortemها <span id="id1982" data-type="indexterm" data-anchor=""></span><span id="id1983" data-type="indexterm" data-anchor=""></span>مدت‌هاست جزو اصلی فرهنگ SRE در Google هستند.<sup><a id="id1984-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1984" data-fragment="id1984" role="doc-noteref" data-anchor="">3</a></sup> هر شرکت نرم‌افزاری که postmortem دارد فرصت‌های فراوانی برای یادگیری از incident دارد. در سیستم‌هایی که فناوری و انسان را درگیر می‌کنند، علت‌های منجر به incident می‌توانند بسیار پیچیده باشند. با وجود وقت و تلاش زیادی که بسیاری شرکت‌ها صرف postmortem می‌کنند، incident همچنان رخ می‌دهد. شاید احساس کنیم مدام نشانه‌های جداگانه را رفع می‌کنیم و به علت‌های زیربنایی نمی‌رسیم.</p>
+
+<p id="block-1f94ce725fc42e4c" data-anchor="">این وضعیت از به‌کارگیری مدل علّیت نامناسب مانند مدل زنجیرهٔ رویدادها می‌آید، حتی وقتی متخصصان توان فنی و تمایل به بررسی عمیق دارند. اگر باور کنیم incident چون در زنجیرهٔ خطی یک رویداد به بعدی می‌رسد رخ می‌دهد، تحلیل فقط روی این می‌ماند که چرا زنجیره متوقف نشد و علت‌هایی را که به‌شکل رویداد قابل‌نمایش نیستند کنار می‌گذارد. مدل علّیت نامناسب تحلیل را محدود می‌کند و در نتیجه جلوی یادگیری را می‌گیرد. بنابراین ممکن است با اطمینان برنامهٔ بهبودی بسازیم که فقط نشانه‌ها را رفع کند و علت‌های واقعی incident باقی بمانند.</p>
+
+<p id="block-3911399659891469" data-anchor="">همان‌طور که پیش‌تر گفتیم، مدل علّیت STAMP با سیستم‌های بسیار پیچیده مثل اکوسیستم‌های نرم‌افزاری مدرن تناسب بیشتری دارد. CAST روش گذشته‌نگر تحلیل حادثه یا postmortem مبتنی بر STAMP است. هدف تحلیل postmortem را از جست‌وجوی failure به بررسی این می‌برد که چرا کل سیستم جلوی رخداد incident را نگرفت.</p>
+
+<p id="block-bbfc55d65c5bb1d0" data-anchor="">این بخش کاربرد CAST در incident دیگری در Google Maps را شرح می‌دهد.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-86db836928f1367c" data-anchor=""><div id="ch12_the_case_of_the_misnamed_cities" data-anchor="">
+<h2 id="block-22efb1c1f0dca218" data-anchor="">ماجرای نام نادرست شهرها</h2>
+
+<p id="block-f00c85630212b43c" data-anchor="">روزی در <bdi dir="ltr">2024</bdi> <span id="id1985" data-type="indexterm" data-anchor=""></span><span id="id1986" data-type="indexterm" data-anchor=""></span>گزارش کاربران را گرفتیم که نام شهرهای آمریکا با متن اضافه و نادرست در Google Maps نمایش داده می‌شود. مثلاً کاربران به‌جای تنها «Louisville» یا «Indianapolis»، «Louisville/Jefferson County metro government (balance)» و «Indianapolis city (balance)» می‌دیدند.</p>
+
+<p id="block-9e85419d0e5bb9be" data-anchor="">SRE به incident پاسخ داد و بعد از رفع همه‌چیز، مهندسان postmortem انجام دادند. همان‌طور که در مطالعهٔ موردی پیشین گفتیم، Google Maps برای حفظ دقت از متخصصان داخلی دادهٔ مکانی می‌خواهد همهٔ داده‌های ورودی از منابع داخلی و بیرونی را پیش از import ارزیابی کنند. Postmortem فهمید tagهای «(balance)» از <bdi dir="ltr" lang="en">dataset</bdi> ادارهٔ سرشماری آمریکا آمده‌اند که به Google Maps import کرده بودیم. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig06" data-fragment="ch12_fig06">شکل <bdi dir="ltr">12-6</bdi></a> مدل سنتی زنجیرهٔ رویدادهای این postmortem و رویدادهای منتهی به incident و پس از آن را به‌شکل تصویری نشان می‌دهد.</p>
+
+<figure id="ch12_fig06" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1206-b4f9c6304d63.jpg" alt="نمودار مدل زنجیرهٔ رویدادها برای incident نام نادرست شهرها که مراحل قبل و بعد از import پایگاه دادهٔ ادارهٔ سرشماری ایالات متحده به Google Maps را نشان می‌دهد." id="block-595a8451aa73b84f" data-anchor="">
+<figcaption id="block-511319e66ee652c3" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-6</bdi>. </span>ترتیب رویدادهای incident نام نادرست شهرها</figcaption>
+</figure>
+
+<p id="block-003cdb672b34fb2c" data-anchor="">Postmortem هر رویداد را به‌تفصیل شرح داد:</p>
+
+<ul id="block-ab7f49f059f97106" data-anchor="">
+<li id="block-56d939d52f561659" data-anchor="">
+<p id="block-e2454cfe030d706f" data-anchor="">ادارهٔ سرشماری <bdi dir="ltr" lang="en">dataset</bdi> جدیدی با نام شهرهای آمریکا منتشر کرد.</p>
+</li>
+<li id="block-712219e12263fd33" data-anchor="">
+<p id="block-23d206c21179027f" data-anchor="">متخصصان دادهٔ مکانی <bdi dir="ltr" lang="en">dataset</bdi> را ارزیابی و برای <span class="keep-together">انتشار</span> تأیید کردند.</p>
+</li>
+<li id="block-790e6970cb73bfae" data-anchor="">
+<p id="block-63fdd0fb329ff3a0" data-anchor="">کاربران گزارش نام نادرست شهرها را شروع کردند و incident response فعال شد.</p>
+</li>
+<li id="block-57cd24050c37a9e1" data-anchor="">
+<p id="block-d18f20307151966d" data-anchor=""><bdi dir="ltr" lang="en">Rollback</bdi> داده را برای کل <bdi dir="ltr" lang="en">dataset</bdi> شروع کردیم.</p>
+</li>
+<li id="block-3e502484b14e3948" data-anchor="">
+<p id="block-d2a7a313681cdc38" data-anchor="">در نهایت نام همهٔ شهرهای نادرست اصلاح شد.</p>
+</li>
+</ul>
+
+<p id="block-e361162c9f92a6df" data-anchor="">Postmortem دو root cause شناسایی کرد <span id="gogmci_rtcs" data-type="indexterm" data-anchor=""></span><span id="cast_gmmnci_rtcs" data-type="indexterm" data-anchor=""></span>که اولی sampling ناقص داده بود. به‌علت حجم عظیم داده، بررسی دستی کامل عملی نبود. متخصصان دادهٔ مکانی بررسی را به چهار ایالتی محدود کردند که تخصص محلی داشتند (WA، CA، TX و NY). این نمونه هیچ‌یک از شش ایالت دارای نام نادرست شهر (MT، KS، IN، KY، TN و GA) را پوشش نمی‌داد، همان‌طور که در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig07" data-fragment="ch12_fig07">شکل <bdi dir="ltr">12-7</bdi></a> دیده می‌شود.</p>
+
+<figure id="ch12_fig07" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1207-f372dad5bb24.jpg" alt="نقشهٔ شش ایالت دارای نام نادرست شهرها به‌رنگ نارنجی (MT، KS، IN، KY، TN، GA) و چهار ایالت نمونه‌گیری‌شده برای ارزیابی به‌رنگ آبی (WA، CA، TX، NY) که نبود هم‌پوشانی میان دو گروه را نشان می‌دهد." id="block-e4e2e38345102c6e" data-anchor="">
+<figcaption id="block-77f54a5f4d37d397" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-7</bdi>. </span>از <bdi dir="ltr">50</bdi> ایالت آمریکا، <bdi dir="ltr">6</bdi> ایالت نام نادرست شهر داشتند (طرح راه‌راه). <bdi dir="ltr">4</bdi> ایالت نمونه‌گیری‌شده برای ارزیابی (رنگ یکدست) با ایالت‌های دارای نام نادرست شهر هم‌پوشانی نداشتند. [اقتباس از تصویری ساخته‌شده در <bdi dir="ltr">mapchart.net</bdi> با مجوز CC-BY-SA <bdi dir="ltr">4.0</bdi>]</figcaption>
+</figure>
+
+<p id="block-b84171142bf41a4b" data-anchor="">دومین root cause شناسایی‌شده در postmortem، ناکافی‌بودن ابزار ارزیابی بود. ابزار داخلی‌ای که متخصصان دادهٔ مکانی برای تشخیص مشکل <bdi dir="ltr" lang="en">dataset</bdi> به کار می‌بردند برای گرفتن نام نادرست شهر طراحی نشده بود.</p>
+
+<p id="block-1246be356a01f461" data-anchor="">Postmortem این پیشنهادها را به دست داد:</p>
+
+<ul id="block-5608b908839f950f" data-anchor="">
+<li id="block-623fae9b2bd1846d" data-anchor="">
+<p id="block-23fad20012d0e8f6" data-anchor="">تشخیص نام نادرست شهر را در ابزار ارزیابی خودکار کنید.</p>
+</li>
+<li id="block-7506013fe90fbaac" data-anchor="">
+<p id="block-08a34c75003c13da" data-anchor="">کنترل‌های نرم‌افزاری برای جلوگیری از ذخیرهٔ نام نامعتبر شهر در پایگاه داده بگذارید.</p>
+</li>
+<li id="block-f8e10f8176b3edb6" data-anchor="">
+<p id="block-b3be4095af698c0f" data-anchor="">دستورالعمل روشن برای فعال‌کردن کنترل‌های مشخص در ابزار بنویسید، مانند flag کردن نویسه‌های خاص مثل <code translate="no" dir="ltr">/</code> یا <code translate="no" dir="ltr">(</code>.</p>
+</li>
+</ul>
+
+<p id="block-4a390cb8cc5a36aa" data-anchor="">پیشنهادهای postmortem مستقیم به root causeهای شناسایی‌شده می‌پرداختند. با این حال، مانند نمونهٔ STPA در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_stpa_maps_data_updates_approval_process" data-fragment="ch12_stpa_maps_data_updates_approval_process">«کاربرد STPA در فرایند تأیید به‌روزرسانی دادهٔ Maps»</a>، تیم فرض کرد تحلیل بیشتر عوامل علّی و فرصت‌های بهبود طراحی را که <span id="id1987" data-type="indexterm" data-anchor=""></span><span id="id1988" data-type="indexterm" data-anchor=""></span>در postmortem پیدا نشده بودند روشن می‌کند. در این مورد تصمیم گرفتند تحلیل CAST انجام دهند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-614a6e304056c95b" data-anchor=""><div id="id689" data-anchor="">
+<h2 id="block-ea8a65f7c165e279" data-anchor="">اجرای CAST</h2>
+
+<p id="block-95188fcecd2a29d1" data-anchor="">این بخش incident نام نادرست شهرها را <span id="gogmci_cast" data-type="indexterm" data-anchor=""></span><span id="cast_gmmnci_aproc" data-type="indexterm" data-anchor=""></span>به‌عنوان مطالعهٔ موردی تحلیل می‌کند تا نحوهٔ اجرای هر مرحلهٔ CAST را نشان دهد.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-d09cea966f71ea11" data-anchor=""><div id="ch12_step_1_assemble_basic_information" data-anchor="">
+<h3 id="block-074f17ba51cb0940" data-anchor="">مرحلهٔ <bdi dir="ltr">1</bdi>: اطلاعات پایه را گردآوری کنید</h3>
+
+<p id="block-25d40759d548ab4d" data-anchor="">مرحلهٔ نخست CAST گردآوری اطلاعات پایهٔ incident برای مشخص‌شدن دامنهٔ تحلیل است. مانند STPA دو خروجی اصلی دارد:</p>
+<dl id="block-09a52f533572fd39" data-anchor="">
+<dt id="block-1a99577cc271e52a" data-anchor="">زیان‌ها</dt>
+<dd id="block-3136bc738a3db695" data-anchor="">
+<p id="block-eb5ba61be8a457ef" data-anchor="">نتایج ناپذیرفتنی‌ای که در incident رخ دادند</p>
+</dd>
+<dt id="block-6dc90129c7741f9c" data-anchor="">Hazardها</dt>
+<dd id="block-5824f2f5f56daad1" data-anchor="">
+<p id="block-233d481daadb2518" data-anchor="">حالت‌های سیستم که در بدترین شرایط می‌توانند به زیان برسند</p>
+</dd>
+</dl>
+
+<p id="block-aef3c34aa5b2319f" data-anchor="">در این مرحله ابتدا timeline اولیهٔ رویدادهای incident را به‌ترتیب زمانی می‌سازیم و از آن برای طرح پرسش‌های عمومی دربارهٔ رویدادها استفاده می‌کنیم. مسئولیت را به فردی نسبت نمی‌دهیم.</p>
+
+<p id="block-c023d6edec95e6bd" data-anchor="">مانند postmortem، تحلیل CAST یک timeline از رویدادهای اصلی incident و چند پرسش اولیه ساخت، مثل:</p>
+
+<ul id="block-481402762435ae51" data-anchor="">
+<li id="block-2f2eae9ff9e0bb2d" data-anchor="">
+<p id="block-1b6662aff680a397" data-anchor="">چرا فقط چهار ایالت ارزیابی شدند و چطور انتخاب شدند؟</p>
+</li>
+<li id="block-bef3d3f005d703e8" data-anchor="">
+<p id="block-599fdc72f5675d0d" data-anchor="">چرا مشکل در داخل تشخیص داده نشد؟</p>
+</li>
+<li id="block-987b3664043a5836" data-anchor="">
+<p id="block-295aa2a8812b4b35" data-anchor="">پاسخ‌دهندگان چقدر مطمئن بودند نام نادرست تمام شهرها اصلاح شده است؟</p>
+</li>
+</ul>
+
+<p id="block-9e1572c6efc38c6e" data-anchor="">پرسش‌های دقیق‌تر در مراحل بعد مطرح شدند.</p>
+
+<p id="block-b8958154d552568e" data-anchor="">در این incident، hazard همان hazard نمونهٔ STPA قبل بود:</p>
+<blockquote id="block-d82cd6d9515c23b5" data-anchor="">
+<p id="block-4aa1a2ac975a1338" data-anchor="">نقشهٔ منتشرشده با دنیای واقعی ناسازگار است.</p></blockquote>
+
+<p id="block-fc1b149aed14e292" data-anchor="">با این حال همان‌طور که می‌بینیم، عوامل علّی این incident متفاوت بودند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-10e83611c912ed00" data-anchor=""><div id="ch12_step_2_model_the_control_structure" data-anchor="">
+<h3 id="block-f5f12f0e4902b7a5" data-anchor="">مرحلهٔ <bdi dir="ltr">2</bdi>: control structure را مدل کنید</h3>
+
+<p id="block-09aa9c4afb684bca" data-anchor="">همان‌طور که دیدیم، STAMP incident پیچیده را نتیجهٔ control structure ناکارآمد می‌داند. در CAST ساختار کنترلی سیستم در زمان incident را با تمرکز بر مسئولیت controllerها مدل می‌کنیم. سردرگمی یا ناسازگاری در این مسئولیت‌ها اغلب به عامل علّی مهم اشاره می‌کند.</p>
+
+<p id="block-bcbdc272c16a2034" data-anchor="">Control structure در زمان incident نام نادرست شهرها در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig08" data-fragment="ch12_fig08">شکل <bdi dir="ltr">12-8</bdi></a> نشان داده شده است.</p>
+
+<figure id="ch12_fig08" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1208-2ebfe7d0a501.jpg" alt="نمودار control structure حین incident نام نادرست شهرها که رابطه‌های سلسله‌مراتبی و control-feedback loopهای میان Dataset Import Team، Engineering، Geospatial Data Specialists و Maps Database را نشان می‌دهد." id="block-91b0b64e3a87c653" data-anchor="">
+<figcaption id="block-4c4887475908c502" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-8</bdi>. </span>Control structure در زمان incident نام نادرست شهرها</figcaption>
+</figure>
+
+<p id="block-816c5b016d144508" data-anchor="">نمونهٔ STPA یک بخش از control structure مربوط، یعنی یک control-feedback loop، را نشان داد. اینجا می‌بینید control structure کامل از چند control-feedback loop و اغلب چند سطح سلسله‌مراتب ساخته می‌شود. در control structure هرچه بالاتر بروید اختیار بیشتر است، پس controllerهای تیم import مربوط به <bdi dir="ltr" lang="en">dataset</bdi> و مهندسی بیشترین اختیار را دارند.</p>
+
+<p id="block-b8bf1e80825f97ae" data-anchor="">در CAST باید مسئولیت مرتبط با incident را برای هر controller مشخص کرد. در incident نام نادرست شهرها به این شکل است:</p>
+<dl id="block-a7c611d15c4e3173" data-anchor="">
+<dt id="block-3a5edcbbf4db3cf5" data-anchor="">پایگاه دادهٔ Maps</dt>
+<dd id="block-5200b5f68c83544e" data-anchor="">
+<p id="block-9b270859525df499" data-anchor="">مدل Google Maps از دنیای واقعی نقش controlled process را دارد. تحلیل عمدتاً بررسی می‌کرد چرا این مدل با نام نادرست شهرها به‌روز شد و به hazard state رسید. برای این منظور، پایگاه دادهٔ Maps را دربردارندهٔ همهٔ داده‌های مربوط به شهر فرض می‌کنیم، بدون توجه به سازوکار ذخیره‌سازی زیربنایی‌اش.</p>
+</dd>
+<dt id="block-a4d7c3ee0599c19c" data-anchor="">متخصصان دادهٔ مکانی</dt>
+<dd id="block-bf768915292a50dd" data-anchor="">
+<p id="block-663a01674fcc75b0" data-anchor="">تیم متخصصان دادهٔ مکانی مسئول تشخیص و گزارش مشکل در <bdi dir="ltr" lang="en">dataset</bdi>های نامزد پیش از import به پایگاه دادهٔ Maps با استفاده از ابزار و policyهای ارزیابی است.</p>
+</dd>
+<dt id="block-2616d67fd700b031" data-anchor="">تیم import مربوط به <bdi dir="ltr" lang="en">dataset</bdi></dt>
+<dd id="block-9756926944751acb" data-anchor="">
+<p id="block-cb6b0377bb30084c" data-anchor="">تیم import مربوط به <bdi dir="ltr" lang="en">dataset</bdi> مسئول تعیین import policy است. مالک ابزارهاست و بر اساس ارزیابی متخصصان دادهٔ مکانی به import هر <bdi dir="ltr" lang="en">dataset</bdi> مجوز می‌دهد.</p>
+</dd>
+<dt id="block-6ab8f536ee478cdd" data-anchor="">مهندسی</dt>
+<dd id="block-9dd397afb7cf788e" data-anchor="">
+<p id="block-4b8e5ad05bed5d0b" data-anchor="">مهندسان مسئول مدیریت زیرساخت ingestion داده و برگرداندن <bdi dir="ltr" lang="en">dataset</bdi>ها هستند. هنگام incident برای اصلاح داده به تیم import مشورت دادند.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-48a4c0dd7ca95f82" data-anchor=""><div id="ch12_step_3_analyze_contributions_of_each_controller" data-anchor="">
+<h3 id="block-803a0d521a3d8379" data-anchor="">مرحلهٔ <bdi dir="ltr">3</bdi>: نقش هر controller را تحلیل کنید</h3>
+
+<p id="block-ba801095555b6f9e" data-anchor="">فرض می‌کنیم برای هر controller، انسانی یا نرم‌افزاری، رفتار آن زمانش معقول بود. این جلوی hindsight bias و سرزنش را می‌گیرد که مانع یادگیری‌اند. به گفتهٔ مشهور Nancy Leveson، «سرزنش دشمن ایمنی است.»<sup><a id="id1989-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1989" data-fragment="id1989" role="doc-noteref" data-anchor="">4</a></sup> سرزنش controller انسانی، گفتن اینکه اشتباه نکند یا عوض‌کردن او راه مؤثر پیشگیری از incident آینده نیست. همان سیستمی که تصمیم نخست را معقول جلوه داد احتمالاً دیگری را به همان انتخاب می‌رساند.</p>
+
+<p id="block-f37bb5ad9c15f877" data-anchor="">با فهم عوامل علّی رفتار ناایمن می‌توان پیشنهاد مؤثرتری ساخت. می‌توانیم control structure و در نتیجه سیستم را بازطراحی کنیم تا افراد تصمیم ایمن‌تری بگیرند. تذکرِ صرفِ «به دستورالعمل پایبند باشید» کافی نیست.</p>
+
+<p id="block-1de2cf7b412882b6" data-anchor="">بخش اولِ تحلیل هر controller با بررسی مسئولیتش و اینکه عمل یا بی‌عملی او چگونه در incident نقش داشت، مشخص می‌کند چه اتفاقی افتاد. نقش‌ها بی‌طرفانه و بدون واژه‌های ذهنی یا قضاوتی مثل «باید می‌کرد» یا «نتوانست» شرح داده می‌شوند که hindsight bias می‌آورند.</p>
+
+<p id="block-1e97582849eb6f72" data-anchor="">بخش دوم تحلیل توضیح می‌دهد چرا رفتار اتفاق افتاد و بر شکاف‌های mental model و دیگر عوامل علّی وابسته به زمینه تمرکز دارد. شکاف‌های mental model، مثلاً باور نادرست دربارهٔ سیستم، به تصمیم ناایمن می‌انجامند. این مدل‌ها اغلب از شرایطی مثل feedback دیرهنگام، انگیزه‌های ناهماهنگ، آموزش کم‌اثر، منابع محدود یا هدف‌های ناسازگار شکل می‌گیرند.</p>
+
+<p id="block-dc390076476ff4aa" data-anchor="">وقتی controller نرم‌افزار است، توضیح رفتارش به بررسی طراحی نرم‌افزار و فرض‌های طراح دربارهٔ نحوهٔ تأمین رفتار ایمن نیاز دارد که بعداً روشن می‌شود درست نبودند.</p>
+
+<p id="block-3ab41e9354400816" data-anchor="">تحلیل CAST برای incident نام نادرست شهرها توضیح کامل‌تری از عوامل علّی نسبت به postmortem داد. کادر بعد بخشی از یافته‌های تحلیل controller مربوط به تیم import را نشان می‌دهد.</p>
+<aside data-type="sidebar" id="block-c9d850c083e57d8d" data-anchor=""><div id="ch12_sidebar_02" class="sidebar" data-anchor="">
+<h1 id="block-9b7bc151d8b05a45" data-anchor="">نقش تیم import مربوط به <bdi dir="ltr" lang="en">dataset</bdi> در incident <span class="keep-together">و عوامل علّی آن</span></h1>
+<p id="block-0893d300bb4b7617" data-anchor=""><strong>چه اتفاقی افتاد</strong></p>
+
+<p id="block-d8538c281a6aa969" data-anchor="">مسئولیت‌ها:</p>
+
+<ul id="block-239763d76d1cc112" data-anchor="">
+<li id="block-96dd2eb856ef79a4" data-anchor="">
+<p id="block-d0714ebf3605a31a" data-anchor="">ادارهٔ کل فرایند import مربوط به <bdi dir="ltr" lang="en">dataset</bdi>، از جمله اولویت‌بندی، تعیین policy و مجوزدهی.</p>
+</li>
+<li id="block-d7903ce39af0e9cd" data-anchor="">
+<p id="block-7a85b1dcf452ecf9" data-anchor="">نظارت بر متخصصان دادهٔ مکانی تا مسائل داده و ابزار پیدا و رفع شوند.</p>
+</li>
+<li id="block-42a210c7f6eedd45" data-anchor="">
+<p id="block-87c51651f0284593" data-anchor="">نظارت بر بررسی‌های بعد از import و رسیدگی به escalationها.</p>
+</li>
+</ul>
+
+<p id="block-65eafdded4fb0bb5" data-anchor="">نقش در incident:</p>
+
+<ul id="block-4ad6d52b453444e3" data-anchor="">
+<li id="block-8ff7aa083705bad2" data-anchor="">
+<p id="block-098401ca2beeec39" data-anchor="">تعیین policy ورود داده با تمرکز اصلی بر تشخیص مشکل‌های گسترده در <bdi dir="ltr" lang="en">dataset</bdi> سرشماری آمریکا</p>
+</li>
+<li id="block-3fc5b04782b1a327" data-anchor="">
+<p id="block-89dc298d6b8abdc5" data-anchor="">Import کردن <bdi dir="ltr" lang="en">dataset</bdi> سرشماری آمریکا که نام نادرست شهرها را داشت</p>
+</li>
+</ul>
+
+<p id="block-13e8bf8c4845d251" data-anchor=""><strong>چرا؟ (عوامل علّی)</strong></p>
+
+<p id="block-9bfc0709c13e03a7" data-anchor="">شکاف‌های mental model:</p>
+
+<ul id="block-d20bda2ca0d5b164" data-anchor="">
+<li id="block-69ae03db6e746ad9" data-anchor="">
+<p id="block-199e54608d2b6f88" data-anchor="">باور داشتند سیاست import که متخصصان داده‌های مکانی برای ارزیابی <bdi dir="ltr" lang="en">dataset</bdi> ادارهٔ سرشماری آمریکا دنبال می‌کردند مؤثر بود.</p>
+</li>
+<li id="block-34a855754bad0125" data-anchor="">
+<p id="block-d2f8adce098ffcd3" data-anchor="">باور داشتند <bdi dir="ltr" lang="en">dataset</bdi> آمادهٔ import است.</p>
+</li>
+</ul>
+
+<p id="block-0867e8ce84e6fac1" data-anchor="">عوامل زمینه‌ای:</p>
+
+<ul id="block-288bddbf600fc733" data-anchor="">
+<li id="block-5726dc4b284860d8" data-anchor="">
+<p id="block-9f62a1358f0fd8b1" data-anchor="">ادارهٔ سرشماری آمریکا منبع دادهٔ قابل اعتمادی است. import موفق <bdi dir="ltr" lang="en">dataset</bdi>های قبلی آن هم این باور تیم را تقویت کرده بود.</p>
+</li>
+<li id="block-223c309b3c6ab1c6" data-anchor="">
+<p id="block-feec18646f3cbf47" data-anchor="">تیم با توجه به اینکه مشکلات در گذشته توزیع یکنواختی داشتند، فرض کرد یک نمونهٔ کوچک نمایندهٔ کل داده است. در نتیجه، طرح نمونه‌گیری هیچ‌یک از شش ایالتی را که نام شهرهایشان اشتباه بود پوشش نداد و تیم به این نتیجهٔ نادرست رسید که کل <bdi dir="ltr" lang="en">dataset</bdi> بدون مشکل است.</p>
+</li>
+<li id="block-4f0896f70ad826c2" data-anchor="">
+<p id="block-20ee1e3014d73cc7" data-anchor="">ابزار ارزیابی در سیاست import فقط مشکلات بزرگ‌مقیاس داده را تشخیص می‌داد و مجموعهٔ مشکلات کوچک‌مقیاسی که در کنار هم تأثیر زیادی داشتند از قلم افتادند.</p>
+</li>
+</ul>
+</div></aside>
+
+<p id="block-f1a6951b8c9d24a0" data-anchor="">به یافته‌های مربوط به باورها و فرض‌های تیم import در زمان incident دقت کنید. این اطلاعات در postmortem نبود، اما برای یادگیری و تدوین پیشنهادهایی که واقعاً مشکلات سیستمی را برطرف کنند ضروری است. عوامل علّی دیگری که postmortem شناسایی نکرد عبارت بودند از:</p>
+
+<ul id="block-18348da156e41ff9" data-anchor="">
+<li id="block-a1dd3069d688f83b" data-anchor="">
+<p id="block-c2a33179aec10820" data-anchor="">سیاست import مستندات متمرکزی برای ابزارهای اختیاری نداشت و متخصصان داده‌های مکانی به‌سختی می‌فهمیدند چه زمانی باید از آن‌ها استفاده کنند. آن‌ها از وجود ابزاری که می‌توانست مشکل کاراکتر ویژه را پیدا کند بی‌خبر بودند، چون استفاده از آن در سیاست تعریف نشده بود.</p>
+</li>
+<li id="block-ed515b7ba9074fad" data-anchor="">
+<p id="block-856b2e26de23b234" data-anchor="">ابزارها امکان جست‌وجوی شهرهایی را که «(balanced)» در نامشان بود نداشتند. در نتیجه هنگام واکنش به incident مجبور شدند اسکریپت‌های موردی بنویسند.</p>
+</li>
+</ul>
+
+<p id="block-c639cf471fdfcec4" data-anchor="">CAST روشی قابل‌آموزش و تکرارپذیر است. افراد زیادی با موفقیت از آن برای کشف عوامل علّی‌ای استفاده کرده‌اند که اغلب در یک postmortem معمولی از قلم می‌افتند. شاید بتوان همان عوامل را هم در یک postmortem معمولی پیدا کرد، اما این کشف تا حد زیادی به تجربه‌ای وابسته است که نویسندگان آن در طول زمان به دست آورده‌اند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-9f340e140e1ad6e2" data-anchor=""><div id="ch12_step_4_identify_control_structure_flaws" data-anchor="">
+<h3 id="block-492d5200ef0920e5" data-anchor="">گام <bdi dir="ltr">4</bdi>: شناسایی نقص‌های ساختار کنترل</h3>
+
+<p id="block-95558ebc2a2516ad" data-anchor="">گام بعدی CAST تحلیل کلیت ساختار کنترل است. هدف در این گام آن است که <em>عوامل سیستمی</em> مؤثر بر رفتار <em>همهٔ</em> controllerها را شناسایی کنیم، عواملی که در نهایت سیستم را وارد وضعیت مخاطره‌آمیز کردند و به زیان منجر شدند. حاصل این تحلیل پیشنهادهای قوی‌تری است که از اصلاح رفتار ناایمن تک‌تک controllerها فراتر می‌روند. چند دستهٔ رایج از عوامل سیستمی می‌توانند راهنمای این گام باشند.<sup><a id="id1990-marker" data-type="noteref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1990" data-fragment="id1990" role="doc-noteref" data-anchor="">5</a></sup> <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_table_02" data-fragment="ch12_table_02">جدول <bdi dir="ltr">12-2</bdi></a> چند مورد از این عوامل را با شرح آن‌ها فهرست می‌کند.</p>
+<table id="ch12_table_02" data-anchor="">
+<caption id="block-e57b7245b9e51a95" data-anchor=""><span class="label">جدول <bdi dir="ltr">12-2</bdi>. </span>چند دستهٔ رایج از عوامل سیستمی</caption>
+<thead>
+<tr>
+<th id="block-cf5155a012571d5d" data-anchor="">عامل سیستمی</th>
+<th id="block-6b5c2e256bcf758d" data-anchor="">شرح</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-da10c30c0a915fbe" data-anchor=""><p id="block-bacd85acc4afd62f" data-anchor="">فرهنگ ایمنی</p></td>
+<td id="block-f5eced3ce55d039d" data-anchor=""><p id="block-cbf968e00e302fb2" data-anchor="">ارزش‌های زیربنایی و فرض‌های فرهنگی مدیریت ارشد را بررسی کنید که بر تصمیم‌های دخیل در incident اثر گذاشتند.</p></td>
+</tr>
+<tr>
+<td id="block-69680c1e25f19365" data-anchor=""><p id="block-0aaca8bb820363a7" data-anchor="">ارتباط و هماهنگی</p></td>
+<td id="block-fcbb6b93cbc2e396" data-anchor=""><p id="block-911d26e606cf5061" data-anchor="">تحلیل کنید که پیوندهای هماهنگی و ارتباط میان اجزای سیستم چگونه به اقدام‌های ناسازگار، ناکافی یا انجام‌نشده منجر شدند.</p></td>
+</tr>
+<tr>
+<td id="block-ebbb6b4fcb32663e" data-anchor=""><p id="block-88580f4b29972b80" data-anchor="">مدیریت تغییر</p></td>
+<td id="block-8b0c16521211bf80" data-anchor=""><p id="block-21d4dfc91ebdff92" data-anchor="">بررسی کنید چرا سیاست‌های موجود برای تغییرات برنامه‌ریزی‌شده در پیشگیری از incident مؤثر نبودند.</p></td>
+</tr>
+<tr>
+<td id="block-f67b74c522ec5a27" data-anchor=""><p id="block-5d1c47f95482380e" data-anchor="">سیستم اطلاعات ایمنی</p></td>
+<td id="block-3fd33255fb8bd43f" data-anchor=""><p id="block-3daee3e9398c53fe" data-anchor="">مشخص کنید آیا controllerها به اطلاعات کامل و به‌راحتی در دسترس برای انجام وظایف حساس به ایمنی خود دسترسی داشتند.</p></td>
+</tr>
+<tr>
+<td id="block-eebf02fd897ca7ff" data-anchor=""><p id="block-9a41c213b97d7f8c" data-anchor="">تغییرات محیط</p></td>
+<td id="block-d8bcc722ef966645" data-anchor=""><p id="block-228143ded8fc1d1a" data-anchor="">تغییرات کنترل‌نشدهٔ محیطی را که در incident نقش داشتند ارزیابی کنید.</p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-8319f29f46af502d" data-anchor=""><a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig09" data-fragment="ch12_fig09">شکل <bdi dir="ltr">12-9</bdi></a> مدلی لایه‌لایه از incident نشان می‌دهد و نقش تعیین‌کنندهٔ عوامل سیستمی را در وقوع آن برجسته می‌کند. در مرکز مدل، incident با رویدادهای نامطلوب آغاز می‌شود. گرداگرد این رویدادها، رفتار همهٔ controllerهای انسانی و نرم‌افزاری قرار دارد که آن رویدادها را به وجود آوردند. لایهٔ بعدی عوامل علّی‌ای را در بر می‌گیرد که به رفتار این controllerها شکل دادند. بیرونی‌ترین لایه عوامل سیستمی را نشان می‌دهد که شرایط وجود آن عوامل علّی را فراهم می‌کنند.</p>
+
+<figure id="ch12_fig09" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1209-c39138ba4703.jpg" alt="نمودار یک مدل لایه‌لایه از incident. رفتار controllerها دور رویدادهای نامطلوب قرار دارد و عوامل علّی بر این رفتار اثر می‌گذارند. عوامل سیستمی لایهٔ بیرونی را تشکیل می‌دهند." id="block-03902a21178f8685" data-anchor="">
+<figcaption id="block-6b54be2a9a8adb5a" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-9</bdi>. </span>مدل لایه‌لایه‌ای از incidentها (اقتباس از کتاب Engineering a Safer World اثر Leveson، <bdi dir="ltr">30</bdi>)</figcaption>
+</figure>
+
+<p id="block-5a95e52ac0c6c422" data-anchor="">تحلیل CAST تا اینجا همین مدل لایه‌لایه را دنبال کرده است و از رویدادهای incident به رفتار تک‌تک controllerها رسیده است. بااین‌حال، تحلیل جداگانهٔ هر controller کافی نیست. شاید این کار مانع شود رفتار ناایمن در یکی از بخش‌های سیستم به incident منجر شود، اما عوامل سیستمی می‌توانند هم‌زمان بر رفتار همهٔ controllerها اثر نامطلوب بگذارند.</p>
+
+<p id="block-bf457e6258b9bf0e" data-anchor="">وقتی عوامل سیستمی را شناسایی کنیم، تصویر وسیع‌تری از روابط علّی به دست می‌آوریم و می‌توانیم اقدام‌های مؤثرتری اجرا کنیم که از طیفی از incidentهای آینده جلوگیری کنند، فراتر از همان incident مورد بررسی. برای نمونه، رفع یک عامل علّی، مثل کاهش technical debt در بخشی از codebase که یک bug در آن وارد شده است، عامل سیستمیِ اولویت‌دادن به سرعت توسعه بر پایداری محصول را برطرف نمی‌کند. چنین عامل سیستمی‌ای می‌تواند در سراسر سازمان به شکل رفتارهای ناایمن دیگری، مثل design review سطحی یا رسیدگی ناکافی به testing، بروز کند.</p>
+
+<p id="block-fd05d2a8fd1c8ca1" data-anchor="">تمرکز CAST بر عوامل سیستمی آن را به‌ویژه برای کشف نقص‌هایی مناسب می‌کند که از تعامل پیچیدهٔ اجزا پدید می‌آیند. postmortemها اغلب زنجیره‌ای از رویدادها را دنبال می‌کنند و به‌ندرت عوامل سیستمی کلانی را شناسایی می‌کنند که CAST برای کشفشان طراحی شده است.</p>
+
+<p id="block-99d58ed9b12e6953" data-anchor="">تحلیل CAST دربارهٔ نام‌های اشتباه شهرها چند عامل سیستمی را شناسایی کرد. تغییرات محیطی مهم‌ترین عامل بودند.</p>
+
+<p id="block-b766648bde192148" data-anchor="">incidentها اغلب پس از یک تغییر رخ می‌دهند. در این مورد، عامل سیستمی اصلی افزایش تدریجی و برنامه‌ریزی‌نشدهٔ حجم <bdi dir="ltr" lang="en">dataset</bdi>های خارجی بود که تیم طی چند سال دریافت می‌کرد. با بزرگ‌تر شدن <bdi dir="ltr" lang="en">dataset</bdi>ها، ساختار کنترلی که قبلاً به‌خوبی از پس آن‌ها برمی‌آمد، به وضعیتی پرریسک‌تر رفت. همهٔ کنترل‌های موجود به‌تدریج کارایی کمتری پیدا کردند و پیامدهای این تغییر به سراسر سیستم سرایت کرد. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig10" data-fragment="ch12_fig10">شکل <bdi dir="ltr">12-10</bdi></a> این اثر را نشان می‌دهد.</p>
+
+<figure id="ch12_fig10" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1210-f7b793391385.jpg" alt="نموداری که نشان می‌دهد افزایش حجم datasetها چگونه به مشکلات داده و سیاست‌های ناکارآمد import انجامید. نمودار اثر آن را بر تیم import، متخصصان داده‌های مکانی و تیم مهندسی، همراه با پیوندهایشان با database نقشه‌ها نشان می‌دهد." id="block-c638384a7aec1429" data-anchor="">
+<figcaption id="block-37d234c34e7e22b9" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-10</bdi>. </span>یک تغییر تدریجی در محیط، یعنی افزایش حجم <bdi dir="ltr" lang="en">dataset</bdi>ها، چگونه کارایی ساختار کنترل را کاهش داد و اجازه داد رفتار ناایمن رخ دهد</figcaption>
+</figure>
+
+<p id="block-2a61430a5794af00" data-anchor="">دو مثال زیر نشان می‌دهند کنترل‌های موجود چگونه اثر خود را از دست دادند:</p>
+
+<ul id="block-bca7ffad4dbbfa04" data-anchor="">
+<li id="block-e1b54b3a2935febe" data-anchor="">
+<p id="block-e609efc18245c2a3" data-anchor="">رشد <bdi dir="ltr" lang="en">dataset</bdi>ها از ظرفیت سیاست‌های import متخصصان داده‌های مکانی پیشی گرفت. این سیاست‌ها قواعد روشنی برای نمونه‌گیری نداشتند. <bdi dir="ltr" lang="en">dataset</bdi> بزرگ ادارهٔ سرشماری آمریکا را نمی‌شد به‌طور کامل ارزیابی کرد. تیم از رویه‌های جاافتاده فاصله گرفت و به بررسی دستیِ مستعد خطا تکیه کرد.</p>
+</li>
+<li id="block-cc87ec87a0dfe5bf" data-anchor="">
+<p id="block-5b9f860b3637b268" data-anchor="">نیازمندی‌های قدیمی ابزارهای ارزیابی متخصصان داده‌های مکانی باعث می‌شد این ابزارها هنگام اجرای سیاست import نتوانند از پس <bdi dir="ltr" lang="en">dataset</bdi>های رو به رشد بربیایند. وقتی داده‌های سرشماری آمریکا به <bdi dir="ltr" lang="en">dataset</bdi>های جداگانه برای هر ایالت تقسیم شد، ابزار تشخیص regressionهای بزرگ‌مقیاس هرکدام را به‌اشتباه «کوچک» طبقه‌بندی کرد. طبقه‌بندی «بزرگ» ارزیابی کنارهم را فعال می‌کرد که می‌توانست مشکلات نام شهرها را تشخیص دهد.</p>
+</li>
+</ul>
+
+<p id="block-ad44ed0addd936be" data-anchor="">با گذشت زمان معلوم شد این فرض که طراحی سیستم از پس <bdi dir="ltr" lang="en">dataset</bdi>ها با هر اندازه‌ای برمی‌آید معتبر نیست. برای جلوگیری از افت کارایی کنترل‌ها، نیاز است فرض‌های طراحی را هم‌زمان با تغییر سیستم و محیط آن پیوسته زیر نظر گرفت و دوباره بررسی کرد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-6a72f1a621494bb7" data-anchor=""><div id="ch12_step_5_create_an_improvement_plan" data-anchor="">
+<h3 id="block-fb86c595bd2c2b33" data-anchor="">گام <bdi dir="ltr">5</bdi>: تدوین برنامهٔ بهبود</h3>
+
+<p id="block-4eaf53380fa457fc" data-anchor="">پس از درک جامع عوامل علّی و سیستمی incident، هدف این است که پیشنهادهایی برای رفتار ایمن در سطح اجزا و ساختار کنترل تدوین کنیم. این رویکرد چند مزیت اصلی دارد:</p>
+
+<ul id="block-1f6b189f95d6fe63" data-anchor="">
+<li id="block-b74a6f996e4eec93" data-anchor="">
+<p id="block-893d0213630a335d" data-anchor="">پیشنهادها همهٔ عوامل شناسایی‌شده را پوشش می‌دهند.</p>
+</li>
+<li id="block-e822d8f788ee4843" data-anchor="">
+<p id="block-1575df523a673bd1" data-anchor="">پیوند روشنی میان پیشنهادهای اجراشده و عوامل علّی و سیستمی برقرار می‌شود و می‌توان آن را ردیابی کرد.</p>
+</li>
+<li id="block-813f639530520586" data-anchor="">
+<p id="block-f99352f7cf95e456" data-anchor="">می‌توان پیشنهادها را براساس فوریت عوامل تحت پوشش آن‌ها یا معیارهای دیگری مانند هزینه اولویت‌بندی کرد.</p>
+</li>
+</ul>
+
+<p id="block-2a5953b427553612" data-anchor="">برای پیشگیری از دسته‌ای از incidentها که از افزایش حجم <bdi dir="ltr" lang="en">dataset</bdi>های خارجی ناشی می‌شدند، CAST پیشنهادهایی برای کل سیستم import داده، یعنی ساختار کنترل، ارائه کرد و از سطح رفتارهای فردی فراتر رفت. در نتیجه، پیشنهادهای CAST از پیشنهادهای postmortem بیشتر و اثرگذارتر بودند و هرکدام را می‌شد تا عوامل علّی و سیستمی‌ای که هدف می‌گرفت ردیابی کرد. پیشنهادها شامل این موارد بودند:</p>
+
+<ul id="block-b816f86e9c86cb30" data-anchor="">
+<li id="block-728fa9f5b07d9f90" data-anchor="">
+<p id="block-8a80f64654a10bc0" data-anchor="">سیاست import داده را برای مدیریت حجم رو به رشد داده‌ها بازطراحی کنید. نمونه‌گیری را ساختاریافته و براساس نرخ تغییر یا جایگزینی انجام دهید و برای تعیین این نرخ‌ها روش‌هایی تعریف کنید.</p>
+</li>
+<li id="block-45472190ab7f8593" data-anchor="">
+<p id="block-43175a053602d1e6" data-anchor="">برای هر عارضه‌ای که روی نقشه زیاد render می‌شود، از جمله شهرها، alert جداگانه‌ای مبتنی بر probe بسازید تا تغییرات در داده‌های معمولاً پایدار به‌سرعت اعلام شوند.</p>
+</li>
+<li id="block-a918da72d392968f" data-anchor="">
+<p id="block-5528d7b9952ef18f" data-anchor="">سیاستی اجرا کنید تا داده‌های نادرست به ارائه‌دهندگان آن‌ها، مانند ادارهٔ سرشماری آمریکا، گزارش شوند و برای اصلاحشان پیشنهاد بدهید. این کار با وجود هزینهٔ اولیه، کیفیت و پوشش داده‌ها را در importهای دوره‌ای مثل <bdi dir="ltr" lang="en">dataset</bdi> سرشماری آمریکا بهتر می‌کند و به سود همهٔ <span id="id1991" data-type="indexterm" data-anchor=""></span><span id="id1992" data-type="indexterm" data-anchor=""></span>کاربران این <bdi dir="ltr" lang="en">dataset</bdi>های عمومی است.</p>
+</li>
+</ul>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-bdaff314dafdfafb" data-anchor=""><div id="ch12_why_systems_theory_and_safety_engineering_matters_for_sre" class="sect1" data-anchor="">
+<h1 id="block-23f85e86665bcbb0" data-anchor="">نظریهٔ سیستم‌ها و Safety Engineering چرا <span class="keep-together">برای SRE اهمیت دارند؟</span></h1>
+
+<p id="block-3f8551445742d269" data-anchor="">هر SRE می‌آموزد که <span id="id1993" data-type="indexterm" data-anchor=""></span><span id="id1994" data-type="indexterm" data-anchor=""></span>عملکرد ما به اندازهٔ آخرین incident بزرگمان اعتبار دارد. در نتیجه توضیح ارزش اینکه مطمئن شویم هیچ‌چیز از کار نمی‌افتد دشوار است. تیم‌های موفق SRE از همکاری‌های صرفاً واکنشی دوری می‌کنند. منتظر نمی‌مانیم اتفاقی بیفتد تا کارمان را انجام دهیم. در عین حال، معیارهایی برای reliability داریم، مثلاً مجموع ساعات تجربهٔ نامطلوب مشتریان یا تعداد کاربران یکتایی که در یک بازه خطا دریافت کرده‌اند. این معیارها تصویر کلی‌ای از reliability سیستم از دید کاربر می‌دهند. وقتی در این معیارها به هدف‌هایمان می‌رسیم، پاسخ به این سؤال از همه دشوارتر است: «از کجا می‌دانید فقط خوش‌شانس نبوده‌اید؟» چگونه می‌توان کار مهندسی SRE را به نتایجی پیوند زد که برای کسب‌وکار اهمیت دارند؟ ما SREها همیشه از شانس خوب استقبال می‌کنیم، اما می‌دانیم «امید، راهبرد نیست». برای مهندسی دقیق و اثرگذار تلاش زیادی می‌کنیم و سیستم‌ها را طوری طراحی می‌کنیم که مشکلات به کاربر نرسند و تا جایی که ممکن است اصلاً رخ ندهند.</p>
+
+<p id="block-d5a920df38edf3ca" data-anchor="">چالش عملی Safety Engineering، یا اگر ترجیح می‌دهید «مهندسی پیش‌دستانهٔ reliability»، در سیستم‌های production پیچیدگی عظیم آن‌هاست. وقتی SREها وارد کار می‌شوند، احتمالاً از چند ده تا چند هزار مهندس در تمام بخش‌های سیستم مشغول‌اند. طراحی مدام به‌روز می‌شود. محیط عملیاتی تغییر و تحول پیدا می‌کند. محصولات عرضه می‌شوند، مشتریان به شیوه‌های پیش‌بینی‌نشده از آن‌ها استفاده می‌کنند و مهندسان همه‌چیز را با بیشترین سرعت ممکن دوباره deploy می‌کنند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2560cfd3d3412e76" data-anchor=""><div id="ch12_why_stpa" data-anchor="">
+<h2 id="block-3e46d0bacc64a344" data-anchor="">چرا STPA؟</h2>
+
+<p id="block-a605d524763379be" data-anchor="">تصور کنید می‌توانستید به آینده بروید و انواع incidentهایی را که ممکن است یک سیستم تجربه کند بررسی کنید، سپس به زمان حال برگردید و جلوی آن failureها را بگیرید. اگر مجموعهٔ سناریوهای احتمالی failure را به‌خوبی تعریف کرده بودید، می‌توانستید سیستم را بازطراحی کنید و بیشتر آن‌ها را از میان بردارید. موارد باقی‌مانده احتمالاً در اثر شرایطی خارج از کنترل شما اجتناب‌ناپذیر بودند، اما می‌توانستید برای اَشکال احتمالی آسیب، mitigationهای مؤثری طراحی کنید و کانال‌های feedback در نظر بگیرید تا افراد و automation دقیقاً تشخیص دهند در هر موقعیت چه mitigationی لازم است. می‌توانستید مطمئن شوید که اگر بخشی از سیستم شروع به از کار افتادن کرد، همهٔ اقدام‌های بعدی برای به‌حداقل‌رساندن پیامدهای failure طراحی شده‌اند. دقیقاً می‌دانستید چه چیزی را monitor کنید، کدام alertها در چه آستانه‌ای فعال شوند و چه testهایی برای راستی‌آزمایی فرض‌هایتان دربارهٔ رفتار سیستم اجرا کنید.</p>
+
+<p id="block-e89ecb838c2676cf" data-anchor="">شاید همهٔ این‌ها داستان علمی‌تخیلی ناممکن به نظر برسند. بااین‌حال، بسیار نزدیک به چیزی است که از یک <span id="haza_stpa_advs" data-type="indexterm" data-anchor=""></span><span id="stpa_advant" data-type="indexterm" data-anchor=""></span>hazard analysis کامل با STPA به دست می‌آورید. هر روشی محدودیت دارد، اما ما دیده‌ایم STPA می‌تواند نقص‌های بسیار بیشتری از روش‌های دیگر شناسایی کند، به‌ویژه نقص‌هایی که به تعامل‌های پیچیده در سیستم مربوط‌اند.</p>
+
+<p id="block-427053e32f1a23a9" data-anchor="">hazard analysis خلأهای تکنیک‌های دیگری را پر می‌کند که SREها برای گنجاندن reliability در طراحی سیستم به کار می‌برند. مکمل آن تکنیک‌هاست و به‌کارگیری آن‌ها در کنار هم قدرت چشمگیری دارد. برای مثال، Disaster Resilience Testing<span id="id1995" data-type="indexterm" data-anchor=""></span> را در نظر بگیرید (بخش <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_training_and_practice" data-fragment="ch10_training_and_practice">«آموزش و پرورش مهارت‌ها»</a> را ببینید). یک test با طراحی خوب اطلاعات قابل اقدامی دربارهٔ واکنش سیستم هنگام وقوع failure فراهم می‌کند. SREها می‌توانند پیامدهای نقض فرضی مثل «database همیشه در دسترس خواهد بود» یا «وقتی quota manager از دسترس خارج شود، سیستم fail open خواهد کرد» را ببینند.</p>
+
+<p id="block-084f4af625e306cd" data-anchor="">اولین محدودیت در میزان اثرگذاری DiRT test قدرت تخیل ماست. یافتن سناریوهای قابل‌آزمایش و دانستن اینکه کدامشان را اجرا کنیم بیشتر هنر است تا علم. اغلب پس از یک incident بد می‌فهمیم چه testی می‌توانست مفید باشد، همان incidentی که فرض‌هایمان دربارهٔ رفتار سیستم را به غافلگیرکننده‌ترین شکل نقض کرده است. البته این گفتهٔ قدیمی همچنان درست است که «بهترین زمان اجرای DiRT test پیش از وقوع incident است و دومین زمان مناسب همین حالاست». بااین‌حال، روشی برای hazard analysis مانند STPA <em>فرض‌های موجود در طراحی سیستم را آشکار می‌کند</em> و همهٔ اطلاعات لازم را برای طراحی و اجرای یک DiRT test، بدون وقوع واقعی incident، در اختیار شما می‌گذارد. STPA جزئیات لازم برای اجرای دنباله‌های پیچیده‌ای از اقدام‌ها را به دست می‌دهد که ممکن است به failure بینجامند، از جمله اقدام‌های چندمرحله‌ای، هماهنگی چند controller، شروع اقدام در واکنش به feedback و آثار غیرمستقیم مرتبهٔ <em>n</em>. این مجموعهٔ پرجزئیات به‌جای اتکای نامحدود به تخیل در طراحی DiRT test، فرایندی منظم‌تر و جامع‌تر فراهم می‌کند.</p>
+
+<p id="block-c0fe975526ef8f34" data-anchor="">دلیل دیگری برای افزودن hazard analysis به SRE این است که بیشتر تکنیک‌های دیگر فقط بعد از ساخته‌شدن سیستم، یا دست‌کم پس از فرایند توسعه، قابل‌استفاده‌اند. اجرای DiRT test روی یک سند طراحی یا اجرای fault injection روی یک طرح ممکن نیست. با STPA می‌توان طرحی را که هنوز روی کاغذ است بررسی کرد. سیستم را در قالب یک ساختار کنترل مدل می‌کنیم و درست مثل یک سیستم کاملاً پیاده‌سازی‌شده به دنبال رفتار ناایمن می‌گردیم.</p>
+
+<p id="block-b438f48b5146aa7f" data-anchor="">صرفهٔ اقتصادی<span id="id1996" data-type="indexterm" data-anchor=""></span> شناسایی مشکل در مرحلهٔ طراحی روشن است و داده‌ها آن را تأیید می‌کنند. هزینهٔ شناسایی و اصلاح نقص طراحی در مرحلهٔ عملیاتی پروژه، وقتی سیستم از قبل در production اجرا می‌شود، چندین مرتبهٔ بزرگی از هزینهٔ آن در مرحلهٔ نیازمندی‌ها یا طراحی بیشتر است. برای مثال، نقصی که درک، رفع و deploy اصلاح آن در production شاید یک ماه کامل وقت یک تیم مهندسی را بگیرد، ممکن است در سند طراحی به دست یک مهندس در یک بعدازظهر برطرف شود. بااین‌حال، SRE برای کار روی اسناد طراحی ابزارهای کمی دارد و بخش مهمی از تشخیص مشکلات به تجربه متکی است.</p>
+<aside data-type="sidebar" id="block-1390193a13efbaad" data-anchor=""><div id="id1997" class="sidebar" data-anchor="">
+<h1 id="block-ec875850da0bac74" data-anchor="">تعمیم توانایی یافتن مشکل در اسناد طراحی</h1>
+<p id="block-ec2ab0c786eae815" data-anchor="">یکی از کارکنان Google این ماجرا را تعریف می‌کند:</p>
+<blockquote id="block-339d34598c4d78c3" data-anchor="">
+<p id="block-021b59dc8ad41ff3" data-anchor="">زمانی که سرپرست یک تیم SRE برای Google Docs بودم، با مهندس ارشدی کار می‌کردم که در پیش‌بینی مشکلات طرح‌ها استعداد عجیبی داشت. هر وقت تیمی طرح بزرگ تازه‌ای داشت، از او دعوت می‌کرد در فرایند review حضور داشته باشد. هر بار یک ضعف مهم در طرح پیدا می‌کرد. متوجه می‌شد چه زمانی نیازمندی‌ای از قلم افتاده است، یا طرح به شکلی fail می‌کند که mitigation ساده‌ای برای آن وجود ندارد. این مهارت ارزشمند و پرطرفدار بود و مدام از او می‌خواستند آن را به SREهای دیگر یاد بدهد. بارها در جلسه‌های خواندن اسناد طراحی و دوره‌های آموزشی تلاش کردند. در پایان کسی حتی به مهارت او نزدیک نشد. در مقابل، همه می‌توانند STPA را یاد بگیرند. روش تکرارپذیری است و می‌توان آن را آموزش داد و در سراسر سازمان به کار گرفت. در Google دیده‌ایم بعد از آموزش STPA، مهندسان حتی وقتی تحلیل رسمی انجام نمی‌دهند هم از تفکر سیستمی برای تشخیص مشکلات طراحی استفاده می‌کنند.</p></blockquote>
+</div></aside>
+
+<p id="block-001c7f57641b6418" data-anchor="">یک ویژگی دیگر در بیشتر تکنیک‌های SRE آن‌قدر بدیهی است که به‌سادگی نادیده گرفته می‌شود: روش‌های رایج <em>همه از یک failure شروع می‌شوند</em>. آموزش‌های Wheel of Misfortune، fault injection و DiRT test همگی با مؤلفه‌ای شروع می‌شوند که از کار افتاده یا در وضعیت غیرعادی است. این موضوع به‌قدری بدیهی است که به‌سختی نیاز به اشاره دارد. بااین‌حال، اگر واقعاً بخواهیم همهٔ شکل‌های ممکن failure را پیش‌بینی کنیم، باید سناریوهایی را هم در نظر بگیریم که همهٔ اجزا کار می‌کنند ولی سیستم باز هم به اهدافش نمی‌رسد. حادثهٔ Google Maps دقیقاً همین‌طور رخ داد. مشکل از failure هیچ مؤلفهٔ منفردی نبود. افرادی که به‌روزرسانی را انجام دادند از رویهٔ تعیین‌شده پیروی کردند و نرم‌افزار به‌صورت عادی کار کرد، اما incident باز هم رخ داد. یک روش top-down مناسب برای hazard analysis مثل STPA می‌تواند مواردی را بیابد که اجزا مطابق طراحی کار می‌کنند اما تعاملشان به زیان منجر می‌شود.</p>
+
+<p id="block-cfb3c662f6e8aa51" data-anchor="">در نهایت، SREها به روش‌هایی برای تحلیل <span id="humact_hazana" data-type="indexterm" data-anchor=""></span>اقدام‌های انسانی نیاز دارند. افراد از پیچیده‌ترین اجزای هر سیستم‌اند. ما به‌عنوان طراح اغلب تلاش می‌کنیم نقش آن‌ها را به حاشیه ببریم. در postmortem زیاد پیش می‌آید که یکی از اقدام‌ها جایگزینی یک کار دستی با automation باشد. بااین‌حال، هنوز در هیچ‌یک از طراحی‌های ما انسان به‌طور کامل از چرخه خارج نشده است. در سیستم‌های بالغ production که سال‌ها در آن‌ها مداخله‌های دستی را automate کرده‌ایم، کارهای انسانی باقی‌مانده همگی یا در سطح انتزاع بسیار بالایی هستند، مثلاً مهندسی تغییر کوچکی در config سطح بالا می‌دهد که در سراسر سیستم به دنباله‌ای پیچیده از اقدام‌ها تبدیل می‌شود، یا در موقعیت‌های استثنایی انجام می‌گیرند، مثلاً سیستم در وضعیت غیرعادی است و برای بازگرداندن کارکرد آن افراد را وارد چرخه می‌کنیم. در هر دو وضعیت فشار زیادی به آن‌ها وارد می‌کنیم:</p>
+
+<ul id="block-7c8c10019a66d1d0" data-anchor="">
+<li id="block-9bb456b823f94954" data-anchor="">
+<p id="block-9d991ce2edced0d0" data-anchor="">در حالت عادی، یعنی هنگام تغییر config سطح بالا، از افراد می‌خواهیم دربارهٔ اثرهای پیچیدهٔ مرتبهٔ <em>n</em> که از تغییرات ظاهراً ناچیز برمی‌آیند استدلال کنند. میزان موفقیت اقدامشان به‌شدت تحت تأثیر طراحی سیستم است.</p>
+</li>
+<li id="block-bcb82726cd2d1163" data-anchor="">
+<p id="block-40b1f70d365bb04c" data-anchor="">در حالت استثنایی، یعنی وقتی افراد باید یک وضعیت غیرعادی سیستم را رفع کنند، از آن‌ها می‌خواهیم خیلی سریع راه بازگرداندن سیستم را پیدا کنند. در این حالت هم طراحی سیستم تا حد زیادی تعیین می‌کند چقدر موفق شوند.</p>
+</li>
+</ul>
+
+<p id="block-923f19839a8c6bc9" data-anchor="">می‌دانیم observability بخش مهمی از <span id="id1998" data-type="indexterm" data-anchor=""></span>طراحی خوب سیستم است. بخش دشوار این است که بفهمیم هر فرد برای کار ایمن با سیستم دقیقاً چه اطلاعاتی لازم دارد. STPA کمک می‌کند به‌صورت روشمند بررسی کنیم افراد برای گرفتن تصمیم‌های ایمن باید دربارهٔ وضعیت سیستم چه بدانند.</p>
+<aside data-type="sidebar" id="block-167dd074a9e9c2b6" data-anchor=""><div id="id1999" class="sidebar" data-anchor="">
+<h1 id="block-6a7126c98fec0ae3" data-anchor="">کدام پرسش‌های «بدیهی» مطرح نمی‌شوند؟</h1>
+<p id="block-8b98754e42c51066" data-anchor="">با STPA طرحی را تحلیل کردیم که تغییر مهمی در <span id="id2000" data-type="indexterm" data-anchor=""></span><span id="id2001" data-type="indexterm" data-anchor=""></span>سیستم Remote Procedure Call یا RPC گوگل ایجاد می‌کرد. تغییر هنوز پیاده‌سازی نشده بود. یکی از اهداف طرح تازه این بود که همهٔ runtimeهای زبان‌ها و نیز محیط‌های مجزای داخلی production بتوانند با هم کار کنند. در ابتدای تحلیل به یک پرسش اساسی رسیدیم: «اگر سیستم در وضعیتی باشد که نتواند interoperability را حفظ کند، چه باید رخ دهد؟» شاید تغییر در یکی از کتابخانه‌های runtime یا تغییری در شبکه، بخشی از mesh سازگار را جدا کند. طرح این وضعیت را پوشش نمی‌داد. با ادامهٔ فرایند STPA این سؤال را مطرح کردیم که برای بازگرداندن کامل interoperability، چه کانال‌های observability و چه اقدام‌های کاهندهٔ ریسک لازم است. حالا که درباره‌اش می‌خوانید شاید بدیهی به نظر برسد، اما پیش از این در فرایند طراحی مطرح نشده بود.</p>
+</div></aside>
+
+<p id="block-53390a708dc29a8b" data-anchor="">STPA مشکلات را چنان آشکار می‌کند که اغلب به نظر می‌رسد بدون آن هم یافتنشان بسیار آسان بود. بااین‌حال، از تجربهٔ دشوار خود در production می‌دانیم که هر روز <span id="id2002" data-type="indexterm" data-anchor=""></span><span id="id2003" data-type="indexterm" data-anchor=""></span>سیستم‌هایی deploy می‌کنیم که کسی درباره‌شان همین پرسش‌های بدیهی را مطرح نکرده است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a639313165da8b23" data-anchor=""><div id="ch12_why_cast" data-anchor="">
+<h2 id="block-2675f088cdb70008" data-anchor="">چرا CAST؟</h2>
+
+<p id="block-85ddaf02b4e6c6df" data-anchor="">کارآمدی CAST برای تحلیل گذشته‌نگر <span id="castadvant" data-type="indexterm" data-anchor=""></span><span id="accana_cast_advant" data-type="indexterm" data-anchor=""></span>در صنایع سنتیِ حساس به ایمنی ثابت شده است و پس از incidentهای بزرگ، یادگیری را به حداکثر می‌رساند. در ابتدا به‌کارگیری آن در سیستم‌های نرم‌افزاری بسیار پیچیدهٔ ما دشوار بود. هنگام ارزیابی داخلی ما مطالب منتشرشده دربارهٔ استفاده از CAST در سیستم‌های متکی به نرم‌افزار محدود بود. با وجود کاربردهای موفق آن در سایر حوزه‌ها، راهنمایی متناسب با کارمان در اختیار نداشتیم.</p>
+
+<p id="block-550633c126e4fca2" data-anchor="">بااین‌حال، پس از آنکه در تحلیل چند incident با CAST تجربه کسب کردیم، به این نتیجه رسیدیم که این روش برای کشف عوامل علّیِ پشت رفتار غیرمنتظره در سیستم‌های نرم‌افزاری پیچیده‌ای مانند سیستم‌های ما مناسب است. به‌دلیل دو تفاوت بنیادی، یافته‌های CAST به‌طور مداوم کامل‌تر از یافته‌های postmortem معمولی‌اند.</p>
+
+<p id="block-cdee2d0a7f986194" data-anchor="">نخست، postmortem معمولی براساس علیت خطی به تحلیلی سطحی ختم می‌شود که بر زنجیرهٔ رویدادها و علت‌های ریشه‌ای متمرکز است. CAST با تکیه بر مدل علّی STAMP از این سطح فراتر می‌رود و عوامل علّی و سیستمی‌ای را بررسی می‌کند که به تصمیم‌ها شکل دادند و منجر به آن رویدادها شدند.</p>
+
+<p id="block-60d56273c6f0b977" data-anchor="">دوم اینکه تمرکز CAST بر عوامل سیستمی باعث می‌شود طرح‌های بهبود مبتنی بر آن مستقیماً ماهیت سیستمی و سازمانی یافته‌ها را منعکس کنند. در پیشنهادها اغلب به تصمیم‌گیری در بالاترین سطح ساختار کنترل پرداخته می‌شود. تصمیم‌های کلان طراحی و سیاست‌گذاری مدیران و رهبران بیشترین اثر را بر کنترل رفتار سیستم دارند. نمونه‌هایی از این پیشنهادها عبارت‌اند از:</p>
+
+<ul id="block-f5d251bdf1de17f5" data-anchor="">
+<li id="block-6d1e13678f5543fd" data-anchor="">
+<p id="block-d4c40f65d06cd986" data-anchor="">بازنگری کامل یک فرایند داخلی. مثلاً incident نام‌های اشتباه شهرها مستلزم بازطراحی کامل فرایند موجود برای ارزیابی <bdi dir="ltr" lang="en">dataset</bdi> بود. بازنگری چرخهٔ توسعه از ابتدا تا انتها، بهتر کردن شیوهٔ همکاری تیم‌های SRE و توسعهٔ محصول یا بازنگری معیارهای استخدام نمونه‌های دیگرند.</p>
+</li>
+<li id="block-d640195fb5533e4f" data-anchor="">
+<p id="block-27fd740846c832e4" data-anchor="">تغییر ترکیب نیروی انسانی و شفاف‌کردن مسئولیت تیم‌ها. برای نمونه، CAST گاهی نشان می‌دهد که پس از تجدید ساختار داخلی پیشین، مسئولیت‌ها درست توزیع نشده یا به‌اندازهٔ کافی انجام نشده‌اند.</p>
+</li>
+<li id="block-1ab5b27e2a97bc84" data-anchor="">
+<p id="block-12f57309fe2e0287" data-anchor="">سنجش تأثیر و میزان تکمیل طرح‌های بهبود پس از incident در سراسر شرکت. مثلاً شاید بخواهید بسنجید آیا اصلاحات واقعاً اجرا می‌شوند و آیا اثر دارند.</p>
+</li>
+</ul>
+
+<p id="block-c4b4fa4ddbad7bf3" data-anchor="">در مقابل، postmortemهای معمولی مبتنی بر علیت خطی اغلب پیشنهادهایی می‌دهند که فقط بر رفع نشانه‌های رویدادهای منفرد متمرکزند. این اصلاحات موضعی لازم‌اند، اما به‌تنهایی کافی نیستند، چون عوامل سیستمیِ زمینه‌ساز را بررسی نمی‌کنند. پیشنهادهای معمول چنین postmortemهایی عبارت‌اند از:</p>
+
+<ul id="block-d8dca9ae04ff5529" data-anchor="">
+<li id="block-3292cafb615be847" data-anchor="">
+<p id="block-bc725a8aeafc6583" data-anchor="">افزودن testهای جاافتاده برای جلوگیری از ورود دوبارهٔ bug. اما با شیوه‌های توسعه‌ای که از ابتدا اجازهٔ ورود bug را دادند چه می‌کنیم؟</p>
+</li>
+<li id="block-6430538bb375b24f" data-anchor="">
+<p id="block-cdefa828bafccfde" data-anchor="">انتقال پشتیبانی on-call به تیم تازه برای اطمینان از واکنش به مشکلات availability <span class="keep-together">سرویس. اما</span> با مدل پشتیبانی در سطح شرکت که اجازه می‌دهد تیم‌های کم‌نیرو سرویس‌های حیاتی کسب‌وکار را به ارث ببرند چه می‌کنیم؟</p>
+</li>
+<li id="block-e6ddd570e0d6efe5" data-anchor="">
+<p id="block-1385a2cca8bb8ba5" data-anchor="">رفع performance regressionی که <bdi dir="ltr" lang="en">API</bdi> <bdi dir="ltr" lang="en">latency</bdi> را بالا برد. اما با ارزیابی production readinessی که برای عرضهٔ یک <bdi dir="ltr" lang="en">API</bdi> عمومی رسیدن به اهداف performance را الزامی نمی‌کند چه می‌کنیم؟</p>
+</li>
+</ul>
+
+<p id="block-f82412b7c7b7ea3f" data-anchor="">postmortem اجازه می‌دهد مایع ریخته‌شده و خرده‌شیشه‌های روی میز را بررسی کنید. تمرکز بر تمیزکردن میز، یعنی اصلاح رویدادها، و افزودن یک لایهٔ محافظ تازه به همان قسمت است، به امید اینکه همان اتفاق دیگر تکرار نشود.</p>
+
+<p id="block-e75f7bfd952b74e0" data-anchor="">CAST هم مایع ریخته‌شده و خرده‌شیشه‌ها را ثبت می‌کند و هم وادارتان می‌کند زیر میز را نگاه کنید و ساختار نگه‌دارنده‌اش را بررسی کنید. CAST می‌پرسد: «چرا میز لق می‌زند؟ چرا پایه‌ها، یعنی ساختار کنترل، هم‌تراز نبودند؟ چرا میزی طراحی کردیم که روی آن ریختن مایع اجتناب‌ناپذیر بود؟»</p>
+
+<p id="block-370cbd91fd8f02b2" data-anchor="">در یک جمله، postmortemها غالباً <span id="id2004" data-type="indexterm" data-anchor=""></span><span id="id2005" data-type="indexterm" data-anchor=""></span>تنها نشانه‌های لق‌زدن میز را برطرف می‌کنند. CAST کمک می‌کند میز بعدی را بهتر طراحی کنیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-99641622229b465d" data-anchor=""><div id="ch12_contrasting_traditional_sre_methods_with_stpa_cast" data-anchor="">
+<h2 id="block-02560312943ef31a" data-anchor="">مقایسهٔ روش‌های سنتی SRE با STPA و CAST</h2>
+
+<p id="block-db2e6778e388a1de" data-anchor="">در پایان <span id="id2006" data-type="indexterm" data-anchor=""></span><span id="id2007" data-type="indexterm" data-anchor=""></span><span id="id2008" data-type="indexterm" data-anchor=""></span>این بخش، <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_table_03" data-fragment="ch12_table_03">جدول <bdi dir="ltr">12-3</bdi></a> بر پایهٔ تجربهٔ ما تفاوت‌های Safety Engineering و STPA و CAST با روش‌های سنتی SRE را جمع‌بندی می‌کند.</p>
+<table id="ch12_table_03" data-anchor="">
+<caption id="block-0e958a555009fc15" data-anchor=""><span class="label">جدول <bdi dir="ltr">12-3</bdi>. </span>مقایسهٔ روش‌های سنتی SRE با Safety Engineering مبتنی بر STPA و CAST</caption>
+<thead>
+<tr>
+<th id="block-122aa1bbe32781aa" data-anchor="">روش‌های سنتی SRE</th>
+<th id="block-642ba3667527442f" data-anchor="">Safety Engineering (STPA و CAST)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-cabbaa67d5e01251" data-anchor=""><p id="block-001b370ff94865e7" data-anchor="">وقوع incident اجتناب‌ناپذیر است. روی monitoring، ابزارها و آموزش سرمایه‌گذاری کنید تا هنگام وقوع incident آن را سریع تشخیص دهید و اثرش را کم کنید.</p></td>
+<td id="block-9bd8b6b9b3c77524" data-anchor=""><p id="block-2a103c79a281100d" data-anchor="">incidentها را پیش‌بینی کنید. با STPA نقص‌های سیستم را بیابید، مهم‌ترینشان را در اولویت بگذارید و پیش از آنکه به incident منجر شوند برطرفشان کنید.</p></td>
+</tr>
+<tr>
+<td id="block-b446d9c86249b627" data-anchor=""><p id="block-a3d7d3f2ffd997a4" data-anchor="">postmortem انجام دهید و یافته‌ها را پیگیری کنید. اغلب داریم «نشانه‌ها را درمان می‌کنیم»؛ رویکردی واکنشی.</p></td>
+<td id="block-5358dd567ac65484" data-anchor=""><p id="block-0d6872a2ade8e33f" data-anchor="">سیستم را یکپارچه ببینید و عوامل علّی‌ای را که ممکن است به incident منجر شوند پیش از وقوع شناسایی و رفع کنید؛ رویکردی پیش‌دستانه.</p></td>
+</tr>
+<tr>
+<td id="block-bdcbba47b7622d24" data-anchor=""><p id="block-69dd56bc145029fc" data-anchor="">سیستم‌ها را براساس رویه‌های جاافتاده و اصول production طراحی کنید که طبق تجربه باعث کاهش incidentها می‌شوند.</p></td>
+<td id="block-4c34a7e91da91a62" data-anchor=""><p id="block-64dcfbdcd2163463" data-anchor="">روی طرح‌ها hazard analysis انجام دهید و نیازمندی‌های جاافتاده و خلأهایی را شناسایی کنید که برای تضمین رفتار ایمن سیستم باید برطرف شوند.</p></td>
+</tr>
+<tr>
+<td id="block-350126baa5cc99ef" data-anchor=""><p id="block-004808eb2fdc983c" data-anchor="">مشکلات را به شیوهٔ bottom-up شناسایی کنید. با رویدادهای مجزا شروع کنید تا دستهٔ کلی مشکلات را در سراسر سیستم بیابید.</p></td>
+<td id="block-9997c4990d038a11" data-anchor=""><p id="block-3b61adb8e1dadcd5" data-anchor="">مشکلات را به شیوهٔ top-down شناسایی کنید. از شرایط لازم برای کارکرد درست سیستم شروع کنید و تمام جنبه‌های رفتار سیستم را که با این شرایط سازگار نیستند بیابید.</p></td>
+</tr>
+<tr>
+<td id="block-a52feea11ca9a2cd" data-anchor=""><p id="block-c44dfe622e81b16d" data-anchor="">به همهٔ root causeهایی که postmortem شناسایی کرده است رسیدگی کنید، به این امید که برای جلوگیری از تکرار incident کافی باشد.</p></td>
+<td id="block-fc569161a09a6f89" data-anchor=""><p id="block-0d08a3c5264c6ece" data-anchor="">از CAST برای شناسایی عوامل علّی و سیستمی مؤثر بر تصمیم‌های زمان incident استفاده کنید. رسیدگی به آن‌ها از وقوع دسته‌های کاملی از incidentها پیشگیری می‌کند.</p></td>
+</tr>
+<tr>
+<td id="block-e39c4444b05ea4c5" data-anchor=""><p id="block-b190938ad425fb30" data-anchor="">فرهنگ blameless postmortem امنیت روانی ایجاد می‌کند و به این ترتیب یادگیری را به حداکثر می‌رساند.</p></td>
+<td id="block-63694d5dbef5ebab" data-anchor=""><p id="block-b96b796df16ce446" data-anchor="">فرهنگ postmortem <em>مؤثری</em> بسازید که هم blameless باشد و هم تحلیلی. افراد را به‌خاطر کارهایشان قضاوت نکنید و با CAST عوامل اثرگذار بر تصمیم‌هایشان را شناسایی کنید.</p></td>
+</tr>
+</tbody>
+</table>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-e9ab7d7b75015d45" data-anchor=""><div id="ch12_driving_adoption_of_stpa_and_cast" class="sect1" data-anchor="">
+<h1 id="block-92ff8a33bde2341c" data-anchor="">گسترش استفاده از STPA و CAST</h1>
+
+<p id="block-ca1567ce2aed79d7" data-anchor="">در این بخش، چند درسی را که از معرفی STPA آینده‌نگر و CAST گذشته‌نگر به SREهای Google گرفته‌ایم بیان می‌کنیم. این کار فراتر از معرفی چند روش است و یک تغییر بنیادی به سمت تفکر سیستمی به همراه دارد. در بسیاری از موارد حتی شرکت در یک تحلیل دید مهندسان را به یک سیستم production یا طرح آن عوض می‌کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-00fb629c607eee16" data-anchor=""><div id="ch12_introducing_stpa_to_your_organization" data-anchor="">
+<h2 id="block-44d1463a61796abb" data-anchor="">معرفی STPA به سازمان خود</h2>
+
+<p id="block-02aba0d2a193d19f" data-anchor="">Google <span id="id2009" data-type="indexterm" data-anchor=""></span>از به‌کارگیری STPA، حتی در مقیاس محدود، سود چشمگیری برده است. تحلیل Google Maps پس از incident ژاپن تنها یکی از نمونه‌های موفق است. از زمان معرفی STPA در Google برای افزایش آگاهی، ساخت دوره‌های آموزشی، یافتن حامی و قانع‌کردن افراد تلاش کرده‌ایم که STPA ابزاری مؤثر برای پیش‌بینی پیش‌دستانهٔ incidentهای نرم‌افزاری با بازده سرمایه‌گذاری بالا است. از طرفداران STPA در صنایع دیگر و دانشگاه هم دربارهٔ چالش‌ها و راهکارهای مؤثر پذیرش آن آموخته‌ایم.</p>
+
+<p id="block-50108775dc5f18d2" data-anchor="">یکی از بزرگ‌ترین موانع معرفی STPA در سازمان این است که ارزش آن بلافاصله روشن یا به‌سادگی قابل‌درک نیست. ارزش STPA جنبه‌های گوناگون و ظریفی دارد، از نگرش تازهٔ حاصل از تفکر سیستمی و روشی تازه برای مدل‌سازی سیستم‌های نرم‌افزاری و فهم عمیق‌تر آن‌ها گرفته تا راهی برای کاوش جامعِ ناشناخته‌هایی که حتی از وجودشان خبر نداریم. برای مسئول تصمیم‌گیری دربارهٔ منابع و بودجه که در یک دورهٔ برنامه‌ریزی پیشنهادهای زیادی می‌بیند، معرفی <bdi dir="ltr">15</bdi> دقیقه‌ای STPA ممکن است ابتدا شبیه وعدهٔ درمان معجزه‌آسا به نظر برسد و بدبینی برانگیزد. در صنعت داستان‌های زیادی شنیده‌ایم که در آن‌ها طرفداران STPA سال‌ها برای قانع‌کردن سازمانشان تلاش کرده‌اند. این چالش فراگیر است.</p>
+
+<p id="block-d324e86a7e54063b" data-anchor="">در بالاترین <span id="stpa_intorg_cst" data-type="indexterm" data-anchor=""></span>سطح سازمان، یکی از مهم‌ترین دلایل پذیرش STPA بازده چشمگیر سرمایه‌گذاری هنگام استفاده از آن در مرحلهٔ طراحی است. همهٔ مدیران می‌دانند یادگیری از incident ذاتاً پرهزینه است و هزینه در دو شکل بروز می‌کند: هزینهٔ اثر مستقیم، مثل درآمد ازدست‌رفته، خدشه به اعتماد مشتری و مواجهه با پیامدهای مقرراتی، و هزینهٔ فرصت که اغلب سنگین‌تر است، چون ظرفیت مهندسی از توسعهٔ قابلیت‌ها به اجرای اصلاحات postmortem منتقل می‌شود. این همان هزینهٔ پنهان incident است. هزینهٔ نقص‌های طراحی به‌مرور به‌صورت نمایی بالا می‌رود. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig11" data-fragment="ch12_fig11">شکل <bdi dir="ltr">12-11</bdi></a> این اصل را به‌صورت کیفی نمایش می‌دهد و نشان می‌دهد هرچه نقص دیرتر در چرخهٔ توسعه کشف شود، هزینهٔ فرصت اصلاح آن بیشتر است.</p>
+
+<figure id="ch12_fig11" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1211-8fb5170d35a5.jpg" alt="نمودار افزایش هزینه و پیچیدگی اصلاح نقص‌های طراحی در صورت کشف آن‌ها در مراحل دیرتر چرخهٔ توسعه، با تأکید بر هزینهٔ فرصت بالاتر در production." id="block-a4c888f631a5f503" data-anchor="">
+<figcaption id="block-81a15e1a503cc2d1" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-11</bdi>. </span>هزینهٔ پنهان incidentها (برآورد کلی، اقتباس‌شده برای Google از مطالب کلاس «System Safety and STPA» به تدریس John Thomas در سال [<bdi dir="ltr">2021</bdi>]، براساس داده‌های گزارش SEI در سال <bdi dir="ltr">2018</bdi> با عنوان «ROI Analysis of the System Architecture Virtual Integration Initiative»)</figcaption>
+</figure>
+
+<p id="block-29c346e02118da4f" data-anchor="">پس چالش این است: اگر postmortem نشان می‌دهد طراحی سیستم کجا خلأ یا نقص دارد، آیا می‌توانیم این یادگیری را به مرحلهٔ زودتری از چرخهٔ عمر محصول ببریم تا با کمترین هزینه صورت بگیرد؟ یا دست‌کم می‌توانیم آن را به پیش از وقوع outage منتقل کنیم تا مهندسان مجبور نشوند در وضعیت بحران کار کنند؟</p>
+
+<p id="block-859285f040095648" data-anchor="">با استفاده از STPA برای پیش‌بینی incident در مرحلهٔ طراحی، هزینهٔ فرصت را به حداقل می‌رسانیم. <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_fig12" data-fragment="ch12_fig12">شکل <bdi dir="ltr">12-12</bdi></a> این مفهوم را به‌صورت کیفی نشان می‌دهد. می‌توانیم به مدیران نشان دهیم سرمایه‌گذاری اندک اضافه برای اجرای STPA در مرحلهٔ طراحی، که هزینهٔ فرصت را کمی افزایش می‌دهد، در طول زمان ROI قابل‌توجهی دارد. با پیشگیری از هزینه‌های incidentهای آینده، منابع مهندسی که در غیر این صورت صرف اصلاحات postmortem می‌شدند، بلافاصله به توسعهٔ قابلیت‌های اصلی اختصاص می‌یابند. در نهایت، STPA امکان می‌دهد <span id="id2010" data-type="indexterm" data-anchor=""></span>incidentهای کمتری و قابلیت‌های بیشتری داشته باشیم.</p>
+
+<figure id="ch12_fig12" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1212-a19bcd6864d3.jpg" alt="نموداری که نشان می‌دهد STPA چگونه کشف نقص‌های طراحی را به مراحل زودتر چرخهٔ عمر نرم‌افزار می‌برد و هزینهٔ فرصت اصلاحات production را کم می‌کند." id="block-9e794448e92eda24" data-anchor="">
+<figcaption id="block-d47e229b03115885" data-anchor=""><span class="label">شکل <bdi dir="ltr">12-12</bdi>. </span>STPA با انتقال کشف نقص‌های طراحی به اولین مراحل چرخهٔ عمر نرم‌افزار، هزینهٔ فرصت اصلاحات production را به حداقل می‌رساند</figcaption>
+</figure>
+
+<p id="block-8928b533657d939a" data-anchor="">در <span id="id2011" data-type="indexterm" data-anchor=""></span>تجربهٔ ما رویکرد bottom-up هم موفق بوده است. با افرادی در نقش تخصصی کار کردیم که ارزش STPA را می‌دیدند، حاضر به امتحانش بودند و بعد دربارهٔ اثربخشی آن با همکاران و مدیرانشان صحبت می‌کردند. بیشتر از معرفی STPA و توضیح سازوکارش، ارائهٔ یک تحلیل موفق و یافتهٔ مهمی که کسی قبلاً کشف نکرده بود نتیجه داد. بعد از اینکه اثر آن تحلیل روشن شد، اضافه می‌کردیم: «راستی، این را با تکنیک تازه‌ای پیدا کردیم که در پیش‌بینی incidentهای ناشی از تعامل پیچیدهٔ اجزای سیستم خیلی خوب عمل می‌کند.» هرچه تیم‌های بیشتری با STPA آشنا شوند و تحلیل‌های موفقی انجام دهند، تقاضا رشد می‌کند و یافتن حامی آسان‌تر می‌شود. هنگام معرفی STPA به سازمانتان، افراد پیشرو را پیدا کنید، آن‌هایی که ارزش و ظرفیت آن را فوراً می‌بینند و می‌خواهند بیشتر یاد بگیرند یا روی سیستم‌های خودشان امتحانش کنند.</p>
+
+<p id="block-06e2d4217eefd2c2" data-anchor="">وقتی با دیگران دربارهٔ STPA صحبت می‌کنید، به افرادی برمی‌خورید که چیزی دربارهٔ ناکارآمدی یا غیرعملی‌بودن آن شنیده یا خوانده‌اند. تسلط بر STPA زمان می‌برد و باید برای یادگیری کاربرد موفق آن در سیستم‌های نرم‌افزاری تلاش کرد. در ضمن، با چند برداشت نادرست رایج روبه‌رو می‌شوید و شناخت زمینه به شما کمک می‌کند این استدلال‌ها را درک کنید. نکتهٔ مهم این است که بسیاری از این برداشت‌ها ریشه در واقعیت‌هایی <em>در صنایع دیگر</em> دارند. شرکت‌هایی که سیستم‌های حساس به ایمنی، مثل هواپیما یا تجهیزات تولید صنعتی، طراحی می‌کنند اغلب الزام قانونی دارند که Safety Engineering و fault analysis را به‌طور گسترده به کار ببرند. برای مثال، چنین شرکتی می‌تواند یک سال صرف تحلیل جامع و گرفتن تأییدیهٔ هواپیمایی کند که قرار است سال‌ها در خدمت بماند. صنعت نرم‌افزار در مقابل به آهنگ سریع توسعه و انتشار قابلیت‌ها مشهور است. خبر خوب این است که در نرم‌افزار حتی از اجرای محدود STPA هم می‌توانیم سود زیادی ببریم. با توجه به این زمینه، چند<span id="stpa_intorg_misconcpt" data-type="indexterm" data-anchor=""></span> برداشت نادرست را به همراه توضیحشان مرور می‌کنیم:</p>
+<dl id="block-4777aeaa9d5c3279" data-anchor="">
+<dt id="block-9def61c3972db0a7" data-anchor="">برداشت نادرست: پروژهٔ STPA هفته‌ها یا ماه‌ها وقت تعداد زیادی مهندس را می‌گیرد.</dt>
+<dd id="block-8e20d4a383367aac" data-anchor="">
+<p id="block-22115018a74c9c03" data-anchor="">این برداشت احتمالاً از کاربرد اولیهٔ STPA در سیستم‌های حساس به ایمنی، مثل صنایع هوافضا و انرژی هسته‌ای، می‌آید. در این صنایع، نقص طراحی ممکن است به مرگ انسان‌ها بینجامد، پس الزامات سخت‌گیرانه‌ای برای تحلیل ایمنی وجود دارد و چند ماه تحلیل جامع توجیه دارد. بیرون از این الزامات، مدت یک پروژهٔ STPA بیش از همه به دامنهٔ بررسی و در دسترس بودن SMEها بستگی دارد. برای سیستم‌های نرم‌افزاری و انسانیِ غیرحیاتی می‌توان با کوچک‌کردن دامنهٔ تحلیل، مثلاً با اولویت‌دادن فقط به حیاتی‌ترین UCAها، زمان لازم را کاهش داد. در Google به لطف سرمایه‌گذاری در تربیت چند متخصص STPA و افزایش کارایی با کسب تجربه، توانسته‌ایم تحلیل‌های STPA با دامنهٔ محدود را در کمتر از یک هفته و با یک یا دو SME کامل کنیم.</p>
+</dd>
+<dt id="block-304c08fc81a79d9b" data-anchor="">برداشت نادرست: STPA نقص طراحی تازه‌ای پیدا نمی‌کند.</dt>
+<dd id="block-fbc80eb6431c2ea4" data-anchor="">
+<p id="block-8702ae058e42382c" data-anchor="">وقتی STPA انجام می‌دهیم، متخصصان حوزه که در تحلیل شرکت نکرده‌اند اغلب نتایج را می‌بینند و می‌گویند نقص‌های طراحیِ شناسایی‌شده بدیهی‌اند. این هم نمونه‌ای از hindsight bias است. تجربهٔ ما نشان می‌دهد وقتی SMEها در STPA شرکت می‌کنند و سیستمشان را با حلقه‌های control–feedback مدل می‌کنند، اغلب مشکلات طراحی‌ای می‌یابند که پیش‌تر ناشناخته بودند. این روش به دو دلیل اصلی مؤثر است. اول اینکه تمرکز را از data flow، یعنی آنچه سیستم برای رسیدن به اهدافش انجام می‌دهد، به کنترل ناکافی، یعنی آنچه سیستم برای جلوگیری از incident انجام نمی‌دهد، منتقل می‌کند. این دیدگاه در مقایسه با تحلیل‌هایی که فقط حرکت داده در سیستم را دنبال می‌کنند مفید است. دوم اینکه STPA تحلیل تعامل میان <em>افراد</em> و نرم‌افزار را ممکن می‌کند، بخشی که در تحلیل‌های سنتی متمرکز بر اجزای نرم‌افزاری پوشش داده نمی‌شود. این تحلیل عوامل انسانی منبع مهمی برای کشف نقص‌های ناشناختهٔ طراحی است.</p>
+</dd>
+<dt id="block-ec21c741a4bd0ad1" data-anchor="">برداشت نادرست: اگر STPA انجام دهم، با فهرست بلندی از مشکلات و نقاط آسیب‌پذیر روبه‌رو می‌شوم. backlog من همین حالا پر از اصلاحات مشکلات شناخته‌شده است و توجیه پرداختن به همهٔ این موارد سخت یا ناممکن خواهد بود.</dt>
+<dd id="block-5cbdf7ed08b819fd" data-anchor="">
+<p id="block-4d81322ba1973f62" data-anchor="">باز هم تأکید می‌کنیم لازم نیست STPA را به‌صورت جامع اجرا کنید. شاید تنها چند یافته داشته باشید، اما همین یافته‌ها ممکن است به ریسک‌های مهمی مربوط باشند. نکتهٔ ظریف‌تر این است که حتی اگر در پایان فهرست بلندی داشته باشید، دیدن این همه آسیب‌پذیری کنار هم با اینکه ممکن است ترسناک باشد، بسیار سودمند است. شاید بفهمید ریسک شناخته‌شده‌ای که تا حالا منابع زیادی صرف mitigation آن کرده‌اید در مقایسه با ریسک تازه‌کشف‌شده ناچیز است. مهم‌تر آنکه اغلب در نتایج STPA الگوهایی پیدا می‌کنیم که با یک mitigation می‌توان یک دستهٔ کامل از آسیب‌پذیری‌ها را حذف کرد.</p>
+
+<p id="block-99ea19d829d08d9b" data-anchor="">علاوه بر این، استفاده از STPA در مرحلهٔ طراحی می‌تواند فهرستی از نقص‌های طراحی به دست دهد که اغلب به‌سادگی حل می‌شوند و گاهی فقط به اصلاحات کوچکی در سند طراحی یا نمودارها نیاز دارند. انجام این اصلاحات ساده در این مرحله، در مقایسه با هزینه‌های بیشترِ واکنش به incident و اقدامات اصلاحی بعد از آن، اقتصادی‌ترین استفاده از منابع مهندسی است.</p>
+
+<p id="block-c068f8c6192d2d0c" data-anchor="">در نهایت، هدف اصلی تحلیلتان را در نظر بگیرید. می‌خواهید یادگیری دربارهٔ سیستم را به حداکثر برسانید یا فقط شمار mitigationهای ضروری را کمینه کنید؟ اگر هدف یادگیری باشد، طبیعی است که فهرست جامعی از عوامل علّی و mitigationهای لازمِ متناظر به دست آید. افزون بر این، همهٔ mitigationها نیازمند اقدام فوری نیستند. بعضی زود نتیجه می‌دهند و بعضی پروژه‌های بلندمدت‌اند. بنابراین خروجی‌های STPA برای نظم‌دادن به برنامه‌ها و تخصیص منابع مفیدند.</p>
+</dd>
+<dt id="block-671967aedb348440" data-anchor="">برداشت نادرست: برای هدایت تحلیل با STPA باید سال‌ها آموزش رسمی دیده باشید.</dt>
+<dd id="block-9e40bffe2b4ab43a" data-anchor="">
+<p id="block-a7b63e33c2f17b5f" data-anchor="">درست است که با یک مطلب آموزشی یا کلاس به بالاترین سطح کارایی و اثربخشی در اجرای STPA نمی‌رسید، اما از همان نخستین تلاش‌ها می‌توانید سود ببرید. تحلیل STPA برای تأیید به‌روزرسانی داده‌های Maps که پیش‌تر در این فصل توضیح دادیم یکی از نمونه‌های اولیهٔ کار ما بود. کارکنان Google که آن را اجرا کردند تجربهٔ کمی در STPA داشتند و تحلیل از آنچه شاید برای یک تیم باتجربه طول می‌کشید بیشتر زمان برد، اما موفق بود. در مراحل ابتدایی یادگیری STPA مهم است از متخصصان راهنمایی بگیرید، مثلاً از دوره‌ها و گواهی‌نامهٔ <a href="https://home.stamp-institute.com">STAMP Institute</a> استفاده کنید، تا مطمئن شوید از روش درست پیروی می‌کنید. در مورد ما، همین موفقیت اولیه انگیزهٔ ادامه‌دادن و اجرای پروژه‌های STPA بیشتری در حوزه‌های دیگر را فراهم کرد. از آن تحلیل‌های اولیه تاکنون تجربهٔ کافی برای اجرای مستقل STPA به دست آورده‌ایم و پیوسته کارایی و <span id="id2012" data-type="indexterm" data-anchor=""></span>اثربخشی خود را بهتر می‌کنیم.</p>
+</dd>
+</dl>
+
+<p id="block-5b3676585cd943db" data-anchor="">با چند مانع رایج<span id="id2013" data-type="indexterm" data-anchor=""></span> و استدلال مخالف STPA آشنا شدید و برای پاسخ به آن‌ها آماده‌اید. حالا می‌توانید خودتان آن را امتحان کنید و امیدوار باشید نتیجه‌ای برای قانع‌کردن دیگران به دست آورید. دو نکته را به خاطر داشته باشید: سیستمی را که می‌خواهید تحلیل کنید با دقت انتخاب کنید و اصل fail fast را رعایت کنید.</p>
+
+<p id="block-eb5ac65d20c49d49" data-anchor="">انتخاب سیستم و دامنهٔ اولین تحلیل STPA می‌تواند تفاوت میان نتیجه‌ای اثرگذار و تجربه‌ای ناامیدکننده باشد. چند پیشنهاد برگرفته از تجربهٔ ما:</p>
+
+<ul id="block-1d206a1f83fb1f6c" data-anchor="">
+<li id="block-7d6532eb278c3404" data-anchor="">
+<p id="block-71c6cda8401f3e33" data-anchor="">سیستمی انتخاب نکنید که آن‌قدر ساده است یا آن‌قدر خوب درکش می‌کنید که نتیجهٔ STPA یا هر نوع risk analysis دیگری از پیش روشن باشد.</p>
+</li>
+<li id="block-127fa0e543faa5ee" data-anchor="">
+<p id="block-f6c32f8cd4174540" data-anchor="">سیستمی را برگزینید که قبلاً رفتار غیرمنتظره یا تعامل پیچیدهٔ پیش‌بینی‌نشده نشان داده و احتمال دارد دوباره چنین کند. نقطهٔ قوت STPA تحلیل همین پیچیدگی است.</p>
+</li>
+<li id="block-efdca88d0139fa7c" data-anchor="">
+<p id="block-a82f293ba3a5b45c" data-anchor="">برای بیشترین تأثیر، قسمت‌های نگران‌کنندهٔ سیستم را مشخص کنید. بخش‌هایی با مشکلات دارای پیامدهای سنگین، مثل مراحل پرخطر عملیات، یا سیستم‌هایی را انتخاب کنید که گمان می‌کنید در آن‌ها ناشناخته‌های زیادی وجود دارد که هنوز از وجودشان خبر ندارید.</p>
+</li>
+<li id="block-1758b5c5a252d8f6" data-anchor="">
+<p id="block-5122749c81156192" data-anchor="">سیستمی را انتخاب کنید که تعامل افراد با کنترل‌های خودکار را در بر بگیرد. این تعامل اغلب به نتایج جالبی می‌انجامد.</p>
+</li>
+<li id="block-b40648c1b5e8e888" data-anchor="">
+<p id="block-fc6a1b65f8c8e85b" data-anchor="">می‌توانید سیستمی را انتخاب کنید که هنوز در مرحلهٔ شکل‌گیری ایده یا طراحی اولیه است. STPA ابزار قدرتمندی برای پیدا کردن خطرهای ایمنی و مسائل طراحی پیش از ساخت سیستم است. اینکه بتوانید فقط با تغییر چند جمله در سند طراحی جلوی incident را بگیرید، تأثیر زیادی بر دیگران می‌گذارد.</p>
+</li>
+</ul>
+
+<p id="block-92ec99be2f1ca819" data-anchor="">هنگام آغاز کار با STPA اصل <span id="id2014" data-type="indexterm" data-anchor=""></span>«fail fast» را هم در نظر بگیرید. با یک تحلیل محدود و دو یا سه نفر شروع کنید. اگر تحلیل اول نتیجهٔ جالبی نداشت، می‌توانید سریع تحلیل دیگری انجام دهید. بعد از کسب تجربه، وقتی مرتب ریسک‌ها و نقاط آسیب‌پذیر تازه‌ای کشف می‌کنید، می‌توانید تحلیل‌های بزرگ‌تری انجام دهید. اینکه پس از یکی دو روز به نتیجهٔ مورد انتظار نرسید بهتر از آن است که اولین تحلیل STPA شما با <bdi dir="ltr">10</bdi> مهندس یا بیشتر چند هفته طول بکشد و در پایان دستاورد اندکی داشته باشید. چنین تجربه‌ای می‌تواند پذیرش STPA را به‌شدت عقب بیندازد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-32b826eb3ed06db6" data-anchor=""><div id="ch12_adopting_cast_overcoming_tradition" data-anchor="">
+<h2 id="block-82d9b865aec8f85e" data-anchor="">پذیرش CAST و عبور از روش جاافتاده</h2>
+
+<p id="block-e663bb6cc78d0686" data-anchor="">پس از آنکه <span id="cast_introrg_demonst" data-type="indexterm" data-anchor=""></span>مزیت CAST در مقایسه با postmortem سنتی روشن شد، گام بعدی معرفی آن به سازمان است. این کار ممکن است در شرکت‌هایی که سابقهٔ طولانی در انجام postmortem دارند دشوار باشد، به‌ویژه با توجه به هزینه‌های سازمانیِ پذیرش چارچوب تازه‌ای برای تحلیل.</p>
+
+<p id="block-fc19f271937a8bd0" data-anchor="">یکی از راه‌های تشویق به شروع استفاده از CAST این است که ارزش آن را در سه زمینهٔ اصلی نشان دهید: اثرگذاری، scalability و کارایی.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-15b7d9a1e8271a7c" data-anchor=""><div id="ch12_impact" data-anchor="">
+<h3 id="block-6b0140165ca0cd82" data-anchor="">اثرگذاری</h3>
+
+<p id="block-c822e1a219906a93" data-anchor="">دو راه اصلی برای نشان‌دادن این موضوع وجود دارد که CAST به اصلاحات مهم‌تری از postmortem سنتیِ مبتنی بر علیت خطی منجر می‌شود:</p>
+<dl id="block-c5b48b40fb67ed7d" data-anchor="">
+<dt id="block-01fdf620ce79d9af" data-anchor="">پروژه‌های مهندسی ملموس</dt>
+<dd id="block-189fc8631aef5606" data-anchor="">
+<p id="block-24878446ed3cd1a7" data-anchor="">تحلیل CAST پروژه‌های مهندسی قابل اجرا برای کاهش ریسک سیستم را شناسایی می‌کند. همراهی مدیران و تخصیص منابع برای اجرای پیشنهادها ضروری است، چون یافته‌ها بدون اقدام فایده‌ای ندارند.</p>
+</dd>
+<dt id="block-8fbca82ef795cdf6" data-anchor="">مقایسهٔ کنارهم</dt>
+<dd id="block-73ba1d5375a2e54a" data-anchor="">
+<p id="block-d6548b7487242e11" data-anchor="">مقایسهٔ نتایج CAST و postmortem نشان می‌دهد CAST چگونه یافته‌های عمیق‌تری ارائه می‌کند و به پیشنهادهای اثرگذارتری می‌رسد.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-15768ddfff5074e1" data-anchor=""><div id="ch12_scalability" data-anchor="">
+<h3 id="block-02d40926a9ac442a" data-anchor="">Scalability</h3>
+
+<p id="block-f4f809b3b666d2b5" data-anchor="">مدیران اغلب می‌پرسند آیا CAST برای سیستم‌های پیچیدهٔ اجتماعی‌فنی به‌اندازهٔ کافی scalable است. ما با تحلیل موفق incidentهایی که صدها مؤلفهٔ نرم‌افزاری و انسانی داشتند scalability آن را نشان داده‌ایم. مجموعه‌ای از این تحلیل‌های موفق را به‌عنوان شاهد نگه می‌داریم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-d631e68e502fa385" data-anchor=""><div id="ch12_efficiency" data-anchor="">
+<h3 id="block-de8d98ab3b6c2c20" data-anchor="">کارایی</h3>
+
+<p id="block-80b2de6c50a9bc73" data-anchor="">مدیران می‌خواهند بدانند آیا می‌توان CAST را در محیطی پرشتاب سریع اجرا کرد. CAST ممکن است از postmortem معمولی طولانی‌تر باشد. برای جبران، یافته‌ها و توصیه‌ها را به‌محض آماده‌شدن به اشتراک می‌گذاریم تا نتیجه‌های اولیه سریع و بدون انتظار برای گزارش نهایی به دست افراد برسند. همچنین آمار توصیفیِ میزان کار لازم برای CAST و postmortem را ارائه می‌کنیم تا بازده سرمایه‌گذاری هر دو روش به‌مرور روشن شود.</p>
+
+<p id="block-68b1d30040f507e2" data-anchor="">تحلیل CAST دربارهٔ incident نام‌های اشتباه شهرها نشان داد CAST زمان بیشتری می‌برد، اما در مقایسه با postmortem معمولی یافته‌های بسیار بیشتری به دست می‌دهد (<a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12_table_04" data-fragment="ch12_table_04">جدول <bdi dir="ltr">12-4</bdi></a> را ببینید). دامنهٔ یافته‌های CAST نیز از نتایج بررسی صرفِ اجزای نرم‌افزاری گسترده‌تر است. CAST مشکلات سیستمی عمیق‌تری را که در incident نقش داشتند نشان داد و اجازه داد هم نقص‌های کل سیستم را ببینیم و هم <span id="id2015" data-type="indexterm" data-anchor=""></span>مسائل بلندمدت‌تر را.</p>
+<table id="ch12_table_04" data-anchor="">
+<caption id="block-2e2b2b84f5ebb003" data-anchor=""><span class="label">جدول <bdi dir="ltr">12-4</bdi>. </span>مقایسهٔ هزینه و فایدهٔ CAST و postmortem از نظر منابع</caption>
+<thead>
+<tr>
+<th id="block-fbd5c6f59968395b" data-anchor=""></th>
+<th id="block-fc7dcabd3ac8ccb4" data-anchor="">Postmortem</th>
+<th id="block-043886582e077f2b" data-anchor="">CAST</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-caf477f5e3e7a972" data-anchor=""><p id="block-4871ac62e700fd0b" data-anchor=""><strong>تعداد افراد</strong></p></td>
+<td id="block-c825c2fd305c32d5" data-anchor=""><p id="block-8637c5b4b22af9a4" data-anchor=""><bdi dir="ltr">3</bdi></p></td>
+<td id="block-302e5eb5b55dd736" data-anchor=""><p id="block-37707111d3bd649f" data-anchor=""><bdi dir="ltr">5</bdi></p></td>
+</tr>
+<tr>
+<td id="block-1db740e5ccbb2667" data-anchor=""><p id="block-a53ee0b5d80f7f27" data-anchor=""><strong>مجموع ساعت‌ها</strong></p></td>
+<td id="block-0c01c1e11827aca5" data-anchor=""><p id="block-e139d700faad87fa" data-anchor=""><bdi dir="ltr">16</bdi></p></td>
+<td id="block-fb54d8dfb065ad8a" data-anchor=""><p id="block-05f48c6f0ec5fc3b" data-anchor=""><bdi dir="ltr">81</bdi></p></td>
+</tr>
+<tr>
+<td id="block-34d01ebff13da17a" data-anchor=""><p id="block-0a6bb996c7500bf2" data-anchor=""><strong>تعداد یافته‌ها</strong></p></td>
+<td id="block-64398ce4e3a34166" data-anchor=""><p id="block-43b81cd941743b38" data-anchor=""><bdi dir="ltr">6</bdi></p></td>
+<td id="block-44e81213a4a78075" data-anchor=""><p id="block-4c9a9a3773c1b17f" data-anchor=""><bdi dir="ltr">7</bdi></p></td>
+</tr>
+<tr>
+<td id="block-1989f4d2125279ae" data-anchor=""><p id="block-cb2fa9f613fbadc4" data-anchor=""><strong>تعداد پیشنهادها</strong></p></td>
+<td id="block-12e75418d66df5d9" data-anchor=""><p id="block-3e48e5a7c2bcc0c8" data-anchor=""><bdi dir="ltr">8</bdi></p></td>
+<td id="block-86c0f6209affedb0" data-anchor=""><p id="block-cb94739bdae97669" data-anchor=""><bdi dir="ltr">22</bdi></p></td>
+</tr>
+</tbody>
+</table>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4d7f14099a53cae4" data-anchor=""><div id="ch12_conclusion" class="sect1" data-anchor="">
+<h1 id="block-cced09778ef89589" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-fe402af66c61a68e" data-anchor="">این فصل مروری بر شیوهٔ کار STPA آینده‌نگر و CAST گذشته‌نگر و دلیل اهمیت آن‌ها برای SREها بود. اثر این روش‌ها را با نمونه‌های واقعی نشان دادیم و دربارهٔ چالش‌های به‌کارگیری STPA و CAST در سازمان و راه‌های برطرف‌کردن آن‌ها صحبت کردیم. در یک فصل نمی‌توان شیوهٔ اجرای STPA یا CAST را آموزش داد، اما منابع آنلاین فراوانی برای افزایش دانش و حتی گرفتن گواهی‌نامه وجود دارد. برای اطلاعات بیشتر، به <a href="https://oreil.ly/V6OrQ">MIT Partnership for Systems Approaches to Safety and Security</a> مراجعه کنید.</p>
+
+<p id="block-788f1e0ac5477175" data-anchor="">STPA و CAST می‌توانند Site Reliability Engineering را دگرگون کنند. همان‌طور که Ben Treynor Sloss در <a href="https://sre.google/prodcast/#season3-episode3">فصل <bdi dir="ltr">3</bdi>، قسمت <bdi dir="ltr">3</bdi> پادکست <em>The Prodcast</em></a> توضیح داد، STPA کار پیش‌دستانه روی reliability را به یک مسئلهٔ مهندسی تبدیل می‌کند:</p>
+<blockquote id="block-83ad3d74c9de91af" data-anchor="">این ایده که «می‌توانم پیش از وقوع همهٔ outageها به شما بگویم چه outageهایی خواهید داشت و بعد می‌توانید انتخاب کنید چندتایشان را برطرف کنید و با چندتایشان کنار بیایید» به‌عنوان نوعی انتخاب مهندسی واقعاً جالب است!</blockquote>
+
+<p id="block-7e2f8a62e4275a9d" data-anchor="">تشویقتان می‌کنیم بیشتر دربارهٔ STPA و CAST یاد بگیرید و آن‌ها را امتحان کنید. حتی اگر کوچک شروع کنید، می‌توانید با درک بهتر سیستم‌های پیچیده‌تان و یافتن فرصت رفع مشکل پیش از وقوع <span class="keep-together">incident</span> تأثیر بگذارید.</p>
+</div></section>
+<div data-type="footnotes" id="block-ff80c3e559eccfcc" data-anchor=""><p id="id1944" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1944-marker" data-fragment="id1944-marker">1</a></sup> Sidney Dekker، <em>The Field Guide to Understanding “Human Error”</em>، ویرایش سوم (Ashgate، <bdi dir="ltr">2014</bdi>).</p><p id="id1946" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1946-marker" data-fragment="id1946-marker">2</a></sup> Nancy G. Leveson، <a href="https://oreil.ly/PSOfw"><em>CAST Handbook: How to Learn More from Incidents and Accidents</em></a>، <bdi dir="ltr">2019</bdi>.</p><p id="id1984" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1984-marker" data-fragment="id1984-marker">3</a></sup> <bdi dir="ltr">Betsy Beyer</bdi> و همکاران، <em>Site Reliability Engineering: How Google Runs Production Systems</em>، ویرایش اول (O’Reilly، <bdi dir="ltr">2016</bdi>)، ص. <bdi dir="ltr">169</bdi>.</p><p id="id1989" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1989-marker" data-fragment="id1989-marker">4</a></sup> Nancy G. Leveson، <em>Engineering a Safer World: Systems Thinking Applied to Safety</em> (MIT Press، <bdi dir="ltr">2011</bdi>)، ص. <bdi dir="ltr">18</bdi>.</p><p id="id1990" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/id1990-marker" data-fragment="id1990-marker">5</a></sup> Nancy G. Leveson، <em>An Introduction to System Safety Engineering</em> (MIT Press، <bdi dir="ltr">2023</bdi>)، ص. <bdi dir="ltr">79</bdi>.</p></div></div></section></article>

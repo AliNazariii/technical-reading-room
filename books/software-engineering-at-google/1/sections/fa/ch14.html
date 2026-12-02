@@ -1,0 +1,827 @@
+<article><section data-type="chapter" id="block-c2c3ea6548d93780" data-anchor=""><div id="larger_testing" class="chapter" data-anchor="">
+<h1 id="block-c5982d479faab388" data-anchor=""><span class="label">فصل <bdi dir="ltr">14</bdi>. </span>Testing در مقیاس بزرگ‌تر</h1>
+
+<p class="byline" id="block-dfac9dbeffa5b5dd" data-anchor="">نوشتهٔ Joseph Graves</p>
+
+<p class="byline" id="block-b7b3cfd303b0ba41" data-anchor="">ویراستهٔ Tom Manshreck</p>
+
+<p id="block-0e59952fcceab1ba" data-anchor="">در فصل‌های پیش گفتیم فرهنگ testing چطور در Google شکل گرفت و unit test کوچک چطور بخش بنیادی <bdi dir="ltr" lang="en">workflow</bdi> توسعه‌دهندگان شد.<span id="ix_lrgtst" data-type="indexterm" data-anchor=""></span> تکلیف انواع دیگر test چیست؟ Google testهای بزرگ‌تر زیادی هم استفاده می‌کند که بخش مهم راهبرد کاهش ریسک لازم برای مهندسی نرم‌افزار سالم‌اند. آن‌ها چالش‌های دیگری دارند تا مطمئن شویم دارایی ارزشمند می‌مانند و منابع را نمی‌بلعند. در این فصل می‌گوییم منظورمان از «test بزرگ‌تر» چیست، چه وقت اجرا می‌شود و چه رویه‌هایی آن را مؤثر نگه می‌دارند.<span id="idm46445090616264" data-type="indexterm" data-anchor=""></span></p>
+
+<section data-type="sect1" id="block-9cf320d4b34e2a33" data-anchor=""><div id="what_are_larger_testsquestion_mark" class="sect1" data-anchor="">
+<h1 id="block-f62dd6096acff2e9" data-anchor="">Testهای بزرگ‌تر چه هستند؟</h1>
+
+<p id="block-d8e2f613b95a0369" data-anchor="">همان‌طور که گفتیم، Google تعریف‌های مشخصی برای اندازهٔ test دارد.<span id="idm46445090612872" data-type="indexterm" data-anchor=""></span> Test کوچک به یک thread، یک process و یک ماشین محدود است. Test بزرگ‌تر همان محدودیت را ندارد. <span id="idm46445090611400" data-type="indexterm" data-anchor=""></span>Google برای <em>scope</em> تست هم تعریف دارد. Unit test ضرورتاً scope کوچک‌تری از integration test دارد.<span id="idm46445090609912" data-type="indexterm" data-anchor=""></span> testهای با بزرگ‌ترین scope که گاهی end-to-end یا system test نامیده می‌شوند، معمولاً چند dependency واقعی و test doubleهای کمتری دارند.<span id="idm46445090608648" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-fb0d7694513d163b" data-anchor="">Test بزرگ‌تر ویژگی‌هایی دارد که test کوچک نمی‌تواند داشته باشد. به همان محدودیت‌ها بسته نیست و می‌تواند ویژگی‌های <span id="idm46445090606904" data-type="indexterm" data-anchor=""></span>زیر را داشته باشد.</p>
+
+<ul id="block-5c84e4d85a06f6bc" data-anchor="">
+	<li id="block-525c9ea0fc4411a5" data-anchor="">
+	<p id="block-78e254c30512bfd7" data-anchor="">ممکن است کند باشد. test بزرگ ما <bdi dir="ltr" lang="en">timeout</bdi> پیش‌فرض <bdi dir="ltr">15</bdi> دقیقه یا <bdi dir="ltr">1</bdi> ساعت دارد، ولی testهایی هم داریم که چند ساعت یا حتی چند روز اجرا می‌شوند.</p>
+	</li>
+	<li id="block-2213262f8329ffd2" data-anchor="">
+	<p id="block-0996468a23b019b7" data-anchor="">ممکن است nonhermetic باشند. Testهای بزرگ ممکن است منابع را با testها و traffic دیگر شریک شوند.</p>
+	</li>
+	<li id="block-0190e042ddb3e4ef" data-anchor="">
+	<p id="block-5ad482f697567da6" data-anchor="">ممکن است nondeterministic باشند. اگر test بزرگ nonhermetic باشد، تضمین determinism تقریباً ناممکن است، چون test دیگر یا state کاربر می‌تواند در آن تداخل کند.</p>
+	</li>
+</ul>
+
+<p id="block-6a8749c5070e4e92" data-anchor="">پس چرا test بزرگ‌تر داشته باشیم؟ به شیوهٔ کدنویسی خودتان فکر کنید. چطور مطمئن می‌شوید برنامه‌ای که نوشته‌اید واقعاً کار می‌کند؟ <span id="idm46445090602008" data-type="indexterm" data-anchor=""></span><span id="idm46445090600792" data-type="indexterm" data-anchor=""></span>شاید در طول کار unit test بنویسید و اجرا کنید. آیا خود binary واقعی را هم اجرا و امتحان می‌کنید؟ وقتی کد را با دیگران به اشتراک می‌گذارید، آن‌ها چطور test می‌کنند؟ unit testهای شما را اجرا می‌کنند یا خودشان امتحان می‌کنند؟</p>
+
+<p id="block-eebbdca00576f4a3" data-anchor="">چطور می‌فهمید کد در طول upgradeها همچنان کار می‌کند؟ فرض کنید سایتی دارید که Google Maps <bdi dir="ltr" lang="en">API</bdi> استفاده می‌کند و نسخهٔ تازه‌ای از <bdi dir="ltr" lang="en">API</bdi> آمده است. unit test احتمالاً کمک نمی‌کند بفهمید مشکل compatibility وجود دارد یا نه. احتمالاً آن را اجرا می‌کنید و می‌آزمایید تا ببینید چیزی خراب شده یا نه.</p>
+
+<p id="block-88ededab9073eb92" data-anchor="">Unit test دربارهٔ function، object و module منفرد اطمینان می‌دهد. Test بزرگ اعتماد بیشتری می‌دهد که کل سامانه درست کار می‌کند. Test خودکار واقعی به شکلی مقیاس می‌گیرد که testing دستی از آن برنمی‌آید.</p>
+
+<section data-type="sect2" id="block-93ae729ffbdb5f63" data-anchor=""><div id="fidelity" class="sect2" data-anchor="">
+<h2 id="block-45f6c89ba9bc549c" data-anchor="">Fidelity</h2>
+
+<p id="block-ab7bf93ac97ee060" data-anchor="">دلیل اصلی <span id="idm46445090596072" data-type="indexterm" data-anchor=""></span>وجود test بزرگ‌تر <span id="idm46445090594728" data-type="indexterm" data-anchor=""></span>پوشش <em>fidelity</em> است. منظور این است که test چقدر رفتار واقعی <span id="idm46445090593000" data-type="indexterm" data-anchor=""></span>سامانهٔ مورد آزمون یا SUT را بازتاب می‌دهد.</p>
+
+<p id="block-5548bcaafbe50eef" data-anchor="">یکی از راه‌های تصور fidelity نگاه کردن به محیط است. همان‌طور که <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/scale_of_increasing_fidelity" data-fragment="scale_of_increasing_fidelity">شکل <bdi dir="ltr">14-1</bdi></a> نشان می‌دهد، unit test، خود test و بخش کوچکی از کد را به‌عنوان واحدی اجرایی کنار هم می‌گذارد. مطمئن می‌شود کد آزموده می‌شود، اما نحوهٔ اجرای production code خیلی متفاوت است. خود production طبیعتاً محیطی با بالاترین fidelity در testing است. طیفی از گزینه‌های میانی هم داریم. نکتهٔ اصلی برای test بزرگ پیدا کردن گزینهٔ مناسب است، چون افزایش fidelity، هزینه و در مورد production، ریسک شکست را هم بالا می‌برد.</p>
+
+<figure id="scale_of_increasing_fidelity" class="figure" data-anchor=""><img data-resource="assets/seag-1401-4bd288717517.png" alt="طیف افزایش fidelity" width="1012" height="153" id="block-e0dfd5259f267bd2" data-anchor="">
+<figcaption id="block-a2d9a47a7b9bf247" data-anchor=""><span class="label">شکل <bdi dir="ltr">14-1</bdi>. </span>طیف افزایش fidelity</figcaption>
+</figure>
+
+<p id="block-c893d042f3fb7039" data-anchor="">می‌شود test را از نظر شباهت محتوای آن به واقعیت هم سنجید. مهندسان بسیاری از testهای بزرگ ساخته‌شده با دست را وقتی داده‌شان غیرواقعی باشد کنار می‌گذارند. دادهٔ کپی‌شده از production بسیار واقعی‌تر است، چون از همان‌جا ثبت شده، ولی چالش بزرگ این است که چطور <em>پیش از</em> عرضهٔ کد تازه، traffic واقعی برای test بسازیم. <span id="idm46445090587176" data-type="indexterm" data-anchor=""></span>این مشکل به‌ویژه در <bdi dir="ltr" lang="en">AI</bdi> هست چون دادهٔ «seed» اغلب سوگیری ذاتی دارد. چون بیشتر دادهٔ unit test دست‌ساز است، دامنهٔ کمی از حالت‌ها را می‌پوشاند و تابع سوگیری نویسنده است. سناریوهای پوشش‌نیافته شکافی در fidelity مربوط به test می‌سازند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-7437086dd22eeac2" data-anchor=""><div id="common_gaps_in_unit_tests" class="sect2" data-anchor="">
+<h2 id="block-88f9b02b1305dc7e" data-anchor="">شکاف‌های رایج unit test</h2>
+
+<p id="block-0586f152e428020a" data-anchor="">جایی که test کوچک‌تر کم می‌آورد، شاید test بزرگ‌تر هم لازم باشد. <span id="ix_lrgtstut" data-type="indexterm" data-anchor=""></span><span id="ix_unttst" data-type="indexterm" data-anchor=""></span>در بخش‌های بعد مواردی را می‌بینیم که unit test به‌خوبی ریسک را پوشش نمی‌دهد.</p>
+
+<section data-type="sect3" id="block-06da988511f73888" data-anchor=""><div id="unfaithful_doubles" class="sect3" data-anchor="">
+<h3 id="block-3aa9b0b64781905e" data-anchor="">Test doubleهای کم‌وفادار</h3>
+
+<p id="block-56ac0f9c364f61d4" data-anchor="">یک unit test معمولاً یک class یا module را می‌پوشاند. <span id="idm46445090578920" data-type="indexterm" data-anchor=""></span><span id="idm46445090577704" data-type="indexterm" data-anchor=""></span>Test double که در <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/test_doubles" data-fragment="test_doubles">فصل <bdi dir="ltr">13</bdi></a> بحث کردیم اغلب برای حذف dependency سنگین یا دشوار برای test به کار می‌رود. وقتی جایگزین شوند، شاید جایگزین و نمونهٔ واقعی با هم جور نباشند.</p>
+
+<p id="block-520e1139194e1098" data-anchor="">تقریباً همهٔ unit testها در Google به دست همان مهندسی نوشته می‌شوند که unit مورد آزمون را می‌نویسد. وقتی unit test به double نیاز دارد و نمونهٔ انتخاب‌شده <bdi dir="ltr" lang="en">mock</bdi> است، خود نویسنده <bdi dir="ltr" lang="en">mock</bdi> و رفتار مدنظرش را تعریف می‌کند. ولی معمولاً چیزی را که <bdi dir="ltr" lang="en">mock</bdi> شده او <em>ننوشته</em> و احتمال دارد رفتار واقعی را اشتباه بشناسد. رابطهٔ unit مورد آزمون و همکارش قرارداد رفتاری است و اگر مهندس رفتار واقعی را اشتباه بفهمد، برداشتش از قرارداد نامعتبر است.</p>
+
+<p id="block-1b92b9b4075797cf" data-anchor=""><bdi dir="ltr" lang="en">Mock</bdi>ها کهنه هم می‌شوند.<span id="idm46445090573304" data-type="indexterm" data-anchor=""></span> اگر unit test متکی به <bdi dir="ltr" lang="en">mock</bdi> برای نویسندهٔ implementation واقعی قابل‌دیدن نباشد و implementation عوض شود، signalی نیست که بگوید test و کد مورد آزمون باید به‌روز شوند.</p>
+
+<p id="block-e0b4d7fba5623a6b" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/test_doubles" data-fragment="test_doubles">فصل <bdi dir="ltr">13</bdi></a> گفتیم، اگر تیم‌ها برای سرویس خودشان fake بدهند، این نگرانی تا حد زیادی کم می‌شود.</p>
+</div></section>
+
+<section data-type="sect3" id="block-5b51e728e12984f6" data-anchor=""><div id="configuration_issues" class="sect3" data-anchor="">
+<h3 id="block-853b9ca4276350df" data-anchor="">مشکلات configuration</h3>
+
+<p id="block-4bbacb28836ff7a2" data-anchor="">Unit test، کد درون binary مشخص را می‌پوشاند. <span id="idm46445090568904" data-type="indexterm" data-anchor=""></span><span id="idm46445090567928" data-type="indexterm" data-anchor=""></span>ولی binary معمولاً از نظر شیوهٔ اجرا کاملاً خودکفا نیست و نوعی deployment configuration یا script راه‌انداز دارد. instanceهای واقعی production که به کاربران نهایی سرویس می‌دهند هم configuration file یا configuration database خودشان را دارند.</p>
+
+<p id="block-2aafa0fc2c9b1050" data-anchor="">ایراد در این فایل‌ها یا ناسازگاری state تعریف‌شده در آن storeها با binary می‌تواند مشکل بزرگی برای کاربر بسازد. Unit test به‌تنهایی نمی‌تواند این compatibility را بررسی کند.<sup><a id="ch01fn140-marker" data-type="noteref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn140" data-fragment="ch01fn140" role="doc-noteref" data-anchor="">1</a></sup> این دلیل خوبی است که مطمئن شوید هم configuration و هم کد در version control باشند. آن وقت تغییر configuration را می‌شود به‌عنوان منشأ bug شناسایی و در test بزرگ لحاظ کرد و دچار flakiness تصادفی بیرونی نمی‌شوید.</p>
+
+<p id="block-1427fe31b55472cc" data-anchor="">در Google تغییر configuration اولین علت outageهای بزرگ است. در این حوزه خوب عمل نکرده‌ایم و از شرم‌آورترین bugهایمان حاصل آن بوده‌اند. مثلاً در <bdi dir="ltr">2013</bdi> خرابی جهانی Google به دلیل push یک configuration شبکهٔ معیوب رخ داد که هیچ‌وقت test نشده بود. configurationها معمولاً با زبان configuration نوشته می‌شوند که با زبان production code فرق دارد. در production معمولاً چرخهٔ rollout سریع‌تری از binary دارند و test کردنشان دشوارتر است. همهٔ این‌ها احتمال شکست را بیشتر می‌کنند. دست‌کم در این نمونه و نمونه‌های دیگر، configuration در version control بود و توانستیم زود عامل را پیدا کنیم و اثر مشکل را کم کنیم.</p>
+</div></section>
+
+<section data-type="sect3" id="block-6b5239e79b775f60" data-anchor=""><div id="issues_that_arise_under_load" class="sect3" data-anchor="">
+<h3 id="block-d015780a6029711f" data-anchor="">مشکلاتی که زیر بار ظاهر می‌شوند</h3>
+
+<p id="block-0e778d19d1518735" data-anchor="">در Google انتظار داریم unit test کوچک <span id="idm46445090559928" data-type="indexterm" data-anchor=""></span>و سریع باشد، چون باید در زیرساخت استاندارد اجرای test جا بگیرد و به‌عنوان بخشی از <bdi dir="ltr" lang="en">workflow</bdi> روان توسعه بارها اجرا شود. ولی performance testing، load testing و stress testing اغلب به فرستادن حجم زیادی از traffic به binary مشخصی نیاز دارند. این حجم در مدل unit test معمولی به‌سختی بررسی می‌شود. حجم زیاد از دید ما واقعاً زیاد است، اغلب هزاران یا میلیون‌ها query در ثانیه و در مورد تبلیغات، <a href="https://oreil.ly/brV5-">real-time bidding</a>!</p>
+</div></section>
+
+<section data-type="sect3" id="block-20bcca54815cd4df" data-anchor=""><div id="unanticipated_behaviorscomma_inputscomm" class="sect3" data-anchor="">
+<h3 id="block-a31ee86a75305b1e" data-anchor="">رفتارها، ورودی‌ها و side effectهای پیش‌بینی‌نشده</h3>
+
+<p id="block-ffd9aa24a7208d28" data-anchor="">Unit test به تصور نویسنده محدود است.<span id="idm46445090555624" data-type="indexterm" data-anchor=""></span> یعنی فقط رفتارها و ورودی‌های پیش‌بینی‌شده را test می‌کند. <span id="idm46445090554040" data-type="indexterm" data-anchor=""></span>ولی بیشتر مشکلاتی که کاربران در محصول پیدا می‌کنند پیش‌بینی نشده‌اند، وگرنه بعید بود به کاربر نهایی برسند. این نشان می‌دهد روش‌های دیگری برای test رفتارهای پیش‌بینی‌نشده لازم است.</p>
+
+<p id="block-600aa4d013712898" data-anchor=""><a href="http://hyrumslaw.com">قانون Hyrum</a> در اینجا مهم است. حتی اگر می‌توانستیم تطابق با قرارداد صریح و سخت‌گیر را <bdi dir="ltr">100%</bdi> بسنجیم، قرارداد عملی کاربر به همهٔ رفتارهای قابل‌دیدن مربوط می‌شود و به متن قرارداد محدود نیست.<span id="idm46445090551320" data-type="indexterm" data-anchor=""></span> بعید است unit test به‌تنهایی همهٔ رفتارهای قابل‌دیدنی را که در <bdi dir="ltr" lang="en">API</bdi> عمومی تعیین نشده‌اند پوشش دهد.</p>
+</div></section>
+
+<section data-type="sect3" id="block-d77ef1e5141b77c4" data-anchor=""><div id="emergent_behaviors_and_the_quotation_ma" class="sect3" data-anchor="">
+<h3 id="block-4692180c33a26022" data-anchor="">رفتارهای emergent و «اثر خلأ»</h3>
+
+<p id="block-4a6276df99de8c1a" data-anchor="">Unit test به scope تحت پوشش محدود است، به‌ویژه با کاربرد گستردهٔ test double. پس تغییر رفتار <span id="idm46445090547784" data-type="indexterm" data-anchor=""></span>بیرون آن scope پیدا نمی‌شود. چون unit test برای سرعت و اعتمادپذیری طراحی شده، عمداً آشفتگی dependencyهای واقعی، شبکه و داده را کنار می‌گذارد. <span id="idm46445090545736" data-type="indexterm" data-anchor=""></span>Unit test مانند مسئله‌ای در فیزیک نظری است که در خلأ، تمیز و دور از آشفتگی دنیای واقعی قرار دارد. برای سرعت و اعتمادپذیری عالی است، ولی بعضی <span id="idm46445090544296" data-type="indexterm" data-anchor=""></span><span class="keep-together">دسته‌های</span> نقص را <span id="idm46445090542488" data-type="indexterm" data-anchor=""></span>نمی‌بیند.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-fc9d085c9fed6798" data-anchor=""><div id="why_not_have_larger_testsquestion_mark" class="sect2" data-anchor="">
+<h2 id="block-8b8b17b711058903" data-anchor="">دشواری‌های test بزرگ‌تر</h2>
+
+<p id="block-4ac3c3557048488c" data-anchor="">در فصل‌های قبل بسیاری از ویژگی‌های test مناسب برای توسعه‌دهندگان را گفتیم. به‌خصوص <span id="idm46445090538152" data-type="indexterm" data-anchor=""></span>باید ویژگی‌های زیر را داشته باشد.</p>
+
+<dl id="block-f1a613db1fc1fbb6" data-anchor="">
+	<dt id="block-694a6fefa39cbc2d" data-anchor="">قابل‌اعتماد</dt>
+	<dd id="block-c7cd71ce3dc15561" data-anchor="">نباید flaky باشد و باید signal مفید pass یا fail بدهد.</dd>
+	<dt id="block-dc13b96824a7058a" data-anchor="">سریع</dt>
+	<dd id="block-cd538ab02a3d2bae" data-anchor="">باید آن‌قدر سریع باشد که <bdi dir="ltr" lang="en">workflow</bdi> توسعه‌دهنده را قطع نکند.</dd>
+	<dt id="block-a34f7d76fe503088" data-anchor="">مقیاس‌پذیر</dt>
+	<dd id="block-3d91d4055a371c6a" data-anchor="">Google باید بتواند همهٔ testهای مفید تحت تأثیر را برای presubmit و post-submit کارآمد اجرا کند.</dd>
+</dl>
+
+<p id="block-7a5bdcb98df9ee89" data-anchor="">Unit test خوب همهٔ این ویژگی‌ها را دارد.<span id="idm46445090532776" data-type="indexterm" data-anchor=""></span> test بزرگ‌تر اغلب همهٔ این محدودیت‌ها را نقض می‌کند. مثلاً چون زیرساخت بیشتری از unit test کوچک استفاده می‌کند، اغلب flakyتر است. هم setup و هم اجرای آن بسیار کندتر است. به‌دلیل نیاز به منابع و زمان و اغلب به‌دلیل ایزوله نبودن، مقیاسش هم سخت‌تر است و ممکن است با test دیگر تداخل کند.</p>
+
+<p id="block-a846f17eed3d7534" data-anchor="">Test بزرگ‌تر دو چالش دیگر هم دارد. اول ownership. Owner یک unit test به‌روشنی مهندس و تیم صاحب unit است. test بزرگ‌تر چند unit را می‌پوشاند و شاید چند owner داشته باشد. در بلندمدت چه کسی مسئول نگهداری است و وقتی test شکست، چه کسی عیب‌یابی می‌کند؟ بدون ownership روشن، test کم‌کم به درد نمی‌خورد.</p>
+
+<p id="block-06d1c01f3258282b" data-anchor="">چالش دوم testهای <span id="idm46445090529576" data-type="indexterm" data-anchor=""></span>بزرگ‌تر استانداردسازی، یا نبود آن، است. برخلاف unit test، در زیرساخت و فرایند نوشتن، اجرا و debug کردن، استاندارد مشترک کافی نیست. روش test بزرگ‌تر حاصل تصمیم‌های معماری سامانه است و در نتیجه نوع test لازم فرق می‌کند. مثلاً نحوهٔ ساخت و اجرای A-B diff regression test در Google Ads کاملاً با Search backend متفاوت است و روش Drive هم با هر دو فرق دارد. از پلتفرم، زبان، زیرساخت، library و test frameworkهای متفاوت استفاده می‌کنند.</p>
+
+<p id="block-24e9d6d0884a7568" data-anchor="">این نبود استاندارد اثر مهمی دارد. چون test بزرگ‌تر به روش‌های زیادی اجرا می‌شود، اغلب در تغییرهای بزرگ <span id="idm46445090526984" data-type="indexterm" data-anchor=""></span>کنار گذاشته می‌شود. (<a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a> را ببینید.) زیرساخت راه استانداردی برای اجرا ندارد و اینکه مسئولان LSC جزئیات testing هر تیم را بدانند مقیاس نمی‌گیرد. چون implementation این testها بین تیم‌ها متفاوت است، testهای واقعی integration میان تیم‌ها نیاز به یکی کردن زیرساخت‌های ناسازگار دارند. همچنین نبود استاندارد نمی‌گذارد شیوهٔ واحدی به Nooglerها یا مهندسان باتجربه ارائه کنیم. هم وضع را ادامه‌دار می‌کند و هم باعث می‌شود دلیل این testها به‌خوبی فهمیده نشود.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-e5a9129f1cf3c6c9" data-anchor=""><div id="larger_tests_at_google" class="sect1" data-anchor="">
+<h1 id="block-2da86066299d68fe" data-anchor="">Testهای بزرگ‌تر در Google</h1>
+
+<p id="block-ae68e06725eab8d7" data-anchor="">وقتی پیش‌تر دربارهٔ <span id="ix_lrgtstGoo" data-type="indexterm" data-anchor=""></span>تاریخچهٔ testing در Google گفتیم (رجوع کنید به <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">فصل <bdi dir="ltr">11</bdi></a>)، اشاره کردیم Google Web Server یا GWS در <bdi dir="ltr">2003</bdi> test خودکار را اجباری کرد و این نقطهٔ عطف بود. پیش از آن هم test خودکار داشتیم، ولی شیوهٔ رایج testهای بزرگ و enormous خودکار بود. مثلاً AdWords در <bdi dir="ltr">2001</bdi> برای اعتبارسنجی سناریوهای محصول end-to-end test ساخت. در <bdi dir="ltr">2002</bdi> هم Search یک «regression test» مشابه برای کد indexing نوشت و AdSense، که هنوز برای عموم عرضه نشده بود، نسخهٔ خودش را از test مربوط به AdWords ساخت.</p>
+
+<p id="block-c8170b4d37d7cfe5" data-anchor="">در حدود <bdi dir="ltr">2002</bdi> الگوهای دیگری برای testing «بزرگ‌تر» هم وجود داشتند. <span id="idm46445090518328" data-type="indexterm" data-anchor=""></span>Frontend جست‌وجوی Google شدیداً به QA دستی، یعنی نسخه‌های دستی سناریوی end-to-end، تکیه داشت. Gmail هم نسخهٔ خودش از محیط «local demo» را گرفت، scriptی برای بالا آوردن محیط end-to-end محلی با چند کاربر و دادهٔ ایمیل تولیدشده برای testing دستی محلی.</p>
+
+<p id="block-ef28338940fa16ce" data-anchor="">وقتی C/J Build، نخستین framework مربوط به continuous build، راه افتاد، میان unit test و testهای دیگر فرق نمی‌گذاشت، ولی دو تحول مهم مسیرها را جدا کرد. اول، Google روی unit test تمرکز کرد تا test pyramid را تشویق کند و بیشتر testها از نوع unit باشند. دوم، وقتی TAP به‌عنوان سیستم رسمی continuous build جای C/J Build را گرفت، فقط می‌توانست testهایی را اجرا کند که شرایط لازم TAP را داشتند. test باید hermetic، در یک revision قابل build و در بازهٔ زمانی حداکثر روی cluster مربوط به build و test قابل‌اجرا باشد. بیشتر unit testها این شرط را داشتند و بیشتر testهای بزرگ‌تر نداشتند. نیاز به آن‌ها از بین نرفت و همچنان شکاف coverage را پر می‌کنند. C/J Build تا سال‌ها مشخصاً برای این testها باقی ماند تا سیستم‌های تازه‌تری جایش را گرفتند.</p>
+
+<section data-type="sect2" id="block-cc2c20f7a8415ef2" data-anchor=""><div id="larger_tests_and_time" class="sect2" data-anchor="">
+<h2 id="block-c86f525d081669fc" data-anchor="">Testهای بزرگ‌تر و زمان</h2>
+
+<p id="block-1d905cc417af12f7" data-anchor="">در سراسر کتاب اثر <span id="idm46445090512952" data-type="indexterm" data-anchor=""></span>زمان را بر مهندسی نرم‌افزار بررسی کرده‌ایم، چون <span id="idm46445090511416" data-type="indexterm" data-anchor=""></span>Google نرم‌افزاری ساخته که بیش از <bdi dir="ltr">20</bdi> سال در حال اجراست. زمان چه اثری بر test بزرگ‌تر دارد؟ می‌دانیم بعضی کارها هرچه عمر مورد انتظار کد بیشتر باشد منطقی‌ترند. شکل‌هایی از testing در همهٔ سطح‌ها مفیدند، ولی نوع متناسب آن با عمر مورد انتظار کد عوض می‌شود.</p>
+
+<p id="block-304923c2d5667598" data-anchor="">همان‌طور که قبلاً <span id="idm46445090508840" data-type="indexterm" data-anchor=""></span>گفتیم، unit test از عمر مورد انتظار چند ساعت به بالا منطقی می‌شود. <span id="idm46445090507224" data-type="indexterm" data-anchor=""></span>برای عمر در حد چند دقیقه، مثل script کوچک، testing دستی رایج‌تر است و SUT معمولاً محلی اجرا می‌شود. اما local demo احتمالاً خودِ production <em>است</em>، به‌ویژه برای script یک‌بارمصرف، demo یا آزمایش. در عمر طولانی‌تر testing دستی همچنان وجود دارد، ولی SUTها معمولاً تفاوت پیدا می‌کنند، چون instance مربوط به production اغلب روی cloud است و محلی نیست.</p>
+
+<p id="block-18be291c8fba4636" data-anchor="">دیگر testهای بزرگ‌تر همه برای نرم‌افزار با عمر طولانی ارزش دارند، ولی با گذشت زمان دغدغهٔ اصلی نگهداری‌پذیری test می‌شود.</p>
+
+<p id="block-a04f0c03abde2858" data-anchor="">این اثر زمان شاید یکی از علت‌های شکل‌گیری <span id="idm46445090504168" data-type="indexterm" data-anchor=""></span>antipattern «قیف بستنی» باشد که در <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">فصل <bdi dir="ltr">11</bdi></a> گفتیم و دوباره در <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/the_ice_cream_cone_testing_antipattern" data-fragment="the_ice_cream_cone_testing_antipattern">شکل <bdi dir="ltr">14-2</bdi></a> می‌بینید.</p>
+
+<figure id="the_ice_cream_cone_testing_antipattern" class="figure" data-anchor=""><img data-resource="assets/seag-1402-b3e2233a7d85.png" alt="Antipattern قیف بستنی در testing" width="605" height="791" id="block-116c979889841e4a" data-anchor="">
+<figcaption id="block-7113e5c5ec090363" data-anchor=""><span class="label">شکل <bdi dir="ltr">14-2</bdi>. </span>Antipattern قیف بستنی در testing</figcaption>
+</figure>
+
+<p id="block-573a76b5ef29ece3" data-anchor="">وقتی توسعه با testing دستی شروع می‌شود، مثلاً مهندسان فکر می‌کنند کد فقط چند دقیقه می‌ماند، testهای دستی جمع می‌شوند و سهم اصلی مجموعهٔ اولیه را می‌گیرند. مثلاً معمول است script یا برنامه‌ای سرهم کنید و با اجرا امتحانش کنید، بعد به آن feature اضافه کنید و همچنان دستی با اجرا امتحانش کنید. prototype بالاخره کار می‌کند و با دیگران به اشتراک گذاشته می‌شود، ولی هیچ test خودکاری برایش نیست.</p>
+
+<p id="block-1bd98e710a538642" data-anchor="">بدتر اینکه اگر به‌خاطر نحوهٔ implementation اولیه، نوشتن unit test دشوار باشد، تنها test خودکار شدنی end-to-end است و ناخواسته در چند روز «legacy code» ساخته‌ایم.</p>
+
+<p id="block-2c6afe4a4dbd166b" data-anchor="">برای سلامت بلندمدت <em>ضروری</em> است در چند روز اول توسعه با ساخت unit test به‌سمت test pyramid حرکت کنیم. بعد با integration test خودکار و فاصله گرفتن از end-to-end دستی، رأس آن را تکمیل کنیم. با گذاشتن unit test به‌عنوان شرط submit موفق شدیم، ولی پوشش شکاف میان unit test و test دستی هم برای سلامت بلندمدت لازم است.</p>
+</div></section>
+
+<section data-type="sect2" id="block-291013d90630ed5f" data-anchor=""><div id="larger_tests_at_google_scale" class="sect2" data-anchor="">
+<h2 id="block-4d12ca4694a0ebe2" data-anchor="">Testهای بزرگ‌تر در مقیاس Google</h2>
+
+<p id="block-6cfcc441dddb321a" data-anchor="">به نظر می‌رسد هرچه مقیاس نرم‌افزار بزرگ‌تر باشد test بزرگ‌تر لازم‌تر و مناسب‌تر است. با اینکه <span id="idm46445090493896" data-type="indexterm" data-anchor=""></span>درست است، پیچیدگی نوشتن، اجرا، نگهداری و debugging آن با رشد مقیاس بیشتر می‌شود، حتی بیشتر از unit test.</p>
+
+<p id="block-bd069b81dcd6d703" data-anchor="">در سامانه‌ای با microserviceها یا سرورهای جدا، الگوی اتصال شبیه گراف است. تعداد nodeهای آن را <em>N</em> بگیرید. هر node تازه اثر ضربی بر تعداد مسیرهای اجرایی متمایز در گراف دارد.</p>
+
+<p id="block-0d8430627496f217" data-anchor=""><a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/example_of_a_fairly_small_sut_a_social" data-fragment="example_of_a_fairly_small_sut_a_social">شکل <bdi dir="ltr">14-3</bdi></a> یک SUT فرضی را نشان می‌دهد. این <span id="idm46445090489432" data-type="indexterm" data-anchor=""></span>سامانه شبکهٔ اجتماعی‌ای با کاربر، social graph، stream پست‌ها و تعدادی تبلیغ است. آگهی‌دهنده‌ها تبلیغ را می‌سازند و در بستر stream اجتماعی نمایش داده می‌شود.<span id="idm46445090487688" data-type="indexterm" data-anchor=""></span> همین SUT دو گروه کاربر، دو UI، سه database، یک indexing <bdi dir="ltr" lang="en">pipeline</bdi> و شش سرور دارد. <bdi dir="ltr">14</bdi> یال در گراف شمرده شده‌اند. test همهٔ حالت‌های end-to-end همین حالا هم دشوار است. تصور کنید سرویس، <bdi dir="ltr" lang="en">pipeline</bdi> و database بیشتری برای عکس و تصویر و تحلیل عکس با machine learning اضافه کنیم.</p>
+
+<figure id="example_of_a_fairly_small_sut_a_social" class="figure" data-anchor=""><img data-resource="assets/seag-1403-0896b1d025e5.png" alt="نمونهٔ SUT نسبتاً کوچک، یک شبکهٔ اجتماعی همراه با تبلیغات" width="1133" height="764" id="block-31dea618f89bfea2" data-anchor="">
+<figcaption id="block-0b8d75fcffb9f0fc" data-anchor=""><span class="label">شکل <bdi dir="ltr">14-3</bdi>. </span>نمونهٔ SUT نسبتاً کوچک، یک شبکهٔ اجتماعی همراه با تبلیغات</figcaption>
+</figure>
+
+<p id="block-049eb525c8939db5" data-anchor="">تعداد سناریوهای متمایز برای test به‌روش end-to-end، بسته به ساختار سامانهٔ مورد آزمون، می‌تواند نمایی یا ترکیبی رشد کند و این رشد مقیاس‌پذیر نیست. بنابراین با بزرگ شدن سامانه باید راهبردهای دیگری برای testهای بزرگ‌تر پیدا کنیم که کنترل‌پذیر بمانند.</p>
+
+<p id="block-5d2672ad861a3040" data-anchor="">ارزش این testها هم به‌دلیل تصمیم‌هایی که برای رسیدن به این مقیاس لازم بوده بیشتر می‌شود. این اثر fidelity است. با حرکت به سوی لایه‌های نرم‌افزار با <em>N</em> بزرگ‌تر، اگر doubleهای سرویس fidelity پایین‌تری داشته باشند (<bdi dir="ltr">1</bdi> منهای epsilon)، احتمال bug بعد از کنار هم گذاشتن همه با <em>N</em> به‌صورت نمایی تغییر می‌کند. در همان SUT فرضی، اگر سرور کاربر و تبلیغ را با doubleهای کم‌وفادار جایگزین کنیم، مثلاً <bdi dir="ltr">10%</bdi> نادقیق، احتمال bug برابر <bdi dir="ltr">99%</bdi> است (<bdi dir="ltr">1</bdi> − (<bdi dir="ltr">0.1</bdi> × <bdi dir="ltr">0.1</bdi>)). این فقط با دو double کم‌وفادار است.</p>
+
+<p id="block-c6646de23b16b8b0" data-anchor="">پس حیاتی است test بزرگ‌تر را به شیوه‌ای پیاده کنیم که در این مقیاس خوب کار کند و fidelity نسبتاً بالا هم داشته باشد.</p>
+
+<aside data-type="sidebar" id="block-6f8be68a8d902f31" data-anchor=""><div id="tip_quotation_marksemicolonthe_smallest" class="sidebar" data-anchor="">
+<h5 id="block-51cc2233f1534875" data-anchor="">نکتهٔ «کوچک‌ترین test ممکن»</h5>
+
+<p id="block-385d67a08d9779f4" data-anchor="">حتی برای integration test هم کوچک‌تر بهتر است. چند test بزرگ به یک test enormous ترجیح دارند. <span id="idm46445090479000" data-type="indexterm" data-anchor=""></span>چون scope test اغلب به scope مربوط به SUT وابسته است، راه‌های کوچک کردن SUT به کوچک‌تر شدن test هم کمک می‌کنند.<span id="idm46445090477496" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-fec0eebe5642ce59" data-anchor="">راهی برای رسیدن به این ترکیب در user journeyای که چند سامانهٔ داخلی باید در آن مشارکت کنند، «زنجیر کردن» testهاست، همان‌طور که <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/chained_tests" data-fragment="chained_tests">شکل <bdi dir="ltr">14-4</bdi></a> نشان می‌دهد. زنجیره لزوماً در ترتیب اجرا نیست. چند integration test کوچک‌ترِ دوبه‌دو می‌سازیم که کنار هم سناریوی کلی را نشان می‌دهند. خروجی test اول را در data repository ذخیره می‌کنیم تا ورودی test دیگر شود.</p>
+
+<figure id="chained_tests" class="figure" data-anchor=""><img data-resource="assets/seag-1404-01b339339590.png" alt="Testهای زنجیره‌ای" width="969" height="176" id="block-a1aab62b38232c0f" data-anchor="">
+<figcaption id="block-37c161909e3792f2" data-anchor=""><span class="label">شکل <bdi dir="ltr">14-4</bdi>. </span>Testهای زنجیره‌ای</figcaption>
+</figure>
+</div></aside>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-9b74947c2d787f3b" data-anchor=""><div id="structure_of_a_large_test" class="sect1" data-anchor="">
+<h1 id="block-8f9871b0a7d09b1d" data-anchor="">ساختار test بزرگ</h1>
+
+<p id="block-93a5391455d1a56d" data-anchor="">با اینکه test بزرگ <span id="idm46445090470856" data-type="indexterm" data-anchor=""></span>تابع محدودیت test کوچک <span id="ix_lrgtststrct" data-type="indexterm" data-anchor=""></span>نیست و در اصل می‌تواند از هر چیزی تشکیل شود، بیشتر testهای بزرگ الگوهای مشترکی دارند. عموماً <bdi dir="ltr" lang="en">workflow</bdi> چندمرحله‌ای زیر را دارند.</p>
+
+<ul id="block-47833e44b3750c35" data-anchor="">
+	<li id="block-49162744e6bc5307" data-anchor="">
+	<p id="block-63e83deedad4b31a" data-anchor="">تهیهٔ سامانهٔ مورد آزمون</p>
+	</li>
+	<li id="block-9bed28633ab68b18" data-anchor="">
+	<p id="block-1a8effc0331c0253" data-anchor="">آماده‌سازی دادهٔ اولیهٔ لازم برای test</p>
+	</li>
+	<li id="block-f8550834106c2f8e" data-anchor="">
+	<p id="block-e425d3ac86ad97d0" data-anchor="">انجام عمل روی سامانهٔ مورد آزمون</p>
+	</li>
+	<li id="block-8dcd066fbce00d79" data-anchor="">
+	<p id="block-0d1d64df891818a4" data-anchor="">تأیید رفتارها</p>
+	</li>
+</ul>
+
+<section data-type="sect2" id="block-20953393646a0c1f" data-anchor=""><div id="the_system_under_test" class="sect2" data-anchor="">
+<h2 id="block-b9988423e9cb6b2f" data-anchor="">سامانهٔ مورد آزمون</h2>
+
+<p id="block-1ea0f13aee818148" data-anchor="">یکی از <span id="ix_SUTs" data-type="indexterm" data-anchor=""></span>componentهای اصلی test بزرگ همان <span id="ix_lrgtststrctSUT" data-type="indexterm" data-anchor=""></span>SUT است (رجوع کنید به <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/an_example_system_under_test_left_paren" data-fragment="an_example_system_under_test_left_paren">شکل <bdi dir="ltr">14-5</bdi></a>). Unit test معمولی روی یک class یا module تمرکز می‌کند. افزون بر این، test code در همان process یا در Java، همان Java Virtual Machine یا JVM کد مورد آزمون اجرا می‌شود. در test بزرگ‌تر، SUT اغلب یک یا چند process جداگانه است و test code هم اغلب، ولی نه همیشه، process خودش را دارد.</p>
+
+<figure id="an_example_system_under_test_left_paren" class="figure" data-anchor=""><img data-resource="assets/seag-1405-c16243223bfa.png" alt="نمونهٔ سامانهٔ مورد آزمون (SUT)" width="1082" height="513" id="block-59bf1530500f4eec" data-anchor="">
+<figcaption id="block-34ae2c8cfd2ae2ab" data-anchor=""><span class="label">شکل <bdi dir="ltr">14-5</bdi>. </span>نمونهٔ سامانهٔ مورد آزمون (SUT)</figcaption>
+</figure>
+
+<p id="block-3168239cb62fa265" data-anchor="">در Google شکل‌های مختلفی از SUT استفاده می‌کنیم و scope مربوط به SUT از عوامل اصلی تعیین scope خود test بزرگ است. هرچه SUT بزرگ‌تر، test بزرگ‌تر. هر شکل SUT را براساس دو معیار اصلی می‌شود سنجید.</p>
+
+<dl id="block-b5e2985ac8d5d1a5" data-anchor="">
+	<dt id="block-e9731b4062c2d525" data-anchor="">Hermeticity</dt>
+	<dd id="block-0c79379c26e52c4a" data-anchor="">میزان <bdi dir="ltr" lang="en">isolation</bdi> مربوط به SUT از استفاده و تعامل <span id="idm46445090452024" data-type="indexterm" data-anchor=""></span>componentهای دیگر، جز test موردنظر. SUT با hermeticity بالا کمترین مواجهه را با منابع flakiness ناشی از concurrency و زیرساخت دارد.</dd>
+	<dt id="block-cadf9ba4a43eb13a" data-anchor="">Fidelity</dt>
+	<dd id="block-bb9002382dad07f8" data-anchor="">
+	<p id="block-0273a4d43dcf9cc9" data-anchor="">دقت SUT در بازتاب سامانهٔ production مورد آزمون.<span id="idm46445090449352" data-type="indexterm" data-anchor=""></span> SUT با fidelity بالا شامل binaryهایی شبیه نسخه‌های production است. به configuration مشابه تکیه دارند، زیرساخت مشابه مصرف می‌کنند و topology کلی مشابه دارند.</p>
+	</dd>
+</dl>
+
+<p id="block-442fa6d4931883e1" data-anchor="">این دو عامل اغلب مستقیم با هم تعارض دارند.</p>
+
+<p id="block-b187684c5f023c50" data-anchor="">چند نمونهٔ SUT در ادامه آمده است.</p>
+
+<dl id="block-86a5e4d4ccf5735a" data-anchor="">
+	<dt id="block-e7421d315fffdff3" data-anchor="">SUT تک‌process</dt>
+	<dd id="block-0a6b69800a2dee4b" data-anchor="">همهٔ سامانهٔ <span id="idm46445090444696" data-type="indexterm" data-anchor=""></span>مورد آزمون <span id="idm46445090443432" data-type="indexterm" data-anchor=""></span>در یک binary بسته‌بندی می‌شود، حتی اگر در production چند binary جدا داشته باشد. Test code را هم می‌توان در binary خود SUT گذاشت. اگر همه‌چیز single-threaded باشد، این ترکیب می‌تواند test «کوچک» باشد، ولی به topology و configuration در production کمترین شباهت را دارد.</dd>
+	<dt id="block-8d430e2af007c4ca" data-anchor="">SUT تک‌ماشین</dt>
+	<dd id="block-56c0418dff65919c" data-anchor="">سامانهٔ مورد آزمون از یک یا چند binary جدا مثل production ساخته می‌شود و test هم binary خودش را دارد.<span id="idm46445090440536" data-type="indexterm" data-anchor=""></span> همه‌چیز روی یک ماشین اجرا می‌شود. برای test «متوسط» کاربرد دارد. برای fidelity بیشتر، در حالت ایدئال binaryها را محلی با launch configuration زمان production اجرا می‌کنیم.</dd>
+	<dt id="block-cf20c89a694bab75" data-anchor="">SUT چندماشین</dt>
+	<dd id="block-7ee5d9f174296094" data-anchor="">سامانهٔ مورد آزمون میان <span id="idm46445090438216" data-type="indexterm" data-anchor=""></span>چند ماشین توزیع شده، شبیه deployment در production روی cloud. fidelity بالاتر از SUT تک‌ماشین دارد، ولی اندازهٔ test را «بزرگ» می‌کند و احتمال flakiness شبکه و ماشین در ترکیب بیشتر است.</dd>
+	<dt id="block-1fce26d6ca1c28e5" data-anchor="">محیط مشترک (staging و production)</dt>
+	<dd id="block-6554cbb0a2ed9c1a" data-anchor="">Test به‌جای <span id="idm46445090435832" data-type="indexterm" data-anchor=""></span>اجرای SUT مستقل، از محیط مشترک استفاده می‌کند. چون این محیط‌ها معمولاً موجودند، کم‌هزینه‌ترین است. ولی test ممکن است با استفادهٔ هم‌زمان دیگران تداخل کند و باید صبر کرد کد به آن محیط push شود. production خطر تأثیر بر کاربر نهایی را هم زیاد می‌کند.</dd>
+	<dt id="block-87d60f469ac8e617" data-anchor="">ترکیبی</dt>
+	<dd id="block-3eb5e13912c47613" data-anchor="">بعضی SUTها ترکیبی‌اند. شاید <span id="idm46445090433304" data-type="indexterm" data-anchor=""></span>بخشی از SUT را اجرا کنید ولی بگذارید با محیط مشترک تعامل کند. معمولاً خود بخش مورد آزمون صریحاً اجرا می‌شود و backendهایش مشترک‌اند. برای شرکتی به وسعت Google بالا آوردن چند نسخه از همهٔ سرویس‌های به‌هم‌پیوسته عملاً ناممکن است، پس تا حدی ترکیب لازم است.</dd>
+</dl>
+
+<section data-type="sect3" id="block-d871aab11fa617f4" data-anchor=""><div id="the_benefits_of_hermetic_suts" class="sect3" data-anchor="">
+<h3 id="block-2e3b90530b0d4ff9" data-anchor="">مزایای SUT هرمتیک</h3>
+
+<p id="block-ff4513e515758e30" data-anchor="">SUT در test بزرگ می‌تواند منبع اصلی هم بی‌ثباتی و هم انتظار طولانی باشد.<span id="idm46445090429800" data-type="indexterm" data-anchor=""></span> مثلاً test در production از deployment واقعی سامانه استفاده می‌کند. گفتیم رایج است چون overhead اضافه برای محیط ندارد، ولی تا وقتی کد به آن محیط نرسد اجرا نمی‌شود. یعنی خود test نمی‌تواند جلوی release کد به همان محیط را بگیرد. SUT عملاً خیلی دیر آماده می‌شود.</p>
+
+<p id="block-feca113058a3a3df" data-anchor="">رایج‌ترین جایگزین اول ساخت محیط عظیم staging مشترک و اجرای test در آن است. معمولاً بخشی از فرایند ارتقای release است، ولی باز هم test فقط وقتی اجرا می‌شود که کد در دسترس باشد. بعضی تیم‌ها اجازه می‌دهند مهندسان زمانی را در staging «رزرو» کنند و در آن بازه کد در انتظار را deploy و test کنند. این با افزایش مهندسان یا سرویس‌ها مقیاس نمی‌گیرد چون محیط، تعداد کاربران و احتمال تداخل به‌سرعت رشد می‌کنند.</p>
+
+<p id="block-32719d51deb5b9df" data-anchor="">قدم بعدی پشتیبانی از SUT ایزوله در cloud یا هرمتیک در یک ماشین است. این محیط با حذف تداخل‌ها و نیاز به رزرو برای release، وضعیت را بهتر می‌کند.</p>
+
+<aside data-type="sidebar" id="block-f847c797f6f1944d" data-anchor=""><div id="callout_risks_of_testing_in_production" class="sidebar" data-anchor="">
+<h5 id="block-666617015d180833" data-anchor="">مطالعهٔ موردی دربارهٔ ریسک testing در production و Webdriver Torso</h5>
+
+<p id="block-6c5a96b25feed10f" data-anchor="">گفتیم testing در production می‌تواند ریسک داشته باشد. <span id="idm46445090424392" data-type="indexterm" data-anchor=""></span><span id="idm46445090423016" data-type="indexterm" data-anchor=""></span>یکی از ماجراهای بامزهٔ testing در production <span id="idm46445090421400" data-type="indexterm" data-anchor=""></span>ماجرای Webdriver Torso بود. راهی می‌خواستیم تا مطمئن شویم rendering ویدئو در production یوتیوب درست کار می‌کند. پس scriptهای خودکاری ساختیم تا ویدئوی test تولید و upload کنند و کیفیت آن را بررسی کنند. این کار در کانال YouTube متعلق به Google به نام Webdriver Torso بود. مشکل اینجا بود که کانال و بیشتر ویدئوها عمومی بودند.</p>
+
+<p id="block-772a451469c9625a" data-anchor="">بعدتر در <a href="https://oreil.ly/1KxVn">مقاله‌ای در Wired</a> کانال معرفی شد، در رسانه‌ها پخش شد و تلاش برای حل معما شروع شد. سرانجام <a href="https://oreil.ly/ko_kV">یک وبلاگ‌نویس</a> همه‌چیز را به Google وصل کرد. آخر با کمی شوخی، از جمله Rickroll و Easter Egg، موضوع را علنی کردیم و همه‌چیز خوب تمام شد. بااین‌حال باید احتمال دیده شدن دادهٔ test توسط کاربر نهایی در production را در نظر بگیریم و آماده باشیم.</p>
+</div></aside>
+</div></section>
+
+<section data-type="sect3" id="block-30856478b2e3d699" data-anchor=""><div id="reducing_the_size_of_your_sut_at_proble" class="sect3" data-anchor="">
+<h3 id="block-a620806d74256cc9" data-anchor="">کوچک کردن SUT در مرزهای دشوار</h3>
+
+<p id="block-30a1d405d676ba20" data-anchor="">بعضی <span id="idm46445090415448" data-type="indexterm" data-anchor=""></span>مرزها برای testing خیلی دردسرسازند و شاید ارزش داشته باشد از آن‌ها دوری کنیم. <span id="idm46445090413800" data-type="indexterm" data-anchor=""></span>Test درگیر frontend و backend با هم سخت می‌شود چون test مربوط به UI به بی‌اعتمادی و هزینهٔ زیاد معروف است.</p>
+
+<ul id="block-198a40bb321f2a1c" data-anchor="">
+	<li id="block-305ee4bb542fc867" data-anchor="">
+	<p id="block-2f161327a437b7a4" data-anchor="">ظاهر و حس کار با UI زیاد عوض می‌شود و testهای UI را شکننده می‌کند، بی‌آنکه رفتار زیربنایی واقعاً تغییر کند.</p>
+	</li>
+	<li id="block-863a7f48d0c0d285" data-anchor="">
+	<p id="block-ee516fdddaf31d44" data-anchor="">UI اغلب رفتار <bdi dir="ltr" lang="en">asynchronous</bdi> دارد که test کردنش دشوار است.</p>
+	</li>
+</ul>
+
+<p id="block-0037ecf124b96870" data-anchor="">داشتن end-to-end test از UI یک سرویس <span id="idm46445090409336" data-type="indexterm" data-anchor=""></span>تا backend مفید است، ولی هزینهٔ نگهداری چنین testهایی برای UI و backend به‌شکل ضربی بالا می‌رود. اگر backend، <bdi dir="ltr" lang="en">API</bdi> عمومی بدهد، اغلب آسان‌تر است تست‌ها را به testهای متصل در مرز UI و <bdi dir="ltr" lang="en">API</bdi> بشکنیم و end-to-end test را از راه <span id="idm46445090407448" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">API</bdi> عمومی پیش ببریم. برای هر UI، چه مرورگر، چه command-line interface یا CLI، چه برنامهٔ دسکتاپ یا موبایل، صادق است.</p>
+
+<p id="block-a00e25f6bed452c4" data-anchor="">مرز ویژهٔ دیگر dependencyهای third-party است. شاید سامانه‌های بیرونی محیط عمومی مشترکی برای test نداشته باشند یا فرستادن traffic به آن‌ها هزینه داشته باشد. برای همین استفاده از <bdi dir="ltr" lang="en">API</bdi> واقعی third-party در test خودکار توصیه نمی‌شود و dependency یک seam مهم برای تقسیم test است.</p>
+
+<p id="block-c7bd5707a36ba828" data-anchor="">برای حل مسئلهٔ اندازه، این SUT را با جایگزین کردن databaseها با نوع in-memory و حذف یکی از سرورهای بیرون از scope واقعی‌مان کوچک کرده‌ایم، همان‌طور که در <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/a_reduced-size_sut" data-fragment="a_reduced-size_sut">شکل <bdi dir="ltr">14-6</bdi></a> می‌بینید. حالا احتمال بیشتری دارد روی یک ماشین جا شود.</p>
+
+<figure id="a_reduced-size_sut" class="figure" data-anchor=""><img data-resource="assets/seag-1406-f4d026fff860.png" alt="SUT کوچک‌شده" width="1237" height="572" id="block-04a9067fea10b3a8" data-anchor="">
+<figcaption id="block-6c49f24afc7d8c00" data-anchor=""><span class="label">شکل <bdi dir="ltr">14-6</bdi>. </span>SUT کوچک‌شده</figcaption>
+</figure>
+
+<p id="block-4629a7db077c9443" data-anchor="">اصل کار این است که trade-off میان fidelity و هزینه یا قابلیت اتکا را بشناسیم و مرزهای معقول پیدا کنیم. اگر بتوانیم چند binary و test را اجرا کنیم و همه را در همان ماشین‌هایی جا بدهیم که compile، link و unit test معمول را انجام می‌دهند، ساده‌ترین و پایدارترین «integration test»ها را برای مهندسان داریم.</p>
+</div></section>
+
+<section data-type="sect3" id="block-d51e2aaec10adbb8" data-anchor=""><div id="callout_record-replay_proxies" class="sect3" data-anchor="">
+<h3 id="block-21f5462c1d1942dd" data-anchor="">Proxyهای record و replay</h3>
+
+<p id="block-523e31ef97b70787" data-anchor="">در فصل پیش دربارهٔ test double و شیوه‌های جدا کردن class مورد آزمون از dependency دشوار برای test گفتیم.<span id="idm46445090398744" data-type="indexterm" data-anchor=""></span><span id="idm46445090397640" data-type="indexterm" data-anchor=""></span> می‌توانیم سرور و process کامل را هم با <bdi dir="ltr" lang="en">mock</bdi>، stub یا fake دارای <bdi dir="ltr" lang="en">API</bdi> معادل جایگزین کنیم. ولی تضمینی نیست test double به قرارداد نمونهٔ واقعی که جایگزین می‌کند پایبند باشد.</p>
+
+<p id="block-7f5732d8762929c8" data-anchor="">یک روش برای ادارهٔ سرویس‌های فرعی‌ای که SUT به آن‌ها وابسته است استفاده از test double است. از کجا بفهمیم رفتار واقعی dependency را بازتاب می‌دهد؟ روشی که در بیرون Google رواج می‌یابد، framework برای آزمون <a href="https://oreil.ly/RADVJ">consumer-driven contract</a> است. <span id="idm46445090394168" data-type="indexterm" data-anchor=""></span>این testها قراردادی هم برای <bdi dir="ltr" lang="en">client</bdi> و هم ارائه‌دهندهٔ سرویس تعریف می‌کنند و از آن برای اجرای خودکار test استفاده می‌شود. یعنی <bdi dir="ltr" lang="en">client</bdi> یک <bdi dir="ltr" lang="en">mock</bdi> برای سرویس تعریف می‌کند که برای argumentهای معین، خروجی معینی می‌گیرد. سپس سرویس واقعی این جفت ورودی و خروجی را در test واقعی به کار می‌برد و مطمئن می‌شود با آن ورودی‌ها همان خروجی را می‌دهد. دو ابزار عمومی <a href="https://docs.pact.io">Pact Contract Testing</a> و <a href="https://oreil.ly/szQ4j">Spring Cloud Contracts</a> هستند. چون Google شدیداً به protocol buffer تکیه دارد، در داخل از آن‌ها استفاده نمی‌کنیم.<span id="idm46445090390952" data-type="indexterm" data-anchor=""></span><span id="idm46445090389848" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-dcaa0c1ad93edd67" data-anchor="">در Google کار را کمی متفاوت انجام می‌دهیم. <a href="https://oreil.ly/-wvYi">پرکاربردترین روش ما</a> که <bdi dir="ltr" lang="en">API</bdi> عمومی دارد، از test بزرگ‌تر برای ساخت test کوچک‌تر استفاده می‌کند. در اجرای test بزرگ‌تر، traffic به سرویس بیرونی را ثبت می‌کنیم و در test کوچک‌تر بازپخش می‌کنیم. test بزرگ‌تر یا «Record Mode» پیوسته در post-submit اجرا می‌شود، ولی هدف اصلی تولید <bdi dir="ltr" lang="en">log</bdi>های traffic است. البته برای تولید <bdi dir="ltr" lang="en">log</bdi> باید pass شود. test کوچک‌تر یا «Replay Mode» هنگام توسعه و presubmit اجرا می‌شود.</p>
+
+<p id="block-e22d5e5cce67d822" data-anchor="">یکی از جنبه‌های جالب record و replay این است که به‌دلیل nondeterminism، یک matcher باید requestها را بسنجد و تشخیص دهد کدام پاسخ بازپخش شود. این از نظر استفاده از argument matching برای تعیین رفتار، خیلی شبیه stub و <bdi dir="ltr" lang="en">mock</bdi> است.</p>
+
+<p id="block-ef7d46baa17ade64" data-anchor="">در test تازه یا testی که رفتار <bdi dir="ltr" lang="en">client</bdi> در آن تغییر زیادی کرده چه می‌شود؟ شاید request دیگر با محتوای فایل traffic ثبت‌شده جور نباشد و در Replay، pass نشود. در این حالت مهندس باید test را در Record اجرا کند تا traffic تازه بسازد. پس باید اجرای test Record آسان، سریع و پایدار باشد.<span id="idm46445090385784" data-type="indexterm" data-anchor=""></span><span id="idm46445090383832" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-a337b2bbc56d846f" data-anchor=""><div id="test_data" class="sect2" data-anchor="">
+<h2 id="block-96b14ad4a5b56e1b" data-anchor="">دادهٔ test</h2>
+
+<p id="block-f94252199314ed64" data-anchor="">Test داده لازم دارد<span id="idm46445090380760" data-type="indexterm" data-anchor=""></span> و test بزرگ دو <span id="idm46445090379480" data-type="indexterm" data-anchor=""></span>نوع دادهٔ مختلف می‌خواهد.</p>
+
+<dl id="block-6b0b27c7e4fd5f34" data-anchor="">
+	<dt id="block-dafefdc3b0f76a3c" data-anchor="">دادهٔ seedشده</dt>
+	<dd id="block-8158e68164f0eb6f" data-anchor="">داده‌ای که از قبل در سامانهٔ مورد آزمون قرار داده می‌شود و state آن را در آغاز test نشان می‌دهد<span id="idm46445090376328" data-type="indexterm" data-anchor=""></span></dd>
+	<dt id="block-aad33b117d3a70d6" data-anchor="">Traffic مربوط به test</dt>
+	<dd id="block-cdc0d9ab43665068" data-anchor="">داده‌ای که خود test در زمان اجرا <span id="idm46445090374312" data-type="indexterm" data-anchor=""></span>به سامانهٔ مورد آزمون می‌فرستد</dd>
+</dl>
+
+<p id="block-cd4bad1032fc917c" data-anchor="">به دلیل <span id="idm46445090372488" data-type="indexterm" data-anchor=""></span>جدا و بزرگ‌تر بودن SUT، seed کردن state آن اغلب چند مرتبهٔ بزرگی پیچیده‌تر از setup در unit test است. چند نمونه در ادامه است.</p>
+
+<dl id="block-cb479ab3fffc6949" data-anchor="">
+	<dt id="block-5c0079e20e586eee" data-anchor="">دادهٔ حوزه</dt>
+	<dd id="block-352b1856a2586148" data-anchor="">در بعضی databaseها tableها از قبل با داده پر شده‌اند و داده نقش configuration محیط را دارد. binary واقعی سرویسی که از این database استفاده می‌کند، اگر دادهٔ حوزه داده نشود شاید در startup، fail شود.</dd>
+	<dt id="block-84ea386d8e03ca7e" data-anchor="">Baseline واقعی‌نما</dt>
+	<dd id="block-f4d06077560c0a41" data-anchor="">برای واقعی به نظر رسیدن SUT، شاید در startup به مجموعهٔ دادهٔ پایهٔ واقعی‌نما، هم از نظر کیفیت و هم کمیت، نیاز باشد. مثلاً test بزرگ شبکهٔ اجتماعی احتمالاً social graph واقع‌گرایانه‌ای به‌عنوان state پایه می‌خواهد. باید به‌اندازهٔ کافی کاربر آزمایشی با profile واقعی‌نما و ارتباط میان آن‌ها باشد تا testing پذیرفته شود.</dd>
+	<dt id="block-b286a7d2e3c0da32" data-anchor=""><bdi dir="ltr" lang="en">API</bdi>های seed کردن</dt>
+	<dd id="block-4693c893ee3a21b2" data-anchor=""><bdi dir="ltr" lang="en">API</bdi>های seed داده می‌توانند پیچیده باشند. شاید بشود مستقیم در datastore نوشت، ولی این کار ممکن است trigger و بررسی‌هایی را دور بزند که binary واقعی هنگام نوشتن انجام می‌دهد.</dd>
+</dl>
+
+<p id="block-9a7387133e175170" data-anchor="">داده را می‌توان به روش‌های مختلف ساخت. چند نمونه در ادامه است.</p>
+
+<dl id="block-767add54c554e140" data-anchor="">
+	<dt id="block-8b058ca0376b2551" data-anchor="">دادهٔ دست‌ساز</dt>
+	<dd id="block-f2be5e45354d5246" data-anchor="">مثل test کوچک‌تر می‌توانیم دادهٔ test بزرگ را دستی بسازیم. ولی setup داده برای چند سرویس در SUT بزرگ شاید کار بیشتری بخواهد و شاید لازم باشد حجم زیادی داده بسازیم.</dd>
+	<dt id="block-cb4686ebe4584974" data-anchor="">دادهٔ کپی‌شده</dt>
+	<dd id="block-01b59f1f5bae568c" data-anchor="">می‌توانیم داده را کپی کنیم، معمولاً از production. مثلاً برای test نقشهٔ زمین، از کپی دادهٔ نقشهٔ production به‌عنوان baseline شروع می‌کنیم و بعد تغییرها را روی آن می‌آزماییم.</dd>
+	<dt id="block-b852082855fdfef9" data-anchor="">دادهٔ نمونه‌برداری‌شده</dt>
+	<dd id="block-adff3de7ed9ad02a" data-anchor="">با کپی ممکن است حجم داده بیش از حد قابل مدیریت شود. sampling می‌تواند حجم و زمان test را کم کند و استدلال دربارهٔ آن را آسان‌تر کند. «smart sampling» روش‌هایی است برای کپی کمترین دادهٔ لازم جهت رسیدن به بیشترین coverage.</dd>
+</dl>
+</div></section>
+
+<section data-type="sect2" id="block-6fb4782aa57b3745" data-anchor=""><div id="verification" class="sect2" data-anchor="">
+<h2 id="block-b748c6034e0cb422" data-anchor="">تأیید رفتار</h2>
+
+<p id="block-9ab14991acb247f8" data-anchor="">پس از اجرای SUT و ارسال traffic، هنوز باید رفتار را تأیید کنیم. چند <span id="idm46445090360520" data-type="indexterm" data-anchor=""></span>روش مختلف <span id="idm46445090359080" data-type="indexterm" data-anchor=""></span>هست.</p>
+
+<dl id="block-b76bceec4e5e5487" data-anchor="">
+	<dt id="block-5571683223ce6fbf" data-anchor="">دستی</dt>
+	<dd id="block-635bdb0dd313e259" data-anchor=""><p id="block-4eec19bf94f4aa91" data-anchor="">در تأیید دستی، مثل وقتی binary را محلی امتحان می‌کنید، انسان با SUT تعامل می‌کند تا بفهمد درست کار می‌کند. شاید عمل‌های برنامهٔ testing ثابتی را برای بررسی regression انجام دهد یا اکتشافی کار کند و مسیرهای تعامل مختلف را برای پیدا کردن شکست‌های احتمالی تازه بپیماید.</p>
+	<p id="block-5b8cf5cdf91ba21f" data-anchor="">Regression testing دستی رشدی زیرخطی ندارد. هرچه سامانه بزرگ‌تر شود و user journeyهای بیشتری داشته باشد، زمان انسانی بیشتری برای test دستی لازم است.</p></dd>
+	<dt id="block-e772160276c0ab08" data-anchor="">Assertionها</dt>
+	<dd id="block-9c3774630bfc20b3" data-anchor="">
+	<p id="block-ba3421de47dbcd80" data-anchor="">مثل <span id="idm46445090353560" data-type="indexterm" data-anchor=""></span>unit test، این‌ها بررسی‌های صریح دربارهٔ رفتار موردنظر سامانه‌اند. مثلاً برای integration test جست‌وجوی Google با <code dir="ltr">xyzzy</code>، assertion می‌تواند مانند نمونهٔ زیر باشد.</p>
+
+	<pre data-type="programlisting" dir="ltr" id="block-605f859b1d5217cb" data-anchor="">
+assertThat(response.Contains("Colossal Cave"))</pre>
+	</dd>
+	<dt id="block-4d804e9ae3572c59" data-anchor="">مقایسهٔ A/B از نوع differential</dt>
+	<dd id="block-500526e7f8dc7766" data-anchor="">در A/B testing، دو نسخهٔ SUT را اجرا می‌کنید، دادهٔ یکسان می‌فرستید و خروجی را مقایسه می‌کنید.<span id="idm46445090349512" data-type="indexterm" data-anchor=""></span> رفتار موردنظر صریح تعریف نشده و کسی باید دستی تفاوت‌ها را بررسی کند تا مطمئن شود تغییرها عمدی‌اند.<span id="idm46445090347640" data-type="indexterm" data-anchor=""></span></dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-678f38a80966bab3" data-anchor=""><div id="types_of_larger_tests" class="sect1" data-anchor="">
+<h1 id="block-ef9ca1f33c796072" data-anchor="">انواع testهای بزرگ‌تر</h1>
+
+<p id="block-03f8c296208d14aa" data-anchor="">حالا می‌توانیم رویکردهای مختلف SUT، داده و assertion را ترکیب کنیم تا نوع‌های مختلف test بزرگ بسازیم.<span id="ix_lrgtsttyp" data-type="indexterm" data-anchor=""></span> هر test از نظر ریسک‌هایی که کم می‌کند، کار تکراری لازم برای نوشتن و نگهداری و debugging، و هزینهٔ منابع اجرا ویژگی‌های متفاوتی دارد.</p>
+
+<p id="block-8ce1cb0a7a797608" data-anchor="">در ادامه فهرستی از testهای بزرگ Google، اجزایشان، هدفشان و محدودیت‌هایشان را می‌بینید.</p>
+
+<ul id="block-2e5da56ed7dc3f48" data-anchor="">
+	<li id="block-95859f773bf3fe1c" data-anchor="">
+	<p id="block-a7fc39589da35c9a" data-anchor="">Functional testing یک یا چند binary</p>
+	</li>
+	<li id="block-5f4d385fd5fa94d5" data-anchor="">
+	<p id="block-0890b13b86e501b7" data-anchor="">Testing مرورگر و دستگاه</p>
+	</li>
+	<li id="block-44868740070ba90a" data-anchor="">
+	<p id="block-ac9758b469b3ffd4" data-anchor="">Performance testing، load testing و stress testing</p>
+	</li>
+	<li id="block-b90c8f8e28982835" data-anchor="">
+	<p id="block-81aa1d787605e872" data-anchor="">Testing مربوط به configuration در deployment</p>
+	</li>
+	<li id="block-fd6d704f52e6686f" data-anchor="">
+	<p id="block-05bbe0b38741da79" data-anchor="">Exploratory testing</p>
+	</li>
+	<li id="block-e02ad33b7fd5a62e" data-anchor="">
+	<p id="block-4a018d4f0fcc4e55" data-anchor="">A/B diff testing برای regression</p>
+	</li>
+	<li id="block-82aa651b567d5ae3" data-anchor="">
+	<p id="block-1402190380ecc3ee" data-anchor="">User acceptance testing یا UAT</p>
+	</li>
+	<li id="block-45faef750ac1f03f" data-anchor="">
+	<p id="block-d77cc016065fec7c" data-anchor="">Proberها و canary analysis</p>
+	</li>
+	<li id="block-f04fede4969d2068" data-anchor="">
+	<p id="block-ab4c510b3a1517d4" data-anchor="">Disaster recovery و Chaos Engineering</p>
+	</li>
+	<li id="block-f9c5e3f7dd8c952f" data-anchor="">
+	<p id="block-f8186eee171be5b3" data-anchor="">ارزیابی کاربر</p>
+	</li>
+</ul>
+
+<p id="block-c9912dbcc8b4729f" data-anchor="">با این همه ترکیب و انواع test چطور تصمیم بگیریم چه کاری و چه وقتی انجام شود؟ تهیهٔ test plan بخشی از طراحی نرم‌افزار است. بخش مهم آن طرح راهبردی دربارهٔ نوع‌های لازم و مقدار هر نوع است. این راهبرد مسیرهای اصلی ریسک و روش testing لازم برای کاهششان را مشخص می‌کند.</p>
+
+<p id="block-942c5d01f586fb40" data-anchor="">در Google نقش تخصصی مهندسی «Test Engineer» داریم. یکی از ویژگی‌هایی که برای test engineer خوب می‌خواهیم، توان ترسیم راهبرد test محصولات است.</p>
+
+<section class="pagebreak-before" data-type="sect2" id="block-0a3aaaa5a3aee057" data-anchor=""><div id="functional_testing_of_one_or_more_inter" class="sect2" data-anchor="">
+<h2 class="less_space" id="block-e0575a1ff1819138" data-anchor="">Functional testing یک یا چند binary در حال تعامل</h2>
+
+<p id="block-5da52c40681933d2" data-anchor="">Testهای <span id="idm46445090327752" data-type="indexterm" data-anchor=""></span>این نوع <span id="idm46445090326120" data-type="indexterm" data-anchor=""></span><span id="idm46445090324280" data-type="indexterm" data-anchor=""></span>ویژگی‌های زیر را دارند.</p>
+
+<ul id="block-4cba467074cdfad7" data-anchor="">
+	<li id="block-9a8e9ffbed7751af" data-anchor="">
+	<p id="block-9511442b719476a6" data-anchor="">SUT از نوع تک‌ماشین و hermetic <span id="idm46445090321896" data-type="indexterm" data-anchor=""></span>یا ایزوله و deployشده روی cloud</p>
+	</li>
+	<li id="block-a668ac018398d6db" data-anchor="">
+	<p id="block-efef311ed24b10f4" data-anchor="">دادهٔ دست‌ساز</p>
+	</li>
+	<li id="block-d38ed3daf012a6ac" data-anchor="">
+	<p id="block-835f64e6d43c0d9b" data-anchor="">تأیید با assertion</p>
+	</li>
+</ul>
+
+<p id="block-7618f35f3f4ae062" data-anchor="">همان‌طور که دیدیم، unit test نمی‌تواند سامانهٔ پیچیده را با fidelity واقعی test کند، چون بسته‌بندی آن با کد واقعی متفاوت است. خیلی از سناریوهای functional testing با binary به شیوه‌ای متفاوت از classهای درونش تعامل دارند. به SUT جداگانه نیاز دارند و نمونهٔ اصلی test بزرگ‌تر به حساب می‌آیند.</p>
+
+<p id="block-576341bfcbf9e0f2" data-anchor="">Testing تعامل چند binary همان‌طور که انتظار می‌رود از test یک binary هم پیچیده‌تر است. use case رایج در محیط microservice است که سرویس‌ها را به‌شکل binaryهای جداگانه deploy می‌کنند. functional test می‌تواند تعامل واقعی را با بالا آوردن SUT شامل همهٔ binaryهای مربوط و ارتباط از راه <bdi dir="ltr" lang="en">API</bdi> منتشرشده پوشش دهد.</p>
+</div></section>
+
+<section data-type="sect2" id="block-44b82dd4c050d0b7" data-anchor=""><div id="browser_and_device_testing" class="sect2" data-anchor="">
+<h2 id="block-dc584f03eaf32840" data-anchor="">Testing مرورگر و دستگاه</h2>
+
+<p id="block-23306609e5f9bdcd" data-anchor="">Testing مربوط به UI وب <span id="idm46445090314760" data-type="indexterm" data-anchor=""></span>و برنامهٔ موبایل، حالت ویژه‌ای <span id="idm46445090312888" data-type="indexterm" data-anchor=""></span>از functional testing یک یا چند binary در حال تعامل است. <span id="idm46445090311624" data-type="indexterm" data-anchor=""></span>کد زیربنایی را می‌شود unit test کرد، اما از دید کاربر نهایی، خود برنامه <bdi dir="ltr" lang="en">API</bdi> عمومی است. Testی که مانند عامل بیرونی از frontend با برنامه ارتباط می‌گیرد، یک لایهٔ پوشش اضافه می‌دهد.</p>
+</div></section>
+
+<section data-type="sect2" id="block-0af0c5abdaf4cc6f" data-anchor=""><div id="performancecomma_loadcomma_and_stress_t" class="sect2" data-anchor="">
+<h2 id="block-7ddd6552d1897bbb" data-anchor="">Performance testing، load testing و stress testing</h2>
+
+<p id="block-242a832cbc8e7356" data-anchor="">Testهای این نوع <span id="idm46445090307928" data-type="indexterm" data-anchor=""></span>ویژگی‌های زیر را دارند.</p>
+
+<ul id="block-75f9acf01cdc3986" data-anchor="">
+	<li id="block-23a9ea67a4c84159" data-anchor="">
+	<p id="block-29ca57432e2b9dbf" data-anchor="">SUT ایزوله و deployشده روی cloud</p>
+	</li>
+	<li id="block-079a20cf346a7b44" data-anchor="">
+	<p id="block-6e3b078bae537f23" data-anchor="">دادهٔ دست‌ساز یا multiplexشده از production</p>
+	</li>
+	<li id="block-1d0faf6f8222d4c4" data-anchor="">
+	<p id="block-990fdc3b41a2883f" data-anchor="">تأیید با diff روی performance metricها</p>
+	</li>
+</ul>
+
+<p id="block-59b209dd77404f9f" data-anchor="">اگرچه <span id="idm46445090302520" data-type="indexterm" data-anchor=""></span>می‌شود unit کوچک را از <span id="idm46445090300984" data-type="indexterm" data-anchor=""></span>نظر performance، load و stress، <span id="idm46445090299672" data-type="indexterm" data-anchor=""></span>test کرد، اغلب باید traffic هم‌زمان به <bdi dir="ltr" lang="en">API</bdi> بیرونی بفرستیم. پس این testها multithreaded هستند و عموماً در scope یک binary مورد آزمون انجام می‌شوند. برای اطمینان از اینکه performance میان نسخه‌ها افت نمی‌کند و سامانه افزایش ناگهانی traffic مورد انتظار را تحمل می‌کند، حیاتی‌اند.</p>
+
+<p id="block-21eab92ea7f7ef49" data-anchor="">با بزرگ شدن مقیاس load test، دامنهٔ دادهٔ ورودی هم بزرگ می‌شود و بالاخره تولید بار لازم برای پیدا کردن bug زیر بار سخت می‌شود. تحمل load و stress ویژگی‌های بسیار emergent هستند، یعنی رفتار پیچیده متعلق به کل سامانه است. برای همین مهم است test تا حد امکان شبیه production باشد. هر SUT تقریباً همان منابع production را می‌خواهد و کاهش noise مربوط به topology در production دشوار می‌شود.</p>
+
+<p id="block-75ae2c634e27d71f" data-anchor="">یک حوزهٔ پژوهش برای حذف noise در performance test، تغییر deployment topology، یعنی چگونگی پخش binaryها روی شبکهٔ ماشین‌هاست. ماشینی که binary روی آن اجرا می‌شود می‌تواند روی performance اثر بگذارد. اگر در performance diff test نسخهٔ پایه روی ماشین یا شبکهٔ سریع و نسخهٔ تازه روی ماشین کند اجرا شود، ممکن است شبیه performance regression به نظر برسد. در نتیجه deployment بهینه این است که هر دو نسخه روی یک ماشین اجرا شوند. اگر هیچ ماشینی جا برای هر دو binary ندارد، راه دیگر calibration با چند اجرا و حذف قله‌ها و افت‌های اندازه‌گیری است.</p>
+</div></section>
+
+<section data-type="sect2" id="block-577c2fa38d73143a" data-anchor=""><div id="deployment_configuration_testing" class="sect2" data-anchor="">
+<h2 id="block-261be60ac33d35fc" data-anchor="">Testing مربوط به configuration در deployment</h2>
+
+<p id="block-0c69b36d6c339f8c" data-anchor="">Testهای <span id="idm46445090294008" data-type="indexterm" data-anchor=""></span>این نوع <span id="idm46445090292680" data-type="indexterm" data-anchor=""></span>ویژگی‌های زیر را دارند.</p>
+
+<ul id="block-078b2f088927b321" data-anchor="">
+	<li id="block-09cfced06c2080b7" data-anchor="">
+	<p id="block-dec32f8b26e9d8aa" data-anchor="">SUT تک‌ماشین و hermetic یا ایزوله و deployشده روی cloud</p>
+	</li>
+	<li id="block-da8520f077f8784e" data-anchor="">
+	<p id="block-a65badd728eb311e" data-anchor="">بدون داده</p>
+	</li>
+	<li id="block-ea8e4c2b9165dc60" data-anchor="">
+	<p id="block-b41d67a8d95133fc" data-anchor="">تأیید با assertion برای crash نکردن</p>
+	</li>
+</ul>
+
+<p id="block-3d818e14ef0f6696" data-anchor="">بارها منبع نقص configuration، یعنی data file، database، تعریف گزینه و موارد دیگر است. Test بزرگ‌تر می‌تواند integration میان SUT و configuration file را بیازماید، چون فایل‌ها در زمان راه‌اندازی همان binary خوانده می‌شوند.</p>
+
+<p id="block-25a37447fc348c3a" data-anchor="">در اصل smoke test مربوط به SUT است و داده یا تأیید اضافهٔ زیادی نمی‌خواهد. اگر SUT موفق راه‌اندازی شود، test، pass می‌شود وگرنه fail می‌شود.</p>
+</div></section>
+
+<section data-type="sect2" id="block-397a49b9d683c5c7" data-anchor=""><div id="exploratory_testing" class="sect2" data-anchor="">
+<h2 id="block-2516c0c01262fb56" data-anchor="">Exploratory testing</h2>
+
+<p id="block-7b91577941316e25" data-anchor="">Testهای این نوع <span id="idm46445090284392" data-type="indexterm" data-anchor=""></span>ویژگی‌های <span id="idm46445090282584" data-type="indexterm" data-anchor=""></span>زیر را دارند.</p>
+
+<ul id="block-6b811bf8aca94a63" data-anchor="">
+	<li id="block-afb0a940689f8e46" data-anchor="">
+	<p id="block-bcdc873f6721c63b" data-anchor="">SUT در production یا staging مشترک</p>
+	</li>
+	<li id="block-70efa8eb95ad1733" data-anchor="">
+	<p id="block-45b175b3b43559e6" data-anchor="">دادهٔ production یا مجموعهٔ شناخته‌شدهٔ test</p>
+	</li>
+	<li id="block-b54ca08de9e4a2ff" data-anchor="">
+	<p id="block-2296995e366d415e" data-anchor="">تأیید دستی</p>
+	</li>
+</ul>
+
+<p id="block-cd657defd6b073a8" data-anchor="">Exploratory testing<sup><a id="ch01fn143-marker" data-type="noteref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn143" data-fragment="ch01fn143" role="doc-noteref" data-anchor="">2</a></sup> شکلی از testing دستی است که با امتحان سناریوهای تازهٔ کاربر دنبال رفتار مشکوک می‌گردد. تمرکز روی تکرار flow شناخته‌شده برای یافتن regression رفتاری نیست. کاربران یا testerهای آموزش‌دیده از طریق <bdi dir="ltr" lang="en">API</bdi> عمومی با محصول تعامل می‌کنند و دنبال راه‌های تازه‌ای در سامانه، انحراف از انتظار یا رفتار شهودی و آسیب‌پذیری امنیتی می‌گردند.</p>
+
+<p id="block-0c785daf05d1ed5a" data-anchor="">Exploratory testing هم برای سامانهٔ تازه و هم عرضه‌شده مفید است تا رفتار و side effect پیش‌بینی‌نشده معلوم شود. وقتی tester مسیرهای مختلف قابل‌دسترسی را بررسی می‌کند، coverage بیشتر می‌شود. وقتی bugی پیدا کردند، می‌توانیم functional test خودکار تازه‌ای برایش بسازیم. از جهتی، شبیه نسخهٔ دستی «fuzz testing» برای functional integration testing است.</p>
+
+<section data-type="sect3" id="block-afc1e1b143a1da73" data-anchor=""><div id="limitations-id00059" class="sect3" data-anchor="">
+<h3 id="block-aa518d312cf33e94" data-anchor="">محدودیت‌ها</h3>
+
+<p id="block-3e4e28e346c27854" data-anchor="">رشد testing دستی زیرخطی نیست، چون انجامش زمان انسان می‌خواهد. هر نقصی را که exploratory test پیدا می‌کند با test خودکاری بازتولید کنید که می‌تواند خیلی بیشتر اجرا شود.</p>
+</div></section>
+
+<section data-type="sect3" id="block-1d89417c8674c6cd" data-anchor=""><div id="bug_bashes" class="sect3" data-anchor="">
+<h3 id="block-54fc7f736a79f317" data-anchor="">جلسه‌های bug bash</h3>
+
+<p id="block-baed768d4a28a6cf" data-anchor="">روش رایج ما در exploratory testing دستی، <span id="idm46445090271160" data-type="indexterm" data-anchor=""></span><a href="https://oreil.ly/zRLyA">bug bash</a> است. تیمی از مهندسان و افراد مرتبط، مثل مدیر، مدیر محصول، test engineer یا هرکس که محصول را می‌شناسد، «جلسه» می‌گذارند و همه در آن محصول را دستی test می‌کنند. شاید دستورهایی دربارهٔ موضوع ویژهٔ تمرکز یا نقطهٔ شروع در سامانه منتشر شود، ولی هدف تنوع تعاملی کافی است تا رفتارهای مشکوک و bugهای روشن محصول ثبت شوند.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-e9836d76b56f7ddc" data-anchor=""><div id="asolidusb_diff_regression_testing" class="sect2" data-anchor="">
+<h2 id="block-20d968d32157e823" data-anchor="">A/B diff regression testing</h2>
+
+<p id="block-e4e62eff3423d49a" data-anchor="">Testهای <span id="idm46445090266696" data-type="indexterm" data-anchor=""></span>این نوع <span id="idm46445090264888" data-type="indexterm" data-anchor=""></span><span id="idm46445090263624" data-type="indexterm" data-anchor=""></span>ویژگی‌های زیر را دارند.</p>
+
+<ul id="block-7e51a8617a128e16" data-anchor="">
+	<li id="block-b234273a6d029357" data-anchor="">
+	<p id="block-9493c6011314db72" data-anchor="">SUT شامل دو محیط ایزوله و deployشده روی cloud</p>
+	</li>
+	<li id="block-b074f2303f1a0063" data-anchor="">
+	<p id="block-336d382b1bc7ef1d" data-anchor="">داده معمولاً multiplexشده از production یا نمونه‌برداری‌شده</p>
+	</li>
+	<li id="block-eb017798f465a214" data-anchor="">
+	<p id="block-3763c3ce98464210" data-anchor="">تأیید با مقایسهٔ A/B diff</p>
+	</li>
+</ul>
+
+<p id="block-9f9bdcc92c64e0f9" data-anchor="">Unit test مسیرهای رفتاری مورد انتظار برای قسمت کوچکی از کد را پوشش می‌دهد، ولی پیش‌بینی بسیاری از failure modeهای محصول عمومی ناممکن است. همان‌طور که قانون Hyrum می‌گوید، <bdi dir="ltr" lang="en">API</bdi> عمومی واقعی همهٔ جنبه‌های قابل مشاهده برای کاربر است و به آنچه اعلام شده محدود نمی‌شود. با این دو ویژگی، عجیب نیست A/B diff test احتمالاً رایج‌ترین شکل testing بزرگ‌تر در Google باشد. از نظر مفهومی به <bdi dir="ltr">1998</bdi> برمی‌گردد. در Google از <bdi dir="ltr">2001</bdi> برای بیشتر محصولات، از Ads و Search و Maps شروع کردیم و test براساس این مدل اجرا می‌کنیم.</p>
+
+<p id="block-618750ffba30fa9f" data-anchor="">A/B diff test به <bdi dir="ltr" lang="en">API</bdi> عمومی traffic می‌فرستد و پاسخ نسخهٔ قدیمی و تازه را، به‌خصوص هنگام migration، مقایسه می‌کند. هر اختلاف رفتار باید بررسی شود که پیش‌بینی‌شده است یا regression. SUT شامل دو مجموعهٔ binary واقعی است. یکی نسخهٔ candidate و دیگری نسخهٔ base را اجرا می‌کند. binary سوم traffic می‌فرستد و نتیجه‌ها را مقایسه می‌کند.</p>
+
+<p id="block-2868dba1458c328c" data-anchor="">شکل‌های دیگری هم داریم. از A-A testing، یعنی مقایسهٔ سامانه با خودش، برای شناسایی nondeterminism، noise و flakiness استفاده می‌کنیم تا از A-B diff حذفشان کنیم. گاهی A-B-C testing هم داریم که آخرین نسخهٔ production، build پایه و تغییر در انتظار را مقایسه می‌کند. در یک نگاه هم اثر تغییر فوری معلوم می‌شود و هم اثر انباشتهٔ نسخه‌ای که قرار است بعداً release شود.</p>
+
+<p id="block-b8db916dab4633a0" data-anchor="">A/B diff test راه کم‌هزینه و قابل خودکارسازی برای پیدا کردن side effect پیش‌بینی‌نشده در سامانهٔ عرضه‌شده است.</p>
+
+<section data-type="sect3" id="block-392555062ac4ea81" data-anchor=""><div id="limitations-id00060" class="sect3" data-anchor="">
+<h3 id="block-7776676a4b1b4f47" data-anchor="">محدودیت‌ها</h3>
+
+<p id="block-4cd97dfaab65590a" data-anchor="">Diff testing چند <span id="idm46445090253704" data-type="indexterm" data-anchor=""></span>چالش حل‌کردنی دارد.</p>
+
+<dl id="block-4531dc245727e3b9" data-anchor="">
+	<dt id="block-0da4360b2233dc47" data-anchor="">تأیید</dt>
+	<dd id="block-320922bc63340774" data-anchor="">کسی باید نتیجه را به‌اندازهٔ کافی بفهمد تا بداند تفاوت‌ها مورد انتظارند. بر خلاف test معمولی، روشن نیست diff خوب است یا بد یا حتی baseline معتبر است، پس اغلب یک گام دستی وجود دارد.</dd>
+	<dt id="block-b0be9a561a1cc2b7" data-anchor="">Noise</dt>
+	<dd id="block-9a1c3381a9c7d5fd" data-anchor="">در diff test، هر چیزی که noise پیش‌بینی‌نشده به نتیجه وارد کند، باعث بررسی دستی بیشتر می‌شود. رفع noise لازم می‌شود و خودش منبع مهم پیچیدگی برای ساخت diff test خوب است.</dd>
+	<dt id="block-494f5cf4cd3fd14f" data-anchor="">Coverage</dt>
+	<dd id="block-cd9806499c419793" data-anchor="">تولید traffic مفید کافی برای diff test می‌تواند دشوار باشد. دادهٔ test باید آن‌قدر سناریو بپوشاند که تفاوت‌های corner case پیدا شوند، ولی انتخاب دستی دادهٔ مناسب سخت است.</dd>
+	<dt id="block-190b28c68e88ed6e" data-anchor="">Setup</dt>
+	<dd id="block-1d36dc7f6c98c7dc" data-anchor="">تنظیم و نگهداری یک SUT به اندازهٔ کافی چالش‌برانگیز است. ساخت دو تا هم‌زمان می‌تواند پیچیدگی را دو برابر کند، به‌ویژه وقتی dependency مشترک دارند.</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-e721de2a09c8db1d" data-anchor=""><div id="uat" class="sect2" data-anchor="">
+<h2 id="block-199263dbb7e591b1" data-anchor="">UAT</h2>
+
+<p id="block-0bf15b92f8c61966" data-anchor="">Testهای این نوع <span id="idm46445090245192" data-type="indexterm" data-anchor=""></span>ویژگی‌های <span id="idm46445090243416" data-type="indexterm" data-anchor=""></span>زیر را دارند.</p>
+
+<ul id="block-7750032533730293" data-anchor="">
+	<li id="block-773a4b7a40936c94" data-anchor="">
+	<p id="block-b899a2057a29efd6" data-anchor="">SUT هرمتیک روی یک ماشین یا ایزوله و deployشده روی cloud</p>
+	</li>
+	<li id="block-65e63523945ec2f9" data-anchor="">
+	<p id="block-fcdb0039911fadf2" data-anchor="">دادهٔ دست‌ساز</p>
+	</li>
+	<li id="block-ba68cd11edd91843" data-anchor="">
+	<p id="block-61c1c48d31a329a1" data-anchor="">تأیید با assertion</p>
+	</li>
+</ul>
+
+<p id="block-eade7dee90888853" data-anchor="">ویژگی اصلی unit test این است که همان توسعه‌دهندهٔ نویسندهٔ کد آن را می‌نویسد. در نتیجه احتمال زیادی دارد که برداشت نادرست از رفتار <em>مدنظر</em> محصول هم در کد و هم در unit test بازتاب پیدا کند. چنین testی فقط تأیید می‌کند کد «طبق implementation کار می‌کند» و لزوماً نمی‌سنجد که «طبق انتظار کار می‌کند».</p>
+
+<p id="block-161a756de52ced15" data-anchor="">وقتی مشتری نهایی مشخص یا نماینده‌ای برای مشتری، مثلاً کمیتهٔ مشتریان یا حتی مدیر محصول، داریم، UAT نوعی test خودکار است که از راه <bdi dir="ltr" lang="en">API</bdi> عمومی محصول را به کار می‌اندازد تا مطمئن شود رفتار کلی در <a href="https://oreil.ly/lOaOq">user journeyهای</a> مشخص همان است که در نظر داریم. چند framework عمومی مثل Cucumber و RSpec کمک می‌کنند test را به زبانی ساده برای کاربر بنویسیم و بخوانیم، اغلب در قالب «runnable specification».</p>
+
+<p id="block-cbf1841fcf538690" data-anchor="">در عمل Google زیاد UAT خودکار ندارد و زبان specification را هم زیاد به کار نمی‌برد. بسیاری از محصولات Google در گذشته به‌دست خود مهندسان نرم‌افزار ساخته شده‌اند. نیاز زیادی به زبان runnable specification نبوده، چون کسانی که رفتار مورد انتظار محصول را تعریف می‌کنند اغلب در خود زبان برنامه‌نویسی تسلط دارند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-de45241f70a5e619" data-anchor=""><div id="probers_and_canary_analysis" class="sect2" data-anchor="">
+<h2 id="block-69d673ec1a94e02a" data-anchor="">Proberها و canary analysis</h2>
+
+<p id="block-56a78c4182602f3a" data-anchor="">Testهای این نوع <span id="idm46445090233480" data-type="indexterm" data-anchor=""></span>ویژگی‌های زیر را دارند.</p>
+
+<ul id="block-90ecc9b58234c9a1" data-anchor="">
+	<li id="block-c0229b4900d7dd42" data-anchor="">
+	<p id="block-18cb37867f5989bf" data-anchor="">SUT در production</p>
+	</li>
+	<li id="block-0f0ca5d05a2c947d" data-anchor="">
+	<p id="block-c0c59bff03067215" data-anchor="">دادهٔ production</p>
+	</li>
+	<li id="block-ef56d79409081cce" data-anchor="">
+	<p id="block-c66e699fafde31c1" data-anchor="">تأیید با assertion و A/B diff روی metricها</p>
+	</li>
+</ul>
+
+<p id="block-ce965462c29c25c7" data-anchor="">Prober و canary analysis راه‌هایی برای اطمینان <span id="idm46445090227992" data-type="indexterm" data-anchor=""></span>از سلامت خود محیط production هستند.<span id="idm46445090226696" data-type="indexterm" data-anchor=""></span> از این نظر نوعی production monitoring محسوب می‌شوند و ساختارشان بسیار شبیه دیگر testهای بزرگ است.</p>
+
+<p id="block-fd28b384e34af136" data-anchor="">Prober نوعی functional test است که assertionهای کدگذاری‌شده را روی production اجرا می‌کند. معمولاً عمل شناخته‌شده، deterministic و <bdi dir="ltr" lang="en">read-only</bdi> انجام می‌دهد تا assertion با تغییر دادهٔ production در طول زمان همچنان درست باشد. مثلاً prober در <a href="http://www.google.com">www.google.com</a> جست‌وجو می‌کند و مطمئن می‌شود نتیجه‌ای برمی‌گردد، ولی محتوای آن را بررسی نمی‌کند. از این نظر «smoke test» سامانهٔ production است و مشکلات عمده را زود پیدا می‌کند.</p>
+
+<p id="block-97893b56e6bf9cbd" data-anchor="">Canary analysis مشابه است، ولی بر زمانی تمرکز دارد که release به production، push می‌شود. اگر release مرحله‌ای و به‌مرور انجام شود، می‌توانیم assertionهای prober را برای سرویس‌های upgradeشدهٔ canary اجرا کنیم و health metricهای بخش canary و baseline را مقایسه کنیم تا اختلاف غیرعادی نباشد.</p>
+
+<p id="block-96de5a9ba5c4adab" data-anchor="">در هر سامانهٔ زنده از prober استفاده کنید. اگر rollout سامانهٔ production مرحله‌ای دارد که binary روی زیرمجموعهٔ محدودی از ماشین‌ها deploy می‌شود، یعنی canary phase، در آن مرحله canary analysis انجام دهید.</p>
+
+<section data-type="sect3" id="block-35c8af4630dcad9f" data-anchor=""><div id="limitations-id00062" class="sect3" data-anchor="">
+<h3 id="block-a97c6c2c5643d9f0" data-anchor="">محدودیت‌ها</h3>
+
+<p id="block-4b39c51921fcf561" data-anchor="">هر مشکلی که در این مرحله در production پیدا شود، از قبل روی کاربر نهایی اثر گذاشته است.</p>
+
+<p id="block-43836b954378615f" data-anchor="">اگر prober عمل mutable از نوع write انجام دهد، state مربوط به production تغییر می‌کند. ممکن است یکی از این سه نتیجه را داشته باشد، nondeterminism و شکست assertion، ناتوانی در write در آینده، یا side effect قابل مشاهده برای کاربر.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-e5fa3c8376be90cf" data-anchor=""><div id="disaster_recovery_and_chaos_engineering" class="sect2" data-anchor="">
+<h2 id="block-0920193797217aa5" data-anchor="">Disaster recovery و Chaos Engineering</h2>
+
+<p id="block-a88482f94120aa36" data-anchor="">Testهای این نوع <span id="idm46445090217624" data-type="indexterm" data-anchor=""></span>ویژگی‌های زیر را دارند.</p>
+
+<ul id="block-ac9dacc726c0ac57" data-anchor="">
+	<li id="block-9557b106d964b3d9" data-anchor="">
+	<p id="block-8e274f4738d8b481" data-anchor="">SUT در production</p>
+	</li>
+	<li id="block-8f159d2c32b6cad2" data-anchor="">
+	<p id="block-27c3b4ab84124273" data-anchor="">دادهٔ production و دادهٔ دست‌ساز کاربر برای fault injection</p>
+	</li>
+	<li id="block-444a23d8ffc14818" data-anchor="">
+	<p id="block-e1edac7bc3e04859" data-anchor="">تأیید دستی و A/B diff روی metricها</p>
+	</li>
+</ul>
+
+<p id="block-b6f66787c8ed9244" data-anchor="">این testها می‌سنجند سامانه‌هایتان به تغییر یا خرابی پیش‌بینی‌نشده چقدر خوب واکنش نشان می‌دهند.</p>
+
+<p id="block-ae21242bd6857e26" data-anchor="">سال‌هاست Google <span id="idm46445090211608" data-type="indexterm" data-anchor=""></span>تمرین سالانه‌ای به‌نام <a href="https://oreil.ly/17ffL">DiRT</a> یا Disaster Recovery Testing دارد که در آن در مقیاسی تقریباً جهانی در زیرساخت fault تزریق می‌کنیم. انواع رخداد از آتش‌سوزی datacenter تا حملهٔ مخرب را شبیه‌سازی می‌کنیم. در نمونه‌ای به‌یادماندنی، زلزله‌ای را شبیه‌سازی کردیم که ارتباط دفتر مرکزی Mountain View در کالیفرنیا را با بقیهٔ شرکت کاملاً قطع می‌کرد. این کار هم کاستی‌های فنی را نشان داد و هم چالش ادارهٔ شرکت را وقتی تصمیم‌گیران اصلی در دسترس نبودند.<sup><a id="ch01fn144-marker" data-type="noteref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn144" data-fragment="ch01fn144" role="doc-noteref" data-anchor="">3</a></sup></p>
+
+<p id="block-4d8916c94ef25ddf" data-anchor="">اثر testهای DiRT هماهنگی زیادی در سراسر شرکت لازم دارد. Chaos Engineering بیشتر «testing پیوسته» برای زیرساخت فنی است.<span id="idm46445090207512" data-type="indexterm" data-anchor=""></span> این روش که <a href="https://oreil.ly/BCwdM">Netflix رواج داد</a>، شامل نوشتن برنامه‌هایی است که پیوسته سطحی از fault در پس‌زمینه وارد سامانه می‌کنند تا ببینیم چه می‌شود. بعضی faultها می‌توانند بزرگ باشند، ولی معمولاً ابزارهای chaos testing طوری طراحی می‌شوند که پیش از وخیم شدن اوضاع، قابلیت‌ها را برگردانند. هدف این است که تیم‌ها فرض‌های پایداری و قابلیت اتکا را به چالش بکشند و با دشواری ساخت سامانهٔ تاب‌آور کنار بیایند. در زمان نگارش، تیم‌های Google با سامانهٔ داخلی Catzilla هفته‌ای هزاران chaos test انجام می‌دهند.</p>
+
+<p id="block-d4ad40d1f63992cd" data-anchor="">این نوع fault test و negative test وقتی برای سامانهٔ production زنده منطقی است که سامانه از نظر نظری <bdi dir="ltr" lang="en">fault tolerance</bdi> کافی داشته باشد و هزینه و ریسک خود test قابل‌تحمل باشد.</p>
+
+<section data-type="sect3" id="block-fb3dd19cf5767399" data-anchor=""><div id="limitations-id00069" class="sect3" data-anchor="">
+<h3 id="block-0cd875ce14c4480a" data-anchor="">محدودیت‌ها</h3>
+
+<p id="block-6b73d84419ff5a02" data-anchor="">هر مشکلی که در این مرحله در production پیدا شود، از قبل روی کاربر نهایی اثر گذاشته است.</p>
+
+<p id="block-af674e8fa43ced66" data-anchor="">اجرای DiRT پرهزینه است، پس تمرین هماهنگ را به‌ندرت انجام می‌دهیم. outage در این حد واقعاً دردسر دارد و عملکرد کارکنان را پایین می‌آورد.</p>
+
+<p id="block-ce9f259c274ed099" data-anchor="">اگر prober عمل mutable از نوع write انجام دهد، state مربوط به production را تغییر می‌دهد. نتیجه می‌تواند nondeterminism و شکست assertion، ناتوانی در write در آینده یا side effect قابل‌مشاهده برای کاربر باشد.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-30fbb8c62afb9f31" data-anchor=""><div id="user_evaluation" class="sect2" data-anchor="">
+<h2 id="block-a8abd957639ecd09" data-anchor="">ارزیابی کاربر</h2>
+
+<p id="block-d8e678d461808e7d" data-anchor="">Testهای <span id="idm46445090199096" data-type="indexterm" data-anchor=""></span>این نوع <span id="idm46445090197288" data-type="indexterm" data-anchor=""></span>ویژگی‌های زیر را دارند.</p>
+
+<ul id="block-716f9e923eb2c27a" data-anchor="">
+	<li id="block-063984ec02d75655" data-anchor="">
+	<p id="block-a593e9cd6055904e" data-anchor="">SUT در production</p>
+	</li>
+	<li id="block-96b622dbc163d4f0" data-anchor="">
+	<p id="block-87e1732300b8af1a" data-anchor="">دادهٔ production</p>
+	</li>
+	<li id="block-69c20d5bf749a4f1" data-anchor="">
+	<p id="block-1c597870411c7eb9" data-anchor="">تأیید دستی و A/B diff روی metricها</p>
+	</li>
+</ul>
+
+<p id="block-ede80978f9dbfed6" data-anchor="">Testing در production اجازه می‌دهد دادهٔ زیادی دربارهٔ رفتار کاربر جمع کنیم. چند روش برای گردآوری metric دربارهٔ محبوبیت و مشکلات featureهای در راه داریم که جایگزینی برای UAT به ما می‌دهند.</p>
+
+<dl id="block-c6609fe413f46f8a" data-anchor="">
+	<dt id="block-f9e577bbf82f3edb" data-anchor="">Dogfooding</dt>
+	<dd id="block-cd2586abcb07fb22" data-anchor="">با rollout محدود و آزمایش می‌شود feature در production را برای بخشی از کاربران فعال کرد. گاهی آن را برای کارکنان خودمان فعال می‌کنیم، یعنی خودمان محصول را مصرف می‌کنیم. آن‌ها در محیط deployment واقعی feedback ارزشمندی می‌دهند.</dd>
+	<dt id="block-955cfc111312a371" data-anchor="">آزمایش</dt>
+	<dd id="block-a1dd5b844122ea32" data-anchor=""><p id="block-305973eb5a60b504" data-anchor="">رفتار تازه به‌شکل آزمایشی برای گروهی از کاربران فعال می‌شود بی‌آنکه خودشان بدانند. بعد گروه آزمایش و گروه کنترل را در سطح تجمعی از نظر metric مدنظر مقایسه می‌کنیم. مثلاً در YouTube آزمایش محدودی برای عوض کردن رأی مثبت ویدئو داشتیم که رأی منفی را حذف می‌کرد و فقط بخشی از کاربران تغییر را دیدند.</p>
+	<p id="block-a8d89498a348f192" data-anchor="">این رویکرد برای Google <a href="https://oreil.ly/OAvqF">اهمیت بسیار زیادی دارد</a>. یکی از نخستین داستان‌هایی که Noogler پس از ورود می‌شنود دربارهٔ وقتی است که Google رنگ پس‌زمینهٔ تبلیغات AdWords در Google Search را در آزمایشی عوض کرد و دید کلیک تبلیغ در گروه آزمایش در مقایسه با گروه کنترل به‌شکل معناداری بیشتر شد.</p></dd>
+	<dt id="block-43a504f774a7bc1b" data-anchor="">ارزیابی توسط rater</dt>
+	<dd id="block-825f2f746a440233" data-anchor="">نتیجه‌های عملیات مشخص را به rater انسانی نشان می‌دهند و او انتخاب می‌کند کدام «بهتر» است و چرا. از feedback بعداً برای تعیین مثبت، خنثی یا منفی بودن تغییر استفاده می‌شود. مثلاً Google برای query جست‌وجو سابقهٔ استفاده از rater دارد و دستورالعملشان را منتشر کرده‌ایم. گاهی دادهٔ rating به تصمیم عرضه یا توقف تغییر الگوریتم کمک می‌کند. ارزیابی rater برای سامانهٔ nondeterministic مثل machine learning ضروری است، چون جواب درست روشن نداریم و تنها می‌توانیم بگوییم کدام بهتر یا بدتر است.<span id="idm46445090186200" data-type="indexterm" data-anchor=""></span></dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-784d12aca3dd3320" data-anchor=""><div id="large_tests_and_the_developer_workflow" class="sect1" data-anchor="">
+<h1 id="block-4bbb078e73baf244" data-anchor="">Testهای بزرگ و <bdi dir="ltr" lang="en">workflow</bdi> توسعه</h1>
+
+<p id="block-ad355caca80d9255" data-anchor="">دربارهٔ چیستی <span id="ix_devwk" data-type="indexterm" data-anchor=""></span>test بزرگ، چرایی <span id="ix_lrgtstdev" data-type="indexterm" data-anchor=""></span>و زمان و تعداد استفاده گفتیم، ولی کمتر از آدم‌هایش حرف زدیم. چه کسی test می‌نویسد؟ چه کسی اجرا می‌کند و شکست را بررسی می‌کند؟ owner کیست؟ چطور این کار را قابل‌تحمل کنیم؟</p>
+
+<p id="block-c7e5d7dcdb550696" data-anchor="">اگرچه زیرساخت استاندارد unit test شاید قابل‌استفاده نباشد، ادغام testهای بزرگ‌تر در <bdi dir="ltr" lang="en">workflow</bdi> توسعه حیاتی است. یکی از راه‌ها این است که سازوکار خودکار اجرای presubmit و post-submit داشته باشیم، حتی اگر با سازوکار unit test فرق کند. در Google خیلی از testهای بزرگ به TAP نمی‌خورند. nonhermetic یا بیش از حد flaky اند یا منابع زیادی می‌خواهند. با وجود این باید نگذاریم خراب بمانند، وگرنه signal نمی‌دهند و triage خیلی سخت می‌شود. برای همین continuous build جداگانهٔ post-submit داریم. اجرای presubmit را هم تشویق می‌کنیم، چون feedback را مستقیم به نویسنده می‌رساند.</p>
+
+<p id="block-66762050db95e917" data-anchor="">A/B diff test که نیاز به تأیید دستی diff دارد هم می‌تواند در این <bdi dir="ltr" lang="en">workflow</bdi> جا بگیرد.<span id="idm46445090177592" data-type="indexterm" data-anchor=""></span> در presubmit، می‌شود تأیید diff در UI را پیش از تأیید تغییر، شرط code review کرد. در یکی از testهای ما اگر کد با diff حل‌نشده submit شود، خودکار bug مانع release ثبت می‌شود.</p>
+
+<p id="block-308cc4241df6339a" data-anchor="">گاهی test چنان بزرگ یا دردسرساز است که اجرای presubmit اصطکاک زیادی برای توسعه‌دهنده ایجاد می‌کند. همچنان در post-submit و روند release اجرا می‌شود. عیب اجرا نکردن در presubmit این است که تغییر خراب وارد monorepo می‌شود و باید تغییر عامل را پیدا کنیم تا <bdi dir="ltr" lang="en">rollback</bdi> شود. ناچاریم بین زحمت توسعه‌دهنده و <bdi dir="ltr" lang="en">latency</bdi> تغییر از یک سو و اعتمادپذیری continuous build از سوی دیگر trade-off کنیم.</p>
+
+<section data-type="sect2" id="block-cdda4560d1687d02" data-anchor=""><div id="authoring_large_tests" class="sect2" data-anchor="">
+<h2 id="block-33088a25a7a41a84" data-anchor="">نوشتن testهای بزرگ</h2>
+
+<p id="block-477055b4b421e993" data-anchor="">اگرچه ساختار <span id="idm46445090173048" data-type="indexterm" data-anchor=""></span>test بزرگ نسبتاً استاندارد است، ساختنش هنوز <span id="idm46445090171432" data-type="indexterm" data-anchor=""></span>چالش دارد، به‌خصوص <span id="idm46445090170200" data-type="indexterm" data-anchor=""></span>اگر نخستین بارِ کسی در تیم باشد.</p>
+
+<p id="block-d5f50677acea66db" data-anchor="">بهترین راه ممکن کردن نوشتن این testها، داشتن library، مستندات و نمونهٔ روشن است. Unit test به‌دلیل پشتیبانی بومی زبان آسان نوشته می‌شود. JUnit زمانی ناآشنا بود و حالا رایج است.<span id="idm46445090167592" data-type="indexterm" data-anchor=""></span> Libraryهای assertion را در functional integration test هم استفاده می‌کنیم. در گذر زمان libraryهایی هم برای تعامل با SUT، اجرای A/B diff، seed دادهٔ test و orchestration مربوط به test <bdi dir="ltr" lang="en">workflow</bdi> ساخته‌ایم. </p>
+
+<p id="block-9bce80ee2dad3ca9" data-anchor="">نگهداری test بزرگ‌تر از نظر منابع و زمان انسان هزینهٔ بیشتری دارد، اما هزینهٔ همهٔ testهای بزرگ یکی نیست. یکی از دلیل‌های محبوبیت A/B diff test هزینهٔ انسانی کمتر در نگهداری گام تأیید است. به همین شکل، نگهداری SUT در production ارزان‌تر از SUT هرمتیک ایزوله است.<span id="idm46445090165368" data-type="indexterm" data-anchor=""></span> چون همهٔ کد و زیرساختی که ساخته شده باید نگهداری شود، صرفه‌جویی‌ها می‌توانند <span class="keep-together">روی هم جمع شوند</span>.</p>
+
+<p id="block-fe0c9c327ad793b4" data-anchor="">هزینه را باید در کل دید. اگر هزینهٔ بررسی دستی diffها یا پشتیبانی و ایمن نگه داشتن testing در production از صرفه‌جویی بالاتر رود، رویکرد دیگر مؤثر نیست.</p>
+</div></section>
+
+<section data-type="sect2" id="block-04a13bcf9aee45e4" data-anchor=""><div id="running_large_tests" class="sect2" data-anchor="">
+<h2 id="block-3660a6395b5bde8e" data-anchor="">اجرای testهای بزرگ</h2>
+
+<p id="block-d2361872ad907bd7" data-anchor="">پیش‌تر گفتیم testهای بزرگ‌ترمان در TAP جا نمی‌شوند و برایشان continuous build و presubmit دیگری داریم.<span id="ix_devwkrun" data-type="indexterm" data-anchor=""></span><span id="ix_lrgtstdevrun" data-type="indexterm" data-anchor=""></span><span id="idm46445090156936" data-type="indexterm" data-anchor=""></span> یکی از چالش‌های اول مهندسان این است که اصلاً چطور test غیراستاندارد را اجرا و بعد آن را تکرار کنند.</p>
+
+<p id="block-99f984cbc4771c46" data-anchor="">تا جای ممکن کوشیده‌ایم اجرای test بزرگ‌تر برای مهندسان آشنا باشد. زیرساخت presubmit برای اجرای هم این testها و هم testهای TAP یک <bdi dir="ltr" lang="en">API</bdi> مشترک می‌دهد و زیرساخت code review هر دو مجموعه نتیجه را نشان می‌دهد. ولی بسیاری از testهای بزرگ سفارشی‌اند و برای چگونگی اجرای درخواستی مستندات خاص لازم دارند. ممکن است برای مهندس ناآشنا کلافه‌کننده باشد.</p>
+
+<section data-type="sect3" id="block-5b892604dae1f0b9" data-anchor=""><div id="speeding_up_tests" class="sect3" data-anchor="">
+<h3 id="block-d395a3bb8d39e1b0" data-anchor="">سریع‌تر کردن testها</h3>
+
+<p id="block-9ea187866b9a7fdb" data-anchor="">مهندسان <span id="idm46445090152520" data-type="indexterm" data-anchor=""></span>منتظر test کند نمی‌مانند.<span id="idm46445090150696" data-type="indexterm" data-anchor=""></span><span id="idm46445090149320" data-type="indexterm" data-anchor=""></span><span id="idm46445090148216" data-type="indexterm" data-anchor=""></span> هرچه test کندتر باشد، کمتر اجرایش می‌کنند و پس از شکست، زمان بیشتری می‌گذرد تا دوباره pass شود.</p>
+
+<p id="block-743c7dc119ae5e08" data-anchor="">بهترین راه سریع‌تر کردن test اغلب کم کردن scope یا تقسیم یک test بزرگ به دو test کوچک‌تر است که موازی اجرا شوند. راه‌های دیگری هم برای سرعت دادن به testهای بزرگ‌تر هست.</p>
+
+<p id="block-81e439991cd4b573" data-anchor="">بعضی testهای ساده‌انگارانه sleep زمان‌دار دارند تا عمل nondeterministic رخ بدهد. در test بزرگ‌تر هم رایج است. ولی این testها محدودیت thread ندارند و کاربر واقعی production می‌خواهد کم‌ترین انتظار را بکشد، پس بهتر است test مانند کاربر واقعی واکنش نشان دهد. چند روش در ادامه است.</p>
+
+<ul id="block-70379327deb6f46a" data-anchor="">
+	<li id="block-fd6cf09860627f8f" data-anchor="">
+	<p id="block-357dc9d411dbc8c3" data-anchor="">در یک بازهٔ زمانی، با فاصله‌هایی در حد میکروثانیه برای تغییر state، poll کنید تا event کامل شود. <bdi dir="ltr" lang="en">timeout</bdi> هم می‌توانید بگذارید برای وقتی که test به state باثبات نمی‌رسد.</p>
+	</li>
+	<li id="block-c77a57870759f033" data-anchor="">
+	<p id="block-22177aa65c1e232a" data-anchor="">یک event handler پیاده کنید.</p>
+	</li>
+	<li id="block-4ef8057e937223b9" data-anchor="">
+	<p id="block-e112ffaa88f82e33" data-anchor="">برای تکمیل event در سامانهٔ notification اشتراک بگیرید.</p>
+	</li>
+</ul>
+
+<p id="block-5b495af73395f63b" data-anchor="">Test متکی به sleep و <bdi dir="ltr" lang="en">timeout</bdi> وقتی fleet اجراکننده زیر بار زیاد برود، شکست می‌خورد. چرخه بدتر می‌شود، چون testها باید بیشتر تکرار شوند و بار بالاتر می‌رود.</p>
+
+<dl id="block-0b856740bf33760e" data-anchor="">
+	<dt id="block-cc3164e5dc406f8f" data-anchor=""><bdi dir="ltr" lang="en">Timeout</bdi> و تأخیر داخلی سامانه را کم کنید</dt>
+	<dd id="block-164705b261040490" data-anchor="">
+	<p id="block-57c139dcc8d1a34e" data-anchor="">configuration سامانهٔ production معمولاً با فرض deployment توپولوژی توزیع‌شده است، ولی SUT شاید روی یک ماشین یا دست‌کم cluster ماشین‌های هم‌مکان deploy شود. اگر <bdi dir="ltr" lang="en">timeout</bdi> یا به‌ویژه statement مربوط به sleep در production code برای جبران تأخیر سامانه hardcode شده، آن را قابل‌تنظیم کنید و در اجرای test کاهش دهید.</p>
+	</dd>
+	<dt id="block-eaf657aae885cb2c" data-anchor="">زمان build مربوط به test را بهینه کنید</dt>
+	<dd id="block-aa39f05e2fa1be61" data-anchor="">
+	<p id="block-33dd7da81f58d646" data-anchor="">یکی از معایب monorepo این است که همهٔ dependencyهای test بزرگ، build و به‌عنوان ورودی تحویل داده می‌شوند. شاید برای همهٔ testهای بزرگ لازم نباشد. اگر SUT بخش اصلی مورد تمرکز در test و چند dependency از binaryهای همکار داشته باشد، شاید بتوانید نسخه‌های prebuilt معلوم و سالم برای binaryهای دیگر استفاده کنید. build system ما که بر پایهٔ monorepo است راحت پشتیبانی نمی‌کند، ولی این رویکرد به production واقعی که سرویس‌ها نسخه‌های مختلف release می‌کنند شبیه‌تر است.</p>
+	</dd>
+</dl>
+</div></section>
+
+<section data-type="sect3" id="block-cebcbe37a59ebe38" data-anchor=""><div id="driving_out_flakiness" class="sect3" data-anchor="">
+<h3 id="block-a61b1327cc513d52" data-anchor="">کم کردن flakiness</h3>
+
+<p id="block-c45b5532dc339ff3" data-anchor="">Flakiness برای unit test <span id="idm46445090135080" data-type="indexterm" data-anchor=""></span>به‌اندازهٔ کافی بد است و test بزرگ‌تر را ممکن است بی‌استفاده کند.<span id="idm46445090133256" data-type="indexterm" data-anchor=""></span> تیم باید حذف flakiness چنین testهایی را در اولویت بداند. چطور آن را کم کنیم؟</p>
+
+<p class="pagebreak-before" id="block-e00f3015ff72338f" data-anchor="">کمینه کردن flakiness با کاهش scope شروع می‌شود. SUT هرمتیک در معرض flakiness ناشی از چندکاربر و دنیای واقعیِ production یا staging مشترک نیست. SUT تک‌ماشین و هرمتیک هم مشکلات flakiness شبکه و deployment سامانهٔ توزیع‌شده را ندارد. با طراحی و implementation بهتر test و روش‌های دیگر می‌شود انواع دیگر را کاهش داد. گاهی باید این کار را با سرعت test متعادل کنید.</p>
+
+<p id="block-5920af538b5cf1bc" data-anchor="">همان‌طور که reactive یا event-driven کردن test سرعتش را بالا می‌برد، flakiness را هم کم می‌کند. sleep زمان‌دار نیاز به نگهداری <bdi dir="ltr" lang="en">timeout</bdi> دارد و <bdi dir="ltr" lang="en">timeout</bdi>ها می‌توانند در test code جا خوش کنند. افزایش <bdi dir="ltr" lang="en">timeout</bdi> داخلی می‌تواند flakiness را کم کند و کاهش آن اگر رفتار سامانه nondeterministic باشد ممکن است flakiness به بار بیاورد. باید trade-offی پیدا کنید که هم رفتار قابل‌تحمل برای کاربر نهایی تعریف کند، مثلاً حداکثر <bdi dir="ltr" lang="en">timeout</bdi> برابر <em>n</em> ثانیه، و هم اجرای flaky test را خوب مدیریت کند.</p>
+
+<p id="block-2f2fa9cba649b51d" data-anchor="">مشکل بزرگ‌تر <bdi dir="ltr" lang="en">timeout</bdi> داخلی این است که رد شدن از آن ممکن است خطایی بسازد که triage کردنش دشوار است. سامانهٔ production معمولاً با برخورد کنترل‌شده با مشکل داخلی، تلاش می‌کند کاربر نهایی در معرض شکست فاجعه‌بار قرار نگیرد. مثلاً اگر Google نتواند تبلیغ را در مهلت معین نشان دهد، کد <bdi dir="ltr">500</bdi> برنمی‌گرداند و فقط تبلیغی نشان نمی‌دهد. برای کسی که test را اجرا می‌کند ممکن است به نظر برسد کد سرویس تبلیغ خراب است، در حالی که فقط مشکل <bdi dir="ltr" lang="en">timeout</bdi> ناپایدار وجود دارد. مهم است failure mode در این مورد مشخص باشد و تنظیم <bdi dir="ltr" lang="en">timeout</bdi> داخلی برای سناریوی test آسان باشد.</p>
+</div></section>
+
+<section data-type="sect3" id="block-74150172dbd9065e" data-anchor=""><div id="making_tests_understandable" class="sect3" data-anchor="">
+<h3 id="block-d0f0c44f165f59b8" data-anchor="">Testها را قابل‌فهم کنید</h3>
+
+<p id="block-b7368f83d7be49e5" data-anchor="">حالت ویژه‌ای که <span id="idm46445090126008" data-type="indexterm" data-anchor=""></span>ادغام test در <bdi dir="ltr" lang="en">workflow</bdi> <span id="idm46445090124120" data-type="indexterm" data-anchor=""></span>ممکن است دشوار <span id="idm46445090122616" data-type="indexterm" data-anchor=""></span>باشد این است که نتیجه برای مهندسی که آن را اجرا می‌کند نامفهوم باشد. حتی unit test ممکن است گیج کند. اگر تغییر من test شما را بشکند و کدتان را نشناسم، فهمیدن علت سخت است. در test بزرگ‌تر این سردرگمی شاید حل‌نشدنی باشد. Test مبتنی بر assertion باید signal روشن pass یا fail و خروجی خطای معنادار برای triage منشأ شکست بدهد. Test نیازمند بررسی انسان، مثل A/B diff، باید رسیدگی ویژه بگیرد تا معنادار باشد. وگرنه ممکن است در presubmit کنار گذاشته شود.</p>
+
+<p id="block-80589527cdc27c03" data-anchor="">در عمل چطور؟ یک <span id="idm46445090119944" data-type="indexterm" data-anchor=""></span>test بزرگِ خوب در صورت شکست باید این کارها را بکند.</p>
+
+<dl id="block-bf1c4b664d869cc6" data-anchor="">
+	<dt id="block-479bb3fb296efe3e" data-anchor="">پیامی بدهد که شکست را روشن مشخص کند</dt>
+	<dd id="block-20af90cc0407b8e8" data-anchor="">بدترین حالت خطایی است که فقط می‌گوید «Assertion failed» و stack trace می‌دهد. پیام خوب ناآشنایی اجراکننده با کد را در نظر می‌گیرد و زمینه می‌دهد. «در test_ReturnsOneFullPageOfSearchResultsForAPopularQuery، انتظار <bdi dir="ltr">10</bdi> نتیجهٔ جست‌وجو داشتیم و <bdi dir="ltr">1</bdi> نتیجه گرفتیم.» در شکست performance یا A/B diff test، خروجی باید روشن بگوید چه چیز اندازه گرفته می‌شود و چرا رفتار مشکوک است.</dd>
+	<dt id="block-8c6bf9f0d85288af" data-anchor="">تلاش لازم برای یافتن علت اصلی اختلاف را کم کند</dt>
+	<dd id="block-d8b8800676fc2981" data-anchor="">Stack trace برای test بزرگ‌تر چندان مفید نیست، چون call chain می‌تواند از چند مرز process بگذرد. لازم است trace سراسر call chain بسازیم یا روی خودکارسازی‌ای سرمایه بگذاریم که عامل را محدود کند. Test باید artifactی برای این کار تولید کند. مثلاً <a href="https://oreil.ly/FXzbv">Dapper</a> در Google frameworkی است که یک request ID را به همهٔ requestهای RPC call chain وصل می‌کند. همهٔ <bdi dir="ltr" lang="en">log</bdi>های مربوط را می‌توان با همان ID مرتبط کرد تا tracing آسان شود.</dd>
+	<dt id="block-3acd319251d75893" data-anchor="">اطلاعات تماس و پشتیبانی بدهد</dt>
+	<dd id="block-0e9ab16fe9744125" data-anchor="">اجرای test باید همراه راه آسان برای تماس با owner و پشتیبان و گرفتن کمک باشد.<span id="idm46445090113336" data-type="indexterm" data-anchor=""></span><span id="idm46445090111400" data-type="indexterm" data-anchor=""></span></dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-2e3bbd86ba8d7f7e" data-anchor=""><div id="owning_large_tests" class="sect2" data-anchor="">
+<h2 id="block-506db02064128bbb" data-anchor="">Ownership مربوط به testهای بزرگ</h2>
+
+<p id="block-bcb0c5b29657173b" data-anchor="">Test بزرگ‌تر باید <span id="idm46445090107864" data-type="indexterm" data-anchor=""></span>ownerهای ثبت‌شده <span id="idm46445090106088" data-type="indexterm" data-anchor=""></span>داشته باشد، یعنی مهندسانی که می‌توانند تغییر test را درست review کنند و هنگام شکست برای کمک در دسترس‌اند. بدون ownership مناسب این مشکلات پیش می‌آیند.</p>
+
+<ul id="block-fb701c8bb786f671" data-anchor="">
+	<li id="block-e23b1f28cc0078d2" data-anchor="">
+	<p id="block-d150ba75d0249bca" data-anchor="">تغییر و به‌روزرسانی test برای مشارکت‌کننده دشوارتر می‌شود</p>
+	</li>
+	<li id="block-b82b1199aa696147" data-anchor="">
+	<p id="block-b20cce63146596df" data-anchor="">رفع شکست test طولانی‌تر می‌شود</p>
+	</li>
+</ul>
+
+<p id="block-8e7bcdbc4595c190" data-anchor="">خود test به‌مرور فرسوده می‌شود.</p>
+
+<p id="block-03ae3297f50eea6b" data-anchor="">Integration test مربوط به componentهای پروژه باید ownerی مثل project lead داشته باشد. Test متمرکز بر feature، یعنی test قابلیتی مشخص از کسب‌وکار در چند سرویس، باید «feature owner» داشته باشد. شاید مهندس نرم‌افزار مسئول implementation سرتاسری باشد، یا مدیر محصول یا «test engineer» که owner توصیف سناریوی کسب‌وکار است. هرکس owner باشد باید اختیار حفظ سلامت کلی test را داشته باشد و هم توان و هم انگیزهٔ نگهداری داشته باشد.</p>
+
+<p id="block-09e5c16231246870" data-anchor="">اگر دادهٔ owner به‌شکل ساختاریافته ثبت شود، می‌شود برایش automation ساخت. چند رویکردی که استفاده می‌کنیم در ادامه است.</p>
+
+<dl id="block-94f17890b0af0836" data-anchor="">
+	<dt id="block-321a59814da60652" data-anchor="">Ownership عادی کد</dt>
+	<dd id="block-1e17fc30c28078e3" data-anchor="">در بسیاری از موارد test بزرگ‌تر artifact کد مستقلی است که در جای معین codebase قرار دارد. می‌توانیم از اطلاعات موجود OWNERS در monorepo (<a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">فصل <bdi dir="ltr">9</bdi></a>) استفاده کنیم تا ابزار بفهمد ownerهای test مشخص، همان ownerهای کد test هستند.</dd>
+	<dt id="block-229a131b78e4da10" data-anchor="">Annotation برای هر test</dt>
+	<dd id="block-b95bcdbe89e2dcb6" data-anchor="">گاهی چند test method را <span id="idm46445090096472" data-type="indexterm" data-anchor=""></span>می‌شود به یک test class یا module اضافه کرد و هرکدام feature owner متفاوتی دارند. از annotation ساختاریافتهٔ مخصوص زبان برای ثبت owner هر مورد استفاده می‌کنیم تا اگر test method مشخصی شکست خورد، بفهمیم باید با چه کسی تماس بگیریم.<span id="idm46445090094840" data-type="indexterm" data-anchor=""></span><span id="idm46445090093448" data-type="indexterm" data-anchor=""></span></dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-5a723e10223e3237" data-anchor=""><div id="conclusion-id00018" class="sect1" data-anchor="">
+<h1 id="block-dae7bf8af95928a8" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-380b8a9e632906b8" data-anchor="">Test suite جامع به testهای بزرگ‌تر نیاز دارد. هم باید fidelity سامانهٔ مورد آزمون را داشته باشند و هم مسئله‌هایی را بپوشانند که unit test درست پوشش نمی‌دهد. چون ناگزیر پیچیده‌تر و کندترند، باید دقت کنیم owner مشخص داشته باشند، خوب نگهداری و در زمان لازم مانند پیش از deploy به production اجرا شوند. در مجموع باید تا جای ممکن کوچک شوند و درعین‌حال fidelity را حفظ کنند تا برای توسعه‌دهنده اصطکاک نسازند. بیشتر پروژه‌های نرم‌افزاری به راهبرد جامع test نیاز دارند که ریسک‌های سامانه و testهای بزرگ‌تر کاهندهٔ آن‌ها را مشخص کند.</p>
+</div></section>
+
+<section data-type="sect1" id="block-ca88a82085c76aec" data-anchor=""><div id="tlsemicolondrs-id00118" class="sect1" data-anchor="">
+<h1 id="block-39f5cfcecc04f61b" data-anchor="">نکته‌های کلیدی</h1>
+
+<ul id="block-1d44f3b57bcdca34" data-anchor="">
+	<li id="block-b9ae1cf8cfdb24fb" data-anchor="">
+	<p id="block-bc1835e3678cc77c" data-anchor="">Testهای بزرگ‌تر چیزهایی را می‌پوشانند که unit test نمی‌تواند.</p>
+	</li>
+	<li id="block-d8e37d99ed8a14c7" data-anchor="">
+	<p id="block-aeb016cba9c711a4" data-anchor="">Test بزرگ از System Under Test، داده، عمل و تأیید رفتار تشکیل می‌شود.</p>
+	</li>
+	<li id="block-b078da77b4bad411" data-anchor="">
+	<p id="block-0ea411398745379c" data-anchor="">طراحی خوب راهبرد testing دارد که ریسک‌ها و testهای بزرگ‌تر کاهندهٔ آن‌ها را می‌شناسد.</p>
+	</li>
+	<li id="block-832a23e33af8a682" data-anchor="">
+	<p id="block-0c858b657902df8c" data-anchor="">برای اینکه test بزرگ‌تر در <bdi dir="ltr" lang="en">workflow</bdi> توسعه‌دهنده اصطکاک نسازد، باید تلاش بیشتری کرد.<span id="idm46445090083720" data-type="indexterm" data-anchor=""></span></p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-4b7cc82218e9b50f" data-anchor=""><p id="ch01fn140" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn140-marker" data-fragment="ch01fn140-marker">1</a></sup> برای اطلاعات بیشتر، <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/continuous_delivery" data-fragment="continuous_delivery">«Continuous Delivery»</a> و <a data-type="xref" data-chapter="ch25" href="#/read/software-engineering-at-google/ch25/compute_as_a_service" data-fragment="compute_as_a_service">فصل <bdi dir="ltr">25</bdi></a> را ببینید.</p><p id="ch01fn143" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn143-marker" data-fragment="ch01fn143-marker">2</a></sup> James A. Whittaker، <em>Exploratory Software Testing: Tips, Tricks, Tours, and Techniques to Guide Test Design</em> (نیویورک، Addison-Wesley Professional، <bdi dir="ltr">2009</bdi>).</p><p id="ch01fn144" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn144-marker" data-fragment="ch01fn144-marker">3</a></sup> در طول test تقریباً هیچ‌کس نتوانست کاری انجام بدهد. خیلی‌ها کار را رها کردند و به یکی از کافه‌های متعدد رفتند. در نهایت انگار با هجوممان روی تیم‌های کافه DDoS راه انداختیم!</p></div></div></section></article>

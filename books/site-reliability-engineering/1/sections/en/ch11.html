@@ -1,0 +1,970 @@
+<article><section data-type="chapter" id="block-c6d5cd28fde2599c" data-anchor=""><div id="ch11" class="chapter" data-anchor="">
+<h1 id="block-00b44b216e82b0a1" data-anchor=""><span class="label">Chapter 11. </span>Learning from Incidents</h1>
+
+
+<p class="byline" id="block-15ff9294a50f9583" data-anchor="">By James Brookbank, Michelle Brush, Sue Lueder, and Tim Falzone<br>
+
+<span class="keep-together">with Garrett Holthaus</span></p>
+
+<p id="block-c00dac3717b4f100" data-anchor="">When the goal is reliable systems operating at scale, outages are more
+than disruptions to be resolved effectively; they are invaluable
+learning opportunities. For over a decade, the practices and culture of
+Site Reliability Engineering at Google have supported continual and
+iterative learning from our observed and narrowly avoided system
+failures. This fundamental aspect of SRE emphasizes blameless
+postmortems, psychological safety, collaboration, and executive support
+in order to understand what happened and improve the overall system,
+obtaining maximum benefit from each outage.</p>
+
+<p id="block-8c371fefc64e5ef1" data-anchor="">This chapter covers these enduring core tenets of incident analysis and
+delves into how our understanding and application of them have evolved over the
+past 10 years. You’ll discover how we’ve refined our practices,
+leveraged advanced tooling, and deepened our appreciation for the human
+element, allowing us to learn from incidents to build more
+resilient and robust services.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-3f21d3ec214fbb83" data-anchor=""><div id="ch11_principles_and_practices" class="sect1" data-anchor="">
+<h1 id="block-854eef06bc8c9054" data-anchor="">Principles and Practices</h1>
+
+<p id="block-b6691f2069d56fbb" data-anchor="">The original <a href="https://sre.google/sre-book">SRE Book</a> and
+<a href="https://sre.google/workbook/postmortem-culture">Chapter 10 of <em>The Site Reliability Workbook</em></a> covered
+key principles and practices for <span id="id1867" data-type="indexterm" data-anchor=""></span><span id="id1868" data-type="indexterm" data-anchor=""></span><span id="id1869" data-type="indexterm" data-anchor=""></span>learning from incidents through the
+deeply ingrained blameless postmortem culture at Google. Ten years on,
+the need to learn from failure remains central to building and operating
+resilient systems. This section walks through those foundational
+lessons on incident analysis and postmortems, including practices for operationalizing them. Building upon that
+base, we will then explore the evolution and advancements in our practices,
+tools, and understanding over the past decade, sharing how our
+approach to turning incidents into invaluable lessons has matured.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ed81462c8f494a6e" data-anchor=""><div id="ch11_foundations" data-anchor="">
+<h2 id="block-46b0adb4a5223bff" data-anchor="">Foundations</h2>
+
+<p id="block-5725283234743812" data-anchor=""><a href="https://sre.google/sre-book/postmortem-culture">Chapter 15</a> in the first edition of this book covered the principled
+foundations of a
+blameless postmortem culture. The following foundational concepts are
+still relevant today:</p>
+<dl id="block-c9f797754ba9ba8b" data-anchor="">
+<dt id="block-93f52caeafd5fa8b" data-anchor="">Prioritizing learning from failure</dt>
+<dd id="block-f221547b030521b9" data-anchor="">
+<p id="block-047dd124e4044bd0" data-anchor="">The main goal of<span id="id1870" data-type="indexterm" data-anchor=""></span><span id="id1871" data-type="indexterm" data-anchor=""></span><span id="id1872" data-type="indexterm" data-anchor=""></span> postmortems is to maximize the value of an incident by
+capturing key lessons that feed forward to the organization. Any
+incident worthy of remediation provides an opportunity to learn,
+whether due to the impact, duration, monitoring failures, or cascading
+side effects. To this end, the most essential components of a postmortem
+are:</p>
+
+<ul id="block-6de9c8aa25534636" data-anchor="">
+<li id="block-56768fe74678eca8" data-anchor="">
+<p id="block-c099ca6c189604ec" data-anchor=""><em>Key facts</em> about the incident, like the timeline, activities, and
+personnel involved</p>
+</li>
+<li id="block-a4a2689d3dbb2c60" data-anchor="">
+<p id="block-b4061cfbf97e66a3" data-anchor=""><em>Impact analysis</em> covering which customers, users, or systems
+experienced degradation due to the incident</p>
+</li>
+<li id="block-9857a50392602ff5" data-anchor="">
+<p id="block-ef3430a17f1191e0" data-anchor=""><em>Contributing causes</em> (deviations, activities, or data) that
+led to the incident</p>
+</li>
+<li id="block-e37206ac66789092" data-anchor="">
+<p id="block-b96eefd785a301a3" data-anchor=""><em>Lessons learned</em> that synthesize the events with subject matter
+experts’ 
+<span class="keep-together">analysis</span></p>
+</li>
+</ul>
+
+<p id="block-1d79b56890c0e1b8" data-anchor="">Together, these capture the return on the unplanned investment made in
+the incident and inform action plans to improve resilience.</p>
+</dd>
+<dt id="block-ba202682848a0784" data-anchor="">Emphasizing blamelessness</dt>
+<dd id="block-80005747ddf416b1" data-anchor="">
+<p id="block-64780be2223a91c6" data-anchor="">A core principle of Google’s postmortem culture is blamelessness. It is
+essential that incident reviews focus on understanding systemic causes
+rather than assigning blame to individuals. This approach is
+foundational to psychological safety and effective learning. For a
+detailed exploration of blameless culture, see <a data-type="xref" data-chapter="ch04" href="#/read/site-reliability-engineering/ch04/ch04" data-fragment="ch04">Chapter 4</a>.</p>
+</dd>
+<dt id="block-65e87ec80f9cd2ab" data-anchor="">Collaboration and teamwork</dt>
+<dd id="block-c2329aa6468f8d5c" data-anchor="">
+<p id="block-c88b8b15192008b1" data-anchor="">Complex systems are the product of large, interdependent teams. When they
+fail in unexpected ways, teams must work together to identify
+the many contributing factors and jointly design corrective actions. This collaboration throughout the postmortem process is a driver of future resilience, as
+the teamwork itself makes the team more resilient in future incidents.</p>
+</dd>
+<dt id="block-7dafc011ef546aa0" data-anchor="">Executive support, visibility, and incentives</dt>
+<dd id="block-a7e68fd5fef06d57" data-anchor="">
+<p id="block-dec6912455a39ca1" data-anchor="">Leaders set the tone and priorities for the organization. When leaders
+model blamelessness and support, and raise the visibility of postmortems and learning-from-incidents programs, individuals and teams prioritize
+these activities over business as usual, leading to increased system
+resilience. Creating structural incentives around writing postmortems
+and closing out the prioritized action items further highlights the
+impact and importance of this work.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-04c7bd2f5d32eae2" data-anchor=""><div id="ch11_operationalizing_the_principles" data-anchor="">
+<h2 id="block-819045438165e368" data-anchor="">Operationalizing the Principles</h2>
+
+<p id="block-f9c20eee8d5608cd" data-anchor=""><em>The Site Reliability Workbook</em> highlights specific
+activities and behaviors that operationalize a
+blameless postmortem <span id="id1873" data-type="indexterm" data-anchor=""></span><span id="id1874" data-type="indexterm" data-anchor=""></span><span id="id1875" data-type="indexterm" data-anchor=""></span>and learning culture. These include:</p>
+<dl id="block-ebe28454919e41c5" data-anchor="">
+<dt id="block-3b996788324a65fb" data-anchor="">Thorough incident study</dt>
+<dd id="block-02679d39221238df" data-anchor="">
+<p id="block-9a67d39ac61f4684" data-anchor="">Due to the complexity of the systems in question, it is crucial to
+capture logs, events, and activities associated with an
+incident. A detailed timeline enables us to identify the earliest
+possible opportunities for detecting and preventing future incidents. In
+addition, incidents often have multiple contributing causes. Identifying these—including the social structures and behaviors that shaped both the events leading up to the
+incident and the incident response itself—is essential for developing effective corrective actions.</p>
+</dd>
+<dt id="block-2d077bdc9664251d" data-anchor="">Avoidance of judgment</dt>
+<dd id="block-82bc69870cdb3e54" data-anchor="">
+<p id="block-56cfd352c21c9ee7" data-anchor="">Humans are ultimately driving these postmortem practices, and it’s
+critical to address any behaviors and communication styles that erode psychological safety. Keeping questions open-ended and devoid of judgment leads to
+better analysis. For example, avoid asking questions like “Why did you think it was
+okay to deploy this code?” that might cause people to put up their defenses. Instead, ask “What about the
+situation made deploying the code seem like the best course of action?”
+This gives the person the opportunity to talk about the characteristics
+of the system or organization that influenced their decision.</p>
+</dd>
+<dt id="block-88b5fa26e72f8cfe" data-anchor="">Incident mitigation and prevention</dt>
+<dd id="block-704984ad9d6f88a5" data-anchor="">
+<p id="block-6cc319eaeb923b63" data-anchor="">Quick or temporary fixes on top of unstable systems are sometimes
+necessary to buy time to build the right set of fixes and tools.
+However, left in place too long, they may breed even worse fragility,
+defects, and incidents. A robust action plan after an incident not only considers
+ways to prevent, detect, or mitigate future incidents of that
+variety, but it also looks at impact mitigation or deeper interventions
+that could build more resilience into the system.</p>
+</dd>
+<dt id="block-3cd788755ecd7730" data-anchor="">Action item closeout</dt>
+<dd id="block-f27878f5cb5d472e" data-anchor="">
+<p id="block-57cd5f306469e295" data-anchor="">Reliably executing the mitigation and prevention plans
+not only ensures a more stable and resilient system but also instills
+confidence in the overall postmortem process.
+Owners should be clearly identified and incentivized to prioritize
+closing out action items. Ensuring teams have adequate capacity to
+implement these changes is also critical. This will ensure fixes are
+robust and do not breed further fragility through hastily applied
+patches.</p>
+</dd>
+</dl>
+<dl id="block-627869f749b96540" data-anchor="">
+<dt id="block-29a410e76bdca7c7" data-anchor="">Socialization</dt>
+<dd id="block-55e11433aa571e4a" data-anchor="">
+<p id="block-55b1205d5fd3f2a5" data-anchor="">Making postmortems and subsequent action plans visible and easily
+accessible can increase their impact beyond the immediate teams
+involved. Google sends out curated weekly outage reports and a biannual
+company-wide newsletter called <em>Google’s Greatest Hits</em>. These reports include links to the postmortems and ensure
+the learning Google acquires through this work reaches well beyond the
+SRE team.</p>
+</dd>
+</dl>
+
+<p id="block-1dc1eadabc0fa22a" data-anchor="">These measurable and observable activities are what bring the
+foundational principles into focus and ensure they persist within
+engineering teams as they evolve and grow.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-991c0ea140461870" data-anchor=""><div id="ch11_evolving_the_learning_from_incident_practices" data-anchor="">
+<h2 id="block-430e2627ee51b112" data-anchor="">Evolving the Learning from Incident Practices</h2>
+
+<p id="block-92b155f7591417d0" data-anchor="">The principles and <span id="incid_pstmrt_sts" data-type="indexterm" data-anchor=""></span><span id="pstmrt_inc_sts" data-type="indexterm" data-anchor=""></span><span id="lrn_incpst_sts" data-type="indexterm" data-anchor=""></span><span id="sts_inc" data-type="indexterm" data-anchor=""></span>practices of blameless postmortem culture and
+learning from incidents created the underpinnings for the continuous
+learning that happens across Google SRE today. Thanks to this stable
+foundation, teams are continuously adapting and evolving to
+improve coverage and efficiency. In this section, we detail some of
+these advancements. Many of them stem from the increasing
+awareness that improving reliability involves not only software and
+hardware but also the humans who are part of the system. We use the
+term <em>sociotechnical system</em> to include the human component when studying incidents. In practice, this translates to an emphasis on the following:</p>
+<dl id="block-4286608511cdaab1" data-anchor="">
+<dt id="block-2993f686d61ca933" data-anchor="">Deeper sociotechnical system analysis and learning</dt>
+<dd id="block-265e979a07d472aa" data-anchor="">
+<p id="block-e3d45142c303448b" data-anchor="">SRE at Google has evolved to incorporate the practical application of safety science and
+systems and control theory.<sup><a id="id1876-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1876" data-fragment="id1876" role="doc-noteref" data-anchor="">1</a></sup> This systems thinking allows us to embrace the inherent complexity of our systems, from software servers
+and client applications to datacenter, networking, and capacity
+systems. It is supported by a range of complementary methods and practices, including:</p>
+
+<ul id="block-0ab983d082c335f5" data-anchor="">
+<li id="block-6ee24b0c2e4ea711" data-anchor="">
+<p id="block-f1f0deae30322523" data-anchor="">System-Theoretic Process Analysis (STPA)<sup><a id="id1877-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1877" data-fragment="id1877" role="doc-noteref" data-anchor="">2</a></sup></p>
+</li>
+<li id="block-d049b4f0a8939925" data-anchor="">
+<p id="block-c401945115dfc171" data-anchor="">Causal Analysis based on Systems Theory (CAST)<sup><a id="id1878-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1878" data-fragment="id1878" role="doc-noteref" data-anchor="">3</a></sup></p>
+</li>
+<li id="block-384253756ac714b9" data-anchor="">
+<p id="block-045ad7462fea592f" data-anchor="">Capturing the incident “story” and unlocking the power of
+storytelling as a vehicle for learning</p>
+</li>
+<li id="block-92102e422fa562e3" data-anchor="">
+<p id="block-f21d8d91fbf20839" data-anchor="">Capturing and analyzing detailed communication logs</p>
+</li>
+<li id="block-23127f810a75a782" data-anchor="">
+<p id="block-bc2d6f24a1882d9d" data-anchor="">Facilitating open discussions with incident responders
+to understand their mental models and decision-making processes</p>
+</li>
+</ul>
+</dd>
+<dt id="block-3e4ac6d4859e6e5b" data-anchor="">Independent and holistic assessments</dt>
+<dd id="block-61cb99047d7c0dc4" data-anchor="">
+<p id="block-aec0f743b93c3ef4" data-anchor="">Many teams <span id="id1879" data-type="indexterm" data-anchor=""></span>appoint an
+independent postmortem lead (who did not participate in the incident) to
+conduct an impartial analysis. This individual is responsible for gathering
+information, facilitating the analysis, and ensuring the incident is
+reviewed in a holistic manner. This often involves conducting interviews
+with the people who participated in the decisions leading up to and
+during the outage. The objective of this comprehensive analysis is to
+identify the contributing factors for all aspects of the incident,
+including decisions made during hardware or software
+development, system operations, and incident detection and
+response. Rather than singling out decisions as mistakes, the lead
+takes a blameless approach of capturing what made them seem
+like the right ones at the time. To be successful, they must pay
+careful attention to avoiding both outcome bias (the tendency to judge
+a decision based on its outcomes rather than the soundness of the reasoning
+that went into it) and hindsight bias (the tendency to assume that
+things that were obvious only in retrospect could have been known
+earlier in time). The postmortem lead also looks at what went right and
+identifies ways to make sure the right things will happen consistently
+in the future.</p>
+</dd>
+<dt id="block-1a132c5d70534a89" data-anchor="">Balance of blamelessness and accountability</dt>
+<dd id="block-47cf58cbe264df27" data-anchor="">
+<p id="block-1e0c92bc72758fa0" data-anchor="">During the <span id="id1880" data-type="indexterm" data-anchor=""></span>postmortem
+process, Google works to make sure that the people closest to the
+decisions and circumstances leading up to the incident are part of the
+analysis and remediation. More importantly, the people involved in the
+decisions contributing to the incident are <em>enlisted</em> and <em>empowered</em> to
+identify opportunities for improvement and own delivering the solutions.
+This removes blame and accusations from the learning discussion and
+emphasizes the criticality of the human participants in making the
+systems more resilient. This approach, where people are asked to
+participate in the work to make the system better rather than being
+punished for their perceived mistakes, is sometimes referred to as
+<a href="https://oreil.ly/89N63"><em>restorative
+accountability</em></a>. It’s essential to real
+learning and improvement and helps create a culture of accountability without
+sacrificing psychological safety.<sup><a id="id1881-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1881" data-fragment="id1881" role="doc-noteref" data-anchor="">4</a></sup></p>
+</dd>
+<dt id="block-f170858a57bdc529" data-anchor="">Customer centricity</dt>
+<dd id="block-4e2e4f75660f425a" data-anchor="">
+<p id="block-70aab13c92f36be6" data-anchor="">Over the last 10 years, Google Cloud has emerged as a key Google business, making customer success a central consideration in learning from incidents. Postmortems capture thorough
+customer impact analyses, document customer communications during the
+incident, analyze whether customers had any workarounds, and identify opportunities
+to improve the overall customer experience. Remediation <span id="id1882" data-type="indexterm" data-anchor=""></span><span id="id1883" data-type="indexterm" data-anchor=""></span>plans address
+how to better measure, prevent, and reduce customer impacts and/or
+improve customer communication and confidence. This has instilled higher
+confidence in Google Cloud’s reliability and better business outcomes for our
+customers. This approach is illustrated in <a data-type="xref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/ch11_case_studies" data-fragment="ch11_case_studies">“Case Study: Paris Data Center Outage”</a>.</p>
+</dd>
+<dt id="block-cb6f2ba9a51bf7c1" data-anchor="">Layered reviews</dt>
+<dd id="block-b12bb61e2cb563cf" data-anchor="">
+<p id="block-8aa6d7638065c9ac" data-anchor="">Organizational <span id="id1884" data-type="indexterm" data-anchor=""></span>learning goes deeper when incident
+postmortem reviews occur at multiple levels of the organization. Google
+teams prioritize the following best practices:</p>
+
+<ul id="block-d9613026344f649f" data-anchor="">
+<li id="block-60fcfccc757025e0" data-anchor="">
+<p id="block-377916ecd738a6bc" data-anchor=""><em>Peer reviews</em>: Independent reviewers assess postmortems to ensure
+lessons learned and action plans will reduce future impacts, such as how
+to detect issues sooner, or mitigate impacts, or communicate more
+smoothly.</p>
+</li>
+<li id="block-282f65a3f5ff6d9c" data-anchor="">
+<p id="block-61932476b14662b0" data-anchor=""><em>Team reviews</em>: Teams review postmortems to address areas of
+complexity that could be reduced through broader refactoring or better
+design practices.</p>
+</li>
+<li id="block-d2fd8c77fbf84357" data-anchor="">
+<p id="block-799530f07f621404" data-anchor=""><em>Organizational socialization</em>: Sharing postmortems and best practices
+across the organization increases knowledge of adjacent systems’
+behaviors and improves reliability.</p>
+</li>
+<li id="block-d9738d9c2c6d4e03" data-anchor="">
+<p id="block-16fb61582e058a66" data-anchor=""><em>Executive reviews</em>: Senior leaders continuously and blamelessly
+review reliability trends, high-profile incidents, and successful
+launches to monitor the sociotechnical system and model the behaviors
+that reinforce safety culture.</p>
+</li>
+</ul>
+</dd>
+<dt id="block-cd57cf492e528022" data-anchor="">Improved postmortem automation</dt>
+<dd id="block-96c4796c7de539e7" data-anchor="">
+<p id="block-e451e3861b55b36d" data-anchor="">Over the <span id="id1885" data-type="indexterm" data-anchor=""></span>last 10 years, the systems SRE
+teams use to manage and study incidents have become more sophisticated,
+connected, and automated, while continuing to emphasize deeper, human-driven
+discussion and study of the patterns and antipatterns that emerge during
+incident response and mitigation. These advancements allow SREs to
+gather critical data on complex system behavior and combine it with insights into human behavior. In turn, this enables broader sociotechnical
+system analysis, leading to deeper insights and more durable mitigation
+plans. Google’s AI tools, such as Gemini Notebook, have also unlocked new
+capabilities and automation that enhance learning from incidents. For
+example, you can seed a Gemini Notebook instance with a large number of
+postmortem documents, and then ask the AI whether a proposed design
+change would have prevented some of<span id="id1886" data-type="indexterm" data-anchor=""></span><span id="id1887" data-type="indexterm" data-anchor=""></span><span id="id1888" data-type="indexterm" data-anchor=""></span><span id="id1889" data-type="indexterm" data-anchor=""></span> the incidents.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-187a27ef030c2d03" data-anchor=""><div id="ch11_theoretical_research_in_the_field_of_safety_science" class="sect1" data-anchor="">
+<h1 id="block-7569698ad0595ac3" data-anchor="">Theoretical Research in the Field of Safety Science</h1>
+
+<p id="block-df93342fbb408bcd" data-anchor="">Google has a historically <span id="lrn_applrninc" data-type="indexterm" data-anchor=""></span><span id="incid_applrn" data-type="indexterm" data-anchor=""></span>strong resilience engineering approach.<sup><a id="id1890-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1890" data-fragment="id1890" role="doc-noteref" data-anchor="">5</a></sup>
+However, this is largely based on experiential learning and practical
+discovery. When situations arise that need a different approach, we often look to outside researchers to articulate the underlying
+theory of why things are done a certain way, and what might be done
+differently for a particular team or context. It’s important to note
+that these ideas are not universally applied across Google SRE. Rather,
+teams use the theories that best address each situation based on the
+specific circumstances and needs. This reflects the thinking that “All
+models are wrong, but some are useful.”<sup><a id="id1891-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1891" data-fragment="id1891" role="doc-noteref" data-anchor="">6</a></sup></p>
+
+<p id="block-5f164df288b410e1" data-anchor="">For simple systems, learning from incidents involves breaking apart and
+understanding individual components and their failure states. But
+at a certain scale, our systems move beyond these simple linear chains
+to something more complex. New, emergent, often unpredictable
+system-wide behaviors arise because of the interactions between
+components, and these interactions can cause outages even when all
+component parts are working exactly as intended. The concept of a
+<em>complex adaptive system</em> (CAS) helps <span id="id1892" data-type="indexterm" data-anchor=""></span><span id="id1893" data-type="indexterm" data-anchor=""></span>us reason about these interactions.
+A CAS is composed of many interconnected and interacting components and
+agents (including software, hardware, and human elements), adapting
+their behavior in response to each other and the environment. To deal with complex and emergent behaviors,<span id="id1894" data-type="indexterm" data-anchor=""></span><span id="id1895" data-type="indexterm" data-anchor=""></span><span id="id1896" data-type="indexterm" data-anchor=""></span> we need to adopt a systems thinking perspective.<sup><a id="id1897-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1897" data-fragment="id1897" role="doc-noteref" data-anchor="">7</a></sup></p>
+
+<p id="block-817a8608c9e5c434" data-anchor="">The following sections give a sampling of relevant scientific studies,
+models, and frameworks that SRE teams use at Google. As mentioned, teams
+decide which concepts to apply based on their specific contexts and
+needs.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b29f8bee2ec5f1da" data-anchor=""><div id="ch11_swiss_cheese_model" data-anchor="">
+<h2 id="block-b1c4933572f2550c" data-anchor="">The Swiss Cheese Model</h2>
+
+<p id="block-b86342a5f3b8c08f" data-anchor="">One of the oldest concepts<span id="id1898" data-type="indexterm" data-anchor=""></span><span id="id1899" data-type="indexterm" data-anchor=""></span> used in <span id="id1900" data-type="indexterm" data-anchor=""></span>CAS incident analysis is the Swiss cheese
+model, formulated by<span id="id1901" data-type="indexterm" data-anchor=""></span> James T. Reason, which explains how combinations of active and latent
+failures can interact to produce the emergent conditions that lead to an outage.<sup><a id="id1902-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1902" data-fragment="id1902" role="doc-noteref" data-anchor="">8</a></sup>
+This is also popular with some of Google’s security teams as a<span id="id1903" data-type="indexterm" data-anchor=""></span> defense-in-depth concept. Importantly, the individual “cheese slices” are a mixture
+of technical and human components. Using this model for incident
+detection also provides near-miss coverage, for example where only one
+slice is left, or the impact was low for an unrelated reason. In
+postmortems we don’t just look for what goes right or wrong, but also
+where we got lucky. Just like in fields such as aviation, near-miss
+analysis and proactive improvements help us prioritize actions to take before similar incidents occur.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7fbd8919f4155c0b" data-anchor=""><div id="ch11_risk_management_in_a_dynamic_society" data-anchor="">
+<h2 id="block-b82067a67684b56a" data-anchor="">Risk Management in a Dynamic Society</h2>
+
+<p id="block-dcfb17c5acbf7fbc" data-anchor="">In <span id="id1904" data-type="indexterm" data-anchor=""></span>Jens Rasmussen’s risk management model, a continuous<span id="id1905" data-type="indexterm" data-anchor=""></span><span id="id1906" data-type="indexterm" data-anchor=""></span> flow of economic
+and reliability pressures combine to form a steady flow state instead of
+a stable one.<sup><a id="id1907-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1907" data-fragment="id1907" role="doc-noteref" data-anchor="">9</a></sup></p>
+
+<figure id="ch11_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1101-61e2171c715a.jpg" alt="Diagram illustrating Jens Rasmussen&#x27;s risk management model, showing how pressures toward efficiency and least effort push performance toward the boundary of acceptable performance, creating &#x27;Brownian movements.&#x27;" id="block-7106574f42823a07" data-anchor="">
+<figcaption id="block-0a70dd8f41617882" data-anchor=""><span class="label">Figure 11-1. </span>In the presence of strong gradients, behavior will very likely migrate toward the boundary of acceptable performance</figcaption>
+</figure>
+
+<p id="block-fca1d67c86a2b730" data-anchor="">Under this model, incidents occur at the boundary of acceptable
+performance (plus or minus the error margin). By the time incidents
+occur, we are at the “firefighting” stage. “Fire prevention” is
+continuously needed to push against the boundary. To improve safety
+culture, SRE uses postmortems alongside
+proactive tools such as STPA (discussed in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">Chapter 12</a>), which
+can anticipate system failures before they occur.<sup><a id="id1908-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1908" data-fragment="id1908" role="doc-noteref" data-anchor="">10</a></sup></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-910a3ca1239086c5" data-anchor=""><div id="ch11_a_tale_of_two_safeties" data-anchor="">
+<h2 id="block-247b5d63a58959ae" data-anchor="">A Tale of Two Safeties</h2>
+
+<p id="block-b12c624873c405e9" data-anchor="">Another key way of looking at<span id="lrn_app_safiii" data-type="indexterm" data-anchor=""></span><span id="inc_app_safiii" data-type="indexterm" data-anchor=""></span><span id="sfti" data-type="indexterm" data-anchor=""></span><span id="safii" data-type="indexterm" data-anchor=""></span> sociotechnical systems is to better
+differentiate between how systems operate in theory versus practice. <span id="id1909" data-type="indexterm" data-anchor=""></span>Erik
+Hollnagel
+<a href="https://oreil.ly/vcENY">proposes</a>
+that people can imagine many theoretical ways to prevent things from
+going wrong. In practice, however, they still go wrong, despite all of
+the planned defenses. It’s then that individuals have to provide the
+adaptability and flexibility to keep the system running. This contrast
+is often talked about externally as part of a <em>Safety II</em> (versus Safety I)
+approach. Safety I focuses on trying to prevent bad things from
+happening. Safety II involves looking at the normal functioning of our
+systems as a combination of technical components and ever-changing human
+interventions. It shifts the mindset from examining why things went
+wrong to ensuring that the right things are more likely to happen.<sup><a id="id1910-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1910" data-fragment="id1910" role="doc-noteref" data-anchor="">11</a></sup></p>
+
+<p id="block-de85051b79a09023" data-anchor="">Local human expertise is essential to this process. As such, a good
+default at Google worth highlighting is that our teams both build and run the
+services they manage, accumulating practical local expertise in their
+systems. Our systems perform reliably because people are flexible and
+continuously adapt to change, not because they have been
+perfectly designed to prevent failures. We’ve talked about proactive
+approaches such as STPA, but other obvious areas, such as Disaster
+Resilience Testing (DiRT), contribute to Google getting better at
+ensuring systems work effectively rather than responding reactively to
+incidents. Another example of this proactive approach is our investment
+in building generic mitigations, which<span id="id1911" data-type="indexterm" data-anchor=""></span><span id="id1912" data-type="indexterm" data-anchor=""></span><span id="id1913" data-type="indexterm" data-anchor=""></span><span id="id1914" data-type="indexterm" data-anchor=""></span> address common failure modes.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cb7b0e5456be9841" data-anchor=""><div id="ch11_how_complex_systems_fail" data-anchor="">
+<h2 id="block-a9571add22ab4e9d" data-anchor="">How Complex Systems Fail</h2>
+
+<p id="block-a5017024ef17aa1e" data-anchor="">Richard Cook <span id="id1915" data-type="indexterm" data-anchor=""></span><span id="cas_fcons" data-type="indexterm" data-anchor=""></span><span id="lrn_app_fics" data-type="indexterm" data-anchor=""></span><span id="inc_app_fics" data-type="indexterm" data-anchor=""></span>has argued that a CAS fails differently than a simple
+system.<sup><a id="id1916-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1916" data-fragment="id1916" role="doc-noteref" data-anchor="">12</a></sup> It’s worth highlighting a few key observations from his work that are especially relevant to SREs. Notably:</p>
+<dl id="block-be12f01f346c746d" data-anchor="">
+<dt id="block-cb1f9c3ab6c25efd" data-anchor="">Complex systems run in degraded modes and have multiple resilience layers.</dt>
+<dd id="block-bfb63f37e1b32809" data-anchor="">
+<p id="block-0596bd1064956d21" data-anchor="">Because of Google’s size and scale, it’s safe to assume that at any given moment, some components of our systems are operating in
+degraded states. For example,
+<a href="https://oreil.ly/MRGB-">Colossus</a>
+hosts exabytes of disks. At any moment, some have failed and are waiting
+for replacement, and others are on the verge of failure. As this illustrates, complex system failure modes are not binary but rather exist on a continuum. Since degradation is the norm,
+resilience mechanisms work in tandem to prevent overall system failure.</p>
+</dd>
+<dt id="block-f9421e371bddce87" data-anchor="">Continuous change increases system complexity.</dt>
+<dd id="block-b5676d837f42ffe3" data-anchor="">
+<p id="block-8e4961cc48cacf0e" data-anchor="">Large-scale systems are inherently hazardous because changes to individual components can combine to form unexpected emergent
+properties.<sup><a id="id1917-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1917" data-fragment="id1917" role="doc-noteref" data-anchor="">13</a></sup> These systems undergo continuous changes while
+under continuous usage, making it impossible to isolate system
+components in either space or time. For example, at any point in
+time, Google’s systems are continuously reconciling
+the production environment with the current state of the
+monorepo.<sup><a id="id1918-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1918" data-fragment="id1918" role="doc-noteref" data-anchor="">14</a></sup></p>
+</dd>
+<dt id="block-54e5ca52824904a7" data-anchor="">Reliability and other quality attributes (e.g., performance, security) are a high priority.</dt>
+<dd id="block-246f885a174e5145" data-anchor="">
+<p id="block-ad495265ac0c210c" data-anchor="">Because of the high impact of system failures and the high expectations
+for system quality, our systems have multiple defenses against failure
+and many automated interventions. As a result, multiple system
+component failures are needed to cause a catastrophic failure. However,
+because there is no stable system state, these failures are always
+feasible. This makes investing in quality a high priority, but one where
+it’s inherently not possible to predict the return on investment. As
+such, investing in these efforts is <span id="id1919" data-type="indexterm" data-anchor=""></span><span id="id1920" data-type="indexterm" data-anchor=""></span><span id="id1921" data-type="indexterm" data-anchor=""></span>more about managing risks than
+achieving specific outcomes.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6a6071253ef0d43a" data-anchor=""><div id="ch11_four_concepts_for_resilience" data-anchor="">
+<h2 id="block-0236a5555973caa0" data-anchor="">Four Concepts for Resilience</h2>
+
+<p id="block-a8b6c481b12a860b" data-anchor="">One of the underpinnings <span id="cas_resil" data-type="indexterm" data-anchor=""></span><span id="lrn_app_resil" data-type="indexterm" data-anchor=""></span><span id="inc_app_resil" data-type="indexterm" data-anchor=""></span>of our approach to CAS systems management is
+the Safety II view of how to think differently about complex systems. One
+way of describing this is David Woods’s concept of “graceful extensibility” or
+“sustained adaptability.”<sup><a id="id1922-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1922" data-fragment="id1922" role="doc-noteref" data-anchor="">15</a></sup> This perspective emphasizes that we should not just focus
+on making systems more redundant or robust.</p>
+
+<p id="block-93134b890de1ac11" data-anchor="">As we stated previously, many of our systems are constantly in a degraded state, so
+we explicitly design for the graceful degradation of these systems. Done
+well, this means systems can stretch to cover unexpected failure
+modes, which aligns with the graceful extensibility concept. However,
+this can also result in rapid decompensation or cascading system
+failures. Multiple individual component failures can be tolerated
+for a while without triggering an outage, then
+suddenly overwhelm the system. Network outages often follow this
+pattern: individual Points of Presence (PoPs) can go offline, and
+traffic will be rerouted to maintain service; however, once a critical number is reached, a single additional failure can cause the global network to suddenly go offline.</p>
+
+<p id="block-42ec0fbc2a08c447" data-anchor="">Since many of our platforms need to support a multitude of both known
+existing and unknown future use cases, they need to have a level of
+sustained adaptability. Our core compute platform, Borg, has continuously
+evolved over 20+ years, its sociotechnical structure adapting to new
+challenges well beyond its original design. We didn’t set out with this
+principle in mind, but the approach we took closely aligns with the
+concept of sustained adaptability: assumptions and contexts of use are
+both unknown and unknowable, people adapt to shortfalls as they occur,
+and the system is constantly adjusting<span id="id1923" data-type="indexterm" data-anchor=""></span><span id="id1924" data-type="indexterm" data-anchor=""></span><span id="id1925" data-type="indexterm" data-anchor=""></span> to other connected systems across
+the wider ecosystem.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a59358d7e02687af" data-anchor=""><div id="ch11_engineering_a_safer_world" data-anchor="">
+<h2 id="block-e1be2acc4181fbd9" data-anchor="">Engineering a Safer World</h2>
+
+<p id="block-218392c8b8317ed6" data-anchor="">For complex sociotechnical systems, traditional accident causality
+models based on a linear chain of events can be inadequate. An
+alternative approach is to use systems theory, as in <span id="id1926" data-type="indexterm" data-anchor=""></span>Nancy Leveson’s<span id="id1927" data-type="indexterm" data-anchor=""></span><span id="id1928" data-type="indexterm" data-anchor=""></span>
+Systems-Theoretic Accident Model and Processes (STAMP) causality model.<sup><a id="id1929-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1929" data-fragment="id1929" role="doc-noteref" data-anchor="">16</a></sup> STAMP provides techniques for deeper system analysis, such as CAST,<sup><a id="id1930-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1930" data-fragment="id1930" role="doc-noteref" data-anchor="">17</a></sup> for retrospective
+incident analysis and STPA<sup><a id="id1931-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1931" data-fragment="id1931" role="doc-noteref" data-anchor="">18</a></sup>
+for proactive hazard analysis. We discuss STAMP, STPA, and CAST in more
+detail, with real-life examples, in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">Chapter 12</a>.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-ad40f637e4a15d4d" data-anchor=""><div id="ch11_case_studies" class="sect1" data-anchor="">
+<h1 id="block-1c38491b428941b7" data-anchor="">Case Study: Paris Data Center Outage</h1>
+
+<p id="block-c74039c7825a3f7b" data-anchor="">Earlier in this chapter, we <span id="lrn_app_pdco" data-type="indexterm" data-anchor=""></span><span id="inc_app_pdco" data-type="indexterm" data-anchor=""></span><span id="pdco" data-type="indexterm" data-anchor=""></span><span id="out_pdco" data-type="indexterm" data-anchor=""></span>outlined the best practices Google promotes across SRE. The case study described here provides a real-world example of these practices in action,
+to illustrate the impacts across our own sociotechnical systems.</p>
+
+<p id="block-c890716488b4bd1d" data-anchor="">In April 2023, Google experienced a large, day-long outage impacting
+most of Google Cloud, stemming from a water leak in a cooling pipe in
+the Paris datacenter,<sup><a id="id1932-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1932" data-fragment="id1932" role="doc-noteref" data-anchor="">19</a></sup> which supports the Google Cloud region europe-west9. This
+incident provided a significant opportunity for learning, not just about
+addressing and preventing water leaks, but also about how each Cloud
+product could improve its overall response to datacenter events. In
+this case study, we’ll look at how we approached learning about the
+incident from a customer communication and incident response
+perspective, with a focus on the impact and response for the Google
+Compute Engine product.</p>
+
+<p id="block-910a8fbfb80ae8c6" data-anchor="">The postmortem for the incident was started immediately following
+mitigation. To ensure that the incident analysis was blameless,
+fast, and thorough, we assigned the postmortem author lead role to a
+senior technical leader who had not been part of the response but who
+knew the relevant organizations and systems well. This choice also gave
+the responders a much-needed break. The lead was given access to all
+chat rooms, working documents, monitoring dashboards, and incident notes
+so they could do a comprehensive analysis. They also
+interviewed responders, customer support engineers, and technical
+leaders.</p>
+
+<p id="block-76093e8d45b97166" data-anchor="">To better understand the customer and responder experiences, the lead
+first compiled the timeline of events, capturing when we first detected
+the water leak, when we brought in various experts, when different
+mitigations were applied, and when we communicated with external
+customers. This timeline was used to facilitate discussions with
+responders and customer support engineers around what went well, what
+went wrong, and where we got lucky.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1d82283b82e1d08d" data-anchor=""><div id="ch11_timeline" data-anchor="">
+<h2 id="block-d5829eeb0ccd8b7a" data-anchor="">Timeline</h2>
+
+<p id="block-0ae2e00ef74970b3" data-anchor="">Times are in US Pacific Time (PT).</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-8e40588708960d02" data-anchor=""><div id="ch11_tuesday_25_april_2023" data-anchor="">
+<h3 id="block-9c929beb1a81a8c8" data-anchor="">Tuesday, 25 April 2023</h3>
+
+<p id="block-cc269cc95af28f55" data-anchor="">16:46 — Water leak began above europe-west9-a zone.</p>
+
+<p id="block-2d42bf20da7f0cd6" data-anchor="">17:25 — First automated alert fired, signaling that some machines in the
+affected area were going offline. Engineers acknowledged the alert within
+minutes and began investigating.</p>
+
+<p id="block-2102bd7aaf0b939d" data-anchor="">17:31 — Datacenter operations detected and alerted engineers about the
+water leak in the room, which would critically impact one cluster
+supporting our europe-west9-a zone. (A “cluster” represents a collection
+of servers along with their supporting equipment for networking, power,
+and cooling.)</p>
+
+<p id="block-3d7bc5c199dd575c" data-anchor="">18:30 — Google gradually brought down Google Compute Engine (GCE)
+virtual machine instances from this cluster to prevent the water from
+interrupting customer workloads in an uncontrolled manner.</p>
+
+<p id="block-708d37db26f4bd68" data-anchor="">18:37 — As a preventative measure, engineers preemptively powered down
+all networking, storage, and other equipment supporting the cluster.</p>
+
+<p id="block-7ba4133a7ce3e4ae" data-anchor="">19:00 — Google posted a vague external incident summary to the Cloud
+status dashboard: “We are investigating an issue affecting multiple
+Cloud services in the europe-west9-a zone.”</p>
+
+<p id="block-85fe92701552dedc" data-anchor="">19:14 — Smoke was detected in the building with the water leakage.</p>
+
+<p id="block-278bef9ed61504af" data-anchor="">19:17 — Google responders paged in a Cloud product communications lead—someone whose role is product-specific customer communication during
+outages—to make sure future communication with customers would be more
+detailed and timely.</p>
+
+<p id="block-32e6d17864f0cbc0" data-anchor="">19:42 — Google responders completed a remote power down of the impacted
+cluster.</p>
+
+<p id="block-9224ce3afa23f94e" data-anchor="">19:45 — The local fire department was called.</p>
+
+<p id="block-f944adef7e7a0022" data-anchor="">20:00 — The fire department arrived on-site and took over incident command
+of the building fire.</p>
+
+<p id="block-11b83a94c0183e0e" data-anchor="">20:08 — Google responders were informed of the battery room fire.
+Responders realized that it was likely that the fire department would
+shut down building power (including backup power) to safely extinguish the
+fire.</p>
+
+<p id="block-b716d12fd25cb12a" data-anchor="">20:16 — Google responders assessed that regional impact was likely if
+power to the building was lost. The incident commander decided to move
+some critical services out of the building. Responders begin preparing
+and executing the necessary steps.</p>
+
+<p id="block-cab236ca0a3bdb26" data-anchor="">22:45 — The building’s fire suppression system water supply ran out. The fire
+department ordered building power shut down. At this time, SREs learned
+they were out of time to move all critical services out of the building.
+They discussed alternative mitigations with additional experts.</p>
+
+<p id="block-d9e8a0c08db98311" data-anchor="">23:04 — Emergency shutdown commenced for one of the three buildings in
+europe-west9 on order of the fire marshal. At this time, our regional
+Spanner lost quorum. (Spanner<sup><a id="id1933-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1933" data-fragment="id1933" role="doc-noteref" data-anchor="">20</a></sup> is Google’s globally distributed database.
+Compute Engine uses Spanner to store data for each cloud region.) This
+meant services could no longer read or write data in the region.</p>
+
+<p id="block-73e6d286ecd3f0d3" data-anchor="">Due to a software design flaw, this then triggered a global outage for
+some API methods that fan out and perform multiregional queries.</p>
+
+<p id="block-99fa4514a37407d7" data-anchor="">23:37 — Responders attempted a known generic mitigation to address the
+issue with the API methods. The attempt did not succeed.</p>
+
+<p id="block-7d1a7f9c23adc394" data-anchor="">23:46 — Responders brainstormed a list of potential mitigations. They
+assessed that only three could be safely implemented and tested in a matter
+of hours. The incident commander asked three responders to split off and
+work on implementing each of these ideas in parallel.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-e8865081d04c321c" data-anchor=""><div id="ch11_wednesday_26_april_2023" data-anchor="">
+<h3 id="block-a1641b4510aca67d" data-anchor="">Wednesday, 26 April 2023</h3>
+
+<p id="block-8819b27b32bc23ab" data-anchor="">00:52 — The battery room fire suppression system was restored.</p>
+
+<p id="block-7c1ac1ffd8ed93e1" data-anchor="">03:10 — The first of the newly implemented mitigations was ready.
+Responders deployed it. Work on the other two ideas continued as backup
+options in case the first did not succeed.</p>
+
+<p id="block-3f22cb67c3251746" data-anchor="">03:23 — The second of the newly implemented mitigations was now ready.
+Responders prepared to deploy it in case the previous mitigation did not
+work.</p>
+
+<p id="block-14907c0410ea0eed" data-anchor="">03:38 — The deployed mitigation was successful, resolving the global
+issue with unavailable API methods. This meant the outage’s impact was confined to a single region.</p>
+
+<p id="block-3eeb3ddd37cac2d5" data-anchor="">03:46 — Google posted a detailed description of the incident to its
+Cloud status dashboard.</p>
+
+<p id="block-01446cfcb4d652a6" data-anchor="">04:11 — The battery room fire was reported to be extinguished.</p>
+
+<p id="block-063fab08678a6d90" data-anchor="">04:17 — Datacenter operations started incrementally powering back on
+the clusters in the building that were not impacted by the fire or water
+leak. This allowed service teams to start their service recovery
+efforts.</p>
+
+<p id="block-cce7e7990901901c" data-anchor="">04:40 — First cluster was fully powered on.</p>
+
+<p id="block-3594d12170372445" data-anchor="">07:24 — Second cluster was fully powered on.</p>
+
+<p id="block-46ab28679a4fc062" data-anchor="">At this point, Compute Engine waited for all of its dependencies to
+come online.</p>
+
+<p id="block-c072ee5f8a5fadd3" data-anchor="">12:47 — Regional Spanner quorum was restored and internal Spanner
+operations resumed. Services were able to read and write to regional
+data stores.</p>
+
+<p id="block-61fa7f44fe94abf0" data-anchor="">13:00 — The fire department confirmed the battery temperatures were
+stabilized, and the majority of the fire crew departed.</p>
+
+<p id="block-79208a9928e8eca4" data-anchor="">14:42 — The last Compute Engine dependency came back online. Compute
+Engine responders initiated its playbook to power on all of its
+services.</p>
+
+<p id="block-aff6c38ea259b8fd" data-anchor="">19:00 — Google Compute Engine control plane services were restored
+across all zones in the region. For the clusters in europe-west9-a that
+were not affected by the water leak, everything was back up and running.
+The cluster in europe-west9-a that was affected by the water leak had
+smoke damage, so it could not be powered on. The severity of the
+smoke damage led to the whole cluster being decommissioned. Before
+decommissioning the cluster, we cleaned it and fully recovered all zonal
+data.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ce324c88be8ef743" data-anchor=""><div id="ch11_interviews" data-anchor="">
+<h2 id="block-94797fd6bc68a8eb" data-anchor="">Interviews</h2>
+
+<p id="block-c51a75cd6fe4e606" data-anchor="">To fully capture the experience, the postmortem lead reached out to
+various people involved in the incident to get their perspectives. This
+included customer representatives, as well as the engineers who had joined
+the incident response.</p>
+
+<p id="block-0608a4b408c20c27" data-anchor="">From the customer’s perspective, the two most frustrating aspects of the
+outage were the lengthy recovery time after power restoration (nearly 12
+hours, from 07:24 to 19:00) and the slow and unhelpful customer communication.
+While customers appreciated that Google was transparent about the
+situation, they felt that communication could have been faster, more
+proactive, and more accurate. The product communications lead also
+remarked that they felt balancing accuracy, precision, and speed was a
+challenge. At this stage in the outage, information was limited and the
+responders’ understanding was constantly evolving; it was hard to keep track of
+what we knew for certain and what were only hypotheses. As an example,
+during the outage, the product communications lead used the phrase
+“water intrusion.” This later became a distraction and a source of
+amusement for various news sources and social media users.</p>
+
+<p id="block-30b78ec63e75e1c3" data-anchor="">Responders felt they had limited mitigation options, and the ones they
+had were too slow. This necessitated developing solutions during the
+high-stakes incident, increasing stress. Responders noted that the size
+and complexity of the response stretched the limits of the current
+incident management structures. The overall incident commander was
+responsible for the whole of the outage, from the datacenter operations
+to the multitude of Google Cloud products that were impacted. They lacked the
+context to make per-product decisions and often didn’t know who the correct
+product decision makers were.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a7973d083566406f" data-anchor=""><div id="ch11_analysis" data-anchor="">
+<h2 id="block-d6bf1f78c4f34928" data-anchor="">Analysis</h2>
+
+<p id="block-a42aa4099b660987" data-anchor="">The postmortem lead identified three key areas for improvement specific
+to Compute Engine:<sup><a id="id1934-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1934" data-fragment="id1934" role="doc-noteref" data-anchor="">21</a></sup> the response
+structures, customer communication, and generic mitigations.</p>
+
+<p id="block-26a825c647a05988" data-anchor="">When structuring the response, the biggest gap was that Google systems
+are so complex that even single products have multiple on-call
+rotations. During an outage, many of the rotations are gradually paged
+into the response as they are needed. For example, Compute Engine has
+on-call rotations for its control plane, data plane, and hardware, as
+they each require different expertise. In this outage, due to the
+complexity, all three responders were needed, but it was unclear who
+should make decisions for the product as a whole. A role was missing.</p>
+
+<p id="block-a3ea5dcd1f4d185d" data-anchor="">For customer communication, the time it took to gather specifics,
+fact-check the information, and review the language delayed us getting
+information to our customers. Additionally, reviews did not catch
+obvious errors. For example, our public-facing status dashboard at one
+point said us-east1 was impacted when it was not. On top of that, when
+we tried to proactively reach out to customers to help them execute
+workarounds (like failing over to another region or restoring their
+workloads in a new zone), we realized we had no existing processes for
+large-scale customer outreach and had to invent them in the middle of
+the outage.</p>
+
+<p id="block-92ea5496ea3becb8" data-anchor="">Finally, in terms of generic mitigations, several existing options
+turned out to be ill-suited for this particular outage. Additionally,
+the generic mitigations we did have were slower than we would have
+liked, taking several hours when we needed them to be effective in minutes.
+The responders were scrappy and came up with many ideas on the spot.
+However, developing and testing mitigations during such an outage is slow.</p>
+
+<p id="block-90807eb1ccb0b870" data-anchor="">All that being said, learning from incidents is about more than identifying what went wrong during an
+outage; it’s also crucial to identify <em>what went right</em> so
+we can make sure those things continue to happen. For
+example, paging in the product communications lead to assist with
+communication really helped our customer communications move from being
+vague, slow, and mostly unhelpful to specific and more timely.
+Additionally, at several points during the outage, experienced incident
+responders stepped up and made hard decisions when needed.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9ab22675b56cb3ad" data-anchor=""><div id="ch11_action_items" data-anchor="">
+<h2 id="block-ec5fde4435fcdc20" data-anchor="">Action Items</h2>
+
+<p id="block-09ba6e99a2d5315d" data-anchor="">The postmortem lead worked with the different teams to craft actions to
+address the challenges. For example, in large-scale outages, it makes
+sense to designate product-level incident commanders to manage the
+overall response for each product, even if there is a central incident
+commander for the incident as a whole. Immediately following the outage,
+Compute Engine designated a product-level incident response on-call
+rotation of the most experienced SREs that would be brought in to manage
+larger outages.</p>
+
+<p id="block-d3b385293ff41fd1" data-anchor="">Additionally, several actions were taken to improve our generic
+mitigations. We reduced the time it takes to bring down and then restore
+a cluster during a significant power event. One of the generic
+mitigations that was implemented during the outage (hiding the region)
+was implemented as a safe and repeatable tool. Finally, the teams
+analyzed the generic mitigations that didn’t work and improved them so that they would
+work for situations like the Paris event and more. We also recognized
+that for these mitigations to be effective, we needed to regularly test
+scenarios where they might be needed. As a result, we expanded our
+collection of disaster recovery exercises to include more scenarios that
+would involve these mitigations.</p>
+
+<p id="block-11c03f6550a7420a" data-anchor="">Since bringing in a product communications lead was something we felt
+went right, we decided to make it something that we always do. We
+automated paging in the product communications lead for all significant
+outages to make sure we have someone handling public-facing
+communication as soon as possible. We also created a playbook and
+template communication to make sure we can move faster and be less
+vague. Finally, we formalized the customer outreach process to make sure
+we can execute it again if needed.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-237c45e31b935f66" data-anchor=""><div id="ch11_outcome" data-anchor="">
+<h2 id="block-f3f905359b866bc1" data-anchor="">Outcome</h2>
+
+<p id="block-897a5b2811ac9237" data-anchor="">At Google’s scale, cluster-level failures happen
+more regularly than we’d like. All the work we did to learn from the
+Paris outage has paid dividends, including:</p>
+
+<ul id="block-0e88627a81df5f0d" data-anchor="">
+<li id="block-d073b43683ad9cee" data-anchor="">
+<p id="block-46278983c85b7394" data-anchor="">Shrinking the blast radius for these types of outages</p>
+</li>
+<li id="block-2e722537718fd184" data-anchor="">
+<p id="block-a9f4f65e668b4d9d" data-anchor="">Reducing the time to bring down and restore a cluster</p>
+</li>
+<li id="block-8e946167dec15cb0" data-anchor="">
+<p id="block-2cba8364b060d7ea" data-anchor="">Improving the speed and quality of communication</p>
+</li>
+</ul>
+
+<p id="block-48c6169b8ca1f97e" data-anchor="">In March 2025, a cluster in us-east5-c lost power. This time, we
+avoided global or even regional impact. Also, it took the teams a total of 6 hours and 10 minutes to
+respond, triage, investigate, and resolve the outage—a huge improvement over the Paris outage, which took over 11 hours. Responders reported feeling a lot less stress and a lot more
+agency. Google has a culture of continuous improvement, so as we
+acknowledge we want to do even better, we still celebrate the
+incremental wins.</p>
+
+<p id="block-435a1a679e855e27" data-anchor="">Most importantly, learning from the Paris outage taught us that
+people being empowered to do the right thing at the right time (and it
+working) is key to reliability. Rather than solely focusing on failure
+prevention, we considered solutions that would reduce impact and create
+resilience by giving agency to <span id="id1935" data-type="indexterm" data-anchor=""></span><span id="id1936" data-type="indexterm" data-anchor=""></span><span id="id1937" data-type="indexterm" data-anchor=""></span><span id="id1938" data-type="indexterm" data-anchor=""></span>those involved.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-45206c66aa0d6db1" data-anchor=""><div id="ch11_conclusion" class="sect1" data-anchor="">
+<h1 id="block-4b7357173f62255b" data-anchor="">Conclusion</h1>
+
+<p id="block-60631c7ed822d20e" data-anchor="">Google continuously evolves its blameless postmortem practices,
+incorporating insights from internal experiences and leveraging
+industry findings. Over the years, we have expanded our approach to
+include more analysis of the communication and response. We also
+strongly encourage folks to examine the broader sociotechnical system
+and understand what about that system made decisions seem like the right
+ones at the time. Through this holistic approach, we have been able to
+identify surprising opportunities for improvement in our software
+development practices, communication processes, and response structures.
+To ensure that we’re continuously improving how we learn from incidents,
+we encourage teams to experiment with different approaches in areas like
+safety science, complexity theory, and resilience engineering. Because
+leadership is supportive and invested in this practice, teams are
+afforded the time to do the analysis and to implement the proposed
+remediations.</p>
+
+<p id="block-b211559eed221922" data-anchor="">Regardless of the specific approach adopted by teams, the focus on
+actually <em>learning</em> from incidents (rather than simply fixing what went
+wrong) is the most critical ingredient that contributes to a healthy SRE
+culture.</p>
+</div></section>
+<div data-type="footnotes" id="block-4eb5ca2f5790e926" data-anchor=""><p id="id1876" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1876-marker" data-fragment="id1876-marker">1</a></sup> Tim Falzone and Ben Treynor Sloss, <a href="https://oreil.ly/OLrkl">“The Evolution of SRE at Google: Using STAMP to Improve Resilience in Google Production Systems”</a>, in <em>;login:</em>, December 2024.</p><p id="id1877" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1877-marker" data-fragment="id1877-marker">2</a></sup> Nancy G. Leveson and John P. Thomas, <a href="https://oreil.ly/AcM1f"><em>STPA Handbook</em></a>, 2018.</p><p id="id1878" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1878-marker" data-fragment="id1878-marker">3</a></sup> Nancy G. Leveson, <a href="https://oreil.ly/PSOfw"><em>CAST Handbook: How to Learn More from Incidents and Accidents</em></a>, 2019.</p><p id="id1881" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1881-marker" data-fragment="id1881-marker">4</a></sup> This concept of “restorative accountability” is very similar to ideas Sidney Dekker covered in his book <em>Just Culture: Balancing Safety and Accountability</em> (CRC Press, 2007).</p><p id="id1890" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1890-marker" data-fragment="id1890-marker">5</a></sup> Erik Hollnagel, David D. Woods, and Nancy Leveson (eds.), <em>Resilience Engineering: Concepts and Precepts</em> (CRC Press, 2007).</p><p id="id1891" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1891-marker" data-fragment="id1891-marker">6</a></sup> From George E. P. Box, <a href="https://oreil.ly/4Om3h">“Science and Statistics”</a>, <em>Journal of the American Statistical Association</em> 71, no. 356 (1976): 791–99.</p><p id="id1897" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1897-marker" data-fragment="id1897-marker">7</a></sup> For more on systems thinking, see <em>Thinking in Systems: A Primer</em>, by Donella Meadows (Chelsea Green Publishing, 2008).</p><p id="id1902" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1902-marker" data-fragment="id1902-marker">8</a></sup> J. Reason, <a href="https://oreil.ly/rAF01">“The Contribution of Latent Human Failures to the Breakdown of Complex Systems”</a>, <em>Philosophical Transactions of the Royal Society of London</em>, Series B, Biological Sciences, Vol. 327, No. 1241, Human Factors in Hazardous Situations (Apr. 12, 1990), pp. 475–484.</p><p id="id1907" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1907-marker" data-fragment="id1907-marker">9</a></sup> Jens Rasmussen, <a href="https://oreil.ly/c7osQ">“Risk Management in a Dynamic Society: A Modelling Problem”</a>, <em>Safety Science</em>, 27, no. 2–3 (1997): 183–213.</p><p id="id1908" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1908-marker" data-fragment="id1908-marker">10</a></sup> Nancy G. Leveson and John P. Thomas, <a href="https://oreil.ly/AcM1f"><em>STPA Handbook</em></a>, 2018.</p><p id="id1910" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1910-marker" data-fragment="id1910-marker">11</a></sup> Erik Hollnagel et al., <a href="https://oreil.ly/HznNU">“From Safety-I to Safety-II: A White Paper”</a>, 2015.</p><p id="id1916" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1916-marker" data-fragment="id1916-marker">12</a></sup> Richard I. Cook, <a href="https://oreil.ly/YPCOI">“How Complex Systems Fail”</a>, University of Chicago, 1998.</p><p id="id1917" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1917-marker" data-fragment="id1917-marker">13</a></sup> See also <a href="https://oreil.ly/LcZnk">the fallacy of composition</a>.</p><p id="id1918" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1918-marker" data-fragment="id1918-marker">14</a></sup> See Rachel Potvin and Josh Levenberg, <a href="https://oreil.ly/Zc5hQ">“Why Google Stores Billions of Lines of Code in a Single Repository”</a>, <em>Communications of the ACM</em> 59, no. 7 (2016): 78–87.</p><p id="id1922" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1922-marker" data-fragment="id1922-marker">15</a></sup> David D. Woods, <a href="https://oreil.ly/n6ZHe">“Four Concepts for Resilience and the Implications for the Future of Resilience Engineering”</a>, <em>Reliability Engineering and System Safety</em>, 2015.</p><p id="id1929" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1929-marker" data-fragment="id1929-marker">16</a></sup> Nancy Leveson, <em>Engineering a Safer World: Systems Thinking Applied to Safety</em>, The MIT Press, 2011.</p><p id="id1930" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1930-marker" data-fragment="id1930-marker">17</a></sup> Nancy G. Leveson, <a href="https://oreil.ly/PSOfw"><em>CAST Handbook: How to Learn More from Incidents and Accidents</em></a>, 2019.</p><p id="id1931" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1931-marker" data-fragment="id1931-marker">18</a></sup> Nancy G. Leveson and John P. Thomas, <a href="https://oreil.ly/AcM1f"><em>STPA Handbook</em></a>, 2018.</p><p id="id1932" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1932-marker" data-fragment="id1932-marker">19</a></sup> See the official external <a href="https://oreil.ly/HQmun">incident report</a> for complete details.</p><p id="id1933" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1933-marker" data-fragment="id1933-marker">20</a></sup> James C. Corbett et al., <a href="https://oreil.ly/V6Xb1">“Spanner: Google’s Globally-Distributed Database”</a>, in <em>ACM Transactions on Computer Systems (TOCS)</em>, 2013.</p><p id="id1934" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1934-marker" data-fragment="id1934-marker">21</a></sup> The overall outage had many areas, including some specifically covering the datacenter factors.</p></div></div></section></article>

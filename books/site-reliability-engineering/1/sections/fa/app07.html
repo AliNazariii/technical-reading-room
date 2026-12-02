@@ -1,0 +1,49 @@
+<article><section data-type="appendix" id="block-b50404c84fb03632" data-anchor=""><div id="appg" data-anchor="">
+<h1 id="block-b43a6fbf73c6e398" data-anchor=""><span class="label">پیوست G. </span>Observability مدرن با آمار و ML</h1>
+
+
+<p id="block-c851294564dc07eb" data-anchor="">این پیوست مدل‌های آماری و machine learning به‌کاررفته در سامانه‌های alerting هوشمند <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09" data-fragment="ch09">فصل <bdi dir="ltr">9</bdi></a> را عمیق‌تر بررسی می‌کند. در آن فصل دیدیم چرا از آستانه‌های ثابت فاصله می‌گیریم. اینجا سازوکار فنی ساخت alertهای دقیق و سازگار با شرایط را می‌بینیم.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-6e935d4b03421278" data-anchor=""><div id="appn_observability_and_monitoring_appendix_x2_a_statistical_approach_for_error_rates" class="sect1" data-anchor="">
+<h1 id="block-b38c40c34b4d747d" data-anchor="">رویکرد آماری برای error rate</h1>
+
+<p id="block-87332d998bd57204" data-anchor="">برای عبور از <span id="id2970" data-type="indexterm" data-anchor=""></span><span id="id2971" data-type="indexterm" data-anchor=""></span><span id="id2972" data-type="indexterm" data-anchor=""></span>آستانه‌های ثابت alerting می‌توان از رویکرد آماری دقیق‌تری استفاده کرد. یکی از رایج‌ترین سیگنال‌ها، error rate، را در نظر بگیرید. نتیجهٔ هر درخواست دودویی است و یا موفق می‌شود یا شکست می‌خورد. این رخدادها الگویی آماری دارند که می‌توان با <em>توزیع binomial</em> آن را مدل کرد.</p>
+
+<p id="block-c0dce65466850687" data-anchor="">اول باید به سیستم یاد بدهیم برای هر سرویس چه رفتاری عادی محسوب می‌شود. از ترافیک دو هفتهٔ گذشته برای ساختن baseline پویای احتمال خطا استفاده می‌کنیم. به زبان ساده، با Wilson confidence interval بازهٔ مورد انتظار خطا را تعیین می‌کنیم. اگر مقدار مشاهده‌شده از کران بالای بازه بگذرد، alert می‌فرستیم. روش‌های آماری دیگری هم نتیجهٔ مشابه می‌دهند. این روش در تجربهٔ ما مقاوم و آسان برای پیاده‌سازی بوده است.<sup><a id="id2973-marker" data-type="noteref" data-chapter="app07" href="#/read/site-reliability-engineering/app07/id2973" data-fragment="id2973" role="doc-noteref" data-anchor="">1</a></sup></p>
+
+<p id="block-536ab027e657377b" data-anchor="">این روش به‌طور طبیعی حجم ترافیک را در نظر می‌گیرد. برای سرویس کم‌ترافیک، بازهٔ قابل‌قبول خطا گسترده‌تر است تا چند شکست تصادفی alert ایجاد نکند. برای سرویس پرترافیک، بازه به نسبت باریک‌تر است و حتی افزایش اندک error rate که ممکن است هزاران کاربر را درگیر کند به چشم می‌آید. این روش مشکلی را حل می‌کند که آستانه‌های ثابت از عهدهٔ آن برنمی‌آمدند. SREها وقتشان را صرف تنظیم پیوستهٔ alert نمی‌کنند و وقتی alert می‌آید می‌توانند آن را نشانهٔ انحراف واقعی بدانند.</p>
+
+<p id="block-3b67f66bd16e5836" data-anchor="">پیاده‌سازی نسبتاً ساده است و چند شکل دارد. مثلاً می‌توان آزمون binomial را مستقیماً با زبان query سیستم monitoring نوشت یا job دوره‌ای ساخت که کران بالای confidence interval را حساب کند و آن را به‌صورت metric مبنا برای مقایسه منتشر کند.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-85dbb4d055bcae8b" data-anchor=""><div id="appn_observability_and_monitoring_appendix_x2_handling_cyclical_metrics_with_machine_learning" class="sect1" data-anchor="">
+<h1 id="block-41a92300a24a1935" data-anchor="">کار با metricهای دوره‌ای به کمک machine learning</h1>
+
+<p id="block-07974272b8d07bd3" data-anchor="">در بسیاری از سرویس‌ها، <span id="id2974" data-type="indexterm" data-anchor=""></span><span id="id2975" data-type="indexterm" data-anchor=""></span>error rate پایین است و معمولاً در طول عمر سرویس ثابت می‌ماند. سایر metricها، مثل میزان مصرف RAM و CPU، ممکن است ثابت نباشند. فراز و فرودهای روزانه یا هفتگی شاید با الگوی استفاده از سرویس هم‌خوان باشند. برای رفتار غیرعادی در این سرویس‌ها چطور alert تعریف کنیم؟ روش آماری سادهٔ بخش قبل برای این حالت کافی نیست.</p>
+
+<p id="block-318d642b7d63051a" data-anchor="">می‌توان مدل machine learning آموزش داد تا بر اساس مشاهده‌های گذشته، مقدار مورد انتظار در لحظهٔ حاضر را پیش‌بینی کند. اگر دادهٔ مشاهده‌شده با انتظار مدل جور نبود، alert می‌فرستیم. مدل‌ها می‌توانند رفتار دوره‌ای را یاد بگیرند و کران اطمینان بدهند. می‌توان برای نوع خاصی از داده مدل آموزش داد یا از مدل عمومی time series مانند <a href="https://oreil.ly/QaS7X">TimesFM</a> استفاده کرد.</p>
+
+<p id="block-b8ff9f17955d9841" data-anchor="">ML ابزار قدرتمندی است و دو ملاحظهٔ مهم دارد، explainability و هزینه. هر anomaly نشانهٔ مشکل نیست. مثلاً رویدادی موردی می‌تواند ترافیک را ناگهان بالا ببرد، در حالی که کل سیستم طبق انتظار کار می‌کند. اگر anomaly واقعاً مشکل باشد، توضیح علتش دشوار است. ساخت و اجرای مدل ML هم به‌مراتب پرهزینه‌تر از مدل آماری است. به همین دلیل نمی‌توان آن را همه‌جا مستقر کرد و بقیهٔ شیوه‌های monitoring را کنار گذاشت.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-e6ac544ef9e80fab" data-anchor=""><div id="a-cost-effective-application:-post-alert-analysis" class="sect1" data-anchor="">
+<h1 id="block-e7dda45606ab0796" data-anchor="">یک کاربرد مقرون‌به‌صرفه، تحلیل پس از alert</h1>
+
+<p id="block-3b90e9f9daf01491" data-anchor="">یکی از جاهایی که <span id="id2976" data-type="indexterm" data-anchor=""></span><span id="id2977" data-type="indexterm" data-anchor=""></span>ML در تجربهٔ ما خوب جواب داده، تحلیل anomaly پس از alert است. در <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10" data-fragment="ch10">فصل <bdi dir="ltr">10</bdi></a> دربارهٔ dashboardهای بررسی گفتیم که در پاسخ به alert به‌طور پویا ساخته می‌شوند. در این مرحله سیگنال اولیهٔ قوی داریم، چون alert فعال شده است. هر anomaly می‌تواند سرنخی باشد. استفاده از ML هزینه‌اش را توجیه می‌کند و خود هزینه هم کمتر است، چون مدل را فقط هنگام خرابی اجرا می‌کنیم، بدون اینکه لازم باشد در بازه‌های منظم اجرا شود.</p>
+</div></section>
+<div data-type="footnotes" id="block-509334f2f158eaa6" data-anchor=""><p id="id2973" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="app07" href="#/read/site-reliability-engineering/app07/id2973-marker" data-fragment="id2973-marker">1</a></sup> امتیاز Wilson interval در کادر <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_using_binomial_testing" data-fragment="ch08_using_binomial_testing">«استفاده از binomial testing»</a> توضیح داده شده است.</p></div></div></section></article>

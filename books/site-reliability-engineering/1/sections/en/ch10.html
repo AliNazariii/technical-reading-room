@@ -1,0 +1,2288 @@
+<article><section data-type="chapter" id="block-927f042891ead07d" data-anchor=""><div id="ch10" class="chapter" data-anchor="">
+<h1 id="block-ea3259290c57fe6d" data-anchor=""><span class="label">Chapter 10. </span>Incident Management and On-Call</h1>
+
+
+<p class="byline" id="block-b750f61dda2a79c0" data-anchor="">By Dan Dennison, David Huska, Garrett Plasky, 
+<span class="keep-together">Jennifer Mace, and Michelle Brush</span><br>
+
+<span class="keep-together">with Garrett Holthaus</span></p>
+
+<p id="block-6de7bbe8e945b0e7" data-anchor="">Complex systems fail. This is an unavoidable reality of software
+engineering at scale. When they do, organized incident management and
+on-call practices are the difference between a system that is quickly
+and smoothly restored to full operation and one that remains unhealthy
+or unavailable for longer than necessary.</p>
+
+<p id="block-6fcdb13f4bb4ed18" data-anchor="">In this chapter, we provide a practical guide to navigating broken
+systems. It covers foundational concepts around how to set up sustainable
+on-call rotations and organize your incident response to effectively
+triage, mitigate, and resolve outages. We’ll discuss our model for
+incident response at Google, identify common organizational pitfalls,
+and offer technical and cultural solutions to them.</p>
+
+<p id="block-25cd8f812f594196" data-anchor="">We’ll also specifically address the human element: the specific, learnable
+skills required for incident response and how to ensure your team is
+able to respond effectively when everything seems to be going wrong.</p>
+
+<p id="block-40fc96edf9d743e1" data-anchor="">Finally, we’ll examine how AI and ML fit into incident response, exploring their current and expected capabilities and risks in this domain. The chapter wraps up with a case study illustrating how Etsy applies the principles discussed in this
+chapter to its incident management practices.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9aadc87a244fd0e3" data-anchor=""><div id="ch10_incidents_outages_and_bugs" class="sect1" data-anchor="">
+<h1 id="block-5821b62a498c915f" data-anchor="">Incidents, Outages, and Bugs</h1>
+
+<p id="block-d242a5dd1ebd06cf" data-anchor="">Let’s start by defining the term <em>incident</em> and how it <span id="id1779" data-type="indexterm" data-anchor=""></span>relates
+to outages and software bugs. An incident is any event that suggests one
+of the following:</p>
+
+<ul id="block-1e6397fec8e2f44c" data-anchor="">
+<li id="block-1ae79ee120c45037" data-anchor="">
+<p id="block-4139a706d7eb79a6" data-anchor="">Users are having a bad experience.</p>
+</li>
+<li id="block-75ec2ee3c2dfea2f" data-anchor="">
+<p id="block-1e7337c975095165" data-anchor="">Important system properties are degraded.</p>
+</li>
+<li id="block-720372a9906a5550" data-anchor="">
+<p id="block-4f37fe7dd0d5a3c6" data-anchor="">An outage is occurring or imminent.</p>
+</li>
+</ul>
+
+<p id="block-32a32dd7471be7ff" data-anchor="">The term “outage” is <span id="id1780" data-type="indexterm" data-anchor=""></span>typically reserved for when a service or critical
+feature is unavailable or so severely degraded that it cannot fulfill
+its purpose. In contrast, software bugs <span id="id1781" data-type="indexterm" data-anchor=""></span>are unexpected system behaviors that may or may not reach the level of breaking the service. Not all bugs are incidents, and not all incidents are outages. Yet, the distinction
+between these categories is often unclear when an issue is first
+detected.</p>
+
+<p id="block-07fbc33e198d6e9a" data-anchor="">To handle the ambiguity, it’s good practice to establish clear criteria for distinguishing bugs, incidents, and outages. As we’ll see, responding to
+an incident is not without the risk of compounding the situation by
+introducing new problems. Teams should therefore set guidelines for how
+people are expected to behave in each case. The risk and urgency of
+action should reflect the threat to the organization. For example, an
+outage might call for immediate and active engagement, whereas a bug
+might be handled by filing a tracking ticket.</p>
+
+<p id="block-129ea1a99831f257" data-anchor="">In large organizations, politics can influence the classification of an
+incident. If the organization is counting outages as a performance
+metric, there could be pressure not to label an incident an outage.
+Alternatively, if calling something an outage allows teams to bypass a
+policy or restriction, they may be incentivized to overescalate. Having
+clear criteria in place can mitigate these dynamics.</p>
+
+<p id="block-8a835b8b1578f201" data-anchor="">To avoid politics playing a prominent role in incidents, a core aspect
+of Google’s approach is that anyone can declare an incident and escalate
+it to an outage. To ensure there are no unintended consequences for
+premature escalation, we can label an incident<span id="id1782" data-type="indexterm" data-anchor=""></span> as a false positive if we
+later discover the situation wasn’t as bad as we initially thought.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-0adad681982d7e54" data-anchor=""><div id="ch10_on_call_and_incident_management" class="sect1" data-anchor="">
+<h1 id="block-29c1e0f81c78588a" data-anchor="">Foundations of On-Call</h1>
+
+<p id="block-61cb1e1a90e920cc" data-anchor="">Incident management encompasses <span id="id1783" data-type="indexterm" data-anchor=""></span>the activities required to mitigate and
+ultimately resolve an incident. While not all teams require an active
+on-call rotation to handle incidents, the incident management
+process is most effective when performed by an on-call team.</p>
+
+<p id="block-bcf6995e5472c830" data-anchor="">On-call is effectively a mechanism for coordinating urgent work. Determining what work falls under the
+responsibility of an <span id="id1784" data-type="indexterm" data-anchor=""></span>on-call rotation varies, but it often includes
+responding to automated alerts, handling urgent operational tasks, and
+managing incidents. In some cases, an on-call rotation may handle
+customer support cases or fix bugs. One that primarily responds to routine customer service
+requests (account questions, quota increases, etc.) is unlikely to manage
+incidents.</p>
+
+<p id="block-2fabd3d7c4b8e9f1" data-anchor="">Some organizations <span id="id1785" data-type="indexterm" data-anchor=""></span>forego incident management rotations and rely instead on
+best effort structures, such as notifying the whole team or a team
+leader when something is wrong. The problem with notifying the whole
+team is that it can lead to the bystander effect: no one responds
+because everyone assumes someone else will. Conversely, relying on a single
+individual, such as a manager or tech lead, makes that person a single
+point of failure. This is why structured response mechanisms like the
+ones described throughout this chapter are preferred. They ensure that
+there is always someone with the right skills and training who knows
+they are expected to respond in a timely manner, and that these skills
+are applied effectively before, during, and after an incident.</p>
+
+<p id="block-7db852828fa8b041" data-anchor="">We’ll start by identifying key factors to consider when structuring an on-call rotation. <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_incident_response_teams" data-fragment="ch10_incident_response_teams">“Incident Response Teams”</a> discusses another approach for structuring incident response.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9d629584fe5b182f" data-anchor=""><div id="ch10_structuring_an_on_call_rotation" class="sect1" data-anchor="">
+<h1 id="block-daf69831bd4c0ccc" data-anchor="">Structuring an On-Call Rotation</h1>
+
+<p id="block-7ed2596e5d92697b" data-anchor="">Designing an on-call rotation for a service involves a number of considerations, such as paging
+load, hours of availability, response time requirements, system
+properties, and customer needs. Each of these factors influences the
+ultimate shape and size of the on-call team.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-673c0f6ba102572f" data-anchor=""><div id="ch10_optimal_paging_load" data-anchor="">
+<h2 id="block-5ebf1a44573eb137" data-anchor="">Optimal Paging Load</h2>
+
+<p id="block-63973e21d7caff8e" data-anchor="">The primary concern <span id="id1786" data-type="indexterm" data-anchor=""></span><span id="id1787" data-type="indexterm" data-anchor=""></span>for on-call is the anticipated load. Ideally, an SRE
+should handle at most two incidents per shift, assuming each incident
+lasts four to six hours each. Beyond this, the responders become overloaded
+and won’t have time to investigate the incident thoroughly.</p>
+
+<p id="block-f61159656a0f3e53" data-anchor="">A heavier load commonly leads to a degraded response. When
+engineers are constantly interrupted or overwhelmed, remediations are
+slower, investigations are shallower, and the time spent learning from
+the incident is shorter. High pager volume increases the risk of
+critical alerts being missed or responses delayed as engineers experience
+“alert fatigue.”</p>
+
+<p id="block-e7f137852e1ad5d7" data-anchor="">Conversely, too few incidents can create underload, which can also slow and degrade
+incident response due to lack of experience and familiarity with the
+system. Smooth and effective incident response requires practice—knowing
+exactly which tools to use, how to use them, and when. A service that
+rarely pages might not justify SRE support at all, as the development
+team will be much better prepared to respond because they frequently
+interact with the codebase. That said, it’s more common for teams to
+find themselves dealing with too many incidents rather than too few.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-865e9b47d05fe8f3" data-anchor=""><div id="ch10_hours_of_availability" data-anchor="">
+<h2 id="block-e89b62729d59354c" data-anchor="">Hours of Availability</h2>
+
+<p id="block-85b8953bd8485abf" data-anchor="">The next concern <span id="id1788" data-type="indexterm" data-anchor=""></span><span id="id1789" data-type="indexterm" data-anchor=""></span>for designing an on-call rotation is the hours of the
+day people are on-call. Twenty-four-hour coverage
+is not essential for every service or user base, and it’s expensive in terms of both the cost to the organization and the toll on the
+responders—especially if the rotation has a small number of
+participants or doesn’t span many time zones. On-call coverage should
+be justified by business risk. Here are some typical on-call schedules:</p>
+<dl id="block-af36b096768766fc" data-anchor="">
+<dt id="block-fb41aa633997c7c4" data-anchor="">Business hours only (8 a.m. to 5 p.m.)</dt>
+<dd id="block-7c0cc592a06ca7be" data-anchor="">
+<p id="block-3f309419e81cf19f" data-anchor="">This is generally not considered
+on-call work but rather a rotation of on-duty engineers to respond
+quickly to issues.</p>
+</dd>
+<dt id="block-edb8c6a0e57c5d5c" data-anchor="">Daytime hours only (6 a.m. to 8 p.m.)</dt>
+<dd id="block-a7c58ff963539c97" data-anchor="">
+<p id="block-39fa28daa7a46948" data-anchor="">This schedule may be a good choice
+for those services that support a user base in adjacent time zones, or
+where problems detected overnight do not require staffing multiple sites
+or waking up an on-caller to resolve them.</p>
+</dd>
+<dt id="block-c6ec621f151649ae" data-anchor="">Daylight hours only (e.g., 5:30 a.m. CET to 8:30 p.m. ET)</dt>
+<dd id="block-087e0adeb8c414e6" data-anchor="">
+<p id="block-577a5fc49f954f47" data-anchor="">This schedule provides nearly 21 hours of coverage without anyone having
+to work during late-night hours, but it requires teams staffed in multiple
+locations. The exact coverage depends on the time zones involved.</p>
+</dd>
+<dt id="block-86026e66dcd2585c" data-anchor="">Full 24-hour schedule</dt>
+<dd id="block-b0c88bfba8af0220" data-anchor="">
+<p id="block-6480f309e2581ae3" data-anchor="">This schedule is essential for services
+requiring an immediate, around-the-clock response. To manage it sustainably without exceeding maximum operational load limits,
+organizations might employ a “follow-the-sun” approach using
+geographically diverse, appropriately sized teams (see <a data-type="xref" data-chapter="ch06" href="#/read/site-reliability-engineering/ch06/ch06" data-fragment="ch06">Chapter 6</a>).
+Alternatively, they may provide on-call engineers with flexible
+working hours, compensatory time, or other measures to support long-term team health.</p>
+</dd>
+</dl>
+
+<p id="block-6a40943884ae7914" data-anchor="">Note that local jurisdictions sometimes have labor regulations regarding
+work outside of typical business hours, which may add other
+scheduling considerations.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a973b212a4ecaddd" data-anchor=""><div id="ch10_response_time_to_notifications" data-anchor="">
+<h2 id="block-ae306185e90859d1" data-anchor="">Response Time to Notifications</h2>
+
+<p id="block-95f6fecaf7efd6b5" data-anchor="">Different services <span id="oncll_restmreq" data-type="indexterm" data-anchor=""></span>have different requirements for on-call response.
+Some require the engineer to join a call or have hands on the keyboard
+within five minutes of an alert. Others are comfortable with up to
+30-minute or even 60-minute response times. The response time selected
+depends on a number of factors, such as financial and reputational damage
+to the organization when the service is down, the service’s SLO,
+regulatory compliance, and so on. The availability of automated remedial
+options in production may also shape response time.</p>
+
+<p id="block-8b8b76dd5f3eb16a" data-anchor="">In practice, any rotation that requires a response in three minutes or
+less needs to have at least two engineers ready and able to respond
+within that time frame in order to ensure coverage for basic human needs.
+Five-minute response schedules are a bit more forgiving. However, both
+require handoff during commutes and explicit planning for periods of
+personal unavailability. In this situation, a page might go
+simultaneously to all on-call engineers, although a common configuration is
+to designate an alerting order: alerts go first to the primary engineer,
+then the secondary if the alert is not acknowledged, and so on. These
+response windows also require the on-caller to carry a phone, a laptop, or both at
+all times during their shift, depending on whether they are required to begin
+actively working on the incident or just to acknowledge it
+within the required response time.</p>
+
+<p id="block-e5173ecce663678f" data-anchor="">If the response requirement is 30 minutes or more, on-callers have the flexibility to finish a commute, run errands, and even go
+out to dinner with friends or family while on-call. Depending on the
+expectations, they might not even need <span id="id1790" data-type="indexterm" data-anchor=""></span>to carry a laptop with
+them.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e93574abc51bb8d6" data-anchor=""><div id="ch10_system_properties" data-anchor="">
+<h2 id="block-fc3fd72f10081a45" data-anchor="">System Properties</h2>
+
+<p id="block-55d6b7208d8fc347" data-anchor="">Some services <span id="id1791" data-type="indexterm" data-anchor=""></span><span id="id1792" data-type="indexterm" data-anchor=""></span>can tolerate lower response times and/or less coverage
+because the system is designed in a way that service degradation or even
+downtime can be temporarily tolerated. This may be the case if the service is not in the serving
+path of any critical user interactions, dependent systems are able to
+gracefully degrade if the service fails, or the service has self-healing
+properties. For example, a batch service that runs once per day to clean
+up data may only need someone to respond within business hours. As
+another example, a recommendation engine may not be critical to the
+system if the system can leverage intelligent defaults when the engine
+is down.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3bbf898d32506fd5" data-anchor=""><div id="ch10_customer_requirements" data-anchor="">
+<h2 id="block-da0a1a08afe3bac7" data-anchor="">Customer Requirements</h2>
+
+<p id="block-1659b3971b745758" data-anchor="">Customer requirements <span id="id1793" data-type="indexterm" data-anchor=""></span>may add constraints to the design of an
+on-call rotation. For example, some customers may request that
+responders be physically located within their region or country. Other
+customers may request that the engineers meet citizenship, immigration,
+or employment status requirements or have specific certifications or
+clearances.</p>
+
+<p id="block-a25dc304e4c26f85" data-anchor="">Organizations that agree to such requests will have to
+build response teams that satisfy the customer’s location, time zone, and personnel
+requirements. However, with more
+geographically diverse teams, additional constraints
+often affect on-call schedules, such as differential pay for on-call
+work, limits on consecutive days 
+<span class="keep-together">on-call,</span> limits on hours worked per
+week, or restricted times in which on-call is not permitted.</p>
+
+<p id="block-ff055a8f0e38e25e" data-anchor="">Satisfying a wide variety of requirements may require creativity,
+including relying on other teams, functions, or even companies to achieve the necessary geographical diversity. With
+this approach, the main challenge is having sufficient tooling,
+documentation, policies, and training. Additionally, more complex incidents will likely still require occasional escalation to
+subject matter experts. The escalations themselves may have further
+restrictions.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-54809f446236e9ee" data-anchor=""><div id="ch10_additional_implementation_considerations" data-anchor="">
+<h2 id="block-9324668afae89561" data-anchor="">Additional Implementation Considerations</h2>
+
+<p id="block-18107a98411419b3" data-anchor="">Planning sustainable <span id="id1794" data-type="indexterm" data-anchor=""></span>on-call rotations requires balancing numerous considerations,
+which becomes labor-intensive when performed manually. A constraint
+solver can ensure compliance with local laws and policies without
+overloading planners. Google utilizes an internal on-call optimizer to
+manage these variables and ensure fairness. Similar tools are available
+publicly to assist with this task.</p>
+
+<p id="block-210277623423c791" data-anchor="">If no solution exists given the constraints, the organization will have
+to decide what constraints to relax. For example, if it’s infeasible to
+staff a dual-site, follow-the-sun model for 24×7 response, the
+organization can compromise on response time requirements, offer
+compensatory time, or have a nontraditional work schedule. While these
+compromises are not ideal, they are better than risking employee burnout
+by expecting constant, around-the-clock availability for extended
+durations.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ee824ac54c1f1747" data-anchor=""><div id="ch10_escalation_rotations" data-anchor="">
+<h2 id="block-20d895462edab48b" data-anchor="">Escalation Rotations</h2>
+
+<p id="block-2569210e3b53f912" data-anchor="">In addition <span id="id1795" data-type="indexterm" data-anchor=""></span><span id="id1796" data-type="indexterm" data-anchor=""></span>to the core on-call rotations for services, organizations
+often need to create escalation rotations. The most common is an
+incident response team (see <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_incident_response_teams" data-fragment="ch10_incident_response_teams">“Incident Response Teams”</a>) staffed with seasoned responders who are paged
+into more complex and longer-running incidents that span teams and even
+functions. Because escalation rotations are invoked less frequently than product rotations, they can be scheduled more flexibly. However, the cognitive load of these escalations is
+high. Sustainability is an important concern for these rotations as
+well.</p>
+<aside data-type="sidebar" id="block-0dabf947e27afd83" data-anchor=""><div id="ch10_sidebar_incident_management_at_google" class="sidebar" data-anchor="">
+<h1 id="block-6b1e0ddaa08ec014" data-anchor="">Incident Management at Google</h1>
+<p id="block-df7d3ea6449cc173" data-anchor=""><em>Incident Management at Google</em> (IMAG) is <span id="IMAG" data-type="indexterm" data-anchor=""></span><span id="id1797" data-type="indexterm" data-anchor=""></span><span id="incdntman_imag" data-type="indexterm" data-anchor=""></span>Google’s standardized
+framework for effectively dealing with all types of incidents, including
+service outages. Adapted from the
+<a href="https://oreil.ly/4LY28">Incident Command System</a>
+developed by emergency response agencies in the United States and widely
+used internationally, it establishes an operational structure with clear
+roles, responsibilities, and communication channels that expand or
+shrink easily to meet the needs of the immediate situation.</p>
+
+<p id="block-aad04a24c54fa472" data-anchor="">There are three primary roles:</p>
+<dl id="block-786c5d99697885cf" data-anchor="">
+<dt id="block-71ad17bf34badf58" data-anchor="">Incident commander</dt>
+<dd id="block-da0e522cde4e43da" data-anchor="">
+<p id="block-cebd2de16945e8fb" data-anchor="">Leads and coordinates the overall response,
+assigns tasks, and makes decisions</p>
+</dd>
+<dt id="block-9bffae9446c9ba5b" data-anchor="">Communications lead</dt>
+<dd id="block-4cb889c4249e8757" data-anchor="">
+<p id="block-591786324b40d21b" data-anchor="">Ensures communication channels are
+established, documents the state of the outage, and regularly updates
+stakeholders</p>
+</dd>
+<dt id="block-0dc84bc980dd8f50" data-anchor="">Operations lead</dt>
+<dd id="block-9ae7c7bc536b4323" data-anchor="">
+<p id="block-a81462967e7b852b" data-anchor="">Performs the investigations and actions required
+to triage, mitigate, and resolve the outage at the direction of the
+incident commander</p>
+</dd>
+</dl>
+
+<p id="block-93adf6c0a5943d46" data-anchor="">The incident commander owns all roles until they are delegated. For
+simple outages, it is possible for the incident commander to perform all
+roles if they are sure that they can communicate effectively, stay in
+control of the incident response, and work with other responders to
+resolve the incident. If they feel that they cannot perform all of these
+roles simultaneously, they need to activate the other responder roles.</p>
+
+<p id="block-d9cf86012bcbe8f6" data-anchor="">In more complex incidents, there is only one incident commander for the
+overall incident, but depending on the scale, complexity, and other
+circumstances, multiple people might serve in the other
+roles. For example, if an incident is impacting customers, there can be
+both an internal communications lead and an external communications
+lead. The information presented to these audiences is obviously
+different.</p>
+
+<p id="block-b3e7e1a784d607c9" data-anchor="">Google tracks incidents on an internal incident management platform,
+where anyone responding to the incident can see and update status, while
+the system ensures established practices are maintained. The platform
+follows the same detect, triage, mitigate, resolve, and learn approach
+outlined in <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_the_lifecycle_of_an_incident" data-fragment="ch10_the_lifecycle_of_an_incident">“The Lifecycle of an Incident”</a>, and allows transition to any state at any time
+because of the often nonlinear flow of incidents.</p>
+
+<p id="block-5198facfc043cf98" data-anchor="">For complex incidents, Google sometimes creates a tracking hierarchy. At
+the top is a parent incident, with the overall incident commander
+coordinating the full response—typically a member of an incident response team. Underneath
+that is a tree of child incidents, with each service having its
+own responders. This allows a “divide and conquer” approach while
+still making sure the response is fully coordinated by a single
+person, avoiding confusion about who is in charge and letting the people
+most familiar with their services make the decisions for their areas of
+expertise.</p>
+
+<p id="block-e83ed720c3e25502" data-anchor="">Google’s approach to incident management follows a key principle: move
+the decision to the information. We recognize that in high-stress, high-urgency situations, the people with the most context about the system
+should be making the calls. The incident commander of an outage is fully
+empowered to make decisions, take actions, and bring in any person they
+need to resolve the<span id="id1798" data-type="indexterm" data-anchor=""></span><span id="id1799" data-type="indexterm" data-anchor=""></span> situation.</p>
+</div></aside>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-159ec628b0edd255" data-anchor=""><div id="ch10_incident_response_teams" class="sect1" data-anchor="">
+<h1 id="block-2fe4e34a8eccad03" data-anchor="">Incident Response Teams</h1>
+
+<p id="block-c80731cee6918729" data-anchor="">An incident response team (IRT) is <span id="id1800" data-type="indexterm" data-anchor=""></span><span id="id1801" data-type="indexterm" data-anchor=""></span>typically a group of experienced
+engineers, often seasoned SREs, who provide support and coordination
+during significant, complex, or wide-reaching incidents. Their primary
+goal is to efficiently resolve major issues by quickly mitigating the
+impact and ensuring effective communication among all involved
+stakeholders.</p>
+
+<p id="block-19be20e5f1d4bdcc" data-anchor="">If SREs are good at handling outages, why are IRTs
+even necessary? They usually get involved through escalation when an
+incident spans multiple services or teams, or exceeds the
+capacity of the initial responders. IRTs may even be paged directly if
+the incident matches certain criteria. These teams provide
+an important complement to general SRE response: they act as a higher-level coordinator of more specialized SRE teams.</p>
+
+<p id="block-5604e667ec5368a2" data-anchor="">IRTs at Google often differ structurally and/or
+operationally depending on their area of responsibility, but most share
+these characteristics:</p>
+<dl id="block-a3aaa05f71aeb855" data-anchor="">
+<dt id="block-2d98ac59f3d69ad9" data-anchor="">Incident command</dt>
+<dd id="block-9761515411dc348c" data-anchor="">
+<p id="block-cb2981fbd4df7a9f" data-anchor="">Often taking on the incident commander role
+to manage the overall response</p>
+</dd>
+<dt id="block-bd194f0e2a8a6588" data-anchor="">Coordination</dt>
+<dd id="block-dd3e91ec534cd2e1" data-anchor="">
+<p id="block-382217338ef28249" data-anchor="">Orchestrating the efforts of multiple teams and
+responders, including triage</p>
+</dd>
+<dt id="block-d5add74d781f4cdf" data-anchor="">Communication</dt>
+<dd id="block-d21561949b005aeb" data-anchor="">
+<p id="block-0ac3940b5fd6adeb" data-anchor="">Ensuring clear and timely communication with other
+teams and to stakeholders, including up the leadership chain and often
+to external customers</p>
+</dd>
+<dt id="block-51c3d116f29d2a76" data-anchor="">Escalation</dt>
+<dd id="block-f52e9b4657da990c" data-anchor="">
+<p id="block-c8ca8babd86073a8" data-anchor="">Knowing who to page and how to escalate further when
+needed, potentially involving other IRTs or subject matter experts</p>
+</dd>
+<dt id="block-91dceb1a72d0b5fe" data-anchor="">Resource allocation</dt>
+<dd id="block-2c914f6454246b5f" data-anchor="">
+<p id="block-f9232d621ab39474" data-anchor="">Finding and allocating
+resources to address the incident</p>
+</dd>
+<dt id="block-2cb27818ee1c03a2" data-anchor="">Technical expertise</dt>
+<dd id="block-715e188822913559" data-anchor="">
+<p id="block-7d83302b8c5a042a" data-anchor="">Providing broad
+technical knowledge to guide troubleshooting and mitigation efforts</p>
+</dd>
+</dl>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3bb216ed242300ea" data-anchor=""><div id="ch10_organization" data-anchor="">
+<h2 id="block-8d0e8c1962161269" data-anchor="">Organization</h2>
+
+<p id="block-84e2dbdf2d75d7e8" data-anchor="">The optimal <span id="irt_org_fed" data-type="indexterm" data-anchor=""></span>structure for an incident response team depends heavily on
+the scale of the organization and the complexity of its systems. While
+Google employs a variety of IRT models tailored to different product
+areas and functions (see <a data-type="xref" data-chapter="ch22" href="#/read/site-reliability-engineering/ch22/ch22_sre_managing_real_world_safety_an_example_with_waymo" data-fragment="ch22_sre_managing_real_world_safety_an_example_with_waymo">“SRE Managing Real-World Safety: An Example with Waymo”</a>),
+external organizations should choose a style that
+matches their operational situation.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-c15fad4280e03e32" data-anchor=""><div id="ch10_large_organizations_federating_incident_response" data-anchor="">
+<h3 id="block-792a0247966263f6" data-anchor="">Large organizations: Federating incident response</h3>
+
+<p id="block-34a563c09a8721fe" data-anchor="">Large organizations with broad product portfolios and complex
+infrastructure often find that a single, centralized IRT is
+insufficient. The coordination overhead and the breadth of domain
+knowledge required become too great. The NIST Computer Security Incident
+Handling Guide defines both centralized and distributed incident
+response team structures;<sup><a id="id1802-marker" data-type="noteref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/id1802" data-fragment="id1802" role="doc-noteref" data-anchor="">1</a></sup> however, in practice, large technology
+companies often combine these into a hybrid or federated model to
+balance central coordination with localized expertise.</p>
+
+<p id="block-c2b2575b23144b04" data-anchor="">In this federated model, the organization maintains a “global” or
+“core” IRT alongside multiple IRTs specific to particular product areas (PAs):</p>
+<dl id="block-f5af28237cd88d25" data-anchor="">
+<dt id="block-f2bd19f35134dfb0" data-anchor="">Global IRT</dt>
+<dd id="block-9285c1a98de03b0b" data-anchor="">
+<p id="block-51df64873172d594" data-anchor="">This <span id="id1803" data-type="indexterm" data-anchor=""></span>team handles incidents that affect core
+infrastructure or span multiple business units, functioning as a central
+coordinating body. Its members are experts in large-scale coordination and
+crisis management. At Google, Tech IRT fulfills this role, responding to
+major outages that impact fundamental infrastructure.</p>
+</dd>
+<dt id="block-5dbc8123caf9174f" data-anchor="">PA-specific IRTs</dt>
+<dd id="block-375b5496f35c141f" data-anchor="">
+<p id="block-c2d92a02e781c800" data-anchor="">These <span id="id1804" data-type="indexterm" data-anchor=""></span>teams are embedded within specific product
+areas or business units. They possess deeper domain context than the
+core IRT but broader systems awareness than service teams. They handle
+large incidents within their specific domains. At Google, teams like
+Cloud IRT, Search IRT, and YouTube SRE IRT exemplify this pattern,
+providing specialized response for their respective platforms.</p>
+</dd>
+</dl>
+
+<p id="block-943d55ebd274c54d" data-anchor="">Several best practices contribute to successfully introducing incident response teams to an established organization:</p>
+<dl id="block-fb0f38566e2dd1a4" data-anchor="">
+<dt id="block-486c3dd8cf045225" data-anchor="">Define clear escalation triggers</dt>
+<dd id="block-284a85f15da84358" data-anchor="">
+<p id="block-616afc13196fff86" data-anchor="">Avoid ambiguity about when to
+engage which team. Use objective criteria such as the number of services impacted, duration of impact, or customer severity.</p>
+</dd>
+<dt id="block-c24030b1990b5709" data-anchor="">Maintain a unified command framework</dt>
+<dd id="block-4ed895cf03066427" data-anchor="">
+<p id="block-3488fdf3d4050b96" data-anchor="">Even with multiple teams, the
+roles (incident commander, communications lead, operations lead) must
+remain consistent. A responder moving from a service team to a
+PA-specific IRT should encounter the same operational language and
+expectations.</p>
+</dd>
+<dt id="block-dd40fc73d646d643" data-anchor="">Foster a community of practice</dt>
+<dd id="block-68af9eb438ef8302" data-anchor="">
+<p id="block-897b58cd588eea89" data-anchor="">Regular training and joint exercises
+between the core IRT and PA-specific IRTs help build trust and ensure
+smooth handoffs during real incidents.</p>
+</dd>
+<dt id="block-15c0459eb680f417" data-anchor="">Beware of coordination overhead</dt>
+<dd id="block-5e43502659904954" data-anchor="">
+<p id="block-66f6b7ca36a22e59" data-anchor="">Adding more teams can increase
+communication latency. Ensure that the engagement of an IRT clarifies
+command rather than adding another layer of 
+<span class="keep-together">bureaucracy.</span></p>
+</dd>
+<dt id="block-4e90e743b7ed3678" data-anchor="">Prevent skill atrophy</dt>
+<dd id="block-db779c73a094b3ef" data-anchor="">
+<p id="block-bc993dd969a716f9" data-anchor="">Service teams must not become overreliant on
+IRTs. The IRT’s primary value is coordinating the response and handling complex
+failure modes, not basic firefighting. Service teams must remain capable
+of handling routine<span id="id1805" data-type="indexterm" data-anchor=""></span> incidents.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-64598a67b17195fd" data-anchor=""><div id="ch10_small_organizations_bootstrapping_the_first_irt" data-anchor="">
+<h3 id="block-a820bc8f9165e4a9" data-anchor="">Small organizations: Bootstrapping the first IRT</h3>
+
+<p id="block-dd6fc711b022b377" data-anchor="">For smaller <span id="irt_org_princmod" data-type="indexterm" data-anchor=""></span>organizations, dedicated, full-time IRT staffing is rarely
+justifiable. The pager load is typically too low to maintain skills, and
+the cost is prohibitive. Instead, the goal is to create a repeatable
+pattern for handling “black swan” events without dedicated headcount.
+An effective pattern for a smaller organization is a per-incident swarm
+model.</p>
+
+<p id="block-d757a2b127625973" data-anchor="">This relies on a pool of experienced senior engineers who volunteer or
+are nominated to be on an escalation rotation. They perform their normal
+duties but are paged into major incidents to provide coordination and
+high-stakes decision-making support. This model leverages existing
+expertise without the cost of a dedicated team.</p>
+
+<p id="block-703042698961643a" data-anchor="">Here are some best practices for introducing an IRT in a smaller organization:</p>
+<dl id="block-515a5328bb4c553e" data-anchor="">
+<dt id="block-f47b748b696bacf3" data-anchor="">Empower through inversion of authority</dt>
+<dd id="block-80dda4fafea1e54c" data-anchor="">
+<p id="block-7fb110095c824fa1" data-anchor="">The single most important
+factor in bootstrapping an IRT is cultural, not structural. The
+organization must explicitly empower the incident responder (acting as
+incident commander) to make decisions and direct resources regardless of
+the normal management hierarchy.</p>
+</dd>
+<dt id="block-1bc0c3a7de29aa0d" data-anchor="">Provide business context</dt>
+<dd id="block-906b1f0effee6d77" data-anchor="">
+<p id="block-28f44bc9dbaa202f" data-anchor="">Ensure that responders have access to
+business context (e.g., which customers are critical, what data is
+sensitive) before the incident occurs. This avoids the antipattern of
+relying on executives to make technical decisions in the moment because
+they are the only people with the necessary context.</p>
+</dd>
+<dt id="block-7e91fed6bd50cffa" data-anchor="">Start small</dt>
+<dd id="block-a26970c856797bcb" data-anchor="">
+<p id="block-71b725cad820f358" data-anchor="">Begin with a small pool of trusted, senior engineers.
+Focus on establishing the process and building confidence before
+expanding the pool.</p>
+</dd>
+<dt id="block-82f130611e362dd3" data-anchor="">Avoid “incident theater”</dt>
+<dd id="block-c80e15f8aa1995d4" data-anchor="">
+<p id="block-0bd8a7ddd43c394b" data-anchor="">Do not equate a large number of people on
+an incident bridge with effective management. The response should be as
+large as it has to be and as small as it can be to be effective.</p>
+</dd>
+<dt id="block-7fb4c83c371c681b" data-anchor="">Protect volunteers from burnout</dt>
+<dd id="block-335a00bf6cbfbc9c" data-anchor="">
+<p id="block-9abf9d69c880b28b" data-anchor="">Because participants have day jobs,
+ensure that their IRT participation is recognized in performance reviews
+and that they are not penalized <span id="id1806" data-type="indexterm" data-anchor=""></span>for focusing on an incident instead of
+their normal project work.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d1568b4603823559" data-anchor=""><div id="ch10_influence_on_organizational_technical_policy" data-anchor="">
+<h2 id="block-e4d1cf3175894fbc" data-anchor="">Influence on Organizational Technical Policy</h2>
+
+<p id="block-103b67cfbf53b6ea" data-anchor="">Beyond managing crises, an <span id="id1807" data-type="indexterm" data-anchor=""></span>IRT is uniquely positioned to influence
+broad technical policy. Because these teams see the most complex
+failures across the entire system, they can spot systemic risks that
+individual service teams might miss. They become powerful advocates for
+architectural improvements, standard platforms, and better observability
+practices across the company.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7eccdec77315b004" data-anchor=""><div id="ch10_potential_drawbacks" data-anchor="">
+<h2 id="block-fc8fac021647201d" data-anchor="">Potential Drawbacks</h2>
+
+<p id="block-e50850c4cffe0bb9" data-anchor="">Implementing IRTs <span id="irts_trdofs" data-type="indexterm" data-anchor=""></span>involves trade-offs because it can introduce some
+risks. Used appropriately, the benefits outweigh them; however, here are
+some risks to be aware of:</p>
+<dl id="block-45409df0b258f13c" data-anchor="">
+<dt id="block-24780380aea1554e" data-anchor="">Coordination overhead</dt>
+<dd id="block-ed4039153b258979" data-anchor="">
+<p id="block-76fd57b62da3b121" data-anchor="">Introducing an IRT adds more people and a
+layer of coordination. This requires clear roles and communication to
+avoid confusion. Google minimizes this overhead by requiring IRTs to use
+the same framework used by incident response teams across the company (see the sidebar <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_sidebar_incident_management_at_google" data-fragment="ch10_sidebar_incident_management_at_google">“Incident Management at Google”</a>).</p>
+</dd>
+<dt id="block-676868361cb797d8" data-anchor="">Handoffs</dt>
+<dd id="block-7f2427a1aef1687b" data-anchor="">
+<p id="block-9fba16c49e150567" data-anchor="">Transferring context from the initial responders to the
+IRT (and possibly back again once the severity of the incident is
+reduced) must be efficient and effective. The IRT is typically not the owner
+of the affected service and may require more context than a responder
+who regularly handles outages on the service.</p>
+</dd>
+<dt id="block-bb637690f6a1797b" data-anchor="">Engagement latency</dt>
+<dd id="block-ca060598e67c854e" data-anchor="">
+<p id="block-8565d80de948284d" data-anchor="">Teams might delay paging the IRT, hoping to
+solve the problem themselves but potentially prolonging and worsening the
+impact. The value of IRTs is maximized when they are engaged early.</p>
+</dd>
+<dt id="block-90bd251628b672fb" data-anchor="">Availability</dt>
+<dd id="block-39dd17d754978bef" data-anchor="">
+<p id="block-144a3eba913edcbb" data-anchor="">Some IRTs, especially smaller or best-effort ones,
+rely on the availability of key experienced individuals. If these people
+are unavailable when needed, the purpose of the IRT is defeated.</p>
+</dd>
+<dt id="block-e11697a04f31fc2a" data-anchor="">Skill atrophy</dt>
+<dd id="block-ef6bfb930468564e" data-anchor="">
+<p id="block-adf6d35963b6257e" data-anchor="">If the IRT becomes a default escalation for any
+moderately difficult issue, service teams may lose their edge in
+handling incidents independently. An IRT should be viewed as a partner and
+a resource for exceptional circumstances, not a replacement for existing
+service-level on-call capabilities.</p>
+</dd>
+<dt id="block-320205a40455bf52" data-anchor="">Political considerations</dt>
+<dd id="block-c977b08429a7f932" data-anchor="">
+<p id="block-aa9a359bc0e76be1" data-anchor="">Friction can arise if service teams or
+even whole product divisions feel the IRT is infringing on their
+autonomy. This is especially true when IRTs are required to make difficult
+triage decisions that produce a suboptimal outcome for one group or
+service in order to reduce the <span id="id1808" data-type="indexterm" data-anchor=""></span>total impact caused by the larger
+incident.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6ac4745faea1ebbe" data-anchor=""><div id="ch10_alternatives_to_irt" data-anchor="">
+<h2 id="block-7d795b0e5e4d402b" data-anchor="">Alternatives</h2>
+
+<p id="block-eef59c5268462be2" data-anchor="">IRTs aren’t the <span id="id1809" data-type="indexterm" data-anchor=""></span><span id="id1810" data-type="indexterm" data-anchor=""></span>only answer to managing large and complex incidents.
+Some organizations adopt a consensus-driven model, and others ask
+executives and other leaders to run the response. Google’s experience is
+that these two approaches lead to slower mitigation and more confusion
+and stress. As such, Google prefers using incident response teams, but the alternatives may be appropriate for other organizations.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-2fb1dd2464c0bc5e" data-anchor=""><div id="ch10_consensus_driven_response" data-anchor="">
+<h3 id="block-f3e755dffb3656ed" data-anchor="">Consensus-driven response</h3>
+
+<p id="block-b7408855decaf60e" data-anchor="">When incidents span teams, one option for coordinating the overall
+response is to bring all the subject matter experts together in a
+forum—a situation room, chat space, virtual meeting, or call—and
+let the group build consensus on mitigation options. This approach can
+work if the group is small, aligned on objectives, and has a culture of
+high trust and psychological safety, aligning with Westrum’s model of a
+“generative culture” (see <a data-type="xref" data-chapter="ch04" href="#/read/site-reliability-engineering/ch04/ch04" data-fragment="ch04">Chapter 4</a>).</p>
+
+<p id="block-b2dfd3e7277007e6" data-anchor="">The major downside of this approach is that it may take a while for the
+responders to come to consensus. Additionally, it can lead to groupthink
+and bad outcomes if consensus is prioritized at the expense of
+psychological safety. Even worse, if the organization demonstrates
+Westrum’s “pathological” culture, the consensus approach can turn
+political, with more assertive teams pushing the investigations in a
+direction that exculpates their team or blames others.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-755bf19c8a6aab1d" data-anchor=""><div id="ch10_executives_as_incident_commanders" data-anchor="">
+<h3 id="block-3d940da415617117" data-anchor="">Executives as incident commanders</h3>
+
+<p id="block-91ad168a65fccef8" data-anchor="">Some organizations<span id="id1811" data-type="indexterm" data-anchor=""></span> default to having executives or other senior leaders
+act as de facto incident commanders rather than standing up a response
+team. The advantage of this approach is that executives are experienced at making
+difficult decisions and have more authority to garner resources. The challenge is that often executives have the least
+visibility of the technical complexity of the system and aren’t
+well versed in mitigation options, including the preplanned procedures
+teams might have in place to deal with these exact scenarios. This leads
+to the executives pulling information from the responders, trying to
+form a mental model of the system in the moment, and disrupting
+established workflows and procedures, which slows the response.
+Additionally, it makes a small set of senior leaders bottlenecks—or
+worse, single points of failure—during outages.</p>
+
+<p id="block-1898dc197c660d62" data-anchor="">Often, people want the executives to make incident response decisions
+out of fear that the engineers are missing business context. A better
+strategy is for the organization to make it possible for skilled
+responders to understand the business context through discovery,
+training, or frequent context sharing. As an example, Google
+occasionally has to make the decision to shut down certain racks in a
+datacenter to perform maintenance or reduce load on the cooling system.
+Being able to discover whether customers are running critical workloads
+in those racks is essential to making a quality decision about which
+rack to drain. As such, the information is queryable by incident
+response teams.</p>
+
+<p id="block-8965211727278154" data-anchor="">Additionally, the power that executives have to garner resources can be
+granted to an incident response team. Google allows its IRT members to
+redirect capacity, commandeer resources, and pull in anyone necessary
+through the inversion of authority model discussed earlier.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-5ff6391551bf8034" data-anchor=""><div id="ch10_the_lifecycle_of_an_incident" class="sect1" data-anchor="">
+<h1 id="block-c6b00ba47e1ced45" data-anchor="">The Lifecycle of an Incident</h1>
+
+<p id="block-c6d15e1120325eb9" data-anchor="">Incidents <span id="id1812" data-type="indexterm" data-anchor=""></span>can be stressful, high-stakes situations. To make incident
+response go as smoothly as possible, follow a structured process that
+covers the various stages of response: detection, triage, investigation,
+mitigation, resolution, and learning. It’s important to note that
+incidents don’t always proceed in an orderly fashion through these
+steps. Sometimes an attempted mitigation
+triggers new symptoms that are then detected, or the mitigation fails
+and requires more investigation. In really complex incidents, there may
+be multiple workstreams of investigations and mitigation attempts.</p>
+
+<p id="block-fa265f556e88440d" data-anchor="">This section walks through the stages of the incident lifecycle, outlining the key activities and objectives for each phase. By breaking down the response into discrete steps, teams can focus on the right priorities at the right time.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e00fa2eb180c24cf" data-anchor=""><div id="ch10_detection" data-anchor="">
+<h2 id="block-1420627a39620847" data-anchor="">Detection</h2>
+
+<p id="block-bbb95e7602ff753f" data-anchor="">Detection is the moment <span id="id1813" data-type="indexterm" data-anchor=""></span>when some symptom of the incident is
+apparent to either a person or a software system capable of responding.
+Examples include:</p>
+
+<ul id="block-23cd8c7fbf09c682" data-anchor="">
+<li id="block-5ad433a36b2b7f25" data-anchor="">
+<p id="block-efa4bc94de80f58b" data-anchor="">Automated alerts firing based on SLOs or other monitoring</p>
+</li>
+<li id="block-4b02e3623d14ef5a" data-anchor="">
+<p id="block-10bf1832097b0160" data-anchor="">Customers opening support cases</p>
+</li>
+<li id="block-6432b39a03627ec3" data-anchor="">
+<p id="block-486682edbc5acb7d" data-anchor="">Engineers noticing the system is no longer behaving as expected</p>
+</li>
+</ul>
+
+<p id="block-80c5ef5bff8d6045" data-anchor="">Ideally, most incidents are automatically detected. However, this is
+challenging in practice due to the sheer complexity of how users and
+systems interact. Chapters <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08" data-fragment="ch08">8</a> and <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09" data-fragment="ch09">9</a> offer ideas for addressing these
+challenges.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cdbb43f3e3395888" data-anchor=""><div id="ch10_triage" data-anchor="">
+<h2 id="block-aa6ee91eafebaae0" data-anchor="">Triage</h2>
+
+<p id="block-b6ed99a41868f053" data-anchor="">Triage is <span id="incid_lfc_trg" data-type="indexterm" data-anchor=""></span>about understanding the severity of the situation and who
+needs to address it. The guiding principle here centers on the user
+experience. It can be tempting to jump to easy-to-measure signals like
+errors and latency as a means of resolving the early ambiguity of an
+incident. However, getting data that can tell you whether the people
+using the service are experiencing broken or severely degraded
+functionality is a higher priority in the triage process.</p>
+
+<p id="block-609fc98bf64dc329" data-anchor="">You can’t triage situations you don’t know about, so encourage <em>anyone</em>
+in your organization to declare an incident early. It’s much better to
+overescalate and later recategorize the severity or stand down
+completely than to let an outage worsen because someone was afraid of
+being wrong or causing trouble. There should be no penalty (formal,
+cultural, or otherwise) for declaring an incident that turns out to be a
+false positive. The cost of investigating a declared outage is not zero,
+however, so the team responsible for triage should use automation,
+well-curated dashboards, etc. to lower this cost as much as possible.
+Watch out for political incentives too; if teams are punished for having
+outages, they will find ways to classify them as something else, which
+only hides the problem.</p>
+
+<p id="block-a69d54f0887b1255" data-anchor="">When responding to an <span id="id1814" data-type="indexterm" data-anchor=""></span>outage, rarely do you have the luxury of all the
+facts. Effective triage under pressure means making quality decisions
+with incomplete information, not waiting for a perfect diagnosis. The
+process starts by asking a few critical questions:</p>
+
+<ul id="block-f1490a8a6f229e1a" data-anchor="">
+<li id="block-326bb60b0077fa57" data-anchor="">
+<p id="block-690693777bd833ac" data-anchor="">How many users are affected?</p>
+</li>
+<li id="block-a9ee9c708dccb3f6" data-anchor="">
+<p id="block-5831316cfa5d64a3" data-anchor="">Is this a global issue or isolated to a single location?</p>
+</li>
+<li id="block-63d3667b7c4d0d98" data-anchor="">
+<p id="block-e45e5833408bf19c" data-anchor="">What critical user journeys are broken?</p>
+</li>
+</ul>
+
+<p id="block-571f09eb67ba301e" data-anchor="">The answers to these questions help decide the level of urgency and the
+tolerance for risk-taking during mitigation attempts. An incident that
+is widely visible to users can often be approached with a higher risk
+tolerance when choosing a mitigation strategy. An incident that is
+causing only minimal impact to users should be treated with more caution
+because the opportunity to accidentally make things worse is higher.</p>
+
+<p id="block-23e56f870d5c901b" data-anchor="">During triage, accessible, clear outage data is more valuable than
+comprehensive information hidden in logs. Additionally, the following
+practices improve triage speed and accuracy:</p>
+
+<ul id="block-6eb9bbc922e87a26" data-anchor="">
+<li id="block-9f9bb02970655aad" data-anchor="">
+<p id="block-9d6c6803e9c53558" data-anchor="">Avoid overindexing on a single source of information.</p>
+</li>
+<li id="block-c811730dd67db62e" data-anchor="">
+<p id="block-083b351a1a0be193" data-anchor="">Integrate automated alerts with customer support reports for a clearer
+view of impact. See also <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_the_role_of_ai_in_incident_response" data-fragment="ch10_the_role_of_ai_in_incident_response">“The Role of AI in Incident Response”</a> and <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_case_study_detectr" data-fragment="ch21_case_study_detectr">“Case Study: Detectr”</a>.</p>
+</li>
+<li id="block-6d3f5152e3946c3f" data-anchor="">
+<p id="block-2d496729b9940562" data-anchor="">Use consolidated dashboards to view key metrics together rather than
+switching between tools.</p>
+</li>
+</ul>
+
+<p id="block-cdf87e398eb3a610" data-anchor="">Tools and dashboards should be prepared in advance, and the team must be
+proficient with them.</p>
+
+<p id="block-dfb1ca09ef8c09f5" data-anchor="">Success in triage is not about finding the fix; it is about speed to
+accurate classification and appropriate escalation. If you correctly
+identify the severity, mobilize the right responders, and stop the
+bleeding (or escalate to make this happen), then you have succeeded.
+Even if it turns out to be a false alarm, a rapid triage that leads to a
+quick stand-down is a win, not a<span id="id1815" data-type="indexterm" data-anchor=""></span> waste of time.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-45114bc8d0384029" data-anchor=""><div id="ch10_investigation" data-anchor="">
+<h2 id="block-19db16878eefc72c" data-anchor="">Investigation</h2>
+
+<p id="block-04fd18e898a5e195" data-anchor="">The investigation <span id="id1816" data-type="indexterm" data-anchor=""></span>phase of incident response covers the activities meant
+to help the response team form a mental model of the incident so that
+they can be more effective at identifying potential mitigation
+strategies. The priority here is finding a path to mitigation, not
+deeply understanding what went wrong. Depending on the complexity of the
+system and the organizational maturity, investigations tend to follow
+one of three approaches:</p>
+
+<ul id="block-5e7241627c8510ee" data-anchor="">
+<li id="block-b7950cecc4574047" data-anchor="">
+<p id="block-5ba442196359c849" data-anchor="">Root cause analysis</p>
+</li>
+<li id="block-13164285700d35c2" data-anchor="">
+<p id="block-4f78081f8b985ce7" data-anchor="">OODA (observe, orient, decide, act)</p>
+</li>
+<li id="block-ec2c3cb8307c4b80" data-anchor="">
+<p id="block-2bada65404d862af" data-anchor="">Multiple hypotheses</p>
+</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0da377b19ec1de76" data-anchor=""><div id="ch10_root_cause_analysis" data-anchor="">
+<h3 id="block-772c9c2f69558b54" data-anchor="">Root cause analysis</h3>
+
+<p id="block-fa3e868004df31ea" data-anchor="">The idea <span id="id1817" data-type="indexterm" data-anchor=""></span><span id="id1818" data-type="indexterm" data-anchor=""></span>behind root cause analysis is to find “the one
+thing” that went wrong in the system and fix it. In this approach to investigation, responders tend
+to spend more time troubleshooting and debugging and may try to
+reproduce the issue in another environment. The main criticisms of root cause analysis (which we’ll explore in more detail in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">Chapter 12</a>) are as follows:</p>
+
+<ul id="block-b227c380a118ebf5" data-anchor="">
+<li id="block-765f689eb52aed74" data-anchor="">
+<p id="block-b8baf1515b4f71a9" data-anchor="">In any reasonably complex system, it’s very likely that multiple things will have gone wrong. Trying
+to find a single “cause” is reductive and may delay mitigation.</p>
+</li>
+<li id="block-eb12e370f5407cb0" data-anchor="">
+<p id="block-6a90143802377d2f" data-anchor="">Debugging and troubleshooting require deep expertise and the luxury of
+time. High-stakes incidents move fast, and the experts might not be
+available.</p>
+</li>
+<li id="block-81bfc46c2eaae09f" data-anchor="">
+<p id="block-df9ae613e15e08dd" data-anchor="">Designation of a “root cause” can be political. Teams may refuse to
+join the response because they’re not responsible for that part of the system. Leaders may
+fixate on one error or defect because it fits their biases about what
+constitutes bad design or bad behavior.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-edd81e17618069d9" data-anchor=""><div id="ch10_ooda" data-anchor="">
+<h3 id="block-4185dae4a2fbf0d6" data-anchor="">OODA</h3>
+
+<p id="block-e04aa170d9202049" data-anchor="">The OODA model, first <span id="id1819" data-type="indexterm" data-anchor=""></span><span id="id1820" data-type="indexterm" data-anchor=""></span>introduced by US Air Force Colonel John
+Boyd, addresses the downsides of root cause analysis by organizing the
+investigation efforts around understanding the situation and taking
+action, regularly recalibrating your mental model based on new
+information. Incident responders use alerts,
+dashboards, logs, and system diagrams to observe and orient themselves.
+They decide on a course of action, execute it, and learn from how
+the system responds.</p>
+
+<p id="block-95bd6166d9963c58" data-anchor="">Critics of the OODA approach point out that it still
+suggests a linear model of incident response, in which
+responders are working with one mental model and action at a time.
+Additionally, the <em>orient</em> and <em>decide</em> parts of the approach are
+complex cognitive activities, and the model does not provide guidance on
+how best to approach them. Finally, in highly complex systems, it can be
+difficult to understand whether an action actually led to perceived
+change in system behavior—the observed effect might have been a
+coincidence.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-befba17657dda2d8" data-anchor=""><div id="ch10_multiple_hypotheses" data-anchor="">
+<h3 id="block-68e4ea9642fb8635" data-anchor="">Multiple hypotheses</h3>
+
+<p id="block-4d91a7cc24e365ac" data-anchor="">The multiple hypotheses approach<span id="id1821" data-type="indexterm" data-anchor=""></span> to investigations moves responders away
+from linear thinking toward regularly forming and
+testing new hypotheses to explain system behavior and identify potential mitigation options. In this approach,
+responders treat the investigation as a process of disproving hypotheses until they are left with one that can inform a
+reasonable and safe mitigation. The advantages are:</p>
+
+<ul id="block-b0cc50811eb4c50f" data-anchor="">
+<li id="block-8ac70b6a3aa7cb86" data-anchor="">
+<p id="block-245381eca5763222" data-anchor="">Responders can pursue multiple ideas in parallel.</p>
+</li>
+<li id="block-6efb927f6bf39965" data-anchor="">
+<p id="block-1586247e284102dc" data-anchor="">The framing reduces confirmation bias by asking responders to disprove
+ideas rather than confirm them.</p>
+</li>
+<li id="block-f80eb7e16a432476" data-anchor="">
+<p id="block-b5f1b465b65d05ba" data-anchor="">Mitigation is often faster because the first mitigation to work wins.</p>
+</li>
+</ul>
+
+<p id="block-21c7a7b8f1014791" data-anchor="">Of course, it also has downsides:</p>
+
+<ul id="block-ca9e9ea1a8df5ad8" data-anchor="">
+<li id="block-ee91ed6460e3ba33" data-anchor="">
+<p id="block-f5f53eacf7dba8dd" data-anchor="">Multiple responders are needed to fully realize the efficiencies.</p>
+</li>
+<li id="block-dbd8766d2ef965a0" data-anchor="">
+<p id="block-11076f813fd4a25c" data-anchor="">There is a higher coordination cost to ensure that people aren’t performing simultaneous mitigations that combine in unintended ways or create confusion.</p>
+</li>
+<li id="block-407a47e28b61c722" data-anchor="">
+<p id="block-d45abc3b89d9ac79" data-anchor="">Coming up with hypotheses and experiments to test them is challenging work that requires a high degree of skills, experience, and expertise.</p>
+</li>
+</ul>
+
+<p id="block-7c969a02cc2e840e" data-anchor="">Despite the challenges, however, this is the preferred approach at Google, as we
+have found it yields faster mitigation and a more coordinated response.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1c4b253bcca608d5" data-anchor=""><div id="ch10_mitigation" data-anchor="">
+<h2 id="block-46b22077ff987b04" data-anchor="">Mitigation</h2>
+
+<p id="block-dcfba92f9e645bd7" data-anchor="">A primary goal <span id="id1822" data-type="indexterm" data-anchor=""></span><span id="id1823" data-type="indexterm" data-anchor=""></span>of incident response is to reduce the impact of the
+outage on the user by taking action. This goal takes priority over
+in-depth diagnosis. A mitigation-first mindset recognizes that the most
+damaging phase of any outage is the period in which users are
+experiencing breakage. Because expediency is critical during this phase,
+responders are often working with a limited understanding of the outage.
+Reducing the impact on users as quickly as possible—even
+if you can’t fully eliminate it—is preferable to attempting to
+fully understand why a service is broken before taking action.</p>
+
+<p id="block-17170f43524c772d" data-anchor="">Mitigation is most effective with a toolbox of
+<a href="https://oreil.ly/F334I">safe,
+“generic” strategies</a> such as rollbacks, capacity increases, reboots,
+and traffic shifts, any of which can be applied broadly without
+requiring a deep understanding of the incident. Rather than being
+considered a separate phase, mitigation should be interwoven with
+investigation; applying a safe mitigation can act as a diagnostic
+experiment that reduces user pain while simultaneously ruling out some
+hypotheses. Once a mitigation succeeds, responders have space for a
+more thorough investigation.</p>
+
+<p id="block-636d50123135e706" data-anchor="">The ability to safely mitigate incidents is ultimately an architectural
+property of the system. A system supports broad mitigation patterns only
+if its design is robust to specific emergency actions, such as rolling
+restarts, backward-compatible rollbacks, or rapid capacity increases.
+Additionally, the organization’s culture must be one where reasonable
+actions taken during mitigation are never the source of blame or
+punishment, even if the actions inadvertently exacerbate the incident.
+Leaders must avoid outcome bias, or “resulting,” where they judge
+actions not by the quality of the decision based upon the information available at
+the time, but by the results that could only be known in hindsight. In
+complex systems, cause and effect are not always obvious, and actions
+that appear safe one day can easily be unsafe the next due to software
+bugs or changes in system assumptions.</p>
+
+<p id="block-3d731e386f78b14b" data-anchor="">During mitigation, safety is critical. Transparency, risk
+analysis, and predictable failure modes are required to reduce the likelihood of a mitigation making things worse. However, it is important to note that
+safety is not guaranteed through policy and compliance. More often,
+safety is achieved by having an organizational culture where individuals
+feel an ethical and professional responsibility and where the people
+closest to the information are empowered to make decisions.
+Additionally, all actions must be weighed against the risk of doing
+nothing; in outages, often the system is so broken that it’s worth
+taking relatively safe but speculative actions to get it working
+again quickly.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6efbd49b2d512ffb" data-anchor=""><div id="ch10_resolution" data-anchor="">
+<h2 id="block-c2b245a6b857d6ca" data-anchor="">Resolution</h2>
+
+<p id="block-43ae7a26e3e24cfb" data-anchor="">Once an incident <span id="id1824" data-type="indexterm" data-anchor=""></span>is mitigated, the emergency phase ends
+and focus shifts to resolution. In this phase, the system is
+returned to the stable state it was in before the incident: rollbacks
+are fully stabilized, temporary mitigations are complete, and so on. Unlike
+mitigation, which typically involves applying a temporary fix or
+workaround without necessarily knowing all the factors that contributed
+to the incident, during resolution the responders are expected to have a
+deeper understanding of the outage, and the produced solutions should
+reflect that understanding.</p>
+
+<p id="block-63607664f6a2e01c" data-anchor="">In the resolution phase, the velocity of the response can—and
+should—slow down. The intense pressure to restore the service is lifted,
+and the remaining responders may take a more measured approach to
+finding a stable solution. This transition allows the incident commander
+to reduce the size of the response team, freeing up people to return to
+their normal duties.</p>
+
+<p id="block-24d397fa17f4992a" data-anchor="">For an incident to move from “Mitigated” to “Resolved” in Google’s
+incident management tracking system, one or more of these conditions
+must be met:</p>
+
+<ul id="block-956c0c57862c13f8" data-anchor="">
+<li id="block-82091e8a542cacee" data-anchor="">
+<p id="block-fe8ca037656673a1" data-anchor="">The primary cause or causes of the incident have been identified, and people
+are confident they won’t recur.</p>
+</li>
+<li id="block-2d10e0f179e92869" data-anchor="">
+<p id="block-64fe85263a5bc4b7" data-anchor="">A stable fix has been implemented, or the primary breaking change has
+been rolled back and blocked from redeployment.</p>
+</li>
+<li id="block-12715a23c2d0a456" data-anchor="">
+<p id="block-48c37e433c73133e" data-anchor="">The incident no longer requires an active, organized incident response
+because the system is in a good enough state that work can be done
+according to normal timelines and processes.</p>
+</li>
+</ul>
+
+<p id="block-29dad8f5e742856b" data-anchor="">In complex incidents, it is often a best practice to declare a “wait
+and see” intermediate state after mitigation but before full
+resolution. This allows for a period of observation to confirm that the system is stable or for external parties or automated tests to verify that the impact has ended. In cases that involve a hierarchy of incidents,
+the parent incident might remain in this intermediate state until all
+child incidents are resolved. This prevents premature
+closure of incidents that might flare up again.</p>
+
+<p id="block-1b6e380f488e2331" data-anchor="">Once the incident commander, in consultation with other members of the response team,
+determines that the incident is fully resolved, they take the following
+actions:</p>
+
+<ul id="block-a62419878b0b7083" data-anchor="">
+<li id="block-6c8dcdf785cf4e15" data-anchor="">
+<p id="block-9e5cccaa58fd7a2c" data-anchor="">Conclude the emergency response measures.</p>
+</li>
+<li id="block-eb876ea7e0d9a7bc" data-anchor="">
+<p id="block-578938560e042360" data-anchor="">Explicitly communicate that the incident is resolved and closed on all
+channels used during the incident.</p>
+</li>
+</ul>
+
+<p id="block-2da8f1e818e60c3a" data-anchor="">The focus then shifts to the final phase: learning from the incident
+through the postmortem process.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ab1706a863552786" data-anchor=""><div id="ch10_learning" data-anchor="">
+<h2 id="block-493669574cd6204b" data-anchor="">Learning</h2>
+
+<p id="block-46a7ff59672f2b2b" data-anchor="">After the <span id="id1825" data-type="indexterm" data-anchor=""></span><span id="id1826" data-type="indexterm" data-anchor=""></span>incident is resolved, the responders pivot to documenting the
+outage in preparation for post-incident analysis, completing any remaining work, such as creating bug reports to track known issues and action items. This is also where planning
+begins for larger efforts to address the underlying failure mode to
+prevent it from happening again. (How organizations learn from incidents
+is covered in more detail in <a data-type="xref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/ch11" data-fragment="ch11">Chapter 11</a>.)
+However, it’s important to explicitly stress here that learning from the
+incident is a critical part of the overall response.</p>
+
+<p id="block-ffbf403869488ec5" data-anchor="">Additionally, capturing the responders’ experience
+is essential to that learning process. As such, it helps if
+incident response tools and processes make it easier to analyze pain
+points during the response. Recording the names and roles of
+participants, capturing the alerts and signals that fired, preserving
+notes and chat logs, and automatically recording key timeline events will go a long way toward making post-incident analysis faster and more effective.
+This data provides a wealth of information about which signals turned out to be
+red herrings, which tools didn’t work as expected, and which people ultimately needed to be involved to resolve the incident.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-6a561ada5110ab6c" data-anchor=""><div id="ch10_collaboration_and_communication" class="sect1" data-anchor="">
+<h1 id="block-cfafeeb2ff744347" data-anchor="">Collaboration and Communication</h1>
+
+<p id="block-ceb5beeb440a3c5f" data-anchor="">The ideal incident<span id="incdresp_colabacomm" data-type="indexterm" data-anchor=""></span><span id="colab_incidresp" data-type="indexterm" data-anchor=""></span><span id="comms_incdntres" data-type="indexterm" data-anchor=""></span> response is one where the alert goes straight to the
+person (or, as we’ll see soon, agent) best equipped to analyze and
+mitigate the situation. However, we often don’t get to experience this
+ideal, and many incidents require several people working together to
+resolve them. Unfortunately, as more people become engaged in a response,
+more effort is needed to communicate, coordinate, and ensure everyone is
+working from the same mental model. A response requiring
+tens—or worse, hundreds—of people might be a sign that the organization
+needs to invest in observability, training, or better practices. The
+goal is to have as many people as you need, but for that number to be as
+small as possible.</p>
+
+<p id="block-5466591f33f1136c" data-anchor="">That being said, a good cultural norm during incident response is to
+encourage bringing in more people if responders feel stuck or need more
+expertise. In some organizations, incident responders might be afraid to
+page in more people, or they might not even know who to page. To
+minimize this friction, having a directory of all service rotations with
+clear instructions on how to reach out to the on-callers is helpful.
+However, in most organizations, there is still some amount of tacit
+knowledge required to identify the right people. This is another place
+where an IRT can be helpful: if nothing else, they know who to get involved.</p>
+
+<p id="block-f36aa981cbe6683e" data-anchor="">On-callers should be <span id="id1827" data-type="indexterm" data-anchor=""></span>trained that when paged, they are expected to be
+focused on the incident and remain engaged for as long as they can be useful.
+However, once they are no longer useful, they should be encouraged to
+disengage. Humans are notoriously bad at passive monitoring for more
+than 30 minutes at a time, which includes waiting for their names to be
+mentioned in chats and calls. A responder who hasn’t been asked a
+question, provided input, or assigned a specific task in over an hour
+should be assumed to be disengaged.</p>
+
+<p id="block-790f3496cc7cce78" data-anchor="">Additionally, response tends to be smoother when people explicitly page in
+other responders, as opposed to using casual communication mechanisms
+like email or chat. Paging sends a clear message that
+you’re urgently needed, and people shouldn’t feel like they have to
+constantly check email and chats outside of business hours. Also, engineers
+need focus time to do engineering work; a page-first norm allows them
+to enter a state of flow knowing they will be paged if needed.</p>
+
+<p id="block-06d77d90ad8850b0" data-anchor="">Encouraging responders to wait to be paged and to disengage if
+they are no longer needed can be counterintuitive. At Google, we favor a
+small number of incident response participants with clear roles and
+responsibilities. Folks are allowed to leave the response knowing that
+if they are needed again, they’ll be paged and asked to rejoin
+the response. Large organizations can make the mistake of engaging in
+“incident theater,” where they treat the volume of people on the
+incident bridge or sitting in the situation room as a signal of good
+incident management when it is not. This comes at a significant
+coordination cost.</p>
+<aside data-type="sidebar" id="block-fdc61926056d06f0" data-anchor=""><div id="id1828" class="sidebar" data-anchor="">
+<h1 id="block-0fceac1eedab8e10" data-anchor="">Measuring the Effectiveness of Incident Response</h1>
+<p id="block-c7378b18889bb924" data-anchor="">Organizations often want to measure whether their incident response is
+effective or not. Typically, they focus on metrics like mean time to resolution (MTTR) or mean time to mitigation (MTTM). The challenge with
+these metrics is not just that averages are misleading and fail to
+capture the variability of the data; it’s that different incidents have
+wildly different expected timelines for response. An incident that
+involves a single service returning errors on 100% of traffic after a
+rollout should take minutes, or at most hours, to resolve. However, resolving an
+incident requiring a physical intervention of some kind—hardware repair,
+water evacuation, full power recovery—would likely take multiple hours
+or days.</p>
+
+<p id="block-b86861a049a3539c" data-anchor="">Courtney Nash, who researches publicly available incident reports for
+<a href="https://www.thevoid.community">the VOID</a>, goes so far as to propose that
+measuring and <em>minimizing</em> the number of people or unique teams involved
+is a better metric for the effectiveness of incident response than
+common metrics like MTTR. This can seem counterintuitive because many
+assume that taking an “all-hands-on-deck” approach demonstrates the
+right organizational culture. However, the “more is better” approach
+to incident response ignores the opportunity cost of having too many
+engineers involved and increases the coordination costs.</p>
+
+<p id="block-236058987a012306" data-anchor="">In fact, Dr. Laura Mcguire talks about the <a href="https://oreil.ly/40d9s">“cost of coordination”</a> as a
+way to reason about response effectiveness. While there is no single
+metric that captures this cost, understanding aspects like how long it
+takes new responders to come up to speed, how often responders are
+interrupted to provide status updates, and the number of different
+communication channels or tools involved in the response can lead to
+deeper insights on how to improve response.</p>
+
+<p id="block-9986a52bb2580aef" data-anchor="">Looking at the number of people involved, costs of coordination, or
+other activity-related metrics is a good way to find patterns that can
+lead to improvements in processes and tools. These patterns can provide
+deeper insights than high-level metrics such as MTTR or MTTM.</p>
+</div></aside>
+
+<p id="block-dbd128c280c3c4a9" data-anchor="">There are several <span id="id1829" data-type="indexterm" data-anchor=""></span>antipatterns to watch out for here. In large organizations, stakeholders may join incident responses to try
+to expedite mitigation or to satisfy their curiosity. These well-meaning
+individuals can inadvertently delay mitigation by interrupting the flow
+of the discussion, distracting responders from key tasks, or, in the
+worst case, demoralizing them.</p>
+
+<p id="block-5c95c31e2f706005" data-anchor="">If people join the response and start engaging in the following
+behaviors, the incident responders should gently redirect them:</p>
+<dl id="block-1e46c744e6277899" data-anchor="">
+<dt id="block-7795fbd64aa281db" data-anchor="">Repeatedly asking for updates, ETAs, or customer-specific information</dt>
+<dd id="block-65d034e3ca0f6361" data-anchor="">
+<p id="block-f67e412656a31c46" data-anchor=""><strong>Mitigation:</strong> Responders should point them to where regular updates
+are being provided as part of the standard incident response process
+so they can follow along. This behavior is also a
+good sign that the response needs a communications lead (see the sidebar <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10_sidebar_incident_management_at_google" data-fragment="ch10_sidebar_incident_management_at_google">“Incident Management at Google”</a>).</p>
+</dd>
+<dt id="block-d0b33d5c994896b3" data-anchor="">Making demoralizing statements about the length or pace of the response</dt>
+<dd id="block-e4d7d4f93852e9b3" data-anchor="">
+<p id="block-38c3aa9a7a6d6d85" data-anchor=""><strong>Mitigation:</strong> Ask them to record their thoughts somewhere else and
+share them as constructive suggestions during post-incident
+analysis.</p>
+</dd>
+<dt id="block-84adcc741a32804c" data-anchor="">Criticizing the system design or proposing major changes—e.g., rearchitectures or new features</dt>
+<dd id="block-8f4d334aae17883c" data-anchor="">
+<p id="block-51a031ff5e2d91c9" data-anchor=""><strong>Mitigation:</strong> As in the previous case,
+redirect them to contributing their ideas to the post-incident analysis.</p>
+</dd>
+<dt id="block-ada65013847694b5" data-anchor="">Asking frequent, rudimentary questions about the system</dt>
+<dd id="block-71eb9ebbc4118a43" data-anchor="">
+<p id="block-aa1d9b4c37ba7a70" data-anchor=""><strong>Mitigation:</strong> Point them to other resources for coming up to speed
+(e.g., search, documentation, or AI tools), or pair them with a more
+experienced responder.</p>
+</dd>
+<dt id="block-3872fc8b8d73c7e5" data-anchor="">Interfering with incident command by giving conflicting directions or overruling 
+<span class="keep-together">decisions</span></dt>
+<dd id="block-38f9f7ed3c641fc4" data-anchor="">
+<p id="block-d4bfc73ca802309f" data-anchor=""><strong>Mitigation:</strong> Give them a specific task to focus on, or, if they are
+better suited to lead the response, offer to hand over the incident
+commander role to reduce confusion <span id="id1830" data-type="indexterm" data-anchor=""></span><span id="id1831" data-type="indexterm" data-anchor=""></span><span id="id1832" data-type="indexterm" data-anchor=""></span>and speed the response.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-11540fe7f0b4f82d" data-anchor=""><div id="ch10_training_and_practice" class="sect1" data-anchor="">
+<h1 id="block-eec2e30f7ed476e2" data-anchor="">Training and Development</h1>
+
+<p id="block-04a635e5bac410b5" data-anchor="">Incident <span id="id1833" data-type="indexterm" data-anchor=""></span><span id="id1834" data-type="indexterm" data-anchor=""></span>management requires a set of skills that improve with
+experience. Fortunately, those skills can also be developed or improved
+<em>outside</em> of incidents.</p>
+
+<p id="block-806fdc235f865c84" data-anchor="">Techniques for incident management and response were covered extensively in <a href="https://sre.google/sre-book/managing-incidents">Chapter 14</a> of the first edition of this book and <a href="https://sre.google/workbook/incident-response">Chapter 9</a> of <em>The Site Reliability Workbook</em>. Here’s a brief recap:</p>
+<dl id="block-06ba51e68eab82d1" data-anchor="">
+<dt id="block-564a1a2edcba77da" data-anchor="">Disaster Resilience Testing (DiRT)</dt>
+<dd id="block-288fc3209e2179db" data-anchor="">
+<p id="block-876a1c4760c7ae6f" data-anchor="">These periodic, <span id="id1835" data-type="indexterm" data-anchor=""></span>organization-wide resilience exercises (formerly referred to as Disaster Recovery Testing at Google) validate system recovery and practice large-scale
+coordination. Integrate your incident management procedures into these
+tests to evaluate how teams handle simulated emergencies under
+realistic, cross-functional conditions. For more information, see <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_disaster_recovery_and_resilience" data-fragment="ch14_disaster_recovery_and_resilience">“Disaster Recovery and Resilience”</a>.</p>
+</dd>
+<dt id="block-1261367946cdd7f8" data-anchor="">Wheel of Misfortune</dt>
+<dd id="block-8a65ad8433775818" data-anchor="">
+<p id="block-a944dc6e06cc33f9" data-anchor="">To <span id="id1836" data-type="indexterm" data-anchor=""></span>build muscle memory and familiarity with
+diagnostic tools in a low-stress environment, incident response teams
+can regularly participate in localized role-playing simulations (see <a data-type="xref" data-chapter="ch05" href="#/read/site-reliability-engineering/ch05/ch05" data-fragment="ch05">Chapter 5</a>).</p>
+</dd>
+<dt id="block-51b725368030ff42" data-anchor="">Production reviews</dt>
+<dd id="block-19320c8c829bbf94" data-anchor="">
+<p id="block-955886a38f283b66" data-anchor="">These regular meetings <span id="id1837" data-type="indexterm" data-anchor=""></span>analyze recent outages, review paging events, and
+track postmortem action items as a team (see the sidebar <a data-type="xref" data-chapter="ch06" href="#/read/site-reliability-engineering/ch06/ch06_production_meetings" data-fragment="ch06_production_meetings">“Production Meetings”</a>). Analyzing operational
+history in a collaborative setting accelerates the development of
+systems thinking and helps engineers calibrate their technical judgment.</p>
+</dd>
+<dt id="block-3c5b90186e17c4fe" data-anchor="">Onboarding and ongoing education</dt>
+<dd id="block-bdf45d9936fc7195" data-anchor="">
+<p id="block-5543e0442eae0dc1" data-anchor="">The skills described in <span id="id1838" data-type="indexterm" data-anchor=""></span><span id="id1839" data-type="indexterm" data-anchor=""></span><span id="id1840" data-type="indexterm" data-anchor=""></span><span id="id1841" data-type="indexterm" data-anchor=""></span>this chapter can all be taught, making
+structured onboarding crucial to the success of new SREs on your team.
+Seasoned responders also benefit from periodic refreshers as systems and
+tools inevitably drift over time. Google has developed SRE EDU (see <a data-type="xref" data-chapter="ch05" href="#/read/site-reliability-engineering/ch05/ch05_formal_training_programs" data-fragment="ch05_formal_training_programs">“Formal training programs”</a>),
+a peer-driven education program created and run by practicing SREs, for exactly
+this purpose.</p>
+</dd>
+</dl>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-85be5f6e96038261" data-anchor=""><div id="ch10_the_ghost_in_the_machine" data-anchor="">
+<h2 id="block-b31a48cd52caf121" data-anchor="">The Ghost in the Machine</h2>
+
+<p id="block-04f4d3dc4da13efa" data-anchor="">Managing the human element of an <span id="id1842" data-type="indexterm" data-anchor=""></span>outage is just as important as (if not
+more important than) managing the technical aspects of an outage.
+Experience has taught us that the following less-obvious skills
+contribute to successful incident resolution:</p>
+<dl id="block-b9f32ec8fdd7f5f8" data-anchor="">
+<dt id="block-d568468b66cd82b3" data-anchor="">Quick judgment</dt>
+<dd id="block-cf78d1a1f1346443" data-anchor="">
+<p id="block-b07bf821b591e0c6" data-anchor="">Making fast, quality decisions with limited
+information</p>
+</dd>
+<dt id="block-cb871abdcb2418c8" data-anchor="">Remaining calm in a crisis</dt>
+<dd id="block-e0dce38a9726a6c2" data-anchor="">
+<p id="block-c5b4c61859b4c828" data-anchor="">Staying composed in high pressure situations</p>
+</dd>
+<dt id="block-8134f3465d66e54c" data-anchor="">Command-style leadership</dt>
+<dd id="block-279a33cc2a1695cc" data-anchor="">
+<p id="block-49774f2a2ed02627" data-anchor="">Explicitly delegating work and aligning
+people on a common mental model</p>
+</dd>
+<dt id="block-087154d8172657db" data-anchor="">Systems thinking</dt>
+<dd id="block-48317f15d7c8a273" data-anchor="">
+<p id="block-d7a9f6f7d2777045" data-anchor="">Keeping a holistic perspective and understanding
+feedback loops</p>
+</dd>
+</dl>
+
+<p id="block-a708e3aa1d7301c5" data-anchor="">These skills are distinct from the education, training, and experience
+most engineers receive in their day-to-day work. This section
+examines what it takes to deliberately develop them for
+incident response.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-3e93322b7032f486" data-anchor=""><div id="ch10_developing_judgment" data-anchor="">
+<h3 id="block-0a93cce30e133d1d" data-anchor="">Developing judgment</h3>
+
+<p id="block-f6ffef97843d4caf" data-anchor="">Decision making in an <span id="id1843" data-type="indexterm" data-anchor=""></span>incident response requires thinking critically,
+evaluating evidence, checking for bias, and weighing trade-offs.
+However, these steps must happen quickly and with limited information. To
+improve the speed and quality of decision making in incident response,
+responders need to calibrate their judgment.</p>
+
+<p id="block-25d9b43d23d05cae" data-anchor="">One of the best ways to improve judgment is to learn how others make
+decisions in similar situations. One strategy is to have an experienced and
+knowledgeable responder with a track record of quality decision making
+“think out loud” when faced with a tough decision. An observer listens
+to how this “high-judgment individual” processes information, weighs
+alternatives, and makes choices quickly. This allows the observer to
+calibrate their own decision-making processes. Shadowing is one way to create
+opportunities for this type of learning, but it works only
+if the experienced incident responders are deliberately explaining
+their thought processes.</p>
+
+<p id="block-c5531eda8ce9d4e6" data-anchor="">Scenarios and simulations, as discussed in <a data-type="xref" data-chapter="ch05" href="#/read/site-reliability-engineering/ch05/ch05" data-fragment="ch05">Chapter 5</a>, also create opportunities to practice and calibrate
+judgment, as long as the participants are reflecting on their thought
+processes and getting feedback.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-004877bb85bc3544" data-anchor=""><div id="ch10_staying_calm_in_crisis" data-anchor="">
+<h3 id="block-5a5a2fafa731794e" data-anchor="">Staying calm in crisis</h3>
+
+<p id="block-3232106870eae75d" data-anchor="">Incident response <span id="id1844" data-type="indexterm" data-anchor=""></span>depends on individuals being able to work together effectively
+under stress. To avoid the response getting derailed by
+frustration or fear, the responders need to stay calm regardless of
+whether the incident involves a single service, a multiservice
+cascading failure, or an actual disaster.</p>
+
+<p id="block-0ac67a792bca8f20" data-anchor="">While some people are naturally good at being calm in crisis, for those
+who aren’t, a commonly recommended tool is practicing <em>mindfulness</em>. Mindfulness involves a variety of
+techniques, but generally, the practice teaches people to observe, name,
+and release negative thoughts or feelings so they can focus on being
+present in the moment. Some of the most experienced incident managers at
+Google have found that regular meditation strengthens the mental muscle
+needed to pause, reset, and focus when frustration or fear is getting in
+the way of incident response.</p>
+
+<p id="block-e937aae524bd7ed7" data-anchor="">In addition to mindfulness, using the incident response tooling and
+processes <em>outside</em> of stressful situations helps build calm during an incident
+by removing an additional source of stress: if everyone in the
+response is well versed in the tools and processes, no one is struggling
+to learn them during the outage. (This is also an argument for investing
+in the usability of incident response tooling.)</p>
+
+<p id="block-54163db8557da11e" data-anchor="">Finally, the incident lead can help here by making it safe for people to
+step away and take a small break if needed, even going so far as to
+kindly recommend that they do.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0404affba0697b15" data-anchor=""><div id="ch10_adapting_leadership_skills" data-anchor="">
+<h3 id="block-af4d282e32412299" data-anchor="">Adapting leadership skills</h3>
+
+<p id="block-ac36f10ed3cdf435" data-anchor="">While incident response <span id="id1845" data-type="indexterm" data-anchor=""></span>requires standard leadership skills and practices such as
+communication, delegation, and transparency, they must be
+adapted for the high-pressure environment of an incident. In typical
+leadership scenarios, such as being a technical lead or manager, one
+might adjust their leadership approach to suit an individual’s style.
+However, effective incident response demands that leadership take a
+consistent “command and control” approach, being clear and explicit
+while still maintaining psychological safety.</p>
+
+<p id="block-141ed19cb847cfde" data-anchor="">Delegating work to the responders is the first way this difference shows
+up. In a routine team meeting, a leader might seek interested volunteers
+by asking, “Who wants to investigate this issue?” Conversely, an
+incident commander should assign tasks directly to specific individuals
+with clear expectations to avoid the diffusion of responsibility. They
+might say, “[Name], please investigate the latest service rollout and
+report if its progress matches the timing and locations of our increased
+latency.” In larger incidents, the incident commander should refrain
+from taking on tasks themselves in order to focus on coordinating the
+response. This may feel awkward for leaders who like to take on
+unrewarding or toilsome work or deferring to their teams as a way of
+demonstrating “servant leadership,” a leadership approach
+characterized by managers sharing power and focusing on team needs
+first.</p>
+
+<p id="block-6d35c1409583b013" data-anchor="">Furthermore, the incident commander must ensure all participants share
+the same mental model and facts. This requires a succinct, direct
+communication style, frequently repeating critical information and
+reevaluating assumptions as new information arrives: “Just so we’re all
+clear, this evidence means we can rule out the rollout as a contributing
+factor.”</p>
+
+<p id="block-9d189dadbc574e72" data-anchor="">A great way to get everyone aligned on a mental model and to make sure
+people stay focused on the goals is to ask pointed questions. For
+instance, asking “Is there anything we can do to speed the rollback?” focuses
+the response on an objective without getting into the details of how the
+rollback system works. This can also be a way to make it safe for people
+to ask for assistance. For example, you could ask, “Would it help if we have someone join you to help you
+troubleshoot?”</p>
+
+<p id="block-0362dec16162ad7b" data-anchor="">Developing this explicit leadership style requires observing effective
+incident commanders, practicing outside of the stress of a real incident
+using simulations or role-playing, and potentially, getting coached by
+seasoned responders. Simulations and reverse shadowing serve as
+excellent methods for gaining this experience and receiving constructive
+feedback.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-8ee653e2a0603a07" data-anchor=""><div id="ch10_cultivating_systems_thinking" data-anchor="">
+<h3 id="block-cb223746d3cebda7" data-anchor="">Cultivating systems thinking</h3>
+
+<p id="block-500d055e26d4222f" data-anchor="">Incident responders <span id="id1846" data-type="indexterm" data-anchor=""></span>have to constantly zoom in and out on the system as
+they evaluate hypotheses and incorporate new information. They must be
+able to recognize feedback loops and reason about how the
+hardware, software, people, and processes all interact. This skill is
+commonly referred to as “systems thinking.” You can grow your ability to “think in systems” by practicing modeling complex systems, identifying feedback loops, and reasoning about system behavior.</p>
+
+<p id="block-cf32a93a4dc85d76" data-anchor="">Teaching this is much like teaching judgment—people learn from skilled and experienced practitioners as they “think out loud.” Having responders follow along in analyses like CAST or STPA, covered in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">Chapter 12</a>, is another effective
+way to teach systems thinking.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-b11d8e41d5463c76" data-anchor=""><div id="ch10_the_role_of_ai_in_incident_response" class="sect1" data-anchor="">
+<h1 id="block-23e40dabd359de87" data-anchor="">The Role of AI in Incident Response</h1>
+
+<p id="block-dcfd71d3ec86a175" data-anchor="">As AI’s role in systems <span id="id1847" data-type="indexterm" data-anchor=""></span><span id="id1848" data-type="indexterm" data-anchor=""></span>development grows, to keep pace with the
+velocity and inevitable complexity, incident response needs to
+incorporate it as well. This section describes some areas benefiting from the early application of AI.</p>
+
+<p id="block-ee7ab405c6452da4" data-anchor="">The introduction of this technology is understandably being met with excitement and a degree of
+trepidation as the models are getting increasingly good at performing
+engineering activities—and as with any new technology, its accuracy and
+safety are being heavily scrutinized, particularly within SRE. Our focus here is specifically on incident management, but we discuss the integration of AI into SRE more broadly in <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21" data-fragment="ch21">Chapter 21</a>.</p>
+
+<p id="block-0d381e4761c8c6c9" data-anchor="">Introducing AI—and particularly, autonomous agents—into the domain of
+incident response can be a gradual process that minimizes risk.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-beb455685fe21424" data-anchor=""><div id="ch10_detection_and_triage" data-anchor="">
+<h2 id="block-40e83d5ee6f40350" data-anchor="">Detection and Triage</h2>
+
+<p id="block-8c66e8451d91080b" data-anchor="">Triage and detection <span id="id1849" data-type="indexterm" data-anchor=""></span><span id="id1850" data-type="indexterm" data-anchor=""></span>are relatively safe places to introduce AI
+because with the right framing (assume the worst until proven
+otherwise), the biggest risk is that an incident is overescalated. With
+additional guardrails, covered in <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21" data-fragment="ch21">Chapter 21</a>, even the risk of
+overescalation can be reduced.</p>
+
+<p id="block-8c578e8cc90a1a57" data-anchor="">Traditional incident detection relies heavily on standard telemetry such
+as metrics, logs, and traces, which are good at catching known failure
+modes but can miss novel issues or those that primarily manifest as user
+pain without triggering static alarms. As discussed in <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_case_study_detectr" data-fragment="ch21_case_study_detectr">“Case Study: Detectr”</a>, AI
+and large language models (LLMs) can serve as a powerful semantic
+addition to traditional telemetry. By surfacing insights from
+unstructured customer feedback, AI tools help responders quickly
+identify novel or emerging failure patterns that purely statistical
+anomaly detection might miss.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f228a25bcc3a1724" data-anchor=""><div id="ch10_outage_communication" data-anchor="">
+<h2 id="block-bfe69183a8f76715" data-anchor="">Outage Communication</h2>
+
+<p id="block-4ac8cd3dc7f47f6b" data-anchor="">Even at this early<span id="id1851" data-type="indexterm" data-anchor=""></span><span id="id1852" data-type="indexterm" data-anchor=""></span><span id="id1853" data-type="indexterm" data-anchor=""></span> stage, another effective place to introduce LLMs is
+in producing summaries of outages for stakeholders and responders who
+are coming up to speed on the current state of the incident. Rather than
+interrupting the response flow with questions, interested parties can
+ask for AI-generated summaries of transcripts, chats, and working documents.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f507bf2b9a4b77ab" data-anchor=""><div id="ch10_investigation_2" data-anchor="">
+<h2 id="block-b7e7a6f903513c2b" data-anchor="">Investigation</h2>
+
+<p id="block-429fdf9784be11e1" data-anchor="">AI can generate <span id="id1854" data-type="indexterm" data-anchor=""></span><span id="id1855" data-type="indexterm" data-anchor=""></span>dynamic investigation dashboards on the fly, customized
+for an ongoing incident. By analyzing historical similarities, the
+context of the triggered playbook, and the logical intent of the alert,
+the agent dynamically assembles a single pane of glass containing the
+most relevant graphs and logs for that specific outage.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e7e49f30076bebe4" data-anchor=""><div id="id682" data-anchor="">
+<h2 id="block-37670b43bb8576ba" data-anchor="">Hypothesis Generation</h2>
+
+<p id="block-482bd5851c3311f1" data-anchor="">To accelerate <span id="id1856" data-type="indexterm" data-anchor=""></span><span id="id1857" data-type="indexterm" data-anchor=""></span>the investigation phase, AI can automatically generate a
+high-confidence incident hypothesis. By ingesting real-time
+monitoring anomalies, application logs, and patterns from similar past
+incidents, the agent provides the on-caller with a single credible lead and
+concrete verification steps. Alternatively, AI agents can
+propose and test hypotheses in a multiple hypotheses approach. They can also serve as “rubber duck debuggers,” helping responders check their
+assumptions about how the system actually works against their mental model of
+how it should work.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-030626e790545e5b" data-anchor=""><div id="ch10_oncall_handoff" data-anchor="">
+<h2 id="block-cc7258cc9d06f547" data-anchor="">On-call Handoff</h2>
+
+<p id="block-90856925384eb8cf" data-anchor="">The communication <span id="id1858" data-type="indexterm" data-anchor=""></span><span id="id1859" data-type="indexterm" data-anchor=""></span><span id="id1860" data-type="indexterm" data-anchor=""></span>overhead during an incident scales with the number of
+responders involved. Agents can monitor communication surfaces such as
+chat spaces, video transcripts, and incident documents to passively
+synthesize the state of all activity. They can summarize exactly
+what was tried, what failed, and what tools were used, and importantly
+keep the most relevant data in the forefront as the picture of the incident
+comes into focus. This allows new responders to get caught up rapidly
+without distracting the active incident commander.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-980d7bf61b30c57d" data-anchor=""><div id="ch10_autonomy_in_production" data-anchor="">
+<h2 id="block-7c064f1caef1b6f0" data-anchor="">Autonomy in Production</h2>
+
+<p id="block-dd5d5f260621d2e2" data-anchor="">Before allowing <span id="id1861" data-type="indexterm" data-anchor=""></span><span id="id1862" data-type="indexterm" data-anchor=""></span>AI to participate in mitigation efforts by making changes in
+production, it is important to have sufficient guardrails and
+observability in place and to ensure that you’re following robust change management practices.
+Any agents performing AI operations should have robust <a href="https://oreil.ly/AzhbD">evaluation mechanisms</a> and feedback loops that ensure agents
+perform as expected and produce quality results. Other considerations
+include identity and authorization for agents.</p>
+
+<p id="block-2abe5ac351ac6191" data-anchor="">Any change made to production by an autonomous agent during an incident
+should be reversible. Each change should be treated as an atomic
+operation: the action, immediate validation, and, if validation fails, an automatic rollback should be executed as a
+single, auditable transaction. To ensure transparency and provide input
+to further improvement, agents should log their complete reasoning,
+including signals used and their confidence levels.</p>
+
+<p id="block-503798cea295cdcb" data-anchor="">It is important to note that processes and operations that are already
+automated or can easily be automated with classic non-AI-based systems
+do not need to be replaced with AI versions as long as they meet
+business needs. Traditional automation is easier to reason about and
+repair if it starts misbehaving.</p>
+
+<p id="block-342e11290aaaa374" data-anchor="">Additionally, since agents are a form of automation, all of the
+considerations covered in <a data-type="xref" data-chapter="ch13" href="#/read/site-reliability-engineering/ch13/ch13" data-fragment="ch13">Chapter 13</a> apply to agents
+as well. Most notably, for the use of AI to be safe and effective,
+the underlying production systems must be designed for machine
+interaction.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-df47a9b02ce5926e" data-anchor=""><div id="ch10_a_north_star_for_agent_safety" data-anchor="">
+<h2 id="block-62862fe8e56784c0" data-anchor="">A North Star for Agent Safety</h2>
+
+<p id="block-fb37a3d8af0b49f1" data-anchor="">Looking to the future, the goal <span id="incres_ai_humovrcons" data-type="indexterm" data-anchor=""></span><span id="ai_incdresp_humnovrsht" data-type="indexterm" data-anchor=""></span>for agentic incident response is to have
+agents handle routine or low-complexity incidents with little to no
+human intervention, reserving the human responders for more complex and novel situations where their involvement is needed to resolve ambiguity and create safety. As
+AI improves, more and more incidents should be handled by agents.
+This is a natural progression of SRE’s philosophy of scale through
+automation.</p>
+
+<p id="block-2dcfeccf7b73cf47" data-anchor="">A major consideration in adopting AI in incident response is how much
+human oversight is required. A range of approaches and
+opinions have been published on the necessity of a human in the loop, particularly
+questioning whether the human should act as an <em>approver</em> of AI actions
+or an <em>observer</em>. Some proposals for AI incident response suggest more
+of an observer model, skipping human approval for routine tasks under the
+assumption that as systems get more and more complex, the approval
+process will bottleneck response. Others suggest humans must approve every agent action, overlooking the fact that approval
+processes, particularly those that come late in the process, can become a form
+of “safety clutter” and lead to “approval-by-default” behavior
+because understanding what is being approved requires significant
+cognitive effort.</p>
+
+<p id="block-a4348e5abc81073a" data-anchor="">Rather than adhering to one extreme or the other,
+organizations should adopt a balanced and progressive approach.
+Initially, agents can be allowed production-safe, read-only access;
+then, potentially, authorization to make safe, routine changes. More
+complex changes should initially require human review until the agents
+demonstrate sufficient success. This human-in-the-loop “review and
+approve” model is not toil but rather feedback to safely train the
+model for higher levels of autonomy, culminating in end-to-end
+performance of certain tasks in production with full autonomy. This
+approach nicely aligns with SRE principles of production safety and
+automation.</p>
+
+<p id="block-633243bc63b0dfec" data-anchor="">As AI-assisted tools allow developers to deliver dramatically more code
+at faster speeds, traditional production automation will no longer be
+sufficient to scale these systems reliably. SRE will certainly adopt
+these same powerful tools, and incident management and on-call are
+excellent early candidates for adoption. The opportunity is immense! It
+is an exciting time <span id="id1863" data-type="indexterm" data-anchor=""></span><span id="id1864" data-type="indexterm" data-anchor=""></span>to be an SRE.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-30974a359435fba3" data-anchor=""><div id="ch10_case_study_incident_response_and_management_at_etsy" class="sect1" data-anchor="">
+<h1 id="block-bed4dd293ff4b170" data-anchor="">Case Study: Incident Response and Management at Etsy</h1>
+
+<p class="byline" id="block-0662e181363bce87" data-anchor="">By Nick Bitzer</p>
+
+<p id="block-c1664e25181f603e" data-anchor="">Etsy is the<span id="incresetsy" data-type="indexterm" data-anchor=""></span><span id="etsycs" data-type="indexterm" data-anchor=""></span> global marketplace for original and creative goods that
+connects a community of makers, artisans, and creative entrepreneurs to
+millions of buyers looking for something special. Behind our platform
+sits a complex engineering organization that processes billions of
+events each day—from clicks and favorites to adds-to-cart and purchases—while maintaining the reliability expectations of a modern
+ecommerce business. What sets Etsy apart is not just the scale of our
+technical operations but the cultural foundation that enables our
+engineering teams to respond to incidents effectively and
+collaboratively.</p>
+
+<p id="block-92a1c1976666abb4" data-anchor="">This case study examines how we have evolved from quietly handling
+incidents in team-specific channels with low visibility to embracing
+radical transparency (when possible) across the entire organization.
+This transformation demonstrates that effective incident response is built primarily on cultural investments—namely psychological safety and
+blameless practices—before technical tooling or process
+improvements can take hold.</p>
+
+<p id="block-afa5fc22dccd2e6a" data-anchor="">Our approach offers valuable lessons for organizations of any size, demonstrating the power of the
+belief that everyone is doing their best when they show up to work, that
+incidents provide opportunities for improvement rather than punishment,
+and that transparency during high-stress moments produces better
+outcomes.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0d8d0e4e4af53357" data-anchor=""><div id="ch10_the_cultural_foundation" data-anchor="">
+<h2 id="block-b02e6e9a5bb5d560" data-anchor="">The Cultural Foundation</h2>
+
+<p id="block-5377a9ea6d39ea00" data-anchor="">At Etsy, our incident response program relies on the principle of
+psychological safety that permeates the entire engineering organization.
+This is not merely a policy statement; it is a lived practice
+(evident throughout all contributor levels) that determines how our
+engineers and leadership behave during the most stressful moments of
+their work.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-c7477a6266f6c81d" data-anchor=""><div id="ch10_blameless_culture_as_bedrock" data-anchor="">
+<h3 id="block-196edf91d0c70833" data-anchor="">Blameless culture as bedrock</h3>
+
+<p id="block-6917ea2e14c0cbf4" data-anchor="">Our commitment to
+<a href="https://oreil.ly/gYC7Y">blameless
+culture</a> enables the transparent incident process that has become a
+cornerstone of our engineering organization. The philosophy is
+straightforward: even though everyone is doing their best, incidents will
+happen, and that is acceptable. This perspective differs markedly from that of  blame-focused organizations in which leaders pressure teams for quick
+resolutions, often at the expense of allowing experts time to identify
+the causes of incidents without fear of retribution.</p>
+
+<p id="block-9866503191ed4ab7" data-anchor="">Engineers who fear shouldering the blame for an incident are naturally
+disincentivized to publicly deconstruct the failure mechanism with
+transparency. But for an engineer whose actions contributed to an incident,
+a blameless culture leaves no room for shaming. Rather, they are
+encouraged to provide detailed accounts of what actions they took, what
+effects they observed, what expectations and assumptions they held when
+making a change, and their understanding of the timeline, all without
+fear of punishment.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-fa704b9b6b7198f5" data-anchor=""><div id="ch10_etsy_s_trust_culture_and_psychological_safety" data-anchor="">
+<h3 id="block-b28a9f1ea3f466df" data-anchor="">Etsy’s trust culture and psychological safety</h3>
+
+<p id="block-b22a60aab52af5ea" data-anchor="">Our engineering culture operates with extraordinarily high levels of
+trust. We do not enforce a “get approval first” culture but rather
+favor autonomy for engineers at all levels to ideate and drive solutions
+they deem valuable. This trust extends directly into incident response;
+our goal is that no one fears opening an incident, regardless of its
+severity or their personal level of experience. From junior engineers to
+VPs, when something happens, everyone at Etsy is encouraged to open an incident.</p>
+
+<p id="block-76707cc29bf72293" data-anchor="">Psychological safety is reinforced through visible executive support. At
+Etsy, it’s common to find all levels of engineering leadership
+participating in incident channels, modeling the right behaviors and
+demonstrating why incident response is everyone’s responsibility, not
+a specialized function delegated to certain teams or levels. When
+leadership shows up during incidents, not to assign blame but to
+contribute or provide support and direction, it signals to the entire
+organization that transparency is a core value in the
+incident resolution process.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-69aa2755a2a8c1a6" data-anchor=""><div id="ch10_our_incident_response_evolution" data-anchor="">
+<h2 id="block-e881ce2858a0674b" data-anchor="">Our Incident Response Evolution</h2>
+
+<p id="block-eac77c69f70b89a3" data-anchor="">Many years ago, our incident process looked quite different from how it does today.
+Incidents—especially those of lower priority—were generally handled
+quietly in team channels, with limited discussion in broader channels
+unless they were truly critical (e.g., a full-site outage). We were using
+homegrown tooling to manage the incident process, which had limitations
+(our core competency, after all, is building a marketplace, not incident
+management software). There was limited visibility into noncritical issues;
+incident information was difficult to obtain, and metrics were not
+widely reported across engineering.</p>
+
+<p id="block-0a41ed2ed185b312" data-anchor="">We did, however, always maintain a strong postmortem process, although the
+information around incident metrics remained opaque to most of the
+organization. Teams had a shared understanding of incident severities
+and customer impact, but the broader patterns were not yet being
+identified.</p>
+
+<p id="block-7eba15b8ac36b10b" data-anchor="">Over the last few years, we have accelerated our purposeful shift toward
+radical transparency in incident management processes when possible.
+Critical incident metrics (e.g., total number of incidents, total number
+of follow-ups from incidents, number of postmortems held) are now
+reported monthly to senior leadership and, barring any sensitivities,
+made available via a company-wide slide deck for everyone at Etsy to
+view. All nonsensitive incidents, no matter their severity level, are
+announced in a central Slack channel (#incident-announce) with roughly
+1,000 members, including nearly the entire engineering
+organization and senior leadership. High-severity incidents (SEV1
+and SEV2) are announced to even broader forums with more than 1,200 members.</p>
+
+<p id="block-3f10631b4377a0be" data-anchor="">Our cultural messaging has evolved alongside these process changes. We
+now promote these key principles:</p>
+
+<ul id="block-d85d0efcfe3178de" data-anchor="">
+<li id="block-802a27894e933f6f" data-anchor="">
+<p id="block-c28293dd110e5bf2" data-anchor="">Everyone sees incidents; this is normal and desired.</p>
+</li>
+<li id="block-1fe2c2964b0c9d47" data-anchor="">
+<p id="block-bde3b8a88632e9e8" data-anchor="">Everyone is empowered to open an incident.</p>
+</li>
+<li id="block-2d4b8e2b3029eb54" data-anchor="">
+<p id="block-35efcc4add70c017" data-anchor="">If you notice even the slightest indication of an incident, just
+open one and include anyone you suspect might be able to help.</p>
+</li>
+<li id="block-5df46819733230f7" data-anchor="">
+<p id="block-651c9de1dc0dd3a8" data-anchor="">No one will ever get in trouble for opening an incident.</p>
+</li>
+<li id="block-dff562750a4b254e" data-anchor="">
+<p id="block-5e6e868aa637e9ba" data-anchor="">Do not let an incident go to waste. Learn from it.</p>
+</li>
+</ul>
+
+<p id="block-763281ed820a1e00" data-anchor="">This transformation required dedicated time and bandwidth from senior
+leadership during the initial rollout. The cultural investment over time
+has paid off: our blameless and supportive cultural foundation made the
+technical evolution possible, not the other way around.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bb0c221b453e509f" data-anchor=""><div id="ch10_incident_response_in_action" data-anchor="">
+<h2 id="block-c47f773e47a6e951" data-anchor="">Incident Response in Action</h2>
+
+<p id="block-1bc903a85f5f531f" data-anchor="">With a supportive cultural foundation established, the underlying principles of incident management become practical steps during an actual outage. The following sections outline how this organized response operates in practice, beginning the moment a problem is first noticed.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-afb28c7402af1677" data-anchor=""><div id="ch10_detection_and_declaration" data-anchor="">
+<h3 id="block-d5ad96f91219aaef" data-anchor="">Detection and declaration</h3>
+
+<p id="block-5a786c5eb2023843" data-anchor="">We implemented an extremely low barrier to opening incidents. Simple
+tooling integrated into Slack (where everyone already communicates)
+allows engineers to quickly declare incidents and automatically create a
+shared coordination space. We also publish guidance around severity
+levels to bring clarity to engineers who are opening incidents, but the
+cultural norm remains: <em>When in doubt, open an incident</em>. We’ve set up
+our tooling to ensure safe defaults when declaring an
+incident, allowing engineers to open incidents and adjust relevant
+information such as severity levels and impacted services later. Each
+incident receives a dedicated Slack channel upon declaration, clearly
+establishing where individuals should go to support incident resolution,
+gain context, and follow along. With this system, we are able to
+centralize incident context in a single place, allowing for more
+efficient communication and follow-up.</p>
+
+<p id="block-a3ddebd34df08cd9" data-anchor="">Our tooling supports not only manual creation but also automated
+detection of incidents. Automated systems can create incidents from
+monitoring alerts, while manual creation handles those “something seems
+wrong, but I don’t see any alerts” moments. This dual approach
+acknowledges that complex systems fail in complex ways that monitoring
+cannot always anticipate.</p>
+
+<p id="block-3731b98c2dc50906" data-anchor="">With the recent evolution of agentic tooling, we have begun exploring
+how AI might help us make sense of large amounts of context and data
+during incidents. These early explorations position AI as an additional
+tool in the incident process. While we are still evaluating the value of
+these approaches, we see potential for AI to provide an extra level
+of support to engineering teams as they work to identify incident causes
+and resolutions.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-37f5f4afb9d3ed2f" data-anchor=""><div id="ch10_the_lse_coordinator_role" data-anchor="">
+<h3 id="block-5daa8e0041f2f3ab" data-anchor="">The LSE coordinator role</h3>
+
+<p id="block-5e32404ad52573c6" data-anchor="">We created the large-scale event (LSE) coordinator position, a role
+staffed from a small group of senior engineering leaders who possess
+both the business and technical context to make difficult decisions
+during incidents. This role deliberately separates business decisions
+from technical problem solving, allowing engineers working on the
+incident to focus on service restoration while coordinators handle
+stakeholder communication and business impact assessment.</p>
+
+<p id="block-212fc1854a2403ad" data-anchor="">The LSE coordinator position is staffed voluntarily, with members
+participating in an on-call rotation to ensure availability. The staff are distributed across our global teams, with a single
+coordinator on a 24×7 rotation for a week at a time. We publish
+documentation that clearly explains the role and how to engage the
+on-call coordinator, reducing friction when help is needed. For
+high-severity incidents, our tooling automatically pages and adds the
+LSE on-call, removing the burden of decision making from engineers
+already managing an incident.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-afc916ab033e68fc" data-anchor=""><div id="ch10_cross_organizational_collaboration" data-anchor="">
+<h3 id="block-4026831556529533" data-anchor="">Cross-organizational collaboration</h3>
+
+<p id="block-4a07489a7525074a" data-anchor="">We promote a “pitch-in” culture during incidents. If you believe you
+can add value, you are encouraged to engage through established incident
+response processes. Engineers and leaders from multiple teams often
+collaborate to support incident resolution. During incident response,
+there is a strong sense of shared ownership. People step in to support
+where they can, approaching issues as collective responsibilities across
+Etsy.</p>
+
+<p id="block-e931bf53f0efac18" data-anchor="">To foster our pitch-in culture without sacrificing clarity, we assign an
+incident lead. This role is crucial for ensuring we avoid the
+issue of too many competing opinions muddying the situation. The
+incident lead is responsible for supplying regular updates in the
+incident channel, doling out tasks when needed, and keeping engineers
+focused on the core problem at hand.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8d002e7900aadd87" data-anchor=""><div id="ch10_our_postmortem_process" data-anchor="">
+<h2 id="block-14acc4086bb37ba5" data-anchor="">Our Postmortem Process</h2>
+
+<p id="block-b6de7a58d81bec1b" data-anchor="">Upon resolution of every incident, our tooling asks if a postmortem
+should be held or not. We have a rule of thumb that all SEV1 and SEV2
+incidents must have a postmortem due to the level of impact, but for
+other severity levels (SEV3 and SEV4) it’s optional, and the decision is
+left up to those involved in the incident. This small reminder
+reinforces the importance of learning from incidents and reduces the
+friction of remembering that a postmortem may be needed.</p>
+
+<p id="block-f4e9925f8714bc2e" data-anchor="">Every postmortem opens with a standard statement reinforcing blameless
+culture. The focus is on learning, not punishment. Terms like “root
+cause” are avoided, as is naming specific people who might have
+contributed to the incident. The meeting centers on replaying incident
+events without finger-pointing, asking, “How do we get better?”
+rather than, “Who messed up?”</p>
+
+<p id="block-2b1b14422671d049" data-anchor="">We run a postmortem facilitator training program, with all postmortems
+led by engineering individual contributors across the organization. This
+approach helps ensure the discussion focuses on systems and
+processes rather than hierarchy—the problem, not
+the people.</p>
+
+<p id="block-a5da19c67d70d1a1" data-anchor="">New facilitators are onboarded regularly, and postmortem facilitator
+efforts are celebrated throughout the year. Participation is
+self-driven; it is not a requirement for any engineer to be a
+facilitator. Engineers run the entire process, from scheduling and
+meeting organization through facilitation, wrap-up, and organizational
+
+<span class="keep-together">communications.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-fd4aae71f75f4d6b" data-anchor=""><div id="ch10_lessons_for_other_organizations" data-anchor="">
+<h2 id="block-00f2321c08cb02a9" data-anchor="">Lessons for Other Organizations</h2>
+
+<p id="block-df7ef8a54a2e8c90" data-anchor="">We believe our experience offers some transferable insights:</p>
+<dl id="block-807ad66566184d0f" data-anchor="">
+<dt id="block-7499e5ea3b73f706" data-anchor="">Culture is paramount.</dt>
+<dd id="block-90e46cde9fde7fea" data-anchor="">
+<p id="block-80a65ef709b8b8e2" data-anchor="">Our supportive, open culture is the foundation
+of our successful incident program, and without it, no amount of tooling
+would have produced the same results.</p>
+</dd>
+<dt id="block-58678721518e73c7" data-anchor="">Transparency requires psychological safety.</dt>
+<dd id="block-59b272e9fbd77f8f" data-anchor="">
+<p id="block-7bba6ab7ba82cf6a" data-anchor="">You cannot ask people to
+be transparent about their mistakes if visibility leads to punishment.</p>
+</dd>
+<dt id="block-8304534fde4f9cf6" data-anchor="">Leadership presence and modeling matter enormously.</dt>
+<dd id="block-e948218526abb8a4" data-anchor="">
+<p id="block-6ad58a0f2e5b856b" data-anchor="">When members of
+senior leadership participate in incident channels and postmortems, they
+signal that these activities are valued, not merely allowed.</p>
+</dd>
+<dt id="block-f7cd996ddb9901a1" data-anchor="">Tooling and processes must be low-friction.</dt>
+<dd id="block-b892f9f10de72a81" data-anchor="">
+<p id="block-7c4570db1bab06cf" data-anchor="">If the barrier to opening
+and managing incidents is high, people are less likely to utilize the
+system. The bar should be low enough to trip over.</p>
+</dd>
+</dl>
+
+<p id="block-7c4dae4024d27218" data-anchor="">Perhaps most importantly: small organizations can start here, and large
+organizations can arrive here. Cultural transformation is possible
+regardless of scale, though it requires patience, consistency, and
+genuine commitment from everyone involved.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-947c9ad05c6e3efe" data-anchor=""><div id="ch10_takeaways" data-anchor="">
+<h2 id="block-98a2e06711f1837d" data-anchor="">Takeaways</h2>
+
+<p id="block-d14c065b1f5b6adc" data-anchor="">Our incident response journey demonstrates that an outstanding incident
+process is achievable with the right cultural support. We continue to
+refine our approach, recognizing that incident management is an ongoing
+journey rather than a destination. For organizations seeking to improve
+their own incident response capabilities, our story offers a clear
+message: invest in culture, not just process. Build psychological safety
+before building dashboards, and create an environment where people feel
+safe being transparent about <span id="id1865" data-type="indexterm" data-anchor=""></span><span id="id1866" data-type="indexterm" data-anchor=""></span>failure. The tools and processes will
+follow.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-047dc1ea4e29f4bc" data-anchor=""><div id="ch10_conclusion" class="sect1" data-anchor="">
+<h1 id="block-d9d8f53072ad794a" data-anchor="">Conclusion</h1>
+
+<p id="block-cf2c0547bae3e736" data-anchor="">Incident management is a sociotechnical discipline blending the
+structure of preparation and a growing set of tools with human
+understanding and adaptation. This chapter explored fundamental
+practices for incident management and on-call, which are both crucial
+for maintaining reliable products. As you approach on-call and incident
+response within your own organization, keep the following takeaways in
+mind:</p>
+
+<ul id="block-0dbf3045fdd396bf" data-anchor="">
+<li id="block-77a0010690660e18" data-anchor="">
+<p id="block-aed693ab1e9a3609" data-anchor="">Adopting or defining a structured incident response model that is
+regularly practiced outside the stressful environment of a live incident makes for a
+more effective response.</p>
+</li>
+<li id="block-356b90de09a9e451" data-anchor="">
+<p id="block-36e5be00a102cf92" data-anchor="">Incident response requires developing skills beyond technical
+expertise, including the ability to make fast decisions, stay calm, and
+lead others without compromising psychological safety in high-stress,
+fast-moving situations.</p>
+</li>
+<li id="block-3e93d1dc7b00c0f3" data-anchor="">
+<p id="block-32e0147f902f6a7f" data-anchor="">AI is a useful tool for responders and should be integrated
+strategically throughout the response lifecycle, while recognizing when humans are better equipped to lead the response.</p>
+</li>
+</ul>
+
+<p id="block-9e7d48acd695cd1d" data-anchor="">During incident response, there is intense pressure to move fast and fix
+things—and if the right structures are not established, incident
+response can be chaotic and slow. Ultimately, reliable incident
+management is not just about technology but about cultivating a
+capable, calm, and empowered culture of responders. The old saying,
+“Slow is smooth, and smooth is fast” very much applies.</p>
+</div></section>
+<div data-type="footnotes" id="block-4a9ddb4eb2a35edf" data-anchor=""><p id="id1802" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/id1802-marker" data-fragment="id1802-marker">1</a></sup> Paul Cichonski et al., “Computer Security Incident Handling Guide,” NIST Special Publication 800-61 Revision 2, 2012.</p></div></div></section></article>

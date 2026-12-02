@@ -1,0 +1,2404 @@
+<article><section data-type="chapter" id="block-b71394207965efa1" data-anchor=""><div id="ch16" class="chapter" data-anchor="">
+<h1 id="block-d22849058e9a826f" data-anchor=""><span class="label">Chapter 16. </span>Data Management</h1>
+
+
+<p class="byline" id="block-f2ebf18e7b48bd21" data-anchor="">By John Tobin and Victoria Wang<br>
+
+<span class="keep-together">with Garrett Holthaus</span></p>
+
+<p id="block-2fdb7e23502d6eee" data-anchor="">Data management is the process of managing the data that your users and
+the company have entrusted to you, ethically and legally, while
+enabling your company to deliver services and value to your users. Data
+is one of a company’s most valuable assets and needs to be treated
+with appropriate safeguards and respect.</p>
+
+<p id="block-7a94ad54718c14af" data-anchor="">Many companies don’t think sufficiently about data management until
+something goes wrong, but like closing the barn door after the horse has
+bolted, it’s too late to start caring about it then. Failures in data
+management are categorically different from other types of failures
+because remediation is so much harder, and frequently impossible. Data
+loss is permanent if you don’t have working backups, and data security
+breaches can’t be undone once the data has been exfiltrated. The trust
+and reputational damage caused by data loss or a data security breach can be immense and take years to recover from, if recovery is even possible. Real-world examples of poor data management are
+numerous, so instead we’ll focus on an example of a company that
+handled data management exceptionally well. On 9/11, Aon’s offices in
+the World Trade Center were destroyed, but the company’s excellent data
+management plan allowed it to start operating again within a few hours
+and without any data loss.</p>
+
+<p id="block-f8f13563be314642" data-anchor="">This chapter breaks down how to build a robust data strategy, using real-world insights from Google SREs. It’s tempting to jump directly into the technical stuff, but data management must always serve business and legal needs first. The topics we will cover include:</p>
+
+<ul id="block-56d185834686fab1" data-anchor="">
+<li id="block-bb30746be13df01f" data-anchor="">
+<p id="block-55e66d230bb61593" data-anchor="">Aligning data management with organizational and legal requirements</p>
+</li>
+<li id="block-c4a2042c9846a253" data-anchor="">
+<p id="block-44ac52a369c08d24" data-anchor="">Categorizing data to apply the right management strategies</p>
+</li>
+<li id="block-2f12e8f27df7ef27" data-anchor="">
+<p id="block-53f8f8865c255c7c" data-anchor="">Protecting data soundness and safeguarding it from threats</p>
+</li>
+<li id="block-999479ed507cbb16" data-anchor="">
+<p id="block-09c7e68431c7c920" data-anchor="">Identifying risks, and the engineering techniques used to mitigate them</p>
+</li>
+<li id="block-62b0ac91382eb067" data-anchor="">
+<p id="block-15e43f8461129efb" data-anchor="">Defining the core SRE metrics needed to measure success</p>
+</li>
+<li id="block-d2c8aad3beb6ee20" data-anchor="">
+<p id="block-1b0701af72a50aca" data-anchor="">Utilizing replication, backups, and restores to keep data accessible</p>
+</li>
+<li id="block-5c413999e6f8dcd2" data-anchor="">
+<p id="block-ede35bd413a73aa8" data-anchor="">Crafting actionable backup plans, data recovery processes, and recovery policies, while maintaining low costs</p>
+</li>
+</ul>
+
+<p id="block-3b4541835f8dbbc3" data-anchor="">This chapter is authored by SREs running Bigtable, one of Google’s
+largest infrastructure services, storing 10 exabytes of data and
+receiving 7 billion queries per second, so we’ll touch on Bigtable as we
+discuss the various facets of data management.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-b887d3e87f046dc3" data-anchor=""><div id="ch16_legal_and_ethical_considerations" class="sect1" data-anchor="">
+<h1 id="block-b03caf3405e5905d" data-anchor="">Legal and Ethical Considerations</h1>
+
+<p id="block-068279fad77d985a" data-anchor="">When dealing with data, we first need to think about the business,
+legal, and ethical requirements. Once we know those, we can decide on
+technical solutions. Some of these concerns depend on the
+industry, country, and/or global region. Some concerns depend on
+the sensitivity of the data—e.g., whether it includes personally identifiable information (PII). Others, particularly the ethical considerations (see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_ethical_concerns" data-fragment="ch16_ethical_concerns">“Ethical Concerns”</a>), are directly influenced by your company’s values and
+culture.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7f02ac3bfcf501b5" data-anchor=""><div id="ch16_legal_concerns" data-anchor="">
+<h2 id="block-85ae54591240205e" data-anchor="">Legal Concerns</h2>
+
+<p id="block-054d8dfe871872fa" data-anchor="">We are not lawyers. As such, we won’t try to give you any legal advice,
+other than suggesting that you should find out what the legal
+requirements are in the jurisdictions where your data originates, is
+physically stored, and is processed (as they’re often different) and
+ensure you comply with them. Your organization should engage legal
+counsel with expertise in this area. We’ll give some brief pointers
+about things you should consider here, but by no means should this be
+considered a comprehensive list.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-97e3721321789822" data-anchor=""><div id="ch16_age_of_your_users" data-anchor="">
+<h3 id="block-6df2705b8c146072" data-anchor="">Age of your users</h3>
+
+<p id="block-34c37cff4621dde8" data-anchor="">Some jurisdictions<span id="id2311" data-type="indexterm" data-anchor=""></span><span id="lgliss_datman" data-type="indexterm" data-anchor=""></span> have laws mandating different handling of user data
+relating to minors and adults. In many jurisdictions, you must minimize
+data collected from minors to only the data that is essential to provide
+the service, offer clear and plain language for the terms and conditions to
+minors, restrict processing of data related to minors, and refrain from
+building a behavioral profile for a minor.</p>
+
+<p id="block-6d0b1c683bddeb75" data-anchor="">For example, the Children’s Online Privacy Protection Act (COPPA) in the
+US applies if your website or app provides services to children under
+13. Before a company can collect any data from a child under the age of 13, verifiable consent must be obtained from an adult.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-a94910dae5e64b0a" data-anchor=""><div id="ch16_data_retention" data-anchor="">
+<h3 id="block-0f2873b59f131888" data-anchor="">Data retention</h3>
+
+<p id="block-6838a6777eb56a3a" data-anchor="">Many jurisdictions<span id="id2312" data-type="indexterm" data-anchor=""></span> have laws about data retention, such as not storing
+data after it has been processed, or ensuring full deletion of data
+within a limited period of time after the user has requested that you delete
+it. You will need a clear understanding of the different layers of data
+processing and storage to allocate sufficient time for deletions.
+Full deletion includes the expiry of backups, which may limit the maximum retention period for your backups. You will also need to monitor the age of your data
+and the progress of deletion at each layer to detect violations, and
+budget engineering time to investigate and fix the causes of
+violations. You may even need to make changes to your product to be fully
+compliant with data retention regulations. For example, if your product
+has a sharing feature and supports reshares, when a user deletes
+shared data, does your product also delete the reshared data? You should
+check with your legal team whether this is required, as it might depend on the legal jurisdiction. Audits can be
+expensive, particularly for smaller companies, so it’s important to
+design your systems and processes to demonstrate compliance to auditors
+as easily and cheaply as possible.</p>
+
+<p id="block-e3f69413266d5286" data-anchor="">Some techniques that can be helpful include:</p>
+<dl id="block-3d85e93089e74bee" data-anchor="">
+<dt id="block-cd71743c0e82a156" data-anchor="">Supporting soft and hard deletes</dt>
+<dd id="block-ed8d8dbe3cb032e0" data-anchor="">
+<p id="block-71ea32675d94457d" data-anchor="">Depending on your requirements and data retention policies, you might want to support two deletion options. With a soft delete, the deleted item is marked as deleted so that it is no longer returned in searches, but it remains physically present in the database or storage system. This makes it much easier to restore the item if necessary. With a hard delete, all data associated with the deleted item is permanently removed from the storage system, making recovery impossible.</p>
+</dd>
+<dt id="block-e71689aba87bcb3f" data-anchor="">Setting a time to live (TTL)</dt>
+<dd id="block-16d008f9c2344dc7" data-anchor="">
+<p id="block-1fb1d2783d9a069d" data-anchor="">Some storage systems support setting a TTL on individual data objects when they are created or updated, enabling the system to
+automatically clean them up when the TTL expires.
+Ideally, the storage system will implement this as a soft delete so that the item can be recovered later if necessary. Ensure you know how to clear or
+change the TTL to prevent deletion of data with an incorrect TTL. It’s also a good idea to have a mechanism to disable TTL deletion entirely. You will want to measure how timely the deletions are, as well as their impact on your service—i.e., does your application depend on this data?</p>
+</dd>
+</dl>
+
+<p id="block-19593403794c35ef" data-anchor="">A relevant regulation you may be familiar with is the <span id="id2313" data-type="indexterm" data-anchor=""></span><span id="id2314" data-type="indexterm" data-anchor=""></span>European Union’s General Data Protection Regulation (GDPR), which aims to give individuals greater control over how their personal data is used. The GDPR sets out detailed rules governing how organizations may collect, process, store, and share this data. Failure to comply can result in significant fines—up to €20 million or 4% of the organization’s global annual revenue, whichever is higher—as well as reputational damage.</p>
+<aside data-type="sidebar" id="block-07344c3e26bfe0f8" data-anchor=""><div id="id2315" class="sidebar" data-anchor="">
+<h1 id="block-75a07dee89eb2cbb" data-anchor="">Case Study: Data Retention in Google’s Bigtable</h1>
+<p id="block-cfec2bac80759061" data-anchor="">Google’s internal Bigtable <span id="id2316" data-type="indexterm" data-anchor=""></span><span id="id2317" data-type="indexterm" data-anchor=""></span>service provides two SLOs for data deletion:
+the <em>fast</em> SLO is what users can expect when everything is working
+normally, and the <em>eventual</em> SLO is what Bigtable guarantees even when
+there are disruptions (e.g., if a user has underprovisioned Bigtable for
+the load it is receiving). Delivering on the eventual SLO requires
+Bigtable to prioritize deletion over user-facing traffic, a change in
+behavior that was implemented specifically for GDPR compliance.
+Providing these SLOs allows upstream application developers to add these
+expectations into their products to help ensure they are achieving end-to-end compliance. The SLOs were determined by the Bigtable SRE team, in coordination
+with the teams running the underlying data storage systems and stakeholders from the largest applications using Bigtable.</p>
+
+<p id="block-774083d016d68141" data-anchor="">In the <a href="https://oreil.ly/CO1nc">original design</a>, Bigtable
+stored a bit of text from the user data as part of its metadata.
+Significant changes were made to Bigtable’s bookkeeping to ensure that this piece of user data is expunged in a timely manner.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-c01bf50806d83bb4" data-anchor=""><div id="ch16_data_residency" data-anchor="">
+<h3 id="block-bbf0072ecd7223ad" data-anchor="">Data residency</h3>
+
+<p id="block-6b3f7c8982221599" data-anchor="">Many jurisdictions <span id="id2318" data-type="indexterm" data-anchor=""></span>have laws about data residency. You need to consider
+where the data originated, where it is stored and processed, and how it
+is handled in emergency situations. Google Cloud has a “hurricane policy” to ensure
+it doesn’t violate data residency commitments for data that
+customers have indicated is subject to data residency laws. It instructs
+SREs that, when dealing with regionally restricted data, they must not
+attempt to move it, as doing so could violate the law for some customers. Those customers would prefer unrecoverable data loss to breaking
+the law, so we accept data loss under these compliance conditions.
+For data that’s not subject to data residency requirements, however, we will of course do
+our utmost to move it if that’s what’s required to keep it safe. See
+<a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_security" data-fragment="ch16_data_security">“Data Security”</a> for more on why
+securing data is an important aspect of data management.</p>
+
+<p id="block-02fa368dc5555638" data-anchor="">For example, some digital-forward countries have rules restricting
+sensitive government data from traveling beyond their borders. From
+an infrastructure perspective, in the last decade, <span id="id2319" data-type="indexterm" data-anchor=""></span>digital sovereignty
+has emerged as a focus. In Europe, multiple countries (e.g., France, Germany,
+and Italy) have started operating sovereign clouds that are controlled at
+the country level rather than by the hyperscalers themselves. The goal is
+to mitigate geopolitical risks associated with data governance and control.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-a2dc22b59c0b0334" data-anchor=""><div id="ch16_restrictions_on_usage_of_data" data-anchor="">
+<h3 id="block-b28840bd744e8de7" data-anchor="">Restrictions on usage of data</h3>
+
+<p id="block-e2d32017ab6b493f" data-anchor="">Many jurisdictions<span id="datman_legiss_datus" data-type="indexterm" data-anchor=""></span> have restrictions on using user data for a different
+purpose than the purpose for which it was originally collected. If you
+have products that are quite different from one another, you will need to
+keep their data separate and record the purpose for which it was obtained.
+Depending on how the data is structured, it may need restructuring
+and separation, or applications may need to migrate from direct data
+access to access through a proxy that can make policy decisions about
+whether the access should be allowed. Both Google’s Cloud and internal
+storage and database systems have complex policy-based controls
+that authorize access. These policies are defined by the users, because they
+understand the data they’re storing.</p>
+
+<p id="block-267bcc8f2569f837" data-anchor="">One provision of the EU’s <span id="id2320" data-type="indexterm" data-anchor=""></span><span id="id2321" data-type="indexterm" data-anchor=""></span>Digital Markets Act (DMA) restricts whether different divisions of a company are
+allowed to share data. Users of YouTube Music provide
+their music preferences to receive better recommendations, but those
+preferences are not used by Google Ads unless the user has explicitly
+given permission. Similarly, the US Health Insurance Portability and
+Accountability Act (HIPAA) restricts access to
+patient data unless it is authorized <span id="id2322" data-type="indexterm" data-anchor=""></span><span id="id2323" data-type="indexterm" data-anchor=""></span>by the patient.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7add5d1394b28bc0" data-anchor=""><div id="ch16_ethical_concerns" data-anchor="">
+<h2 id="block-8b900d30591dc3cb" data-anchor="">Ethical Concerns</h2>
+
+<p id="block-5569c8187458b690" data-anchor="">You may<span id="datman_eth" data-type="indexterm" data-anchor=""></span><span id="id2324" data-type="indexterm" data-anchor=""></span> have heard of <em>Dungeons &amp; Dragons</em> character alignments (see
+<a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig01" data-fragment="ch16_fig01">Figure 16-1</a>), an idea that has become a popular tic-tac-toe-style meme
+format. The concept categorizes a character’s ethical outlook along two axes: good versus evil and lawful versus chaotic. Thus, for example, it’s possible
+for a character who never breaks the law to be <em>Lawful Good</em>, <em>Lawful
+Neutral</em>, or <em>Lawful Evil</em>:</p>
+
+<ul id="block-5b913517078232d3" data-anchor="">
+<li id="block-b94ec11cdc7040a1" data-anchor="">
+<p id="block-733217bf4c50867b" data-anchor="">A Lawful Good character doesn’t just obey the law; they make
+altruistic decisions and will make sacrifices to help others.</p>
+</li>
+<li id="block-e7732523bcafffef" data-anchor="">
+<p id="block-abe9e8dd8d233dd1" data-anchor="">A Lawful Neutral character won’t actively exploit people, but won’t
+make sacrifices to help people either.</p>
+</li>
+<li id="block-cdbf645128df521b" data-anchor="">
+<p id="block-d62a4b9d94dc159b" data-anchor="">A Lawful Evil character obeys the law but will always make
+choices to benefit themselves, regardless of the cost to others.</p>
+</li>
+</ul>
+
+<figure id="ch16_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1601-78767f45ca44.jpg" alt="Alignment chart illustrating the spectrum from Lawful Good to Chaotic Evil, highlighting moral and ethical decision-making." id="block-9439b2353615fec0" data-anchor="">
+<figcaption id="block-10263d64306f9388" data-anchor=""><span class="label">Figure 16-1. </span>The alignment chart from 
+Dungeons &amp; Dragons (image adapted from <a href="https://oreil.ly/mzysc">Wikimedia</a>)</figcaption>
+</figure>
+
+<p id="block-5bb61bd9b36ae4dd" data-anchor="">Strive to be Lawful Good. Definitely don’t be Lawful Evil. There will
+likely be uses for the data you’ve been entrusted with that, while
+legal, are not ethical. If you do something the user didn’t explicitly
+ask for but you think it’s useful for them, it’s getting risky (so
+consider asking them first!). If you do something the user didn’t ask
+for and it’s only benefiting you, consider how they might react if they
+found out how their data was being used. These situations have led to
+negative press, loss of user trust, and impacted brand reputation.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9eeaf511a3d41e99" data-anchor=""><div id="ch16_data_classification" class="sect1" data-anchor="">
+<h1 id="block-edfaef172f2ac466" data-anchor="">Data Classification</h1>
+
+<p id="block-4f42f780f2595074" data-anchor="">Data ranges <span id="id2325" data-type="indexterm" data-anchor=""></span><span id="id2326" data-type="indexterm" data-anchor=""></span>from being relatively inconsequential to encompassing highly
+sensitive information, such as financial records or medical histories. The value
+of the data affects the level of care you should take with it; losing someone’s high scores from a game is far less damaging than losing their financial data, which could have serious real-world consequences. Although the true value of a piece of data can only be
+determined by its owner, some reasonable generalizations can be made:
+financial data, email, and photos, for example, are all inherently valuable. If in
+doubt, consider the data valuable until you have time to classify it
+correctly.</p>
+
+<p id="block-04b2b4f1569fecbf" data-anchor="">The data you’re responsible for can be classified along multiple independent dimensions, each of which has an impact on how it should be managed. From
+a business perspective, different kinds of data have different
+requirements. Some things to consider for each kind of data at your
+company are:</p>
+
+<ul id="block-69a58a1faa06e829" data-anchor="">
+<li id="block-ee50d30149e18f5a" data-anchor="">
+<p id="block-0f7a9ac975e0a513" data-anchor="">How long should the data be stored?</p>
+</li>
+<li id="block-8b819d9f9609082d" data-anchor="">
+<p id="block-d9a8bbcb5a260c28" data-anchor="">Who can access it?</p>
+</li>
+<li id="block-b3fe7571e589ea80" data-anchor="">
+<p id="block-987fe13a29bea165" data-anchor="">What should your backup strategy be? (Backups, snapshots, replication,
+and more are covered in detail later in the chapter.)</p>
+</li>
+<li id="block-09ba42c0e52ffe05" data-anchor="">
+<p id="block-058aa18a64df74fc" data-anchor="">What are the incident response procedures for restoring it?</p>
+</li>
+</ul>
+
+<p id="block-6db1b8fc06bc3a10" data-anchor="">Let’s take a look at some of those classifications. This isn’t an
+exhaustive list; it’s intended to get you thinking about data
+classification in general.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-60a5589f6ccd1012" data-anchor=""><div id="ch16_original_data_vs_derived_data" data-anchor="">
+<h2 id="block-590712d1b32b0416" data-anchor="">Original Data Versus Derived Data</h2>
+
+<p id="block-f30db44940640699" data-anchor="">Derived data is <span id="datman_datcls_odvdd" data-type="indexterm" data-anchor=""></span><span id="datcls_odvdd" data-type="indexterm" data-anchor=""></span>created from original data through some transformation
+process. This is analogous to binaries and source code: the source code is
+your original data, whereas binaries are derived from the source code.
+Original data requires a higher standard of care than derived data
+because if it is lost it is unrecoverable. Source code is a good example
+again, but so are photos, user reviews, emails, and generally any kind
+of user-generated content. The aggregated ratings and recommendations
+derived from user reviews can be re-created as long as you have the user
+reviews as input. Backups are especially important for original data
+(see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_backups_and_restores" data-fragment="ch16_backups_and_restores">“Backups and Restores”</a>).</p>
+
+<p id="block-e9af32f6ba0ddf43" data-anchor="">Some derived data could technically be re-created, but doing so would be too
+expensive, so it needs to be treated similarly to
+original data. The Google Search index is an example: the original data
+is available (and the index is always being refreshed), so the index
+could be re-created from it. However, re-creating the index would take
+substantial time and resources, and Google Search would be unavailable
+for some of that time, so <span id="id2327" data-type="indexterm" data-anchor=""></span><span id="id2328" data-type="indexterm" data-anchor=""></span>the index is treated with the same care as the
+original data.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5b6a7c857253ce1d" data-anchor=""><div id="ch16_identifiable_vs_non_identifiable_data" data-anchor="">
+<h2 id="block-57249a20a5df8fd7" data-anchor="">Identifiable Versus Nonidentifiable Data</h2>
+
+<p id="block-fed43fa1eb8d4d53" data-anchor="">Identifiable <span id="id2329" data-type="indexterm" data-anchor=""></span><span id="id2330" data-type="indexterm" data-anchor=""></span>data is any data that can be linked back to a specific
+person, business, organization, or other entity. Nonidentifiable data is
+identifiable data that has been anonymized. Identifiable data typically
+has stricter legal requirements for how it is managed than
+nonidentifiable data. Anonymization is extremely hard to do correctly,
+and the obvious approaches of hashing identifiers or simply removing
+identifiers are insufficient. Hashed identifiers can still be linked
+across pieces of data, and data with identifiers removed can often be
+deanonymized by joining it with other data sources. The overarching
+guideline used inside Google is “A piece of data must be generalized
+across multiple data subjects to be considered anonymous.” Google
+provides a public
+<a href="https://oreil.ly/55VLg">guide</a> to data
+anonymization.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3deeeb79966f204a" data-anchor=""><div id="ch16_high_value_personal_data" data-anchor="">
+<h2 id="block-303dfeae16dd89f3" data-anchor="">High-Value Personal Data</h2>
+
+<p id="block-e14dc6923707cd79" data-anchor="">Some personal data <span id="datman_datcls_hvpd" data-type="indexterm" data-anchor=""></span><span id="datcls_hvpd" data-type="indexterm" data-anchor=""></span>is intrinsically more valuable to the user than other
+personal data. Common examples include:</p>
+
+<ul id="block-5cfe7f5ad8f6d910" data-anchor="">
+<li id="block-320a49b18c013699" data-anchor="">
+<p id="block-92aa87e0ba14cd5b" data-anchor="">Passwords, private keys, and passphrases</p>
+</li>
+<li id="block-2a72c582a4a21599" data-anchor="">
+<p id="block-a7c2ae5270700383" data-anchor="">Date of birth, home address, and government identifiers (Social Security number, taxpayer identification number, etc.)</p>
+</li>
+<li id="block-4f4ebcaa73959bcf" data-anchor="">
+<p id="block-491e548d9a8a71bb" data-anchor="">Sensitive personal information such as ethnicity, sexual orientation,
+religious affiliation, and gender</p>
+</li>
+</ul>
+
+<p id="block-78867e08fe4f972a" data-anchor="">Before collecting high-value personal information, ask yourself whether
+you absolutely require it. Do you have a clear justification for
+gathering sensitive user data? Imagine if this data were stolen, leaked,
+or sold. How would you explain to your users your decision to collect it and
+the storage architecture you store it in? More
+importantly, how would you explain it to your legal counsel? Data
+breaches are unfortunately common and expensive.<sup><a id="id2331-marker" data-type="noteref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2331" data-fragment="id2331" role="doc-noteref" data-anchor="">1</a></sup></p>
+
+<p id="block-6bc0c8720633249f" data-anchor="">If you have convinced yourself there is a good reason to obtain and
+store this information, you should seek legal advice to understand
+the legal requirements around managing the data. Some companies have
+dedicated privacy specialists. If yours does, consult
+them for a privacy review. The business value of having this information
+might not justify the business or legal risk.</p>
+
+<p id="block-34dd09ba397ca09b" data-anchor="">If your company already has sensitive or high-value data, be sure to request a
+legal review before applying it to a new use case. Consider whether the risks to the
+business and the users are justified by the benefits, whether the users agreed
+to this use of their information, and whether the processing you do meets the required <span id="id2332" data-type="indexterm" data-anchor=""></span><span id="id2333" data-type="indexterm" data-anchor=""></span>standards.</p>
+
+<p id="block-a3875fd33159aafd" data-anchor="">Here be dragons—be very wary of poking them.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-91dafed736850015" data-anchor=""><div id="ch16_hierarchy_of_data_management" class="sect1" data-anchor="">
+<h1 id="block-1cdb1f4c3713cb51" data-anchor="">The Hierarchy of Data Needs</h1>
+
+<p id="block-7cd41ae1d5537426" data-anchor="">Now that you’ve thought <span id="id2334" data-type="indexterm" data-anchor=""></span>about legal and ethical considerations and
+classified your data, you’re ready to manage that data.</p>
+
+<p id="block-e76ac734dbc5de5c" data-anchor="">The motto of the Google Storage team is “You, and only you, can always read
+your data.” There’s a lot to unpack in this pithy
+statement. Briefly:</p>
+
+<ul id="block-11290e3ebfeb556d" data-anchor="">
+<li id="block-45e430251450a1fa" data-anchor="">
+<p id="block-47107148bc847387" data-anchor="">“You, and only you” is the <span id="id2335" data-type="indexterm" data-anchor=""></span>data security aspect (see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_security" data-fragment="ch16_data_security">“Data Security”</a>). Your data must be accessible only to you and those you explicitly
+share it with.</p>
+</li>
+<li id="block-dc275f065299ce29" data-anchor="">
+<p id="block-48eb03cb4d0fcbb4" data-anchor="">“…can always read your data” covers two aspects: <span id="datint" data-type="indexterm" data-anchor=""></span>data integrity
+(see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_integrity" data-fragment="ch16_data_integrity">“Data Integrity”</a>) and data availability
+(see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_availability" data-fragment="ch16_data_availability">“Data Availability”</a>). Your data must not be corrupted in any way; it must be returned to you exactly as it was written. Your data must also be available to you when you try
+to access it.</p>
+</li>
+</ul>
+
+<p id="block-5c2ee877cbd1e621" data-anchor="">Although the motto doesn’t directly cover data efficiency (see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_efficiency" data-fragment="ch16_data_efficiency">“Data Efficiency”</a>), Google’s storage products ensure that you can access your
+data at a reasonable cost, because high access costs prevent actual
+usage.</p>
+
+<p id="block-f64f3ddd9ee463ab" data-anchor="">These four elements form the hierarchy of data needs, modeled on <a href="https://oreil.ly/l3QI9">Maslow’s famous hierarchy of needs</a> (<a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig02" data-fragment="ch16_fig02">Figure 16-2</a>).</p>
+
+<figure id="ch16_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1602-0127c35e3d95.jpg" alt="Diagram illustrating the Hierarchy of Data Needs with four levels: Data Integrity, Data Security, Data Availability, and Data Efficiency." id="block-61c91694bbe201ed" data-anchor="">
+<figcaption id="block-dcc562ad3b6e07e2" data-anchor=""><span class="label">Figure 16-2. </span>The hierarchy of data needs</figcaption>
+</figure>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cda0efb2fd344b58" data-anchor=""><div id="ch16_data_integrity" data-anchor="">
+<h2 id="block-c1c66eb54aa36973" data-anchor="">Data Integrity</h2>
+
+<p id="block-b1c952c1ace2e8d4" data-anchor="">The first layer in our pyramid is data integrity: the fundamental
+guarantee that retrieved information matches exactly what was originally
+written, ensuring that data is neither corrupted nor lost over time.
+Often summarized by the principle “what you read is what you
+wrote,” it serves as a critical measure of the accuracy and
+accessibility of the data stores used to provide a service. To maintain
+this standard, a robust data management strategy must coordinate several
+distinct technical mechanisms:</p>
+
+<ul id="block-cb8adfc33ab34100" data-anchor="">
+<li id="block-d850228001a064aa" data-anchor="">
+<p id="block-779de4e8a93a7b0e" data-anchor="">Data resiliency through storage redundancy and fault tolerance to
+survive hardware failures</p>
+</li>
+<li id="block-de18eb66551eb68d" data-anchor="">
+<p id="block-af9026cc562abebe" data-anchor="">Checksumming to proactively detect silent data corruption (SDC)</p>
+</li>
+<li id="block-23e5b0c4c7922576" data-anchor="">
+<p id="block-0814cfde5840fba7" data-anchor="">Appropriate implementation choices such as append-only logs and multiversion concurrency control (MVCC) to minimize the risk of corruption</p>
+</li>
+<li id="block-600717d6fe82c740" data-anchor="">
+<p id="block-d9dd8b1eabb1ae93" data-anchor="">Validation processes to identify and repair logical inconsistencies</p>
+</li>
+</ul>
+
+<p id="block-a713f9dd9a700c74" data-anchor="">Together, these interconnected components ensure that user data remains
+trustworthy and consistent <span id="id2336" data-type="indexterm" data-anchor=""></span>throughout its lifecycle.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-5427977192cb8772" data-anchor=""><div id="ch16_data_resiliency" data-anchor="">
+<h3 id="block-bae58b239b8d4093" data-anchor="">Data resiliency</h3>
+
+<p id="block-4fd43c54fc110183" data-anchor="">Data must be stored<span id="id2337" data-type="indexterm" data-anchor=""></span> in a way that is resilient to hardware and software
+failures. This requires redundancy across failure domains, including multiple disks or SSDs, servers, and
+racks. However, this still leaves your data in a single region, making
+it vulnerable to a regional failure. It is
+<a href="https://oreil.ly/uzQly">highly
+recommended</a> that you keep copies of your data in multiple regions
+(while respecting legal and regulatory requirements) to protect against the unavailability or loss of an entire region. Replication policies (see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_replication" data-fragment="ch16_replication">“Replication”</a>)  should be chosen carefully to balance resilience against costs.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-44b3b8fdeabf7c19" data-anchor=""><div id="ch16_consistency_checks" data-anchor="">
+<h3 id="block-1a28387eb67abd46" data-anchor="">Consistency checks</h3>
+
+<p id="block-4f7b5d1c784bcc00" data-anchor="">Internal consistency <span id="id2338" data-type="indexterm" data-anchor=""></span>checks can prevent bad data from being written. SQL
+databases provide foreign key constraints to enforce referential integrity,
+<code translate="no" dir="ltr">UNIQUE</code> constraints to prevent duplicates, and <code translate="no" dir="ltr">CHECK</code> constraints to prevent invalid values from being written to a row. These are a valuable defense against
+application-level bugs that might result in storing bad data, although the application must be
+written to handle the errors returned by the database. Other types of
+higher-level storage systems may offer similar protections.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0517d9956763e8e0" data-anchor=""><div id="ch16_checksums" data-anchor="">
+<h3 id="block-fefb6c57291261dd" data-anchor="">Checksums</h3>
+
+<p id="block-928acd9a16909289" data-anchor="">To protect against data <span id="datint_chksms" data-type="indexterm" data-anchor=""></span><span id="chksms" data-type="indexterm" data-anchor=""></span>integrity failures, Google uses checksums at
+multiple layers: the application layer, every storage layer underneath,
+and the RPC layers in between to cover data in flight. Calculating and
+verifying all those checksums is expensive, but it’s how we identify
+when data is corrupted.</p>
+
+<p id="block-75009c32d88a648f" data-anchor="">Silent data corruption (SDC)<span id="id2339" data-type="indexterm" data-anchor=""></span><span id="id2340" data-type="indexterm" data-anchor=""></span> is a problem at scale: hardware failures
+can cause bit-flips in RAM or incorrect calculations on CPUs, corrupting
+data. Although these hardware failures are rare, at a large enough scale
+they will happen. It’s essential that SDC be detected as soon as
+possible to give the best chance of remediation. If an RPC can fail
+because SDC is detected, there’s a chance that the sender can retry the operation; however, if SDC is detected hours or days later, the data is far more likely to
+be unrecoverable.</p>
+<aside data-type="sidebar" id="block-03eb5c8cd3d027c1" data-anchor=""><div id="ch16_case_study_file_corrupted_during_replication" class="sidebar" data-anchor="">
+<h1 id="block-38bd42678ec98a69" data-anchor="">Case Study: File Corrupted During Replication</h1>
+<p id="block-5769236f50b5b4ec" data-anchor="">Why do we have so many <span id="fc_cs" data-type="indexterm" data-anchor=""></span><span id="chksms_cs" data-type="indexterm" data-anchor=""></span>checksums? Because of collisions and the fact
+that corruption can happen in the CPU or RAM of any machine that’s
+processing the data, or on the network while it’s in transit. If checksums were
+computed and checked only by the last server in the chain, and data was
+corrupted before reaching that server, then the server would calculate
+the checksum of corrupted data.</p>
+
+<p id="block-71bb37e118006e51" data-anchor="">Once upon a time, an internal user opened a help request for the SREs
+managing the Google File System (GFS). The user reported that for a
+single file, approximately one read in three would fail to pass their
+application-level checksums. This had the hallmarks of a single corrupt
+chunk, so the SRE handling the help request computed checksums for the
+three chunk copies. (Data corruption is an acceptable reason to touch
+user data, and the SRE can perform such a check without looking at the raw
+data.) They deleted the chunk that was different and let GFS notice that
+a chunk was missing and re-replicate it.</p>
+
+<p id="block-8449527b18e53b5b" data-anchor="">However, the client reported that the problem was still occurring, and
+when the SRE again compared the checksums of the three chunks, they found that  one of them was once again different, despite being copied from a good server.
+No other problems were reported for that machine: it was serving other
+chunks correctly and running multiple services correctly. They engaged
+onsite hardware operations, who swapped out the RAM and CPUs on the
+destination server, the RAM and CPUs on the source servers, and the
+network switches between the servers—but the chunk was still corrupted
+when transferred to the destination server.</p>
+
+<p id="block-074be7ce0ac07310" data-anchor="">Finally, they replaced the Cat5 cable between the destination server and
+the switch, and the chunk was transferred correctly. It turned out that the network cable was corrupting the data in transit in a way that passed the TCP-, RPC-,
+and GFS-layer checksums but was finally detected by the application-layer checksums. This illustrates why we have so many layers of
+checksums: at a large enough scale, one-in-a-trillion events will
+eventually happen. This rare event helped to create a company-wide
+culture of verifying<span id="id2341" data-type="indexterm" data-anchor=""></span><span id="id2342" data-type="indexterm" data-anchor=""></span> data.</p>
+</div></aside>
+
+<p id="block-18ea39bab8114831" data-anchor=""><a href="https://oreil.ly/CO1nc">Bigtable</a> is one
+of Google’s largest infrastructure services, so it has invested significantly in SDC
+prevention and detection, with checksums being the primary technique. This extensive use of checksumming has reduced the rate of SDC in
+Bigtable to roughly one minor event (e.g., a single unrecoverable file
+affecting a small number of tablets) per year. We have a data recovery policy (see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_recovery_policy" data-fragment="ch16_data_recovery_policy">“Creating a Data Recovery Policy”</a>) and data recovery <span id="id2343" data-type="indexterm" data-anchor=""></span><span id="id2344" data-type="indexterm" data-anchor=""></span>tooling for use in those events.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-02a97ec683cce031" data-anchor=""><div id="ch16_application_level_verification" data-anchor="">
+<h3 id="block-53b7c6bfef27ccf2" data-anchor="">Application-level verification</h3>
+
+<p id="block-664a2bd0843cf146" data-anchor="">Application-level verification <span id="datint_applvlverif" data-type="indexterm" data-anchor=""></span><span id="verfi_datint" data-type="indexterm" data-anchor=""></span>is very helpful in detecting
+application-level bugs that cause inconsistent data to be stored. Inconsistencies can be introduced in multiple ways. Here is a
+partial list to <span id="id2345" data-type="indexterm" data-anchor=""></span>consider:</p>
+
+<ul id="block-57209cc0392ecbf3" data-anchor="">
+<li id="block-f4c47f76a8ba8a56" data-anchor="">
+<p id="block-ce07d8211a713c3c" data-anchor="">Having two sources of truth for one piece of data that needs to stay
+in sync, where neither can be derived from the other</p>
+</li>
+<li id="block-703e0c308b373ac8" data-anchor="">
+<p id="block-515be8ab6f19d067" data-anchor="">Data that has been denormalized for performance reasons</p>
+</li>
+<li id="block-5a9dcfa5d69eb36e" data-anchor="">
+<p id="block-9d16ea9f80828950" data-anchor="">Race conditions between processes operating independently on the same
+data</p>
+</li>
+<li id="block-6a6f675ff7e1edca" data-anchor="">
+<p id="block-ed3e3ac78c23da84" data-anchor="">Updates across multiple data sources that cannot be wrapped in a single 
+<span class="keep-together">transaction</span></p>
+</li>
+<li id="block-c7f95dae59ca3a4f" data-anchor="">
+<p id="block-ad3d8b53345fc7ef" data-anchor="">A task crashing part way through an update</p>
+</li>
+<li id="block-4932087fa8e524c8" data-anchor="">
+<p id="block-90edf60ff3c91734" data-anchor="">Decisions made based on updates that haven’t completely replicated</p>
+</li>
+</ul>
+
+<p id="block-77cfa0f2136a4134" data-anchor="">Sometimes these inconsistencies and the resulting reconciliations are
+expected because of an engineering trade-off—e.g., queueing updates for
+later actuation rather than blocking on applying the full update when
+the user requests it. We distinguish between <em>reconciliations</em> and
+<em>repairs</em> to differentiate expected inconsistencies from unexpected
+inconsistencies. Expected inconsistencies are part of the system design,
+whereas unexpected inconsistencies are <span id="id2346" data-type="indexterm" data-anchor=""></span>bugs that should be fixed.</p>
+
+<p id="block-96ce9e99eb3339e5" data-anchor="">Ideally, the repair process for unexpected inconsistencies should capture
+enough debugging information to enable application developers to
+debug, reproduce, and fix the bug. Silently repairing unexpected
+inconsistencies can hide bugs for a long time, and sometimes the
+inconsistencies can build up to the point where they can’t be repaired. Repair
+operations should be logged and monitored with alerts that fire when the number of repairs exceeds a certain threshold, which is decided by the business. In
+some cases, that threshold is one because any repair indicates a serious
+problem. In others a low background level of repairs may be acceptable, with an alert triggered if the number increases, indicating that a new bug may have been
+introduced.</p>
+
+<p id="block-9140690a26b525a2" data-anchor="">Consider Google Play’s architecture for handling user migrations between
+family groups. Because cross-group migration is a rare change that
+impacts multiple downstream services, the platform records the change
+and applies it asynchronously rather than executing it synchronously. If
+a single dependency update fails, the next run of the reconciliation
+pipeline automatically catches and applies the missed state change. The
+transient delay is an acceptable, well-monitored engineering trade-off
+that minimizes overall<span id="id2347" data-type="indexterm" data-anchor=""></span><span id="id2348" data-type="indexterm" data-anchor=""></span> system blast radius.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cf537a7e0595cfb8" data-anchor=""><div id="ch16_data_security" data-anchor="">
+<h2 id="block-c8630beb1f84bff6" data-anchor="">Data Security</h2>
+
+<p id="block-3450e2aebf16cf60" data-anchor="">As <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig02" data-fragment="ch16_fig02">Figure 16-2</a> shows, the next<span id="id2349" data-type="indexterm" data-anchor=""></span> layer of the pyramid is data security. Like data integrity, it
+is a foundational concern. Users care deeply about their data not being
+accessible to people or processes that they haven’t agreed can access
+it. (See
+<a href="https://oreil.ly/vZPVA">Cisco’s 2024
+Consumer Privacy Survey</a>, where 75% of respondents said “I will not
+purchase from organizations I don’t trust with my data.”). This includes
+staff in the company providing the service to users, and staff at the
+underlying infrastructure providers used by the company. Every effort
+should be made to reduce and limit access to user data. Where
+exceptional access to data is essential—e.g., to debug a server that
+crashes when it tries to load data—the access granted should be as
+limited as possible (for example, access to a single account rather than
+all accounts, and only for the time required for the
+investigation). All exceptional accesses should be logged for future
+analysis, ideally to a system that is not under the control of the
+person who is accessing the user data, and without a way to skip this
+logging.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-4d5fc7dec58a40d6" data-anchor=""><div id="ch16_data_access" data-anchor="">
+<h3 id="block-8cf203b6552915b3" data-anchor="">Data access</h3>
+
+<p id="block-c95ede00eed84bb2" data-anchor="">For each type of <span id="datsec_datacc" data-type="indexterm" data-anchor=""></span>data you store, you should ask who can access
+that data and for how long. The core security principle governing access
+is the <span id="id2350" data-type="indexterm" data-anchor=""></span><span id="id2351" data-type="indexterm" data-anchor=""></span>principle of least access (PoLA), granting each user, service, and
+system the minimum necessary privileges to access the minimum data
+required. If you are storing your data in a cloud provider, customer-managed encryption keys allow you to ensure that your cloud provider
+can’t access your data. If you want to protect your data from a single
+entity attempting malicious actions (or just plain old human error), you
+can implement multiparty approval so that a second pair of eyes
+verifies that the operation won’t result in unwanted consequences.
+Different data or operations can have different requirements; for example,
+people’s names might be widely accessible but addresses kept tightly
+restricted.</p>
+
+<p id="block-9c79a536d304283f" data-anchor="">You might have seen data classifications such as <em>confidential</em>,
+<em>internal-only</em>, <em>public</em>, <em>PII</em>, etc. You wouldn’t want your company’s
+website to be displaying data that is internal-only, and you might not
+want confidential information being shared across divisions for legal
+reasons. Classifying your data and putting in place rules for data
+access is important to ensure the data you intend to share is not being
+shared on an unintended platform or<span id="id2352" data-type="indexterm" data-anchor=""></span> with unintended parties.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-c56b74fb54f3dad8" data-anchor=""><div id="ch16_test_data" data-anchor="">
+<h3 id="block-29f4f9915a4abdab" data-anchor="">Test data</h3>
+
+<p id="block-e71690e6fbf9884b" data-anchor="">Engineers need <span id="id2353" data-type="indexterm" data-anchor=""></span><span id="id2354" data-type="indexterm" data-anchor=""></span>data to test with, and the easiest option is often to test with production data. People generally start testing
+with production data because their live dataset is small and easily
+managed. In a fast-paced startup, they may believe there isn’t time
+to create test data and keep it up to date. While this is
+understandable, it’s not acceptable or sustainable in the long term: at
+some point, significant effort needs to be invested in creating test
+data and test environments.<sup><a id="id2355-marker" data-type="noteref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2355" data-fragment="id2355" role="doc-noteref" data-anchor="">2</a></sup> In
+addition, cultural expectations must be set to maintain the test data
+through changes and to create new test data as an essential part of
+building new features. Otherwise, engineers retain far too much access
+to user data, and you’re only one bug away from accidentally running
+<code translate="no" dir="ltr">delete from ...</code>. There are, sadly, many examples of data loss caused by
+an engineer mistakenly running test code or commands against production.</p>
+
+<p id="block-f22c17f51df1097f" data-anchor="">At Google, data is managed by dedicated Storage and Database teams.
+These teams have entirely separate test instances, frequently called
+“crash” instances (which gives you an idea of the stability and reliability to be expected from them), for engineers to
+experiment with. No important data is stored there. In the worst
+case, an instance can be turned down and re-created from scratch if
+necessary without any impact on user data, and most crash cells are
+wiped periodically. Most Storage and Database systems also provide
+shared sandbox-style instances for users to experiment with. The naming
+is deliberately very different from standard production instances so
+that users won’t get confused.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-46de3b6ee5780f40" data-anchor=""><div id="ch16_data_availability" data-anchor="">
+<h2 id="block-2a7d253f278490c2" data-anchor="">Data Availability</h2>
+
+<p id="block-c0982637c0ed77fc" data-anchor="">Once we have<span id="datman_dataval" data-type="indexterm" data-anchor=""></span> ensured our data’s integrity and secured it, we can
+move on to the third layer of the pyramid. Users expect their data to be
+available when they want to access it. Availability is the guarantee
+that a user can access their data whenever they need it, defined by
+specific uptime and latency SLOs that are tailored to the business’s
+core workflows. From an SRE perspective, achieving high availability
+requires a combination of replication, capacity provisioning, and
+maintenance—this ensures that the user experience won’t suffer from severe
+latency degradation during operational downtime.</p>
+
+<p id="block-7fe860386cdf4252" data-anchor="">You might not know how the data you’re storing is being used. For
+example, data in Google Cloud Storage might be archives that are rarely
+accessed or static content used in a high-traffic website.
+Frequency of access is a poor proxy for estimating the impact of
+unavailability, and you can no doubt easily imagine scenarios where
+unavailability of a rarely accessed piece of data is very impactful. So, for
+each customer and each data classification, you must determine
+ your latency and availability requirements.</p>
+
+<p id="block-224ae2edac48c008" data-anchor="">Different companies need different availability for their core
+workflows. Financial firms generally prioritize consistency because
+transactions must always be recorded in the correct order: losing a
+withdrawal or a deposit would result in regulatory problems and customers switching banks. Ecommerce prioritizes availability
+and latency because if a storefront isn’t up, a user can’t buy your
+product and might purchase from a competitor, causing you to lose
+revenue.</p>
+
+<p id="block-7891182537dbd691" data-anchor="">Latency requirements <span id="id2356" data-type="indexterm" data-anchor=""></span>vary greatly between workloads, and different
+workflows within a company may have very different needs. If you are
+running a cron job that needs to finish processing analytical data into
+a daily report for your finance desk, you can potentially tolerate
+latency on the order of hours. However, a user-facing system such as a
+payment processor requires subsecond latencies so that customers can
+make purchases.<sup><a id="id2357-marker" data-type="noteref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2357" data-fragment="id2357" role="doc-noteref" data-anchor="">3</a></sup> Architectural strategies such as caching and geographic
+redundancy can reduce overall load and network costs, and they should be
+considered when planning where to store your data. Because user-facing
+transactions must be highly performant, they must be rigorously
+tested and monitored to ensure they remain fast. From an application or
+user’s perspective, a request timing out is equivalent to the data being
+unavailable for a short period, so it’s important to consider latency
+while considering availability.</p>
+
+<p id="block-4bd64784a3b70eb9" data-anchor="">Multiple techniques can improve availability, including:</p>
+
+<ul id="block-bd69a3cc2afb9ac3" data-anchor="">
+<li id="block-7cbcfe07676fe349" data-anchor="">
+<p id="block-739bb9af5ed245a9" data-anchor="">Replication or redundancy to provide extra replicas to read from. A
+simple system design will statically assign jobs to different replicas.
+A more sophisticated system will dynamically load-balance across replicas.</p>
+</li>
+<li id="block-1471af11439c24b1" data-anchor="">
+<p id="block-c3e1a23bf7e3cf39" data-anchor="">Provisioning so that peak usage doesn’t overload your storage system.</p>
+</li>
+<li id="block-e069102646df4b0b" data-anchor="">
+<p id="block-5b201f6f54aae0eb" data-anchor="">Designing systems that allow replicas to support routine software or
+hardware maintenance without compromising data availability. You don’t
+want to take all the replicas of a piece of data offline at the same
+time.</p>
+</li>
+</ul>
+
+<p id="block-b7fdd2e6780b4bf5" data-anchor="">Once you know your data and business requirements, you can choose a
+storage solution based on that information. You need SLOs around both
+availability and latency; for <span id="id2358" data-type="indexterm" data-anchor=""></span>more details, see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_slos" data-fragment="ch16_slos">“SLOs”</a>.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-eeef570fa4e788b9" data-anchor=""><div id="ch16_data_efficiency" data-anchor="">
+<h2 id="block-d84f22b387df4657" data-anchor="">Data Efficiency</h2>
+
+<p id="block-5445e1a81be4ab64" data-anchor="">We’ve covered the <span id="datman_dateff" data-type="indexterm" data-anchor=""></span>first three layers of the hierarchy of data
+needs, and we’re at our last stop: data efficiency. If you stored your
+entire dataset on every machine in a region, and clients read from
+multiple sources for high availability and low latency, you’d have a
+high-performance and resilient storage system. It would, however, be
+prohibitively expensive, and write latency would increase with the
+number of machines. Throwing money at a storage system<span id="strgsys_ftrs" data-type="indexterm" data-anchor=""></span> may seem like the
+easiest way to make it resilient and fast, but it’s unsustainable at
+scale. Part of your job is to efficiently store data while delivering
+resilience and performance, balancing speed, cost, and quality. This
+isn’t easy; it will involve interesting engineering work, including
+decisions about what hardware and software to purchase, and choosing the
+right trade-offs based on your specific needs.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-16f35178145b4d59" data-anchor=""><div id="ch16_storage_costs" data-anchor="">
+<h3 id="block-c3fa1bffd1e30384" data-anchor="">Storage costs</h3>
+
+<p id="block-4917be8091517fbc" data-anchor="">There are multiple <span id="id2359" data-type="indexterm" data-anchor=""></span>storage costs to consider when building or buying a
+storage system: the cost of storing data on HDDs or SSDs, the CPU and RAM required to
+serve that data and perform maintenance, and the network bandwidth required to
+copy or move data between regions. You will need to balance these costs
+against performance, which requires understanding your
+performance requirements and the options available to you. Storing hot
+data on SSDs and cold data on HDDs, using memory-based filesystems for
+temporary storage, and using ferroelectric RAM (FRAM) for writes to reduce latency are all
+techniques that have been used successfully.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-7345c7ceaf581c80" data-anchor=""><div id="ch16_striping_data_across_regions" data-anchor="">
+<h3 id="block-e5ad70eeed7b074f" data-anchor="">Striping data across regions</h3>
+
+<p id="block-bdd4b0ec5d1bc065" data-anchor="">One large storage <span id="id2360" data-type="indexterm" data-anchor=""></span>user inside Google has moved from replicating all data
+across multiple regions to implementing something akin to a redundant array of independent disks (RAID) configuration across
+regions. Each region stores a subset of the data, like a hard disk in a
+RAID array storing a subset of the data. The subsets are distributed
+such that the loss of any single region can be recovered from, like the loss of any single
+hard disk in a RAID array. Instead of storing
+two copies of the data (100% overhead), it stores half of the data in
+one region, half in a second region, and a code block equal in size to
+half the data in a third region (50% overhead), reducing storage costs
+by 25%. The data storage layer in each region is stored in
+<a href="https://oreil.ly/IpEhG">Colossus</a>,
+which similarly uses a RAID-like encoding across multiple machines.</p>
+
+<p id="block-9dfb4a654e3e35ba" data-anchor="">Now that we have described the features a storage system needs to provide and guarantee, let’s look at the ways that storage systems can fail, and how we can prevent or mitigate those <span id="id2361" data-type="indexterm" data-anchor=""></span><span id="id2362" data-type="indexterm" data-anchor=""></span>failures.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-570ae3b57ffa7a79" data-anchor=""><div id="ch16_what_failure_scenarios_do_you_need_to_consider" class="sect1" data-anchor="">
+<h1 id="block-3750e228be399fa1" data-anchor="">What Failure Scenarios Do You Need to Consider?</h1>
+
+<p id="block-d76ce5db159c5427" data-anchor="">Users usually don’t forgive <span id="id2363" data-type="indexterm" data-anchor=""></span>failures in data management. Companies are
+generally less forgiving than individuals and will often choose to find
+another supplier if failures happen too often or are severe enough.
+Failures result in bad press, loss of user trust, and loss of
+revenue—sometimes compensation must be paid if an SLA is breached.</p>
+
+<p id="block-ad07e998ef25544a" data-anchor="">Implementing backups without considering the failure scenarios you could
+be recovering from will result in incomplete coverage or unnecessary
+expense. Here is a necessarily incomplete list of scenarios to
+consider.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f390a0aa3e2a1e2e" data-anchor=""><div id="ch16_operator_error_or_malicious_action" data-anchor="">
+<h2 id="block-b0299582d7cbcdde" data-anchor="">Operator Error or Malicious Action</h2>
+
+<p id="block-810573b7eb6e9c62" data-anchor="">Human operators, configuration <span id="id2364" data-type="indexterm" data-anchor=""></span>management systems, and autonomous AI
+agents are all inherently error-prone and will make mistakes. It’s also
+possible for a human to deliberately and maliciously delete data. Your
+options for defending against this are:</p>
+
+<ul id="block-d756506fbbcd4975" data-anchor="">
+<li id="block-b19c75c02a292b7c" data-anchor="">
+<p id="block-2ce4fa4d6eb8cdd4" data-anchor="">Configuring snapshots, backups, or both. When restoring from a snapshot or backup, any writes made between the last known good recovery point (which can be difficult to identify) and the time when the operator error or malicious action occurred will likely be
+lost. Snapshots share fate with the live data, so it’s possible that an event affecting the live data will affect the snapshots, too. Backups are separate copies of the data, so they are less likely to be affected.</p>
+</li>
+<li id="block-fa704e4415424883" data-anchor="">
+<p id="block-fa05e896deb908c9" data-anchor="">Minimizing human access to your data, particularly unilateral human access, to reduce the risk of operator error or malicious action.</p>
+</li>
+</ul>
+<div data-type="note" id="block-9037210d91ab4f89" data-anchor=""><h6 id="block-ab3c2ab63267cb72" data-anchor="">Note</h6>
+<p id="block-a79da548e5a248d6" data-anchor="">Snapshots and backups will be discussed in detail in <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_backups_and_restores" data-fragment="ch16_backups_and_restores">“Backups and Restores”</a>. The quick summary is that a
+snapshot is a metadata-only operation adding extra references to the
+underlying data that pin the underlying data and prevent it being
+overwritten or garbage collected. In contrast, a backup is a fully
+separate copy of the underlying metadata and data.</p>
+</div>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5daf608d0ec3a286" data-anchor=""><div id="ch16_bad_data_written_by_applications" data-anchor="">
+<h2 id="block-ed2208fb71e17f99" data-anchor="">Bad Data Written by Applications</h2>
+
+<p id="block-31e9b44ba490be5d" data-anchor="">All software has bugs, so <span id="id2365" data-type="indexterm" data-anchor=""></span>there is a risk that an application will write
+bad data. Your options for defending against this are:</p>
+
+<ul id="block-f0680902f262328b" data-anchor="">
+<li id="block-2e62242a8e7513e2" data-anchor="">
+<p id="block-65d5b609331ccb52" data-anchor="">Configuring snapshots, transaction logs (so you can replay writes after
+fixing the bug), or backups</p>
+</li>
+<li id="block-c28db41edfb27a24" data-anchor="">
+<p id="block-e919748a25773e5d" data-anchor="">Adding application-level checks to detect bad data (e.g., checksums to
+detect hardware corruption or invariant checks to detect bugs)</p>
+</li>
+<li id="block-2594c4dc74800a97" data-anchor="">
+<p id="block-c27be3df29d0d413" data-anchor="">Adding reconciliation pipelines to detect and fix bad data</p>
+</li>
+</ul>
+
+<p id="block-706369b9df414aa4" data-anchor="">Note that replication does not mitigate this risk because it
+automatically propagates corrupt data to all replicas.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-59e4d185b3c91513" data-anchor=""><div id="ch16_data_destroyed_or_corrupted_by_a_storage_system" data-anchor="">
+<h2 id="block-94404ec0bdc9d99f" data-anchor="">Data Destroyed or Corrupted by a Storage System</h2>
+
+<p id="block-76010a94b0d805c1" data-anchor="">It’s unlikely, but <span id="id2366" data-type="indexterm" data-anchor=""></span>possible, that a bug in a storage system could destroy
+your data, either at rest or during writes (e.g., deleting a table or
+writing partial data). How often does hardware failure cause corruption? Research conducted on Facebook’s RocksDB key-value storage engine indicated that corruptions were introduced roughly once every three months for each 100 petabytes of data. In 40% of those cases, it was determined that the corruption had already propagated to other replicas.<sup><a id="id2367-marker" data-type="noteref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2367" data-fragment="id2367" role="doc-noteref" data-anchor="">4</a></sup></p>
+
+<p id="block-277646fa50d84553" data-anchor="">Your options for defending against this are:</p>
+
+<ul id="block-72e61a31a74b47fe" data-anchor="">
+<li id="block-07c5d9e348c156ef" data-anchor="">
+<p id="block-9b2f08f506d70d75" data-anchor="">Configuring snapshots, backups, or both. Snapshots
+share fate with the live data, so it’s possible that the bug affecting
+the live data will affect the snapshots too. Backups are separate copies of
+the data, so they are less likely to be affected.</p>
+</li>
+<li id="block-f92a44c2371a0520" data-anchor="">
+<p id="block-5498a6197641e094" data-anchor="">Writing to two or more storage systems in parallel. These should be in different failure domains (e.g., regions) to minimize shared
+fate for other failure scenarios.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b1ab2c90c3dd25b0" data-anchor=""><div id="ch16_data_unavailability_or_loss_due_to_hardware_failure" data-anchor="">
+<h2 id="block-2091f78651324066" data-anchor="">Data Unavailability or Loss Due to Hardware Failure</h2>
+
+<p id="block-f04d16d25d3fce96" data-anchor="">Good data written by <span id="datman_fsdef_hdf" data-type="indexterm" data-anchor=""></span>your application could be corrupted by hardware
+failure. This is typically only detected when the data is read back and
+fails validation (hence Google’s heavy use of checksumming, as discussed in <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_checksums" data-fragment="ch16_checksums">“Checksums”</a>). The failure of a critical combination of machines or disks will lead to data
+unavailability or permanent loss in a storage system, similar to losing
+multiple hard disks in a RAID array. Your options for defending against
+this are:</p>
+
+<ul id="block-7125303ab72c059d" data-anchor="">
+<li id="block-ad82e237c4b39fa1" data-anchor="">
+<p id="block-92c9fc334baf3667" data-anchor="">Changing the encoding of your data to tolerate more failures—e.g., changing from RAID5 to RAID6, allowing for high durability with lower storage costs than replication. Note that this is not supported by all storage systems.</p>
+</li>
+<li id="block-e3a920aafd913ef6" data-anchor="">
+<p id="block-137e6926100f401e" data-anchor="">Configuring backups. Snapshots are not effective because
+they share fate with the live data.</p>
+</li>
+<li id="block-167d40725683cf6a" data-anchor="">
+<p id="block-29c6ee30744d7b15" data-anchor="">Replicating your data. This will allow you to serve from a separate failure
+domain while the hardware is restored. However, it won’t protect
+you from data that was corrupted before it<span id="id2368" data-type="indexterm" data-anchor=""></span> was replicated.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-965f542eb0f46e5e" data-anchor=""><div id="ch16_data_unavailability_or_loss_due_to_region_failure" data-anchor="">
+<h2 id="block-e608e62f49c1adee" data-anchor="">Data Unavailability or Loss Due to Region Failure</h2>
+
+<p id="block-5cf506530c323316" data-anchor="">In extreme cases, such <span id="id2369" data-type="indexterm" data-anchor=""></span>as a datacenter fire, an entire region may be lost. Your options for defending against this type of failure scenario are:</p>
+
+<ul id="block-609e55fc1a8fe922" data-anchor="">
+<li id="block-eb9f0ac5dd0b6c34" data-anchor="">
+<p id="block-ca7dfd8a58ffd430" data-anchor="">Configuring backups, though the destination must be in a different
+region or offline at a remote storage facility</p>
+</li>
+<li id="block-e55bd5e0226081ff" data-anchor="">
+<p id="block-325c194bd4af12b3" data-anchor="">Replicating your data to another region</p>
+</li>
+</ul>
+
+<p id="block-9629c581a6eba131" data-anchor="">When considering the risk, design a geographic placement strategy to
+ensure your backups and replicas sit outside the primary location’s
+blast radius. Synchronously replicating a database adds latency to
+writes and transactions but provides strong guarantees against failure
+of one region. Replicating files or blobs is typically asynchronous and
+may take hours. There are additional storage, processing, and networking
+costs associated with replication that need to be balanced against the
+increased reliability, particularly for data with a high churn rate.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-538106eaf51b6371" data-anchor=""><div id="ch16_slos" class="sect1" data-anchor="">
+<h1 id="block-01486151b56ebe1a" data-anchor="">SLOs</h1>
+
+<p id="block-16e147b54f221dec" data-anchor="">For a detailed <span id="slo_datman" data-type="indexterm" data-anchor=""></span><span id="datman_slo" data-type="indexterm" data-anchor=""></span>treatment of SLOs in general, see <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08" data-fragment="ch08">Chapter 8</a>. This
+section discusses SLOs as they pertain specifically to data management.</p>
+
+<p id="block-08713aa9bd9133f3" data-anchor="">When designing data storage systems, you must account for three core
+objectives:</p>
+<dl id="block-f4174310461493c1" data-anchor="">
+<dt id="block-959ad1542242cf33" data-anchor="">Recovery Point Objective (RPO)</dt>
+<dd id="block-055fb51677005b65" data-anchor="">
+<p id="block-32ba37c6468f60f0" data-anchor="">The maximum acceptable age of data
+when restoring from a backup</p>
+</dd>
+<dt id="block-c8603c62698ce270" data-anchor="">Restore Time Objective (RTO)</dt>
+<dd id="block-7969d68525fe7017" data-anchor="">
+<p id="block-f868e958b9efec68" data-anchor="">The maximum acceptable time allowed to
+fully restore the data after a failure</p>
+</dd>
+<dt id="block-3b45968e1522623e" data-anchor="">Restore Window Objective (RWO)</dt>
+<dd id="block-19a22d8296e904bd" data-anchor="">
+<p id="block-75c137027a30869b" data-anchor="">How far back in time you need to
+restore your data</p>
+</dd>
+</dl>
+
+<p id="block-5b8a60b83e316b8c" data-anchor=""><a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig03" data-fragment="ch16_fig03">Figure 16-3</a> shows where each of these is relevant in the backup plan.</p>
+
+<figure id="ch16_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1603-237e7993341e.jpg" alt="Diagram illustrating the roles of Restore Window Objective (RWO), Recovery Point Objective (RPO), and Restore Time Objective (RTO) in determining the backup plan&#x27;s strategy, with stages from oldest retained backup to full restoration following an incident." id="block-dc253d1c06d41bf5" data-anchor="">
+<figcaption id="block-010af3ee6d29b2d6" data-anchor=""><span class="label">Figure 16-3. </span>Where each objective is relevant in the backup plan</figcaption>
+</figure>
+
+<p id="block-49929179bb0a6f94" data-anchor="">You will build your SLOs on these objectives—for example, “backups for 99% of
+data sources are within RPO 99% of the time.” Don’t fall into the trap of
+evaluating the capabilities of your existing storage systems, then
+designing and implementing a backup plan that can meet RPO, RTO, and RWO
+targets that seem achievable based on your current constraints. Rather,
+your RPO, RTO, and RWO should be considered first, and these should
+drive the design of your backup strategy. In many cases, they <span id="id2370" data-type="indexterm" data-anchor=""></span>would also drive the
+design and implementation of your storage strategy.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bdef0d22623e2c51" data-anchor=""><div id="ch16_recovery_point_objective_rpo" data-anchor="">
+<h2 id="block-ee6ad525c07ac5af" data-anchor="">Recovery Point Objective</h2>
+
+<p id="block-1b779c57ef82425f" data-anchor="">How recent must <span id="id2371" data-type="indexterm" data-anchor=""></span><span id="id2372" data-type="indexterm" data-anchor=""></span>your data be when restoring? Or, looking at it from another perspective, how much business or user data can you afford to
+lose? RPO defines the maximum amount of time between backups,
+and thus how much data you’re prepared to lose. For example, for
+secondary reporting systems that aggregate data from other sources, a
+24-hour RPO might be perfectly valid. For a banking application, the
+target might be zero seconds because no amount of data loss is
+acceptable, even if that target is not 100% achievable.</p>
+
+<p id="block-40b15dea7542e194" data-anchor="">Deciding on your
+RPO will determine how frequently you need to take backups, which will
+limit how long any single backup can take. Limiting the duration of each
+backup will constrain your choice of backup system and might place an
+upper limit on the amount of data you can store in a single instance. An upper bound on the size of instances may require you to
+shard your storage, which may in turn require substantial changes to
+your application. You can see why deciding on RPO as early as possible
+is essential—it has a significant impact on many other parts of your
+system and can greatly constrain your implementation choices.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ad58709d3609477d" data-anchor=""><div id="ch16_restore_time_objective_rto" data-anchor="">
+<h2 id="block-9e4c929e4a01f6ef" data-anchor="">Restore Time Objective</h2>
+
+<p id="block-958f80cecd4c2c40" data-anchor="">How quickly do <span id="id2373" data-type="indexterm" data-anchor=""></span><span id="rto_datmanslo" data-type="indexterm" data-anchor=""></span>you need to be able to restore your data? The upper bound
+on acceptable restore time determines your RTO. Note that RTO is a
+cumulative metric that includes time to detect, time to action, and
+time to restore. This is ultimately a business decision driven by
+business needs. Your target RTO will also constrain your implementation
+choices. For example, restoring from a backup might take a prohibitively long
+time, so you may need to use snapshots or a hot spare instead. Defining your RTO
+will help you provision hardware appropriately: you need enough spare
+capacity for a full restore within the RTO, and if you’re talking about
+restoring 100 terabytes of data, that’s a lot of read, write, and network
+bandwidth—do your systems have enough?</p>
+
+<p id="block-38e92c655c9caa22" data-anchor="">Snapshots are inherently faster to restore than backups because they
+require only metadata changes rather than data changes, but be aware of the
+shared fate aspect of snapshots: if the failure mode affects both live
+data and the snapshot you want to restore from, your snapshot isn’t a
+complete restore option. In a situation like that, you might be able to
+combine a snapshot restore for the vast majority of data with a targeted
+backup restore for the data that’s damaged in the snapshot. However, you will need to verify that it’s possible to
+identify the corrupted or lost data sufficiently well, that your backup
+system supports restoring a subset of a backup, and that restoring a
+subset of a backup will consistently run substantially faster than a full restore. There are a few reasons why this might not be the case, including:</p>
+<dl id="block-50ac6c377d11cee8" data-anchor="">
+<dt id="block-8e6aea2c4039079f" data-anchor="">Sequential media constraints</dt>
+<dd id="block-3025a46a91d3680b" data-anchor="">
+<p id="block-db7315efc5712d3e" data-anchor="">Restoring from a backup on tape requires
+scanning through the tape to find the files you want. The time to restore depends on the position of the data on the tape; it will be faster if the data is at the start
+of the tape, but if it’s near the end
+it won’t be any faster than reading all the data off the tape. You might also need to transport the tape from off-site, adding to the delay.</p>
+</dd>
+<dt id="block-e94f3d0bdf1e89a4" data-anchor="">Granularity limits</dt>
+<dd id="block-bd11b79a66e129a2" data-anchor="">
+<p id="block-bdc8a8c341619b19" data-anchor="">If you back up an entire SQL database, your
+minimum restore granularity is likely to be a full table, even if you
+need only a single row from that table.</p>
+</dd>
+<dt id="block-7c4be9a53851fbdb" data-anchor="">Archive layouts</dt>
+<dd id="block-cc205e7f1ed48778" data-anchor="">
+<p id="block-e07b86814027ebb6" data-anchor="">If you tar up multiple files and archive the
+resulting tar file, you will need to read through that file until you
+find the file you want. Zip files support seeking to the right file, but
+if your zip file is in cloud storage you will <span id="id2374" data-type="indexterm" data-anchor=""></span>most likely have to
+transfer the entire file to local storage anyway.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e6fc0f04c68a96a3" data-anchor=""><div id="ch16_restore_window_objective_rwo" data-anchor="">
+<h2 id="block-fa9f986e92249c0e" data-anchor="">Restore Window Objective (RWO)</h2>
+
+<p id="block-9a913ed9f1f7eb3f" data-anchor="">How far back in <span id="slo_datman_rwo" data-type="indexterm" data-anchor=""></span><span id="datman_slo_rwo" data-type="indexterm" data-anchor=""></span><span id="rwo_datmanslo" data-type="indexterm" data-anchor=""></span>time do you need to be able to restore your data? That window
+of available restores determines your RWO. Data loss, and particularly
+data corruption, frequently go undetected until something tries and
+fails to read the data. For example, if you have a policy of daily
+backups with a two-backup retention window, then you can’t recover from
+corruption from three days ago. Conversely, a retention policy of 14
+days allows recovery from any day in that period, with the caveat
+that up to 24 hours of data could be lost. Why 24 hours? If backups are
+taken at midnight and corrupted data is written at 23:50, then the
+last good backup is almost 24 hours old.</p>
+
+<p id="block-544420f040f954ab" data-anchor="">Your RWO must be long enough to meet business requirements, while being
+short enough to satisfy data retention and deletion
+requirements (see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_legal_and_ethical_considerations" data-fragment="ch16_legal_and_ethical_considerations">“Legal and Ethical Considerations”</a>) and keep costs acceptable. Some workloads will naturally read all
+data in a dataset and quickly detect<span id="id2375" data-type="indexterm" data-anchor=""></span><span id="id2376" data-type="indexterm" data-anchor=""></span><span id="id2377" data-type="indexterm" data-anchor=""></span> data loss or corruption.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-0ddac40c4d15220e" data-anchor=""><div id="ch16_replication" class="sect1" data-anchor="">
+<h1 id="block-75b4295083df5469" data-anchor="">Replication</h1>
+
+<p id="block-774a321201fac68d" data-anchor="">Data replication is a <span id="id2378" data-type="indexterm" data-anchor=""></span>strategic business decision that balances cost
+against improved performance and availability, by giving you multiple
+regions to serve from so a service can survive the loss of one region.
+However, replication cannot be your sole recovery mechanism because of
+two well-known failure modes:</p>
+<dl id="block-6edbfd68da59f0c4" data-anchor="">
+<dt id="block-57af595a58b1cb29" data-anchor="">Corruption propagation</dt>
+<dd id="block-b1782ee66618312e" data-anchor="">
+<p id="block-07ac3d2cc05c2b19" data-anchor="">If corrupt data is written to a primary
+instance, it immediately replicates to all downstream copies, leaving no
+pristine state to restore from.</p>
+</dd>
+<dt id="block-c5f037add878b484" data-anchor="">State-change replication</dt>
+<dd id="block-988f79acdabf5cf0" data-anchor="">
+<p id="block-cac2c9ebc12fd72a" data-anchor="">Replication offers zero protection against accidental
+human error, application bugs, or malicious deletion, because the delete
+command happily replicates everywhere.</p>
+</dd>
+</dl>
+
+<p id="block-2ebeed6c2734a2a4" data-anchor="">To recover, you need a way to (partially) revert the corrupted data to a known good state, and for that you need snapshots or backups. If
+you are running a data analysis job on intermediate data, that
+intermediate data can be regenerated if lost, and only one copy may be necessary. If you’re storing data on credit card transactions, you
+cannot lose this data, for both regulatory and customer trust reasons.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-efac2c9fffd20476" data-anchor=""><div id="id548" data-anchor="">
+<h2 id="block-aa884e9a642dbaee" data-anchor="">Considerations When Deciding Whether to Use Replication</h2>
+
+<p id="block-bd060aa8a7abafab" data-anchor="">If you choose <span id="datrep_impcons" data-type="indexterm" data-anchor=""></span>to use replication, you will need to consider RPO, RTO, and
+RWO, as described in <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_slos" data-fragment="ch16_slos">“SLOs”</a>. Determining
+how many replicas your data needs is only the first step; you need to
+consider the maximum replication delay that still meets business needs.
+Synchronous replication makes recovery simpler, but it adds write
+latency to ensure consistency and also has the downside of replicating bad data synchronously. Asynchronous replication is fast, but
+it might be delayed for a long time, especially for
+hot data. This applies particularly to failovers: if your replication is
+five minutes behind, triggering a failover is effectively performing a hard
+reset to the state of the world five minutes ago. If that data loss isn’t
+acceptable, your replicas are providing an expensive false sense of security, and
+you should really be looking at a strongly consistent replication
+strategy.</p>
+
+<p id="block-3035dad682c10c3c" data-anchor="">For most mission-critical storage systems, the industry standard has
+been to store three replicas of the data, generally at least in
+different datacenters, but preferably in different cloud regions so you
+are guarded against natural disasters, utility failures, geopolitics,
+etc. If one datacenter goes offline, the business will remain
+operational with near-zero RPO.</p>
+
+<p id="block-6f637e3f36b765c6" data-anchor="">Many workloads (e.g., online shopping) have far more reads than writes. In these cases, read-only replicas are an effective way to reduce load on the writable replicas. These replicas can also be deployed closer to users, so that only writes need to be sent to another region while reads are served locally.</p>
+
+<p id="block-1b13e8a01e2a5865" data-anchor="">Be sure you thoroughly understand the details of how a storage system
+scales with each additional replica before deployment, to ensure you do
+not hit an unexpected performance cliff during high-growth phases.</p>
+
+<p id="block-2659a4c88ee6f415" data-anchor="">Evaluating a <span id="id2379" data-type="indexterm" data-anchor=""></span>storage platform requires analyzing its replication architecture and observing how it behaves under realistic production workloads. There are two main configurations:</p>
+<dl id="block-81bfad3be5163b4d" data-anchor="">
+<dt id="block-e7170f3e1d7b11dc" data-anchor="">Single-leader topologies</dt>
+<dd id="block-26b5f300c1fb34a9" data-anchor="">
+<p id="block-8fe81f0171be2368" data-anchor="">The simplest <span id="id2380" data-type="indexterm" data-anchor=""></span>replication model,
+featuring a single primary and multiple followers. Because all write
+operations are routed through the single leader, the system enforces
+strict ordering constraints out of the box.</p>
+</dd>
+<dt id="block-552704d379f874c5" data-anchor="">Multileader topologies</dt>
+<dd id="block-9903089027bf758f" data-anchor="">
+<p id="block-841531c24934597e" data-anchor="">A more <span id="id2381" data-type="indexterm" data-anchor=""></span>flexible, resilient, and scalable configuration featuring
+multiple primaries, potentially paired with multiple followers. This
+approach is well suited to geographically distributed deployments because clients can write directly to their local replica.</p>
+</dd>
+</dl>
+
+<p id="block-1d66c1eb463d790a" data-anchor="">With multileader topologies, there must be a
+method of conflict resolution to handle overlapping writes to different
+leaders. The existence of conflicts isn’t always reported to writers,
+and “last write wins” semantics may not be appropriate for your
+application. Ensure that you and your application developers understand
+the semantics of conflict resolution.</p>
+
+<p id="block-1f21de64fe651c59" data-anchor="">Another important factor is whether you want to make
+replication synchronous or asynchronous. Synchronous <span id="id2382" data-type="indexterm" data-anchor=""></span>replication is much
+easier to reason about because a successful write will be visible on
+other replicas, but write latency is higher. Asynchronous replication
+offers much lower write latency, at the cost of a more difficult
+consistency model because a successful write may not be visible
+everywhere immediately.</p>
+
+<p id="block-66f25039082ec421" data-anchor="">For <span id="id2383" data-type="indexterm" data-anchor=""></span>asynchronous replication, determining an upper bound for latency is
+important—what is the maximum replication latency that meets your
+application’s needs, and how do you ensure that replication latency
+stays below that limit? If the leader of your data storage system is sharded
+and your replication is asynchronous, you need telemetry into the replication latency of different follower shards, because
+the application may need to handle different replication
+latencies depending on the shard.</p>
+
+<p id="block-8dc259363ab94da1" data-anchor="">Is replication guaranteed or best effort? In a best-effort scenario,
+your system attempts replication and abandons it if it’s
+unsuccessful; therefore, it’s potentially lossy. If you operate under
+best-effort semantics, you will need processes to handle divergent
+replicas. Divergent replicas are hard to detect and extremely hard to
+repair, particularly when the divergence cascades down to the
+application layer.</p>
+
+<p id="block-de0cfcd23023d9f0" data-anchor="">Lastly, when changing replication strategies, don’t forget to
+plan for any additional compute, networking, and storage requirements,
+as these could impact <span id="id2384" data-type="indexterm" data-anchor=""></span>replication performance.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-02c03f1918d56b36" data-anchor=""><div id="ch16_dealing_with_the_loss_of_a_replica" data-anchor="">
+<h2 id="block-0cc08ec8ef18cba9" data-anchor="">Dealing with the Loss of a Replica</h2>
+
+<p id="block-88bf6830840f7a5d" data-anchor="">Replica loss will happen eventually, and you need to plan for the many
+different ways this can occur. As we’ve seen, there are two main topologies
+to consider, single leader and multiple leader, and we can lose either a
+follower or a leader in each. (Leaderless topologies like Cassandra
+deal with loss of a replica transparently.)</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-5ddd7aa801329cca" data-anchor=""><div id="ch16_single_leader" data-anchor="">
+<h3 id="block-53c89685321f5f57" data-anchor="">Single-leader topologies</h3>
+
+<p id="block-d43fa06844e715e3" data-anchor="">If a follower <span id="adtrep_replos_sinldr" data-type="indexterm" data-anchor=""></span>in a single-leader topology is temporarily unavailable but will recover, waiting can
+be a viable strategy. However, you will need enough storage on the
+leader to store the growing backlog of data that needs to be replicated,
+and there will be substantial load on the leader when the replica
+returns.</p>
+
+<p id="block-19af70b532d3f22e" data-anchor="">In the event that you lose a follower permanently, there should be a
+well-documented process for replacement. In many systems, that
+replacement can be performed automatically, but there are a few things you’ll want to consider before enabling this feature:</p>
+
+<ul id="block-2d564917f16c91f9" data-anchor="">
+<li id="block-f2fbc7cbe3684f26" data-anchor="">
+<p id="block-55df4734069f2a78" data-anchor="">Ensure that applications will automatically switch to the new follower, and
+that there is sufficient capacity on all nodes to handle one replica
+being down for an extended period. Because asynchronous replication
+can result in data gaps during a failover, ensure that your applications can handle
+skipped or delayed data.</p>
+</li>
+<li id="block-514919283e504873" data-anchor="">
+<p id="block-e3bbbf630437fd37" data-anchor="">If you have only one follower (common with leader-follower database
+systems), is it better for applications reading from it to switch to the
+leader, or should they wait for the new follower, to avoid adding load to the
+leader? Ensure that the leader can handle the extra traffic. SREs should
+implement load shedding so that low-priority clients are limited
+during these peak periods.</p>
+</li>
+</ul>
+
+<p id="block-511309cb2107cdce" data-anchor="">If you lose the leader, on the other hand, waiting is unlikely to be a
+viable strategy because no writes can be performed. Promoting a follower
+to leader should be an automated process or a well-documented and well-tested manual
+process.</p>
+
+<p id="block-0ae94864142fa738" data-anchor="">If replication is synchronous, it’s unlikely that any writes were lost. However, if replication is asynchronous, some writes may not yet have replicated. Consider the following:</p>
+
+<ul id="block-7b8687e93d4ae0a8" data-anchor="">
+<li id="block-2d083ef53db509b9" data-anchor="">
+<p id="block-d835a275d6fabefd" data-anchor="">Do you have visibility into how delayed replication was so that you
+can calculate an upper bound on lost writes?</p>
+</li>
+<li id="block-857d634f42b2ffe5" data-anchor="">
+<p id="block-451b8ed41c59cf77" data-anchor="">Is it possible to replay those lost writes from application logs or
+other sources?</p>
+</li>
+<li id="block-bff397d57fe185a2" data-anchor="">
+<p id="block-435a68230baec848" data-anchor="">How will your applications handle lost writes?</p>
+</li>
+<li id="block-a91b60794b1c2fd0" data-anchor="">
+<p id="block-945a5f069ff167f6" data-anchor="">Is automatic promotion of a follower to leader an option? If so, will your applications switch to the new leader once it has been
+promoted, or will they need <span id="id2385" data-type="indexterm" data-anchor=""></span>to be reconfigured or restarted?</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-5ebf06de74fd0950" data-anchor=""><div id="ch16_multiple_leader" data-anchor="">
+<h3 id="block-c656a1b1c52fe0b5" data-anchor="">Multileader topologies</h3>
+
+<p id="block-117c046b32bdeb6e" data-anchor="">The concerns related to losing a follower in a multileader topology are the same as those in a single-leader topology. However, the situation is different when it comes to losing a leader. Generally, replacing a leader is
+less urgent because the remaining leaders can continue to accept writes.
+Understanding whether writes were lost in asynchronous systems is
+potentially much harder, though, because replication delay can be highly variable, and you may be dealing with a fully connected graph with 
+<span class="keep-together"><em>N</em> nodes.</span></p>
+
+<p id="block-5db149a1c137974d" data-anchor="">If writes have propagated only to a subset of leaders, it may be
+possible to restore those writes to the leaders that do not have them. Beware of split-brain scenarios caused, for example, by a network link being down, as this may require manual determination of which writes should be retained. Ideally, the software will
+provide tooling to support this, because it’s complex; the process needs
+to write to a given replica without that write being replicated to all other
+replicas.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-358b7bfb015f9a40" data-anchor=""><div id="ch16_backups_and_restores" class="sect1" data-anchor="">
+<h1 id="block-be492b3b157bee43" data-anchor="">Backups and Restores</h1>
+
+<p id="block-1059ac68fc2be66c" data-anchor="">People often focus on backups without sufficient consideration for
+restores. Everybody cares about restores on the day they need to restore
+the data and service to users, but the process and outcomes are often untested. You need to figure out an appropriate backup
+schedule and process, ensuring that your backups don’t share fate with
+the data.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4fe117303c5758f1" data-anchor=""><div id="ch16_snapshots_vs_backups" data-anchor="">
+<h2 id="block-28a3abaf561fb41c" data-anchor="">Snapshots Versus Backups</h2>
+
+<p id="block-2ff2874090ff6b6b" data-anchor="">It’s important to <span id="datman_snpsts_bcup" data-type="indexterm" data-anchor=""></span><span id="snpsts_vbckups" data-type="indexterm" data-anchor=""></span><span id="bck_csnpshts" data-type="indexterm" data-anchor=""></span>understand the difference between <em>snapshots</em> and
+<em>backups</em>. Many storage and database systems provide <em>copy-on-write
+snapshots</em>, which generally only require changes to metadata to preserve
+data as it was at a certain point in time.</p>
+
+<p id="block-2f05097402d9aedb" data-anchor="">However, snapshots partially share fate with the data they’re a snapshot
+of: if a live file is lost through data corruption, it will also be lost
+in all snapshots it’s present in. Conversely, snapshots remain
+unaffected by some other types of failures, such as an application bug
+writing bad data or an operator error deleting a file or directory.
+Because snapshot generation is quite cheap, teams can take snapshots frequently. They are particularly helpful as insurance before
+making a risky change, because you can quickly and easily roll back to
+the snapshot you took. This will still involve the loss of mutations
+made after the snapshot was taken, but it’s better than complete loss of
+the data.</p>
+
+<p id="block-838bea82b46396db" data-anchor="">Backups are separate physical copies of the data, not logical copies like
+snapshots. Taken correctly, they should not share fate at all with the
+original data. There is a
+substantial cost to taking them, however: data needs to be read from the
+original location, transferred across the network, and written to the
+new location. (For strategies to balance backup costs against
+restoration performance and reliability, see
+<a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_full_incremental_or_differential" data-fragment="ch16_full_incremental_or_differential">“Full, Incremental, or Differential?”</a>.)</p>
+
+<p id="block-ff1eba89d24bc206" data-anchor="">The greater the separation between the original and the
+backup, the better: a backup on the same hard disk as the original data
+saves you if you overwrite the original data but doesn’t save you from
+hard disk failure. A “3-2-1” backup strategy<span id="id2386" data-type="indexterm" data-anchor=""></span><span id="id2387" data-type="indexterm" data-anchor=""></span> is 
+<span class="keep-together">recommended:</span></p>
+<dl id="block-473c235cef479f71" data-anchor="">
+<dt id="block-2dc17dc5ee5ce957" data-anchor="">3 copies</dt>
+<dd id="block-14e04bc30caf7210" data-anchor="">
+<p id="block-ffb2841b4b6638fb" data-anchor="">Maintain three distinct instances of your data (one primary
+production copy and at least two backups).</p>
+</dd>
+<dt id="block-33ace8a4b0b94d86" data-anchor="">2 media types</dt>
+<dd id="block-50ff7bc4a071dce7" data-anchor="">
+<p id="block-e63dfb696ab2279f" data-anchor="">Store the backups on two different physical media types
+to protect against systemic hardware defects.</p>
+</dd>
+<dt id="block-a8693356a7152b77" data-anchor="">1 off-site location</dt>
+<dd id="block-5f294953f986ee24" data-anchor="">
+<p id="block-65c79c486740994a" data-anchor="">Keep at least one backup copy off-site or in a
+geographically distinct cloud service, taking local data residency and
+regulatory mandates into account.</p>
+</dd>
+</dl>
+
+<p id="block-87e778dcbac3c424" data-anchor="">The credentials required to modify or delete a backup should be highly
+restricted, and ideally anything that can write to live data will have
+zero administrative access to backups to prevent the same bug or
+malicious action affecting the backups as well.</p>
+
+<p id="block-9f6d0aad405e527d" data-anchor="">In practice, the most effective <span id="id2388" data-type="indexterm" data-anchor=""></span>disaster recovery strategies often combine both mechanisms  to gain the benefits of each.
+Snapshots are cheap and quick to take, so you can have many of them, and
+they are quick to restore, allowing for short RTOs. Backups are more expensive and slower both to create and to restore, but they do not share fate with the original data, as snapshots do. Having both gives you the option to quickly restore a recent
+snapshot when that’s the appropriate response to data loss or, when
+necessary, to restore from a backup that’s unlikely to have
+suffered the same data loss. The right mix of snapshots and backups will
+be determined by your RPO, RTO, and RWO, and their<span id="id2389" data-type="indexterm" data-anchor=""></span><span id="id2390" data-type="indexterm" data-anchor=""></span><span id="id2391" data-type="indexterm" data-anchor=""></span> associated SLOs.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9e92aa4aeee69bb8" data-anchor=""><div id="ch16_point_in_time_recovery" data-anchor="">
+<h2 id="block-ca1a07ad177011c1" data-anchor="">Point-in-Time Recovery</h2>
+
+<p id="block-67c958731e9d3980" data-anchor="">Point-in-time recovery (PITR) allows <span id="id2392" data-type="indexterm" data-anchor=""></span><span id="id2393" data-type="indexterm" data-anchor=""></span><span id="id2394" data-type="indexterm" data-anchor=""></span>you to restore a system to an
+arbitrarily chosen point in time, rather than the time you last took a
+snapshot or backup. It’s typically implemented by taking a backup and
+then storing a log of all writes applied after the backup. Recovery is
+performed by restoring the backup and replaying the log of writes up to
+the specified time, giving you a very small RPO.</p>
+
+<p id="block-62280228424c1244" data-anchor="">The log of writes is
+expensive to store, particularly if hot data is overwritten frequently,
+because you store every write rather than just the most recent one.
+Restores can also be expensive and slow because writes are replayed. However, provided the organization can tolerate the accompanying
+storage costs and restoration latency penalties, PITR provides an exceptional safety net for mission-critical data (e.g., financial data).</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-679781810fab4475" data-anchor=""><div id="ch16_full_incremental_or_differential" data-anchor="">
+<h2 id="block-1742c9bb4115a3f8" data-anchor="">Full, Incremental, or Differential?</h2>
+
+<p id="block-a781beb1aae863c7" data-anchor="">Depending on the system you are backing up, you may have the option of
+full, incremental, or differential backups. Let’s discuss the pros and cons of each to help you make an informed decision
+about which approach to choose.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-f89e248b23f6b067" data-anchor=""><div id="ch16_full_backups" data-anchor="">
+<h3 id="block-35ddd8c6aabd3d55" data-anchor="">Full backups</h3>
+
+<p id="block-a8129790b58bd8d3" data-anchor="">With full <span id="datman_bckups_typ" data-type="indexterm" data-anchor=""></span><span id="bkup_typs" data-type="indexterm" data-anchor=""></span><span id="id2395" data-type="indexterm" data-anchor=""></span>backups, you take an entire new copy of the original data every time you take a
+backup.</p>
+
+<p id="block-e60c8503297fde33" data-anchor="">Pros:</p>
+
+<ul id="block-1dbbb5297c83d92e" data-anchor="">
+<li id="block-05b1d517c8f37fc2" data-anchor="">
+<p id="block-985da40a9395f650" data-anchor="">Very simple.</p>
+</li>
+<li id="block-2cf77dc1220b975f" data-anchor="">
+<p id="block-31249a9a4c495689" data-anchor="">Restoring requires only one backup archive, unlike with incremental
+and differential backups.</p>
+</li>
+<li id="block-194d1f69dc4105ac" data-anchor="">
+<p id="block-c7699aa545c65e1d" data-anchor="">Each backup archive is entirely independent of other backups. No data
+is shared, so corruption or loss of one backup cannot affect others.</p>
+</li>
+</ul>
+
+<p id="block-db4b0ac2011cabd2" data-anchor="">Cons:</p>
+
+<ul id="block-ae9993e757da0380" data-anchor="">
+<li id="block-756a4b11cca4241d" data-anchor="">
+<p id="block-cd9481d7035d3850" data-anchor="">Very large storage overheads. As well as sufficient compute, I/O, and network resources to perform the backups, to store <em>N</em> backups, you need <em>N</em> times the
+storage capacity of your original data.</p>
+</li>
+<li id="block-0b6689867f29d30b" data-anchor="">
+<p id="block-55fc9d764a824b7b" data-anchor="">Speed. Full backups are slow because of the sheer amount of data to be copied. This might limit the backup frequency, which in turn limits your RPO, RTO, and RWO.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-271b271db0f71b0b" data-anchor=""><div id="ch16_incremental_backups" data-anchor="">
+<h3 id="block-547cd7d999d316b5" data-anchor="">Incremental backups</h3>
+
+<p id="block-b4250112853c3e50" data-anchor="">With an incremental <span id="id2396" data-type="indexterm" data-anchor=""></span>approach, you periodically take one full backup, then you take <em>N</em> incremental
+backups, each containing only the changes since
+the previous full or incremental backup. This is conceptually similar to
+version control, where you start with an empty file and commit the diffs
+between versions.</p>
+
+<p id="block-9dfe0c0e3b6afdd3" data-anchor="">Pros:</p>
+
+<ul id="block-fcbb34167265681d" data-anchor="">
+<li id="block-cd06570955c84f04" data-anchor="">
+<p id="block-83188a8f7a89be40" data-anchor="">This is the backup option with the lowest overhead, because you’re only backing up
+changes since the previous backup. It requires less storage, less I/O, less
+network, and less compute—but only if there is an efficient way to
+identify the changes that need to be backed up (see cons).</p>
+</li>
+<li id="block-4617e3e0e127e832" data-anchor="">
+<p id="block-4b969f327a944fe9" data-anchor="">Incremental backups are faster (after the initial backup), so
+you can take them more frequently, enabling a more recent RPO.</p>
+</li>
+</ul>
+
+<p id="block-05eb7b21ae825a87" data-anchor="">Cons:</p>
+
+<ul id="block-012db033c287f4dc" data-anchor="">
+<li id="block-b97c530d894e158b" data-anchor="">
+<p id="block-cc772e19f28e25f3" data-anchor="">Restoration is much harder and slower because you need the latest full
+backup plus all incremental backups since then.</p>
+</li>
+<li id="block-b8e892e8953ef2fa" data-anchor="">
+<p id="block-7dbe4f70ad13910f" data-anchor="">Loss of or damage to an incremental backup affects every subsequent
+backup until the next full backup.</p>
+</li>
+<li id="block-838cc339e3919eae" data-anchor="">
+<p id="block-005a2bace9957ae6" data-anchor="">Not all systems have an efficient way to identify the changes that
+need to be backed up. For example, incremental backups work well on Unix
+filesystems, where last modification time tells you whether a file needs
+to be backed up. They don’t work as well on traditional databases, where
+there isn’t a native timestamp to identify modified rows that need
+backing up.</p>
+</li>
+<li id="block-3cce5ca9a1fd2111" data-anchor="">
+<p id="block-f6433514e35216d4" data-anchor="">Although the incremental backups are fast and cheap, you need to
+provision enough resources for the periodic full backup, including
+enough destination storage for one full backup, all the incremental
+backups, plus the new full 
+<span class="keep-together">backup—or</span> more, depending on your RPO.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-ec90e99381d85f99" data-anchor=""><div id="ch16_differential_backups" data-anchor="">
+<h3 id="block-c49c4145a956db48" data-anchor="">Differential backups</h3>
+
+<p id="block-46d6802af8638608" data-anchor="">With this approach, <span id="id2397" data-type="indexterm" data-anchor=""></span>you periodically take one full backup, then every subsequent
+differential backup contains everything that has changed since the last
+full backup. <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_fig04" data-fragment="ch16_fig04">Figure 16-4</a> compares this to the incremental approach.</p>
+
+<figure id="ch16_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1604-c96d429c6e39.jpg" alt="Diagram comparing incremental and differential backups, illustrating how changes are recorded from the last backup and the last full backup, highlighting efficiency and size differences." id="block-836dc6f96cb00ecd" data-anchor="">
+<figcaption id="block-1effd32aef5ac53a" data-anchor=""><span class="label">Figure 16-4. </span>The differences between incremental and differential backups</figcaption>
+</figure>
+
+<p id="block-15361481c2343a1d" data-anchor="">Pros:</p>
+
+<ul id="block-a8f65f7fc07a7a90" data-anchor="">
+<li id="block-f80e008f2f513a59" data-anchor="">
+<p id="block-2218227d2bd9fb4b" data-anchor="">Lower compute, network, and storage overheads than full backups.</p>
+</li>
+<li id="block-1a793b7423878d8d" data-anchor="">
+<p id="block-2d8a04227d3d5a04" data-anchor="">Restores require only the full backup plus one differential backup,
+making them simpler and cheaper than the incremental approach and reducing the risk of shared
+fate. Loss of a differential backup affects only your ability to restore
+that backup; it does not affect your ability to restore from a later
+backup.</p>
+</li>
+<li id="block-7da9656de773fc42" data-anchor="">
+<p id="block-89c4e371ca15ef17" data-anchor="">You can take the differential backups more frequently than full backups.</p>
+</li>
+</ul>
+
+<p id="block-690d2d9055a0ef45" data-anchor="">Cons:</p>
+
+<ul id="block-17346a934eb14140" data-anchor="">
+<li id="block-fb11ccaeb779e54f" data-anchor="">
+<p id="block-b50072836b57c283" data-anchor="">Provisioning is similar to incremental backups, except that each
+differential backup will be more expensive than the last, until you
+reset with a full backup. When your data changes a lot, a differential
+backup can be nearly as large as a full backup.</p>
+</li>
+<li id="block-62008454b8c3207e" data-anchor="">
+<p id="block-83631d171dd633a4" data-anchor="">Not all systems have an efficient<span id="id2398" data-type="indexterm" data-anchor=""></span><span id="id2399" data-type="indexterm" data-anchor=""></span> way to identify the changes that
+need to be backed up.</p>
+</li>
+</ul>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9a98267212d32d4f" data-anchor=""><div id="ch16_smart_or_simple" data-anchor="">
+<h2 id="block-c244dcfa729cd3d4" data-anchor="">Smart or Simple?</h2>
+
+<p id="block-6852a7b54b4634b0" data-anchor="">Another consideration is <span id="datman_smrtvsimp" data-type="indexterm" data-anchor=""></span><span id="bckups_smrtvsimp" data-type="indexterm" data-anchor=""></span><span id="smrtvsimp" data-type="indexterm" data-anchor=""></span><span id="simpbckvsmrt" data-type="indexterm" data-anchor=""></span>whether you should choose to make simple backups that might be
+more reliable but more expensive or smart backups
+that might be less reliable but cheaper.</p>
+
+<p id="block-b438aad80491bae6" data-anchor="">Smart backups minimize ingestion windows and storage overhead. However,
+they can be less reliable because the smarter the backup, the more
+there is to go wrong and thus the more likely it is that the backup will be
+unrestorable. Additionally, the smarter the backup, the more there is that
+needs to go right during the restore, even when the backup was taken
+correctly.</p>
+
+<p id="block-a43359e2f7c10587" data-anchor="">Compare two ways of backing up a SQL database: copying the raw database
+files versus exporting the entire table via
+a SQL query. The former is smarter because you’re not putting a spiky
+load on the database and you don’t need intermediate storage for the
+backup. However, the latter is simpler to reason about because there is no risk of backing up inconsistent data by reading files while the database is writing to them. The downside is a significant load spike on the database.</p>
+
+<p id="block-48e569cddfa07aa7" data-anchor="">For restoration, the copy approach has more potential failure modes
+because if the database files are corrupt you’ve probably lost the
+entire backup. Another possible failure mode is that they’ll work only
+with the same database software, and even potentially only the same
+version of that database. Restoring from the SQL export is more
+reliable since if something is wrong with the backup, you can try to
+edit it, split it into chunks, or restore it to different database
+software if necessary.</p>
+
+<p id="block-94680fd101277847" data-anchor="">When you’re designing your backups, it can be tempting to use
+the cutting-edge new feature—but it’s important to consider the new
+failure modes it brings and how or even if you can recover from those
+failure modes. We’re not saying never use that new feature, just that you
+should give it due thought and<span id="id2400" data-type="indexterm" data-anchor=""></span><span id="id2401" data-type="indexterm" data-anchor=""></span><span id="id2402" data-type="indexterm" data-anchor=""></span><span id="id2403" data-type="indexterm" data-anchor=""></span> test it frequently.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8f0414337739b066" data-anchor=""><div id="ch16_restore_testing" data-anchor="">
+<h2 id="block-5e5f1ef7935182af" data-anchor="">Restore Testing</h2>
+
+<p id="block-e2cb6c3aae78190b" data-anchor="">All too often, teams<span id="datman_rest_tst" data-type="indexterm" data-anchor=""></span><span id="rest_tst" data-type="indexterm" data-anchor=""></span><span id="tst_rest" data-type="indexterm" data-anchor=""></span> don’t test restores and only discover during an
+active crisis that a recovery path is broken, infrastructure
+resources are insufficient, or operational drift has rendered
+historical procedures obsolete. The solution is to test restores on a
+regular basis, ideally using automated tests rather than manual ones, with
+the aim that a manual restore just requires running the automated restore
+process with some different flags. This will likely require extra
+machine resources, but if you don’t have the resources to do a test
+restore, do you have the resources to do a real restore? Sharding your
+backups will reduce the resources required for testing and provide
+the additional benefit that restores will be faster if they’re ever
+needed for real. Automated restore testing, with proper monitoring and
+alerting, will help ensure that you can meet your RTO and will catch
+regressions (see <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14" data-fragment="ch14">Chapter 14</a>).</p>
+
+<p id="block-8fe544843bd3cce3" data-anchor="">You need to consider different types of restores and ensure that your
+restore processes and testing cover each type. For example:</p>
+
+<ul id="block-32829c2d2e4220f0" data-anchor="">
+<li id="block-2f023d41d9a08c3b" data-anchor="">
+<p id="block-681444032538752c" data-anchor="">Restores as part of normal business operations—e.g., restoring a
+nightly backup to a separate instance to run report generation against
+so that load doesn’t affect serving user requests</p>
+</li>
+<li id="block-5474a4ce5fc003e7" data-anchor="">
+<p id="block-af01e798f697d8f3" data-anchor="">Partial restores requested by a user—e.g., <em>I deleted all of my
+email; can you get it back for me please?</em></p>
+</li>
+<li id="block-70abc06b1ae322bb" data-anchor="">
+<p id="block-6224f75faea4e181" data-anchor="">Partial or complete restores in response to an application writing bad
+data</p>
+</li>
+<li id="block-57afd6c603c84cc5" data-anchor="">
+<p id="block-a3d7a0c4197e097f" data-anchor="">Partial or complete restores in response to hardware failure, ranging
+from a single bad hard disk to loss of a datacenter.</p>
+</li>
+</ul>
+
+<p id="block-7e05e4098dacc978" data-anchor="">In addition to automated restores, the manual actions needed to initiate
+a restore must be documented, tested, and practiced to the same level
+as you practice other incident responses. Restore testing is an important part of your backup plan (discussed in the
+following section).</p>
+
+<p id="block-73c6b9b006a1e0bc" data-anchor="">Let’s imagine a hypothetical strategy for backing up YouTube:</p>
+<ol id="block-0ef002a0179f274a" data-anchor="">
+<li id="block-6d4dc0f9feee629c" data-anchor="">
+<p id="block-9a039384ee3aac3d" data-anchor="">Generate a list of all videos.</p>
+</li>
+<li id="block-57132464f14c3324" data-anchor="">
+<p id="block-9e46d0527286ae4b" data-anchor="">Copy the files containing the videos.</p>
+</li>
+<li id="block-d0aed434bed000cb" data-anchor="">
+<p id="block-e12c4cb2fbbe06ea" data-anchor="">Copy all the video metadata.</p>
+</li>
+
+</ol>
+
+<p id="block-2a0877b59c9d437e" data-anchor="">While this seems logical, there’s an inherent race condition. Any videos that are uploaded between steps 1 and 3 will have their metadata backed up but not the video files themselves, because they won’t have been included in the list of video files to copy. In other words, if we restore this backup, some videos will have metadata but won’t have backing files to play. The bug here is that all the
+metadata is backed up, rather than it being filtered to match the
+video files being backed up.</p>
+
+<p id="block-0620e6fbf8c8307b" data-anchor="">There are two solutions to identifying bugs like this, and both are
+important. The first solution is human analysis looking for flaws in the
+design so they can be fixed. Google SRE has adopted STPA for this (as discussed in <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">Chapter 12</a>). The second solution is to have the
+application validate restored data and flag discrepancies for
+investigation, and include that application-level validation in your
+automated restore testing. In the YouTube example, a process that
+validates video metadata and backing video files would be useful to have
+anyway. Wiring it up to run against a test restore wouldn’t require much effort but would bring significant benefits.
+This type of application-level validation will not only help improve backup and restore
+processes; it will also identify opportunities to improve the
+application itself to reduce internal inconsistencies (even temporary
+ones).</p>
+
+<p id="block-de9857a8be4c858c" data-anchor="">Restores
+are a key component of disaster recovery, and as such are essential to a
+functional business continuity<span id="id2404" data-type="indexterm" data-anchor=""></span><span id="id2405" data-type="indexterm" data-anchor=""></span> plan. Give them the time and attention
+they deserve and require.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-6e0412814eb6ad33" data-anchor=""><div id="ch16_backup_plan" class="sect1" data-anchor="">
+<h1 id="block-6f59e4004b2ef5a9" data-anchor="">Creating a Backup Plan</h1>
+
+<p id="block-e2148292b50ac3d6" data-anchor="">Many people set up <span id="id2406" data-type="indexterm" data-anchor=""></span><span id="id2407" data-type="indexterm" data-anchor=""></span>backups ad hoc rather than planning
+them. While this is better than not having backups at all, with an ad hoc approach it’s easy to wind up with gaps in your backup coverage—for example, you might be missing one
+dataset entirely or have snapshots but not offline backups. Proper
+planning helps you avoid these gaps. It also helps ensure you aren’t making too many backups, whether by
+backing up to multiple systems without getting extra benefit from the
+additional backups, backing up too frequently, or keeping your backups for
+too long (depending on your business needs, backups from a year ago
+might not be useful). Proper planning for backups will help
+keep your backups efficient and properly provisioned. This section provides guidance on how to write a backup plan, as well as a
+few thoughts on implementation.</p>
+<div data-type="note" id="block-561aad6d366a461d" data-anchor=""><h6 id="block-ce0b6b6430696762" data-anchor="">Note</h6>
+<p id="block-575d16b64b5baecf" data-anchor="">To avoid cumbersome repetition, in this section, we use <em>backups</em> as a collective term for
+physical backups, snapshots, PITR, replication, and other recovery mechanisms
+described in this chapter.</p>
+</div>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-943fb8d35ca5b87f" data-anchor=""><div id="ch16_the_planning_framework" data-anchor="">
+<h2 id="block-c80ffdbf0cb94612" data-anchor="">The Planning Framework</h2>
+
+<p id="block-4085cca1483f48d8" data-anchor="">Developing<span id="id2408" data-type="indexterm" data-anchor=""></span><span id="id2409" data-type="indexterm" data-anchor=""></span> a resilient recovery strategy requires following a
+structured five-stage lifecycle:</p>
+<dl id="block-dc2d66f166782e41" data-anchor="">
+<dt id="block-9413f175132e3d24" data-anchor="">Data discovery and classification</dt>
+<dd id="block-d53ce40067fda3b9" data-anchor="">
+<p id="block-895fba7ef25da913" data-anchor="">Identify all organizational data
+assets and categorize them by business criticality.</p>
+</dd>
+<dt id="block-08f2a393db00d3ea" data-anchor="">SLO definition</dt>
+<dd id="block-b048b221821beebf" data-anchor="">
+<p id="block-14227c07ee5ee7b0" data-anchor="">Establish explicit RTOs, RPOs, RWOs, and corresponding
+SLOs for each data classification.</p>
+</dd>
+<dt id="block-6e7c487d402cbb4b" data-anchor="">Architecture</dt>
+<dd id="block-df857e4f479bbc1f" data-anchor="">
+<p id="block-7a9a449c9cf76bbe" data-anchor="">Determine the appropriate technical recovery
+architecture for each tier based on its defined SLOs.</p>
+</dd>
+<dt id="block-96cea0d569426492" data-anchor="">Validation design</dt>
+<dd id="block-2b2db2c28aa7065a" data-anchor="">
+<p id="block-e26f6d381eeab16c" data-anchor="">Design and implement automated restore testing and verification
+pipelines across all datasets and storage systems.</p>
+</dd>
+<dt id="block-449a9ff3008c8344" data-anchor="">Governance</dt>
+<dd id="block-7d49b744c765d768" data-anchor="">
+<p id="block-66468f5b3da85892" data-anchor="">Document the overall strategy and secure formal sign-off
+from key organizational stakeholders such as the CTO, CFO, and COO.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-237c7cc56120546a" data-anchor=""><div id="ch16_keep_business_needs_in_mind_at_all_times" data-anchor="">
+<h2 id="block-efbc412eb5347d8e" data-anchor="">Keep Business Needs in Mind at All Times</h2>
+
+<p id="block-4b70a6e127a7da9d" data-anchor="">Your job is to design and implement a backup strategy that meets
+business needs and contributes to business continuity goals. An
+insufficient backup strategy places the business at risk. Overly
+frequent backups are an unnecessary expense for the business. Backups
+that are retained for too long might create legal risk. Some
+data should be retained indefinitely if practical—e.g., source code or legal
+documents. Some data is irreplaceable, some can be regenerated
+easily, and most falls somewhere in between. You need to balance all of
+these competing requirements and regularly review your backup strategy
+to ensure it stays relevant.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e5fa29c185f4a189" data-anchor=""><div id="ch16_classify_your_data_sources" data-anchor="">
+<h2 id="block-1862e6489368f31b" data-anchor="">Classify Your Data Sources</h2>
+
+<p id="block-badf87ac3acb96a3" data-anchor="">The simplest<span id="id2410" data-type="indexterm" data-anchor=""></span><span id="id2411" data-type="indexterm" data-anchor=""></span> strategy for implementing backups is to apply a
+one-size-fits-all approach, but that will nearly always result in some
+data sources being backed up at the wrong frequency or in a way that’s unsuitable. At the other end of the spectrum is having a completely
+custom backup configuration for every data source, which is fine if you have only a few but quickly becomes hard (or impossible) to manage.
+Somewhere in the middle is the sweet spot, and often the best way to achieve that
+is to classify your data sources into different buckets and use the same
+backup configuration for every data source in the same bucket.</p>
+
+<p id="block-72853408cfa1cad2" data-anchor="">To help you determine what your buckets should be, we recommend building a catalog of data sources. Such a
+catalog has many more uses—e.g., compliance audits—and may already exist for other reasons. There is some overlap with data classification (see <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_data_classification" data-fragment="ch16_data_classification">“Data Classification”</a>), so it often helps to start with that. Defining
+buckets first and classifying datasets into them might not result in the best classifications; a more useful approach is to group
+similar data together and then determine an appropriate classification for it. Once you
+have the catalog, give each data source some labels, based on your business requirements. Examples might include
+<em>user-provided</em>, <em>frequently updated</em>, <em>derived</em>, <em>legally sensitive,
+personally identifiable</em>, and <em>low-value</em>. (Low-value? Seriously? Yes, some of your
+data is likely low-value compared to other data, and it’s
+worthwhile taking that into account when creating your backup plan.) You can then use
+those labels to bucket your data sources. Depending on how many
+buckets that results in, you might need to combine buckets to keep the
+number manageable.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e9bd0de577d5548b" data-anchor=""><div id="ch16_set_the_objectives_for_each_bucket" data-anchor="">
+<h2 id="block-4d14bc4327a95471" data-anchor="">Set the Objectives for Each Bucket</h2>
+
+<p id="block-947592325f87bd3c" data-anchor="">Now that you <span id="id2412" data-type="indexterm" data-anchor=""></span><span id="id2413" data-type="indexterm" data-anchor=""></span>have buckets, you need to set an RPO, RTO, and RWO for each
+bucket; these determine the intent of the backup configuration. These
+two requirements, for example, will result in very different backup configurations:</p>
+
+<ul id="block-cc5ca5dfdf21bc2e" data-anchor="">
+<li id="block-3e8faaf7ed41124d" data-anchor="">
+<p id="block-a4cb1e8f6ce9ba30" data-anchor="">We can tolerate losing up to 24 hours of data, and the business will be
+okay if we can restore within 12 hours.</p>
+</li>
+<li id="block-8ba29f1484fd7f09" data-anchor="">
+<p id="block-5764318c689e3592" data-anchor="">We can’t tolerate more than 5 minutes of data loss because we buffer
+10 minutes of data for replay, and we need the restore to happen in 3
+minutes so that we have 2 minutes to replay the buffer before its
+contents start being discarded.</p>
+</li>
+</ul>
+
+<p id="block-1a7fd0c8677b9f6d" data-anchor="">It should also be clear that how you respond in each of those scenarios
+will be very different: manual response will be fine for the first, but
+the response to the second absolutely must be initiated and driven by
+software because a human can’t respond fast enough to prevent data loss.</p>
+
+<p id="block-f988e7b18c94b4d1" data-anchor="">Keep in mind that some data shouldn’t be backed up—the business value might be too low to justify backups, or regenerating the data might be cheaper than backing it up—and make sure you have an explicit SLO for data without backups.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f0ed303d3825bd44" data-anchor=""><div id="ch16_decide_on_the_backup_configuration_for_each_bucket" data-anchor="">
+<h2 id="block-f36317bc0274cd52" data-anchor="">Decide on the Backup Configuration for Each Bucket</h2>
+
+<p id="block-1a3612b0aa6cd9ab" data-anchor="">The discussion in <a data-type="xref" data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/ch16_backups_and_restores" data-fragment="ch16_backups_and_restores">“Backups and Restores”</a> can help <span id="id2414" data-type="indexterm" data-anchor=""></span><span id="id2415" data-type="indexterm" data-anchor=""></span>guide your
+backup configuration decisions. Key decisions include:</p>
+<dl id="block-da65f0b7f7525784" data-anchor="">
+<dt id="block-8ea90967ce4b8620" data-anchor="">Snapshots or backups?</dt>
+<dd id="block-229dd01fceddc096" data-anchor="">
+<p id="block-7feb1ef3723626d0" data-anchor="">Snapshots are fast, lightweight, and can be
+frequent, but they don’t protect against all failures, whereas backups are
+slow and add a substantial load on the storage systems but protect against
+many different types of failures. You will probably need both.</p>
+</dd>
+<dt id="block-2960bde48518287b" data-anchor="">Full, incremental, or differential?</dt>
+<dd id="block-211198d0b3164981" data-anchor="">
+<p id="block-1baa9d339bce36fb" data-anchor="">You need to weigh the
+trade-offs between the options (if your storage system supports all of them) and decide which best meets your needs. Also consider PITR
+backups.</p>
+</dd>
+<dt id="block-0279448d7a8334c9" data-anchor="">Smart or simple?</dt>
+<dd id="block-3ac2d6435a750ec4" data-anchor="">
+<p id="block-4234c3fb14b8ade9" data-anchor="">Consider how the backup process can fail, and whether
+the risk of failure is justified by the benefits. Pay particular
+attention to whether there can be correlated failures where both backups
+and live data are affected by the same problem.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8ba82223758c0121" data-anchor=""><div id="ch16_decide_how_you_will_perform_restore_testing" data-anchor="">
+<h2 id="block-b7afcd10a40b59d9" data-anchor="">Decide How You Will Perform Restore Testing</h2>
+
+<p id="block-e86a4d1ccc583d14" data-anchor="">We’ve already <span id="id2416" data-type="indexterm" data-anchor=""></span><span id="id2417" data-type="indexterm" data-anchor=""></span><span id="id2418" data-type="indexterm" data-anchor=""></span>discussed restore testing. This is a quick reminder that
+backups alone don’t provide any business value; restores as part of
+recovering the service do. Consequently, restore
+testing is essential and needs to be a first-class part of any backup
+and recovery plan. In some cases, changes will be required in storage
+systems or in applications to make restore testing viable, and it’s
+highly likely that you will need to argue in support of those changes
+and convince people of the necessity of investing in this testing.</p>
+
+<p id="block-a380dfaa181842f5" data-anchor="">Manual restore testing is better than no restore testing. Automated
+restore testing, with alerting on restore failure or RTO failure (and
+automatic validations that the recovered service is functional and
+consistent), is the gold standard.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-c4443e2ac54be1d1" data-anchor=""><div id="ch16_write_the_backup_plan" data-anchor="">
+<h2 id="block-551ffcb33a363da8" data-anchor="">Write the Backup Plan</h2>
+
+<p id="block-052c0ed2157d521e" data-anchor="">It is very important <span id="bckp_wrt" data-type="indexterm" data-anchor=""></span><span id="datman_bkpn_wrt" data-type="indexterm" data-anchor=""></span>that all stakeholders, including
+leadership, the legal team, and your engineering peers, have a chance
+to review and understand your backup plan. Documentation of all relevant aspects of the plan, including the
+reasoning behind specific elements, is required so that everyone can
+understand the decisions. In addition, the plan must be updated
+regularly to ensure that it continues to meet business needs as things
+change over time.</p>
+
+<p id="block-83a1aea8062d51e9" data-anchor="">It’s best to annotate your data sources with the backup plans and SLOs
+so that it’s clear to users what they can expect. In particular, it
+should be easy to determine whether the SLO is sufficient for new use
+cases for any<span id="id2419" data-type="indexterm" data-anchor=""></span><span id="id2420" data-type="indexterm" data-anchor=""></span> piece of data.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-86d1165547c67e62" data-anchor=""><div id="ch16_how_do_i_implement_a_backup_plan" data-anchor="">
+<h2 id="block-459662a5ba64689c" data-anchor="">Implement the Backup Plan</h2>
+
+<p id="block-8bd671be140c0251" data-anchor="">Once you have approved <span id="id2421" data-type="indexterm" data-anchor=""></span><span id="id2422" data-type="indexterm" data-anchor=""></span>backup policies, they need to be applied to
+your data sources. This is a substantial change to your operating
+environment: it consumes resources on the storage system and on the
+backup system. It may be tempting to back up everything at once, but
+it’s unlikely that your backup system is provisioned for this, and
+the extra load on your storage systems could trigger an outage.
+It’s better to test the backups and stagger the full deployment, similar
+to other deployments (for more information, see <a data-type="xref" data-chapter="ch17" href="#/read/site-reliability-engineering/ch17/ch17_change_management" data-fragment="ch17_change_management">“Change Management”</a>). During normal operation, you should stagger the backup schedules—a common antipattern is to run every
+backup at midnight, overloading either the backup sources or the backup destinations.</p>
+
+<p id="block-a0daed7f949c6238" data-anchor="">Another common failure mode is to perform a one-off sweep through all
+your data sources as part of setting up backups, but not to set up
+backups for new data sources. This can happen if creating new data
+sources is something your users are empowered to do but there isn’t a
+standard creation process that includes configuring backups. Similarly,
+if there isn’t sufficient guidance to enable users to choose the correct
+backup strategy, users might defer making the decision for a long time
+or make a bad decision that doesn’t meet their needs. Configuring
+backups and provisioning backup resources for new data sources must be a
+standard (or automatic) part of setting them up. In many
+cases, you will need your internal users (including you) to supply some
+metadata for each data source that you can use to classify it. Ideally,
+the process of creating new data sources will include this metadata or
+will directly configure the backup bucket.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9268ab71e210d29d" data-anchor=""><div id="ch16_data_recovery_policy" class="sect1" data-anchor="">
+<h1 id="block-539368bf45037b9c" data-anchor="">Creating a Data Recovery Policy</h1>
+
+<p id="block-77c4aeac5ff3c872" data-anchor="">Despite your <span id="datman_restpol_creat" data-type="indexterm" data-anchor=""></span><span id="restpln_creat" data-type="indexterm" data-anchor=""></span>best precautions, eventually some data will need to be
+restored or recovered. Maybe a bug in a piece of software writes bad
+data, an operator makes a mistake (though the system would ideally be
+robust against operator errors), or a hardware failure causes data to be lost or corrupted. If you have been testing your restore process, then your restore
+should work, and in the majority of data loss events that will
+be sufficient. When a restore is insufficient, you will transition to
+recovery. You should have a policy covering data restoration, data
+recovery, and data loss. This policy should be written well in advance
+of this type of event, reviewed and approved by leadership, and communicated
+to users so they know what to expect. Setting user
+expectations is very important: if they know that data will be declared
+lost in some scenarios, they are more likely to implement
+application-level safeguards than if they expect heroics from you.</p>
+<aside data-type="sidebar" id="block-fd157f13735b5c87" data-anchor=""><div id="id2423" class="sidebar" data-anchor="">
+<h1 id="block-0347f4992636c228" data-anchor="">The Data Recovery Process</h1>
+<p id="block-d2cd995678c5578b" data-anchor="">Failures eventually happen, even if the probability of failure is
+minuscule. A <em>data restore</em> is the routine, well-rehearsed process of
+reinstating data directly from a backup to recover from typical
+operational incidents. In contrast, <em>data recovery</em> refers to the
+extraordinary tactics and reconstruction efforts employed to salvage or
+rebuild data only after standard restore mechanisms have failed or
+proven insufficient. Your product should have a data recovery process in
+place, as you really don’t want to be inventing that process the first
+time you need it. This could be as simple as dropping a replica
+and re-replicating, or you might use tooling that will reconstruct data
+from another source. Sometimes you will be able to restore at leisure,
+but sometimes there will be a hard deadline—e.g., it’s 11:10 p.m. and you
+need the data back for the daily pipelines that start at midnight. The
+classification you performed on your data will help incident responders
+determine the importance of the data, the urgency of restoration, and
+whether the best course of action is simply to declare it lost.</p>
+</div></aside>
+
+<p id="block-005c04cf95ca0ef7" data-anchor="">Google’s internal Bigtable service uses the following data recovery
+policy:</p>
+<blockquote id="block-eaf8be983363f622" data-anchor="">Infra Bigtable <span id="id2424" data-type="indexterm" data-anchor=""></span>will perform data recovery to the fullest extent
+possible before declaring data loss, however data integrity is more
+important than data recovery, therefore we will not take any action that
+violates data integrity. When data recovery is complete we must be able
+to guarantee that a human has not compromised our users’ data. Any
+exceptions to this policy cannot be made unilaterally by Infra Bigtable
+and so will require appropriate approvals, with the exact approvals
+depending on circumstance, e.g., Dev or SRE VP approval, Customer
+approval, Legal approval.</blockquote>
+
+<p id="block-ec49700827a63118" data-anchor="">This information is followed by a much longer explanation of what this means for
+Infra Bigtable SRE and Dev, and what it means for users. The
+sentence about humans compromising data is expanded upon in the longer
+explanation. To summarize, our source code is
+peer reviewed and our software is verifiably built and deployed, so we
+can give strong guarantees about data integrity and provenance. If
+humans are manually changing data in the recovery process, we lose those
+guarantees. Therefore, we prohibit manually changing data, even at the
+cost of losing that data, unless signed off on by people with the
+authority to make that decision and trade-off.</p>
+
+<p id="block-540f419a2b5a2378" data-anchor="">Considerations to keep in mind when writing your policy include:</p>
+
+<ul id="block-bab39380668af239" data-anchor="">
+<li id="block-bbd487126f18bff4" data-anchor="">
+<p id="block-eae20c7767fd920b" data-anchor="">Can you repair the data rather than restoring it (e.g., by rerunning a
+pipeline or by running specialized tooling designed for repair)? Your
+SLOs will be essential in determining whether repairing or restoring is the
+better response.</p>
+</li>
+<li id="block-5805880d64c4ee43" data-anchor="">
+<p id="block-b57849e29020c11d" data-anchor="">Can you perform a partial restore?</p>
+</li>
+</ul>
+
+<ul id="block-10eaa8fdfb2f146b" data-anchor="">
+<li id="block-fe02a6d0bfb803de" data-anchor="">
+<p id="block-8a266558925277c8" data-anchor="">Can you minimize the loss in the data that has been written since
+the last backup was taken? E.g., if a bitflip has corrupted part of a
+file, can you extract the data before and after the bitflip? Google checksums individual records inside files to enable extraction of uncorrupted records from a corrupted file.</p>
+</li>
+<li id="block-e6f1a0fb36eb3e15" data-anchor="">
+<p id="block-761fbe875026ce24" data-anchor="">If some data loss is unavoidable, how will the decision be made of which data
+to lose? E.g., if the choice is between losing some rows in a
+database completely versus rolling the entire database back to the last
+backup, who makes that decision, and what information will they need to
+make an informed decision?</p>
+</li>
+<li id="block-10e56e066da3761d" data-anchor="">
+<p id="block-077a3414c23f70f3" data-anchor="">Does restoring a backup require taking the data source offline for the
+duration of the restore? Is that downtime acceptable?</p>
+</li>
+<li id="block-191286cf2fb2890c" data-anchor="">
+<p id="block-eadc77b99947ff98" data-anchor="">Is restoring the data more important than maintaining the security of
+the data? E.g., is it acceptable for engineers to examine the contents
+of the corrupted data to help understand the corruption?</p>
+</li>
+<li id="block-7653c9ab73804873" data-anchor="">
+<p id="block-4e52783f8e6524cf" data-anchor="">Can you debug or repair the corruption without breaking any laws or
+contractual agreements? E.g., if data needs to be moved to someone’s
+workstation for repair, does that violate guarantees about data locality
+or data provenance?</p>
+</li>
+<li id="block-03e48606647a21e2" data-anchor="">
+<p id="block-32499889a78d4358" data-anchor="">Someone will eventually want to override the policy, and generally
+they will have a good reason—for example, if the value of the data that would be
+lost exceeds the legal or other costs of restoring it. Who has the
+authority to override the policy? Can the owner of the data agree that
+the policy can be bypassed, or does it require approval from legal and a
+VP or similar? Who will be available to provide that approval outside of business hours? Whose responsibility is it to obtain the approval—the owner of the data, the team running the storage service, or someone
+else entirely?</p>
+</li>
+<li id="block-2993b5f86d621f7b" data-anchor="">
+<p id="block-57f3c71cfe555436" data-anchor="">Is engaging outside assistance, such as a data recovery specialist, an
+acceptable and viable option? If it is, does that affect how you handle
+the event? E.g., do you minimize writes to reduce the risk of overwriting
+data on hard disks?</p>
+</li>
+<li id="block-f57d06ad493ed5c5" data-anchor="">
+<p id="block-c69205cf0acba5dd" data-anchor="">Is your data recovery tooling good enough that you can <span id="id2425" data-type="indexterm" data-anchor=""></span><span id="id2426" data-type="indexterm" data-anchor=""></span>honestly tell
+your users <em>we did everything we could</em>, or does the tooling need
+improvement?</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-eff99936366a7f13" data-anchor=""><div id="ch16_conclusion" class="sect1" data-anchor="">
+<h1 id="block-b42c9bfdbf4ed4d0" data-anchor="">Conclusion</h1>
+
+<p id="block-f5f123f7345eda79" data-anchor="">Data management is a complex area involving considerably more architectural layers,
+strategy, and discipline than might initially be expected. Effective data management is far more than a technical checklist; it is
+a fundamental commitment to the users who entrust their most sensitive
+information to our systems. As we have explored in this chapter, this responsibility
+spans a spectrum from navigating complex legal jurisdictions to
+engineering systems that satisfy the foundational tiers of the hierarchy of data needs: integrity, security, availability, and efficiency.
+Integrating these requirements into the design minimizes the cost of
+remediation. If someone is sailing from Ireland to New York, they want
+to find out they’re off course as soon as possible, rather than when they land in Florida.</p>
+
+<p id="block-4bdbaf24d9191263" data-anchor="">The choice of storage system will significantly affect the
+implementation of the software using it, and changing storage systems is
+a long and expensive undertaking. Your choice of storage system needs to
+be appropriate for your business requirements, and it must be capable of scaling to
+accommodate growth or have a clear and well-supported migration path to
+a system that will scale. The backup, replication, and recovery
+strategies supported by a storage system must be first-class
+considerations when evaluating it.</p>
+
+<p id="block-1164609c53b8ef73" data-anchor="">The core of a robust strategy lies in the shift from ad hoc reactive
+measures to proactive, SLO-driven planning. By defining clear Recovery
+Point Objectives, Restore Time Objectives, and Restore
+Window Objectives, teams can design architectures that align with
+actual business needs rather than arbitrary technical limits.</p>
+
+<p id="block-179f221a3fb98f17" data-anchor="">Designing these systems requires balancing the day-to-day efficiency of
+optimized, “smart” backups against the resilient simplicity needed
+during a high-pressure restore. Operationally, teams must prepare for
+both routine, automated restores and the extraordinary engineering
+tactics of data recovery when standard safety nets fail. Even the most
+sophisticated backup plan is only as reliable as its last successful
+test.</p>
+
+<p id="block-694ae31dc8a11170" data-anchor="">Ultimately, failures are a statistical certainty at scale. Whether
+facing silent data corruption, operator error, or a catastrophic regional
+failure, the resilience of your service depends on a well-documented and
+leadership-approved data recovery strategy. By treating data management
+as a fundamental aspect of system design from the outset,
+organizations can safeguard their most valuable assets, maintain user
+trust, and ensure that they are never in the position of closing the
+stable door after the horse has bolted.</p>
+</div></section>
+<div data-type="footnotes" id="block-afc7fad0e075ed19" data-anchor=""><p id="id2331" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2331-marker" data-fragment="id2331-marker">1</a></sup> For an analysis of the costs of a data breach, see Estefania Vergara Cobos and Selcen Cakir, <a href="https://oreil.ly/BKF-2"><em>A Review of the Economic Costs of Cyber Incidents</em></a> (World Bank, 2024). For information about the frequency of data breaches, see for example <a href="https://oreil.ly/VQB9z">Verizon’s Data Breach Investigations Reports</a>.</p><p id="id2355" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2355-marker" data-fragment="id2355-marker">2</a></sup> The burden of generating test data (including images and videos) has been greatly reduced by AI.</p><p id="id2357" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2357-marker" data-fragment="id2357-marker">3</a></sup> Deloitte Digital, <a href="https://oreil.ly/Ookrt">“Milliseconds Make Millions”</a>, 2020.</p><p id="id2367" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch16" href="#/read/site-reliability-engineering/ch16/id2367-marker" data-fragment="id2367-marker">4</a></sup> Siying Dong et al., <a href="https://oreil.ly/iIlsk">“Evolution of Development Priorities in Key-Value Stores Serving Large-Scale Applications: The RocksDB Experience”</a>, in <em>Proceedings of the 19th USENIX Conference on File and Storage Technologies</em> (2021).</p></div></div></section></article>

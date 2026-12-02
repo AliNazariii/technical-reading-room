@@ -1,0 +1,517 @@
+<article><section data-type="chapter" id="block-c6d5cd28fde2599c" data-anchor=""><div id="ch11" class="chapter" data-anchor="">
+<h1 id="block-00b44b216e82b0a1" data-anchor=""><span class="label">فصل <bdi dir="ltr">11</bdi>. </span>یادگیری از incidentها</h1>
+
+
+<p class="byline" id="block-15ff9294a50f9583" data-anchor="">نوشتهٔ James Brookbank، Michelle Brush، Sue Lueder و Tim Falzone<br> <span class="keep-together">با همکاری Garrett Holthaus</span></p>
+
+<p id="block-c00dac3717b4f100" data-anchor="">وقتی هدف، اجرای سیستم‌های قابل‌اتکا در مقیاس بالاست، قطعی علاوه بر اختلالی که باید کارآمد رفع شود، فرصتی ارزشمند برای یادگیری است. بیش از یک دهه، روش‌ها و فرهنگ Site Reliability Engineering در Google از یادگیری مداوم و تکرارشونده از failureهایی پشتیبانی کرده‌اند که یا رخدادشان را دیدیم یا به‌سختی از آن‌ها جلوگیری شد. این جنبهٔ پایه‌ای SRE بر postmortem بدون سرزنش، امنیت روانی، همکاری و حمایت مدیران ارشد تأکید دارد تا بفهمیم چه رخ داده و کل سیستم را بهتر کنیم، و بیشترین سود را از هر قطعی بگیریم.</p>
+
+<p id="block-8c371fefc64e5ef1" data-anchor="">این فصل اصول محوری ماندگار تحلیل incident را پوشش می‌دهد و دقیق‌تر می‌بیند درک و کاربرد ما از آن‌ها در <bdi dir="ltr">10</bdi> سال گذشته چطور تغییر کرده است. می‌بینید چگونه روش‌ها را اصلاح کرده‌ایم، از ابزار پیشرفته بهره گرفته‌ایم و اهمیت جنبهٔ انسانی را عمیق‌تر درک کرده‌ایم تا بتوانیم از incident بیاموزیم و سرویس‌های resilient و مستحکم‌تری بسازیم.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-3f21d3ec214fbb83" data-anchor=""><div id="ch11_principles_and_practices" class="sect1" data-anchor="">
+<h1 id="block-854eef06bc8c9054" data-anchor="">اصول و شیوه‌ها</h1>
+
+<p id="block-b6691f2069d56fbb" data-anchor="">چاپ نخست <a href="https://sre.google/sre-book">SRE Book</a> و <a href="https://sre.google/workbook/postmortem-culture">فصل <bdi dir="ltr">10</bdi> از <em>The Site Reliability Workbook</em></a> اصول و شیوه‌های اصلی <span id="id1867" data-type="indexterm" data-anchor=""></span><span id="id1868" data-type="indexterm" data-anchor=""></span><span id="id1869" data-type="indexterm" data-anchor=""></span>یادگیری از incident را با فرهنگ عمیقاً ریشه‌دار postmortem بدون سرزنش در Google پوشش دادند. ده سال بعد، یادگیری از failure همچنان در مرکز ساخت و ادارهٔ سیستم resilient است. این بخش درس‌های پایهٔ تحلیل incident و postmortem، از جمله روش‌های عملیاتی‌کردنشان، را مرور می‌کند. سپس با تکیه بر این پایه، تغییر و پیشرفت روش‌ها، ابزارها و فهممان در دههٔ گذشته را بررسی می‌کنیم و می‌گوییم رویکرد ما به تبدیل incident به درس باارزش چطور بالغ شده است.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ed81462c8f494a6e" data-anchor=""><div id="ch11_foundations" data-anchor="">
+<h2 id="block-46b0adb4a5223bff" data-anchor="">مبانی</h2>
+
+<p id="block-5725283234743812" data-anchor=""><a href="https://sre.google/sre-book/postmortem-culture">فصل <bdi dir="ltr">15</bdi></a> چاپ نخست کتاب، اصول زیربنایی فرهنگ postmortem بدون سرزنش را بررسی کرد. مفاهیم پایهٔ زیر همچنان مطرح‌اند:</p>
+<dl id="block-c9f797754ba9ba8b" data-anchor="">
+<dt id="block-93f52caeafd5fa8b" data-anchor="">اولویت دادن به یادگیری از failure</dt>
+<dd id="block-f221547b030521b9" data-anchor="">
+<p id="block-047dd124e4044bd0" data-anchor="">هدف اصلی <span id="id1870" data-type="indexterm" data-anchor=""></span><span id="id1871" data-type="indexterm" data-anchor=""></span><span id="id1872" data-type="indexterm" data-anchor=""></span>postmortem این است که با ثبت درس‌های کلیدی برای کار آیندهٔ سازمان، بیشترین ارزش را از incident به دست آوریم. هر incidentی که به remediation می‌ارزد فرصتی برای یادگیری می‌دهد، چه به‌سبب اثر، مدت، failure مربوط به monitoring یا پیامد جانبی آبشاری. برای این منظور ضروری‌ترین اجزای postmortem عبارت‌اند از:</p>
+
+<ul id="block-6de9c8aa25534636" data-anchor="">
+<li id="block-56768fe74678eca8" data-anchor="">
+<p id="block-c099ca6c189604ec" data-anchor=""><em>واقعیت‌های کلیدی</em> دربارهٔ incident، مثل timeline، فعالیت‌ها و افراد درگیر</p>
+</li>
+<li id="block-a4a2689d3dbb2c60" data-anchor="">
+<p id="block-b4061cfbf97e66a3" data-anchor=""><em>تحلیل اثر</em> برای تعیین اینکه کدام مشتریان، کاربران یا سیستم‌ها به‌دلیل incident افت کیفیت تجربه کردند</p>
+</li>
+<li id="block-9857a50392602ff5" data-anchor="">
+<p id="block-ef3430a17f1191e0" data-anchor=""><em>علت‌های مؤثر</em> (انحراف‌ها، فعالیت‌ها یا داده‌ها) که به incident انجامیدند</p>
+</li>
+<li id="block-e37206ac66789092" data-anchor="">
+<p id="block-b96eefd785a301a3" data-anchor=""><em>درس‌های آموخته‌شده</em> که رویدادها را با <span class="keep-together">تحلیل</span> متخصصان موضوع جمع‌بندی می‌کنند</p>
+</li>
+</ul>
+
+<p id="block-1d79b56890c0e1b8" data-anchor="">این‌ها در کنار هم بازده سرمایه‌گذاری برنامه‌ریزی‌نشده در incident را ثبت می‌کنند و به برنامهٔ اقدام برای بهبود resilience جهت می‌دهند.</p>
+</dd>
+<dt id="block-ba202682848a0784" data-anchor="">تأکید بر پرهیز از سرزنش</dt>
+<dd id="block-80005747ddf416b1" data-anchor="">
+<p id="block-64780be2223a91c6" data-anchor="">اصل محوری فرهنگ postmortem در Google، پرهیز از سرزنش است. مرور incident باید بر فهم علل سیستماتیک تمرکز کند. این روش برای امنیت روانی و یادگیری مؤثر بنیادی است. برای بررسی دقیق فرهنگ بدون سرزنش، <a data-type="xref" data-chapter="ch04" href="#/read/site-reliability-engineering/ch04/ch04" data-fragment="ch04">فصل <bdi dir="ltr">4</bdi></a> را ببینید.</p>
+</dd>
+<dt id="block-65e87ec80f9cd2ab" data-anchor="">همکاری و کار تیمی</dt>
+<dd id="block-c2329aa6468f8d5c" data-anchor="">
+<p id="block-c88b8b15192008b1" data-anchor="">سیستم‌های پیچیده محصول تیم‌های بزرگ و وابسته به هم‌اند. وقتی به‌روش‌های غیرمنتظره خراب می‌شوند، تیم‌ها باید برای پیدا کردن عوامل متعدد مؤثر و طراحی مشترک اقدام اصلاحی همکاری کنند. این همکاری در سراسر postmortem محرک resilience آینده است، چون خود کار تیمی تیم را برای incidentهای بعدی مقاوم‌تر می‌کند.</p>
+</dd>
+<dt id="block-7dafc011ef546aa0" data-anchor="">حمایت مدیران ارشد، دیده‌شدن و انگیزه‌ها</dt>
+<dd id="block-a7e68fd5fef06d57" data-anchor="">
+<p id="block-dec6912455a39ca1" data-anchor="">مدیران لحن و اولویت‌های سازمان را تعیین می‌کنند. وقتی خودشان پرهیز از سرزنش و حمایت را الگو می‌کنند و postmortem و برنامه‌های یادگیری از incident را بیشتر در معرض دید می‌گذارند، افراد و تیم‌ها این فعالیت‌ها را بر کار عادی مقدم می‌دارند و resilience سیستم بیشتر می‌شود. ایجاد انگیزه‌های ساختاری برای نوشتن postmortem و به‌پایان‌رساندن اقدام‌های اولویت‌دار، اثر و اهمیت این کار را بیشتر نشان می‌دهد.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-04c7bd2f5d32eae2" data-anchor=""><div id="ch11_operationalizing_the_principles" data-anchor="">
+<h2 id="block-819045438165e368" data-anchor="">عملیاتی‌کردن اصول</h2>
+
+<p id="block-f9c20eee8d5608cd" data-anchor=""><em>The Site Reliability Workbook</em> فعالیت‌ها و رفتارهای مشخصی را برجسته می‌کند که postmortem بدون سرزنش <span id="id1873" data-type="indexterm" data-anchor=""></span><span id="id1874" data-type="indexterm" data-anchor=""></span><span id="id1875" data-type="indexterm" data-anchor=""></span>و فرهنگ یادگیری را وارد کار روزمره می‌کنند. از جمله:</p>
+<dl id="block-ebe28454919e41c5" data-anchor="">
+<dt id="block-3b996788324a65fb" data-anchor="">بررسی کامل incident</dt>
+<dd id="block-02679d39221238df" data-anchor="">
+<p id="block-9a67d39ac61f4684" data-anchor="">با توجه به پیچیدگی سیستم‌های مربوط، ثبت <bdi dir="ltr" lang="en">log</bdi>، رویداد و فعالیت مرتبط با incident حیاتی است. timeline دقیق اجازه می‌دهد زودترین فرصت‌های ممکن برای تشخیص و پیشگیری از incidentهای بعدی را پیدا کنیم. incident اغلب چند علت مؤثر دارد. شناسایی این علت‌ها، از جمله ساختارها و رفتارهای اجتماعی که هم به رویدادهای پیش از incident و هم به خود پاسخ شکل داده‌اند، برای ساخت اقدامات اصلاحی مؤثر ضروری است.</p>
+</dd>
+<dt id="block-2d077bdc9664251d" data-anchor="">پرهیز از قضاوت</dt>
+<dd id="block-82bc69870cdb3e54" data-anchor="">
+<p id="block-56cfd352c21c9ee7" data-anchor="">افراد در نهایت این شیوه‌های postmortem را پیش می‌برند و باید به رفتارها و روش‌های ارتباطی که امنیت روانی را تضعیف می‌کنند پرداخت. سؤال‌های باز و بدون قضاوت تحلیل بهتری می‌دهند. مثلاً از پرسشی مانند «چرا فکر کردی deploy این کد اشکالی ندارد؟» که شاید افراد را به حالت دفاعی ببرد دوری کنید. بپرسید «چه چیزی در وضعیت باعث شد deploy کردن کد بهترین کار به نظر برسد؟». این به فرد فرصت می‌دهد دربارهٔ ویژگی‌های سیستم یا سازمان مؤثر بر تصمیمش حرف بزند.</p>
+</dd>
+<dt id="block-88b5fa26e72f8cfe" data-anchor="">Mitigation و پیشگیری از incident</dt>
+<dd id="block-704984ad9d6f88a5" data-anchor="">
+<p id="block-6cc319eaeb923b63" data-anchor="">گاهی اصلاح سریع یا موقت روی سیستم بی‌ثبات لازم است تا وقتی برای ساخت اصلاح و ابزار درست بخریم. اگر مدت زیادی بمانند، می‌توانند شکنندگی، نقص و incident بدتری ایجاد کنند. برنامهٔ محکم بعد از incident راه‌های پیشگیری، تشخیص یا mitigation رخدادهای بعدی از همان نوع را در نظر می‌گیرد و به کاهش اثر یا مداخلهٔ عمیق‌تر برای ساخت resilience بیشتر در سیستم هم می‌پردازد.</p>
+</dd>
+<dt id="block-3cd788755ecd7730" data-anchor="">بستن اقدام‌های پیگیری</dt>
+<dd id="block-f27878f5cb5d472e" data-anchor="">
+<p id="block-57cd5f306469e295" data-anchor="">اجرای قابل‌اتکای برنامهٔ mitigation و پیشگیری هم سیستم باثبات‌تر و resilientتری فراهم می‌کند، هم اعتماد به کل فرایند postmortem را بالا می‌برد. مالک هر اقدام باید روشن باشد و انگیزه داشته باشد به پایان رساندن آن را اولویت دهد. داشتن ظرفیت کافی برای اجرای تغییر در تیم هم حیاتی است. این کمک می‌کند اصلاح‌ها محکم باشند و patch عجولانه شکنندگی بیشتری نسازد.</p>
+</dd>
+</dl>
+<dl id="block-627869f749b96540" data-anchor="">
+<dt id="block-29a410e76bdca7c7" data-anchor="">به‌اشتراک‌گذاری</dt>
+<dd id="block-55e11433aa571e4a" data-anchor="">
+<p id="block-55b1205d5fd3f2a5" data-anchor="">در معرض دید و در دسترس گذاشتن postmortem و برنامهٔ اقدام بعدی می‌تواند اثر آن‌ها را فراتر از تیم‌های مستقیماً درگیر ببرد. Google گزارش هفتگی گزیدهٔ قطعی و خبرنامه‌ای سراسری دوبار در سال به نام <em>Google’s Greatest Hits</em> می‌فرستد. این گزارش‌ها به postmortemها لینک می‌دهند و تضمین می‌کنند آموخته‌های Google به بخش‌هایی بسیار فراتر از تیم SRE برسند.</p>
+</dd>
+</dl>
+
+<p id="block-1dc1eadabc0fa22a" data-anchor="">همین فعالیت‌های قابل‌اندازه‌گیری و قابل‌مشاهده اصول زیربنایی را به کار روزانه می‌آورند و تضمین می‌کنند با تغییر و رشد تیم‌های مهندسی در آن‌ها ماندگار بمانند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-991c0ea140461870" data-anchor=""><div id="ch11_evolving_the_learning_from_incident_practices" data-anchor="">
+<h2 id="block-430e2627ee51b112" data-anchor="">تکامل شیوه‌های یادگیری از incident</h2>
+
+<p id="block-92b155f7591417d0" data-anchor="">اصول و <span id="incid_pstmrt_sts" data-type="indexterm" data-anchor=""></span><span id="pstmrt_inc_sts" data-type="indexterm" data-anchor=""></span><span id="lrn_incpst_sts" data-type="indexterm" data-anchor=""></span><span id="sts_inc" data-type="indexterm" data-anchor=""></span>روش‌های فرهنگ postmortem بدون سرزنش و یادگیری از incident، زیربنای یادگیری مداوم کنونی در سراسر Google SRE را ساختند. به لطف این پایهٔ پایدار، تیم‌ها مدام سازگار می‌شوند و تغییر می‌کنند تا پوشش و کارایی بهتر شود. در این بخش بعضی پیشرفت‌ها را شرح می‌دهیم. بسیاری از آن‌ها از آگاهی رو‌به‌رشد از این می‌آیند که بهبود reliability هم به نرم‌افزار و سخت‌افزار و هم به انسان‌های عضو سیستم مربوط است. اصطلاح <em>سیستم اجتماعی‌ـ‌فنی</em> را به کار می‌بریم تا هنگام بررسی incident نقش انسان را هم در نظر بگیریم. در عمل این یعنی تأکید بر موارد زیر:</p>
+<dl id="block-4286608511cdaab1" data-anchor="">
+<dt id="block-2993f686d61ca933" data-anchor="">تحلیل و یادگیری عمیق‌تر در سیستم اجتماعی‌ـ‌فنی</dt>
+<dd id="block-265e979a07d472aa" data-anchor="">
+<p id="block-e3d45142c303448b" data-anchor="">SRE در Google تکامل یافته و کاربرد عملی safety science و نظریهٔ سیستم و کنترل را در بر گرفته است.<sup><a id="id1876-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1876" data-fragment="id1876" role="doc-noteref" data-anchor="">1</a></sup> این تفکر سیستمی اجازه می‌دهد پیچیدگی ذاتی سیستم‌ها را بپذیریم، از سرور نرم‌افزاری و برنامهٔ <bdi dir="ltr" lang="en">client</bdi> تا دیتاسنتر، شبکه و سیستم ظرفیت. مجموعه‌ای از روش‌ها و شیوه‌های مکمل از آن پشتیبانی می‌کنند، از جمله:</p>
+
+<ul id="block-0ab983d082c335f5" data-anchor="">
+<li id="block-6ee24b0c2e4ea711" data-anchor="">
+<p id="block-f1f0deae30322523" data-anchor="">System-Theoretic Process Analysis (STPA)<sup><a id="id1877-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1877" data-fragment="id1877" role="doc-noteref" data-anchor="">2</a></sup></p>
+</li>
+<li id="block-d049b4f0a8939925" data-anchor="">
+<p id="block-c401945115dfc171" data-anchor="">Causal Analysis based on Systems Theory (CAST)<sup><a id="id1878-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1878" data-fragment="id1878" role="doc-noteref" data-anchor="">3</a></sup></p>
+</li>
+<li id="block-384253756ac714b9" data-anchor="">
+<p id="block-045ad7462fea592f" data-anchor="">ثبت «داستان» incident و استفاده از روایت برای یادگیری</p>
+</li>
+<li id="block-92102e422fa562e3" data-anchor="">
+<p id="block-f21d8d91fbf20839" data-anchor="">ثبت و تحلیل <bdi dir="ltr" lang="en">log</bdi>های دقیق ارتباط‌ها</p>
+</li>
+<li id="block-23127f810a75a782" data-anchor="">
+<p id="block-bc2d6f24a1882d9d" data-anchor="">تسهیل گفت‌وگوی باز با پاسخ‌دهندگان incident برای فهم مدل ذهنی و فرایند تصمیم‌گیری‌شان</p>
+</li>
+</ul>
+</dd>
+<dt id="block-3e4ac6d4859e6e5b" data-anchor="">ارزیابی مستقل و جامع</dt>
+<dd id="block-61cb99047d7c0dc4" data-anchor="">
+<p id="block-aec0f743b93c3ef4" data-anchor="">تیم‌های بسیاری <span id="id1879" data-type="indexterm" data-anchor=""></span>مسئول مستقلی برای postmortem تعیین می‌کنند که در incident شرکت نداشته تا تحلیل بی‌طرفانه انجام دهد. او مسئول جمع‌کردن اطلاعات، تسهیل تحلیل و مطمئن شدن از بررسی جامع incident است. این کار اغلب مصاحبه با افرادی را در بر می‌گیرد که پیش از قطعی و حین آن در تصمیم‌ها مشارکت داشته‌اند. هدف تحلیل جامع شناسایی عوامل مؤثر در تمام جنبه‌های incident، از جمله تصمیم حین توسعهٔ سخت‌افزار یا نرم‌افزار، کارکرد سیستم، و تشخیص و پاسخ به incident است. مسئول با رویکرد بدون سرزنش ثبت می‌کند چرا تصمیم‌ها در زمان خودشان درست به نظر می‌رسیدند. برای موفقیت باید هم از outcome bias دوری کند، یعنی گرایش به قضاوت تصمیم بر اساس نتیجه به‌جای استدلالی که پشتش بود، و هم از hindsight bias، یعنی فرض اینکه چیزی که فقط بعداً واضح شده، از قبل دانستنی بوده است. مسئول postmortem همچنین نگاه می‌کند چه چیز خوب پیش رفت و راهی پیدا می‌کند تا کارهای درست در آینده هم پیوسته انجام شوند.</p>
+</dd>
+<dt id="block-1a132c5d70534a89" data-anchor="">تعادل میان پرهیز از سرزنش و مسئولیت‌پذیری</dt>
+<dd id="block-47cf58cbe264df27" data-anchor="">
+<p id="block-1e0c92bc72758fa0" data-anchor="">در طول <span id="id1880" data-type="indexterm" data-anchor=""></span>postmortem، Google سعی می‌کند مطمئن شود کسانی که به تصمیم‌ها و شرایط پیش از incident نزدیک‌تر بودند در تحلیل و remediation مشارکت دارند. مهم‌تر اینکه افراد درگیر تصمیم‌های مؤثر بر incident <em>به کار دعوت می‌شوند</em> و <em>اختیار می‌گیرند</em> فرصت‌های بهبود را تشخیص دهند و مسئول تحویل راهکارها باشند. این کار سرزنش و اتهام را از گفت‌وگوی یادگیری کنار می‌زند و بر نقش حیاتی افراد در resilient کردن سیستم تأکید می‌کند. این رویکرد که از افراد می‌خواهد در بهبود سیستم مشارکت کنند و آن‌ها را بابت اشتباه‌های تصورشده مجازات نمی‌کند، گاهی <a href="https://oreil.ly/89N63"><em>restorative accountability</em></a> نام دارد. برای یادگیری و بهبود واقعی ضروری است و به ساخت فرهنگ مسئولیت‌پذیری هم‌زمان با حفظ امنیت روانی کمک می‌کند.<sup><a id="id1881-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1881" data-fragment="id1881" role="doc-noteref" data-anchor="">4</a></sup></p>
+</dd>
+<dt id="block-f170858a57bdc529" data-anchor="">مشتری‌محوری</dt>
+<dd id="block-4e2e4f75660f425a" data-anchor="">
+<p id="block-70aab13c92f36be6" data-anchor="">در <bdi dir="ltr">10</bdi> سال گذشته Google Cloud به کسب‌وکاری اصلی برای Google تبدیل شده و موفقیت مشتری را به ملاحظه‌ای محوری در یادگیری از incident رسانده است. Postmortem تحلیل دقیق اثر بر مشتری را ثبت می‌کند، ارتباط با مشتری در طول incident را مستند می‌کند، وجود workaround برای مشتری را می‌سنجد و فرصت‌های بهبود تجربهٔ کلی را پیدا می‌کند. برنامهٔ remediation <span id="id1882" data-type="indexterm" data-anchor=""></span><span id="id1883" data-type="indexterm" data-anchor=""></span>به بهبود سنجش، پیشگیری و کم‌کردن اثر بر مشتری یا بهبود ارتباط و اعتماد مشتری یا هر دو می‌پردازد. این اعتماد به reliability در Google Cloud و نتایج تجاری مشتریان را بهتر کرده است. رویکرد در <a data-type="xref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/ch11_case_studies" data-fragment="ch11_case_studies">«مطالعهٔ موردی قطعی دیتاسنتر پاریس»</a> نشان داده می‌شود.</p>
+</dd>
+<dt id="block-cb6f2ba9a51bf7c1" data-anchor="">بازبینی چندلایه</dt>
+<dd id="block-b12bb61e2cb563cf" data-anchor="">
+<p id="block-8aa6d7638065c9ac" data-anchor="">یادگیری سازمانی <span id="id1884" data-type="indexterm" data-anchor=""></span>وقتی بازبینی postmortem در چند سطح سازمان انجام شود عمیق‌تر می‌شود. تیم‌های Google best practiceهای زیر را اولویت می‌دهند:</p>
+
+<ul id="block-d9613026344f649f" data-anchor="">
+<li id="block-60fcfccc757025e0" data-anchor="">
+<p id="block-377916ecd738a6bc" data-anchor=""><em>Peer review</em>: بازبینان مستقل postmortem را می‌سنجند تا آموخته‌ها و برنامهٔ اقدام به کاهش اثرهای بعدی کمک کنند، مثلاً با تشخیص زودتر مشکل، mitigation اثر یا ارتباط روان‌تر.</p>
+</li>
+<li id="block-282f65a3f5ff6d9c" data-anchor="">
+<p id="block-61932476b14662b0" data-anchor=""><em>بازبینی تیمی</em>: تیم‌ها postmortem را مرور می‌کنند تا بخش‌های پیچیده‌ای را که با refactor وسیع‌تر یا شیوه‌های بهتر طراحی ساده می‌شوند بررسی کنند.</p>
+</li>
+<li id="block-d2fd8c77fbf84357" data-anchor="">
+<p id="block-799530f07f621404" data-anchor=""><em>به‌اشتراک‌گذاری سازمانی</em>: اشتراک postmortem و best practice در سراسر سازمان شناخت رفتار سیستم‌های مجاور و reliability را بهتر می‌کند.</p>
+</li>
+<li id="block-d9738d9c2c6d4e03" data-anchor="">
+<p id="block-16fb61582e058a66" data-anchor=""><em>بازبینی مدیران ارشد</em>: مدیران ارشد پیوسته و بدون سرزنش روند reliability، incidentهای مهم و عرضه‌های موفق را مرور می‌کنند تا سیستم اجتماعی‌ـ‌فنی را monitor کنند و رفتارهای تقویت‌کنندهٔ فرهنگ ایمنی را الگو دهند.</p>
+</li>
+</ul>
+</dd>
+<dt id="block-cd57cf492e528022" data-anchor="">Automation بهتر برای postmortem</dt>
+<dd id="block-96c4796c7de539e7" data-anchor="">
+<p id="block-e451e3861b55b36d" data-anchor="">در <span id="id1885" data-type="indexterm" data-anchor=""></span><bdi dir="ltr">10</bdi> سال گذشته، سیستم‌هایی که تیم‌های SRE برای اداره و مطالعهٔ incident به کار می‌برند پیشرفته‌تر، متصل‌تر و خودکارتر شده‌اند. همچنان بر گفت‌وگوی عمیق‌تر انسانی و بررسی الگوها و antipatternهای ظاهرشده در incident response و mitigation تأکید دارند. این پیشرفت‌ها امکان می‌دهند SRE دادهٔ حیاتی رفتار سیستم پیچیده را جمع و با شناخت رفتار انسان ترکیب کند. تحلیل اجتماعی‌ـ‌فنی گسترده‌تر ممکن می‌شود و به شناخت عمیق‌تر و برنامهٔ mitigation ماندگارتر می‌رسیم. ابزار <bdi dir="ltr" lang="en">AI</bdi> در Google مانند <bdi dir="ltr" lang="en">Gemini</bdi> Notebook هم توانمندی‌های تازه و automationی فراهم کرده‌اند که یادگیری از incident را بهتر می‌کنند. مثلاً می‌توانید اسناد زیاد postmortem را وارد <bdi dir="ltr" lang="en">Gemini</bdi> Notebook کنید و از <bdi dir="ltr" lang="en">AI</bdi> بپرسید تغییر طراحی پیشنهادی جلوی بعضی <span id="id1886" data-type="indexterm" data-anchor=""></span><span id="id1887" data-type="indexterm" data-anchor=""></span><span id="id1888" data-type="indexterm" data-anchor=""></span><span id="id1889" data-type="indexterm" data-anchor=""></span>incidentها را می‌گرفت یا نه.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-187a27ef030c2d03" data-anchor=""><div id="ch11_theoretical_research_in_the_field_of_safety_science" class="sect1" data-anchor="">
+<h1 id="block-7569698ad0595ac3" data-anchor="">پژوهش نظری در safety science</h1>
+
+<p id="block-df93342fbb408bcd" data-anchor="">Google از گذشته رویکرد قوی <span id="lrn_applrninc" data-type="indexterm" data-anchor=""></span><span id="incid_applrn" data-type="indexterm" data-anchor=""></span>resilience engineering داشته است.<sup><a id="id1890-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1890" data-fragment="id1890" role="doc-noteref" data-anchor="">5</a></sup> این رویکرد تا حد زیادی بر یادگیری از تجربه و کشف عملی بنا شده است. وقتی موقعیتی به روش دیگری نیاز دارد، اغلب سراغ پژوهشگران بیرونی می‌رویم تا نظریهٔ زیربنایی شیوه‌های فعلی و گزینه‌های متفاوت برای تیم یا زمینهٔ مشخص را شرح دهند. این ایده‌ها در همهٔ Google SRE یکسان اجرا نمی‌شوند. تیم‌ها نظریه‌ای را بر اساس شرایط و نیاز مشخص به کار می‌گیرند که بهتر به وضعیت بپردازد. این بازتاب این دیدگاه است: «همهٔ مدل‌ها غلط‌اند، ولی بعضی مفیدند.»<sup><a id="id1891-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1891" data-fragment="id1891" role="doc-noteref" data-anchor="">6</a></sup></p>
+
+<p id="block-5f164df288b410e1" data-anchor="">در سیستم ساده، یادگیری از incident یعنی جداکردن و فهم تک‌مؤلفه‌ها و وضعیت failure آن‌ها. در مقیاس معینی، سیستم از زنجیرهٔ خطی ساده به چیزی پیچیده‌تر می‌رود. رفتارهای تازه، emergent و اغلب پیش‌بینی‌ناپذیر در کل سیستم از تعامل مؤلفه‌ها پدید می‌آیند و حتی وقتی تمام اجزا دقیقاً مطابق طراحی کار می‌کنند می‌توانند قطعی ایجاد کنند. مفهوم <em>complex adaptive system</em> (CAS) کمک می‌کند <span id="id1892" data-type="indexterm" data-anchor=""></span><span id="id1893" data-type="indexterm" data-anchor=""></span>دربارهٔ این تعامل‌ها استدلال کنیم. CAS از مؤلفه‌ها و <bdi dir="ltr" lang="en">agent</bdi>های زیادی از جمله نرم‌افزار، سخت‌افزار و انسان تشکیل شده که به هم پیوسته‌اند، تعامل دارند و رفتاری متناسب با یکدیگر و محیط پیدا می‌کنند. برای پرداختن به رفتار پیچیده و emergent <span id="id1894" data-type="indexterm" data-anchor=""></span><span id="id1895" data-type="indexterm" data-anchor=""></span><span id="id1896" data-type="indexterm" data-anchor=""></span>باید دید تفکر سیستمی داشته باشیم.<sup><a id="id1897-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1897" data-fragment="id1897" role="doc-noteref" data-anchor="">7</a></sup></p>
+
+<p id="block-817a8608c9e5c434" data-anchor="">بخش‌های بعد نمونه‌هایی از پژوهش، مدل و چارچوب علمی مرتبط را نشان می‌دهند که تیم‌های SRE در Google به کار می‌برند. همان‌طور که گفتیم، تیم‌ها بر اساس زمینه و نیاز خود تصمیم می‌گیرند کدام مفهوم را به کار ببرند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b29f8bee2ec5f1da" data-anchor=""><div id="ch11_swiss_cheese_model" data-anchor="">
+<h2 id="block-b1c4933572f2550c" data-anchor="">مدل Swiss Cheese</h2>
+
+<p id="block-b86342a5f3b8c08f" data-anchor="">یکی از قدیمی‌ترین مفهوم‌ها <span id="id1898" data-type="indexterm" data-anchor=""></span><span id="id1899" data-type="indexterm" data-anchor=""></span>در <span id="id1900" data-type="indexterm" data-anchor=""></span>تحلیل incident مربوط به CAS، مدل Swiss cheese است که <span id="id1901" data-type="indexterm" data-anchor=""></span>James T. Reason طرح کرد. توضیح می‌دهد ترکیب failureهای فعال و نهفته چگونه می‌تواند به شرایط emergent منجر به قطعی برسد.<sup><a id="id1902-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1902" data-fragment="id1902" role="doc-noteref" data-anchor="">8</a></sup> این در بعضی تیم‌های امنیت Google به‌عنوان مفهومی از <span id="id1903" data-type="indexterm" data-anchor=""></span>defense in depth هم محبوب است. نکته اینکه هر «برش پنیر» ترکیبی از اجزای فنی و انسانی است. به‌کارگیری این مدل برای تشخیص incident، near miss را هم پوشش می‌دهد، مثلاً وقتی فقط یک برش مانده یا اثر به دلیلی نامرتبط کم بوده. در postmortem هم دنبال جاهایی می‌گردیم که کار درست یا غلط پیش رفته و هم جاهایی که خوش‌شانس بوده‌ایم. مثل حوزه‌هایی مانند هوانوردی، تحلیل near miss و بهبود پیش‌دستانه کمک می‌کند پیش از رخ دادن incident مشابه، اقدام لازم را در اولویت بگذاریم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7fbd8919f4155c0b" data-anchor=""><div id="ch11_risk_management_in_a_dynamic_society" data-anchor="">
+<h2 id="block-b82067a67684b56a" data-anchor="">مدیریت ریسک در جامعهٔ پویا</h2>
+
+<p id="block-dcfb17c5acbf7fbc" data-anchor="">در <span id="id1904" data-type="indexterm" data-anchor=""></span>مدل مدیریت ریسک Jens Rasmussen، فشارهای پیوستهٔ <span id="id1905" data-type="indexterm" data-anchor=""></span><span id="id1906" data-type="indexterm" data-anchor=""></span>اقتصادی و reliability به هم می‌رسند و وضعیتی دائماً در حال جریان می‌سازند که سکون ندارد.<sup><a id="id1907-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1907" data-fragment="id1907" role="doc-noteref" data-anchor="">9</a></sup></p>
+
+<figure id="ch11_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1101-61e2171c715a.jpg" alt="نمودار مدل مدیریت ریسک Jens Rasmussen که نشان می‌دهد فشار برای کارایی و تلاش کمتر چگونه performance را به مرز عملکرد قابل‌قبول می‌راند و حرکت‌های Brownian ایجاد می‌کند." id="block-7106574f42823a07" data-anchor="">
+<figcaption id="block-0a70dd8f41617882" data-anchor=""><span class="label">شکل <bdi dir="ltr">11-1</bdi>. </span>در حضور شیب‌های قوی، به‌احتمال زیاد رفتار به‌سمت مرز عملکرد قابل‌قبول می‌رود</figcaption>
+</figure>
+
+<p id="block-fca1d67c86a2b730" data-anchor="">طبق این مدل، incident در مرز عملکرد قابل‌قبول (به‌اضافه یا منهای حاشیهٔ خطا) رخ می‌دهد. وقتی incident رخ دهد در مرحلهٔ «رفع اضطراری» هستیم. برای اینکه از مرز فاصله بگیریم، «پیشگیری» به‌طور مداوم لازم است. برای بهتر کردن فرهنگ ایمنی، SRE از postmortem کنار ابزار پیش‌دستانه مثل STPA که در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">فصل <bdi dir="ltr">12</bdi></a> بررسی می‌کنیم استفاده می‌کند. STPA می‌تواند failure سیستم را پیش از رخداد پیش‌بینی کند.<sup><a id="id1908-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1908" data-fragment="id1908" role="doc-noteref" data-anchor="">10</a></sup></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-910a3ca1239086c5" data-anchor=""><div id="ch11_a_tale_of_two_safeties" data-anchor="">
+<h2 id="block-247b5d63a58959ae" data-anchor="">دو دیدگاه دربارهٔ ایمنی</h2>
+
+<p id="block-b12c624873c405e9" data-anchor="">راه مهم دیگر برای نگاه به <span id="lrn_app_safiii" data-type="indexterm" data-anchor=""></span><span id="inc_app_safiii" data-type="indexterm" data-anchor=""></span><span id="sfti" data-type="indexterm" data-anchor=""></span><span id="safii" data-type="indexterm" data-anchor=""></span>سیستم اجتماعی‌ـ‌فنی، تمایز دقیق‌تر میان کارکرد سیستم در نظریه و عمل است. <span id="id1909" data-type="indexterm" data-anchor=""></span>Erik Hollnagel <a href="https://oreil.ly/vcENY">می‌گوید</a> افراد می‌توانند راه‌های نظری فراوانی برای جلوگیری از مشکل تصور کنند. در عمل، با وجود همهٔ دفاع‌های طراحی‌شده باز هم مشکل پیش می‌آید. آن موقع افراد باید سازگاری و انعطاف لازم برای سر پا نگه‌داشتن سیستم را فراهم کنند. این تفاوت بیرون از Google اغلب در قالب رویکرد <em>Safety II</em> در مقایسه با Safety I مطرح می‌شود. Safety I روی پیشگیری از اتفاق بد تمرکز دارد. Safety II کارکرد عادی سیستم را ترکیبی از مؤلفه‌های فنی و مداخله‌های همواره متغیر انسانی می‌بیند. طرز فکر را از بررسی اینکه چرا مشکلی پیش آمد به مطمئن شدن از محتمل‌تر شدن اتفاق‌های درست منتقل می‌کند.<sup><a id="id1910-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1910" data-fragment="id1910" role="doc-noteref" data-anchor="">11</a></sup></p>
+
+<p id="block-de85051b79a09023" data-anchor="">تخصص انسانی محلی برای این فرایند ضروری است. یک پیش‌فرض خوب در Google که ارزش اشاره دارد این است که تیم‌ها هم سرویس تحت مسئولیت خود را می‌سازند و هم اداره می‌کنند و تخصص عملی در سیستمشان انباشته می‌شود. سیستم‌ها به لطف انعطاف انسان و سازگاری مداومش با تغییر قابل‌اتکا کار می‌کنند، حتی اگر طراحی برای پیشگیری از failure بی‌نقص نباشد. دربارهٔ رویکردهای پیش‌دستانه مثل STPA گفتیم و زمینه‌های دیگری مثل Disaster Resilience Testing (DiRT) هم به بهتر شدن توان Google در تضمین عملکرد سیستم پیش از واکنش اضطراری به incident کمک می‌کنند. نمونهٔ دیگر این راهبرد سرمایه‌گذاری روی ساخت mitigation عمومی است که <span id="id1911" data-type="indexterm" data-anchor=""></span><span id="id1912" data-type="indexterm" data-anchor=""></span><span id="id1913" data-type="indexterm" data-anchor=""></span><span id="id1914" data-type="indexterm" data-anchor=""></span>failure mode رایج را پوشش می‌دهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cb7b0e5456be9841" data-anchor=""><div id="ch11_how_complex_systems_fail" data-anchor="">
+<h2 id="block-a9571add22ab4e9d" data-anchor="">سیستم‌های پیچیده چطور از کار می‌افتند</h2>
+
+<p id="block-a5017024ef17aa1e" data-anchor="">Richard Cook <span id="id1915" data-type="indexterm" data-anchor=""></span><span id="cas_fcons" data-type="indexterm" data-anchor=""></span><span id="lrn_app_fics" data-type="indexterm" data-anchor=""></span><span id="inc_app_fics" data-type="indexterm" data-anchor=""></span>استدلال کرده failure یک CAS با سیستم ساده فرق دارد.<sup><a id="id1916-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1916" data-fragment="id1916" role="doc-noteref" data-anchor="">12</a></sup> چند مشاهدهٔ مهم پژوهشش به‌خصوص برای SREها مطرح‌اند:</p>
+<dl id="block-be12f01f346c746d" data-anchor="">
+<dt id="block-cb1f9c3ab6c25efd" data-anchor="">سیستم پیچیده در وضعیت افت‌کرده کار می‌کند و چند لایهٔ resilience دارد.</dt>
+<dd id="block-bfb63f37e1b32809" data-anchor="">
+<p id="block-0596bd1064956d21" data-anchor="">با توجه به اندازه و مقیاس Google، می‌شود فرض کرد در هر لحظه بعضی مؤلفه‌های سیستم در وضعیت افت‌کرده کار می‌کنند. مثلاً <a href="https://oreil.ly/MRGB-">Colossus</a> میزبان exabyteها دیسک است. در هر مقطع بعضی خراب‌اند و چشم‌به‌راه تعویض و بعضی در آستانهٔ failure هستند. همان‌طور که مثال نشان می‌دهد، failure modeهای سیستم پیچیده دوحالته نیستند و روی یک طیف قرار دارند. چون افت وضعیت طبیعی است، سازوکارهای resilience در کنار هم از failure کل سیستم جلوگیری می‌کنند.</p>
+</dd>
+<dt id="block-f9421e371bddce87" data-anchor="">تغییر مداوم پیچیدگی سیستم را بیشتر می‌کند.</dt>
+<dd id="block-b5676d837f42ffe3" data-anchor="">
+<p id="block-8e4961cc48cacf0e" data-anchor="">سیستم بزرگ‌مقیاس ذاتاً خطر دارد، چون تغییر اجزای منفرد می‌تواند با هم ویژگی‌های emergent غیرمنتظره بسازد.<sup><a id="id1917-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1917" data-fragment="id1917" role="doc-noteref" data-anchor="">13</a></sup> این سیستم‌ها هنگام استفادهٔ مداوم پیوسته تغییر می‌کنند و جداسازی اجزای سیستم در فضا یا زمان ناممکن است. برای مثال، در هر مقطع سیستم‌های Google مداوم محیط production را با وضعیت فعلی monorepo تطبیق می‌دهند.<sup><a id="id1918-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1918" data-fragment="id1918" role="doc-noteref" data-anchor="">14</a></sup></p>
+</dd>
+<dt id="block-54e5ca52824904a7" data-anchor="">Reliability و ویژگی‌های دیگر کیفیت مانند performance و امنیت اولویت بالایی دارند.</dt>
+<dd id="block-246f885a174e5145" data-anchor="">
+<p id="block-ad495265ac0c210c" data-anchor="">به‌دلیل اثر بالای failure سیستم و انتظار زیاد از کیفیت، سیستم‌ها چند دفاع در برابر failure و مداخله‌های خودکار فراوان دارند. در نتیجه failure فاجعه‌بار به خرابی چند مؤلفه نیاز دارد. چون حالت پایدار ثابتی در سیستم وجود ندارد، این failureها همیشه ممکن‌اند. سرمایه‌گذاری روی کیفیت اولویت بالایی دارد و بازده سرمایه را نمی‌شود از قبل دقیق پیش‌بینی کرد. بنابراین سرمایه‌گذاری روی این کارها بیشتر برای <span id="id1919" data-type="indexterm" data-anchor=""></span><span id="id1920" data-type="indexterm" data-anchor=""></span><span id="id1921" data-type="indexterm" data-anchor=""></span>مدیریت ریسک است تا رسیدن به نتایج خاص.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6a6071253ef0d43a" data-anchor=""><div id="ch11_four_concepts_for_resilience" data-anchor="">
+<h2 id="block-0236a5555973caa0" data-anchor="">چهار مفهوم resilience</h2>
+
+<p id="block-a8b6c481b12a860b" data-anchor="">یکی از زیربناهای <span id="cas_resil" data-type="indexterm" data-anchor=""></span><span id="lrn_app_resil" data-type="indexterm" data-anchor=""></span><span id="inc_app_resil" data-type="indexterm" data-anchor=""></span>رویکرد ما به مدیریت CAS، دیدگاه Safety II دربارهٔ نگاه متفاوت به سیستم‌های پیچیده است. یک توصیف از آن، مفهوم «graceful extensibility» یا «sustained adaptability» از David Woods است.<sup><a id="id1922-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1922" data-fragment="id1922" role="doc-noteref" data-anchor="">15</a></sup> این دیدگاه تأکید می‌کند که علاوه بر ساخت redundancy و استحکام بیشتر، باید توان سازگارشدن را هم در نظر بگیریم.</p>
+
+<p id="block-93134b890de1ac11" data-anchor="">همان‌طور که گفتیم، بسیاری از سیستم‌های ما همواره در وضعیت افت‌کرده‌اند. بنابراین صریحاً graceful degradation را در طراحی این سیستم‌ها لحاظ می‌کنیم. اگر درست انجام شود سیستم می‌تواند برای پوشش failure mode غیرمنتظره تا حدی از محدودهٔ معمول فراتر برود، مطابق مفهوم graceful extensibility. بااین‌حال ممکن است به از دست رفتن سریع توان جبران یا failure آبشاری سیستم هم برسد. خرابی چندین مؤلفه ممکن است برای مدتی بدون قطعی قابل‌تحمل بماند و بعد ناگهان سیستم را از توان بیندازد. قطعی شبکه اغلب این الگو را دنبال می‌کند. Point of Presence یا PoPهای منفرد ممکن است آفلاین شوند و ترافیک برای حفظ سرویس به مسیر دیگری برود. وقتی تعداد خرابی به حد حیاتی برسد، یک failure اضافه می‌تواند ناگهان شبکهٔ جهانی را آفلاین کند.</p>
+
+<p id="block-42ec0fbc2a08c447" data-anchor="">چون بسیاری از پلتفرم‌های ما باید از موارد استفادهٔ متعدد فعلیِ شناخته‌شده و آیندهٔ ناشناخته پشتیبانی کنند، به سطحی از sustained adaptability نیاز دارند. پلتفرم اصلی compute ما، Borg، بیش از <bdi dir="ltr">20</bdi> سال به‌طور مداوم تغییر کرده و ساختار اجتماعی‌ـ‌فنی‌اش خود را با چالش‌هایی بسیار فراتر از طراحی اولیه تطبیق داده است. از ابتدا این اصل را در نظر نداشتیم، ولی رویکردمان با sustained adaptability هماهنگ است. فرض‌ها و زمینه‌های کاربرد هم ناشناخته و هم دانستنی‌نبوده‌اند، افراد هنگام بروز کمبود سازگار می‌شوند و سیستم همواره خودش را <span id="id1923" data-type="indexterm" data-anchor=""></span><span id="id1924" data-type="indexterm" data-anchor=""></span><span id="id1925" data-type="indexterm" data-anchor=""></span>با دیگر سیستم‌های متصل در اکوسیستم بزرگ‌تر تطبیق می‌دهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a59358d7e02687af" data-anchor=""><div id="ch11_engineering_a_safer_world" data-anchor="">
+<h2 id="block-e1be2acc4181fbd9" data-anchor="">مهندسی دنیایی ایمن‌تر</h2>
+
+<p id="block-218392c8b8317ed6" data-anchor="">در سیستم اجتماعی‌ـ‌فنی پیچیده، مدل‌های سنتی علت حادثه که بر زنجیرهٔ خطی رویداد تکیه دارند ممکن است کافی نباشند. رویکرد دیگری استفاده از نظریهٔ سیستم‌هاست، مانند مدل علّی Systems-Theoretic Accident Model and Processes (STAMP) از <span id="id1926" data-type="indexterm" data-anchor=""></span>Nancy Leveson<span id="id1927" data-type="indexterm" data-anchor=""></span><span id="id1928" data-type="indexterm" data-anchor=""></span>.<sup><a id="id1929-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1929" data-fragment="id1929" role="doc-noteref" data-anchor="">16</a></sup> STAMP روش‌هایی برای تحلیل عمیق‌تر سیستم می‌دهد، مانند CAST<sup><a id="id1930-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1930" data-fragment="id1930" role="doc-noteref" data-anchor="">17</a></sup> برای تحلیل گذشته‌نگر incident و STPA<sup><a id="id1931-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1931" data-fragment="id1931" role="doc-noteref" data-anchor="">18</a></sup> برای تحلیل پیش‌دستانهٔ hazard. STAMP، STPA و CAST را با نمونه‌های واقعی در <a data-type="xref" data-chapter="ch12" href="#/read/site-reliability-engineering/ch12/ch12" data-fragment="ch12">فصل <bdi dir="ltr">12</bdi></a> مفصل‌تر بررسی می‌کنیم.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-ad40f637e4a15d4d" data-anchor=""><div id="ch11_case_studies" class="sect1" data-anchor="">
+<h1 id="block-1c38491b428941b7" data-anchor="">مطالعهٔ موردی قطعی دیتاسنتر پاریس</h1>
+
+<p id="block-c74039c7825a3f7b" data-anchor="">پیش‌تر در فصل <span id="lrn_app_pdco" data-type="indexterm" data-anchor=""></span><span id="inc_app_pdco" data-type="indexterm" data-anchor=""></span><span id="pdco" data-type="indexterm" data-anchor=""></span><span id="out_pdco" data-type="indexterm" data-anchor=""></span>best practiceهایی را توضیح دادیم که Google در سراسر SRE ترویج می‌کند. مطالعهٔ موردی این بخش نمونهٔ واقعی کاربرد این روش‌هاست تا اثر آن‌ها را در سیستم‌های اجتماعی‌ـ‌فنی خودمان نشان دهد.</p>
+
+<p id="block-c890716488b4bd1d" data-anchor="">در آوریل <bdi dir="ltr">2023</bdi>، Google قطعی گسترده و یک‌روزه‌ای را تجربه کرد که بیشتر Google Cloud را درگیر کرد. علتش نشتی آب از لولهٔ سرمایش در دیتاسنتر پاریس بود<sup><a id="id1932-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1932" data-fragment="id1932" role="doc-noteref" data-anchor="">19</a></sup> که region به نام europe-west9 را پشتیبانی می‌کند. این incident فرصت مهمی برای یادگیری بود، هم دربارهٔ رفع و پیشگیری از نشتی آب، هم اینکه هر محصول Cloud چگونه پاسخ کلی به رخداد دیتاسنتر را بهتر کند. در این مطالعه می‌بینیم چطور از دید ارتباط مشتری و incident response یادگیری دربارهٔ incident را پیش بردیم، با تمرکز بر اثر و پاسخ در محصول Google Compute Engine.</p>
+
+<p id="block-910a8fbfb80ae8c6" data-anchor="">Postmortem مربوط به incident بلافاصله پس از mitigation شروع شد. برای اینکه تحلیل incident بدون سرزنش، سریع و کامل باشد، مسئول اصلی نگارش postmortem را از مدیران فنی ارشد انتخاب کردیم که بخشی از پاسخ نبود و سازمان‌ها و سیستم‌های مربوط را خوب می‌شناخت. این انتخاب به پاسخ‌دهندگان فرصت استراحت لازم را هم داد. مسئول به همهٔ اتاق‌های chat، اسناد کار، dashboard monitoring و یادداشت incident دسترسی گرفت تا تحلیل جامعی انجام دهد. با پاسخ‌دهندگان، مهندسان پشتیبانی مشتری و مدیران فنی هم مصاحبه کرد.</p>
+
+<p id="block-76093e8d45b97166" data-anchor="">برای شناخت بهتر تجربهٔ مشتری و پاسخ‌دهنده، مسئول ابتدا timeline رویدادها را ساخت و ثبت کرد چه زمانی اولین بار نشتی آب را دیدیم، چه زمانی متخصصان مختلف را وارد کردیم، mitigationهای متفاوت چه وقت انجام شدند و چه وقت با مشتریان بیرونی ارتباط گرفتیم. در گفت‌وگو با پاسخ‌دهندگان و مهندسان پشتیبانی مشتری دربارهٔ اینکه چه چیز خوب پیش رفت، چه چیز خراب شد و کجا خوش‌شانس بودیم، از این timeline استفاده شد.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1d82283b82e1d08d" data-anchor=""><div id="ch11_timeline" data-anchor="">
+<h2 id="block-d5829eeb0ccd8b7a" data-anchor="">Timeline</h2>
+
+<p id="block-0ae2e00ef74970b3" data-anchor="">زمان‌ها بر اساس ساعت Pacific ایالات متحده (PT) هستند.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-8e40588708960d02" data-anchor=""><div id="ch11_tuesday_25_april_2023" data-anchor="">
+<h3 id="block-9c929beb1a81a8c8" data-anchor="">سه‌شنبه، <bdi dir="ltr">25</bdi> آوریل <bdi dir="ltr">2023</bdi></h3>
+
+<p id="block-cc269cc95af28f55" data-anchor=""><bdi dir="ltr">16:46</bdi> — نشتی آب بالای zone مربوط به europe-west9-a شروع شد.</p>
+
+<p id="block-2d42bf20da7f0cd6" data-anchor=""><bdi dir="ltr">17:25</bdi> — اولین هشدار خودکار فعال شد و نشان داد بعضی ماشین‌ها در بخش درگیر آفلاین می‌شوند. مهندسان ظرف چند دقیقه هشدار را تأیید و بررسی را آغاز کردند.</p>
+
+<p id="block-2102bd7aaf0b939d" data-anchor=""><bdi dir="ltr">17:31</bdi> — عملیات دیتاسنتر نشتی آب در اتاق را تشخیص داد و به مهندسان هشدار داد که این وضعیت اثری حیاتی بر یکی از clusterهای پشتیبان zone به نام europe-west9-a خواهد گذاشت. («Cluster» مجموعه‌ای از سرورها و تجهیزات پشتیبانشان برای شبکه، برق و سرمایش است.)</p>
+
+<p id="block-3d7bc5c199dd575c" data-anchor=""><bdi dir="ltr">18:30</bdi> — Google به‌تدریج virtual machine instanceهای Google Compute Engine (GCE) را از این cluster پایین آورد تا آب به‌شکل کنترل‌نشده در workload مشتریان اختلال ایجاد نکند.</p>
+
+<p id="block-708d37db26f4bd68" data-anchor=""><bdi dir="ltr">18:37</bdi> — به‌عنوان پیشگیری، مهندسان از قبل تجهیزات شبکه، storage و دیگر تجهیزات پشتیبان cluster را خاموش کردند.</p>
+
+<p id="block-7ba4133a7ce3e4ae" data-anchor=""><bdi dir="ltr">19:00</bdi> — Google خلاصهٔ مبهمی از incident برای مخاطب بیرونی روی status dashboard مربوط به Cloud گذاشت: «در حال بررسی مشکلی هستیم که چند سرویس Cloud را در zone به نام europe-west9-a تحت تأثیر گذاشته است.»</p>
+
+<p id="block-85fe92701552dedc" data-anchor=""><bdi dir="ltr">19:14</bdi> — در ساختمان دچار نشتی آب، دود تشخیص داده شد.</p>
+
+<p id="block-278bef9ed61504af" data-anchor=""><bdi dir="ltr">19:17</bdi> — پاسخ‌دهندگان Google برای مسئول ارتباطات محصول Cloud، یعنی فرد مسئول ارتباط با مشتریان محصول هنگام قطعی، page فرستادند تا اطلاع‌رسانی بعدی به مشتریان دقیق‌تر و به‌موقع‌تر باشد.</p>
+
+<p id="block-32e6d17864f0cbc0" data-anchor=""><bdi dir="ltr">19:42</bdi> — پاسخ‌دهندگان Google خاموشی از راه دور cluster درگیر را تکمیل کردند.</p>
+
+<p id="block-9224ce3afa23f94e" data-anchor=""><bdi dir="ltr">19:45</bdi> — به آتش‌نشانی محلی زنگ زدند.</p>
+
+<p id="block-f944adef7e7a0022" data-anchor=""><bdi dir="ltr">20:00</bdi> — آتش‌نشانی به محل رسید و incident command مربوط به آتش ساختمان را گرفت.</p>
+
+<p id="block-11b83a94c0183e0e" data-anchor=""><bdi dir="ltr">20:08</bdi> — پاسخ‌دهندگان Google از آتش اتاق باتری مطلع شدند. فهمیدند احتمالاً آتش‌نشانی برای خاموش‌کردن امن آتش، برق ساختمان از جمله برق پشتیبان را قطع می‌کند.</p>
+
+<p id="block-b716d12fd25cb12a" data-anchor=""><bdi dir="ltr">20:16</bdi> — پاسخ‌دهندگان Google برآورد کردند که قطع برق ساختمان احتمالاً در سطح region اثر می‌گذارد. Incident commander تصمیم گرفت بعضی سرویس‌های حیاتی از ساختمان خارج شوند. پاسخ‌دهندگان شروع به آماده‌سازی و اجرای قدم‌های لازم کردند.</p>
+
+<p id="block-cab236ca0a3bdb26" data-anchor=""><bdi dir="ltr">22:45</bdi> — ذخیرهٔ آب سیستم اطفای حریق ساختمان تمام شد. آتش‌نشانی دستور قطع برق ساختمان را داد. در این زمان SREها فهمیدند برای خارج‌کردن تمام سرویس‌های حیاتی از ساختمان وقتشان تمام شده است. دربارهٔ mitigationهای جایگزین با متخصصان بیشتری گفت‌وگو کردند.</p>
+
+<p id="block-d9e8a0c08db98311" data-anchor=""><bdi dir="ltr">23:04</bdi> — به دستور مسئول آتش‌نشانی، خاموشی اضطراری یکی از سه ساختمان europe-west9 آغاز شد. همان وقت Spanner منطقه‌ای ما <bdi dir="ltr" lang="en">quorum</bdi> را از دست داد. (Spanner<sup><a id="id1933-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1933" data-fragment="id1933" role="doc-noteref" data-anchor="">20</a></sup> پایگاه دادهٔ توزیع‌شدهٔ جهانی Google است. Compute Engine از Spanner برای ذخیرهٔ دادهٔ هر cloud region استفاده می‌کند.) به این ترتیب، سرویس‌ها دیگر نمی‌توانستند در آن region داده بخوانند یا بنویسند.</p>
+
+<p id="block-73e6d286ecd3f0d3" data-anchor="">به‌علت نقص در طراحی نرم‌افزار، این وضعیت به قطعی سراسری برای بعضی <bdi dir="ltr" lang="en">API</bdi> methodها انجامید که fan out می‌کنند و query چندمنطقه‌ای انجام می‌دهند.</p>
+
+<p id="block-99fa4514a37407d7" data-anchor=""><bdi dir="ltr">23:37</bdi> — پاسخ‌دهندگان mitigation عمومیِ شناخته‌شده‌ای را برای رفع مشکل <bdi dir="ltr" lang="en">API</bdi> methodها امتحان کردند. تلاش موفق نشد.</p>
+
+<p id="block-7d1a7f9c23adc394" data-anchor=""><bdi dir="ltr">23:46</bdi> — پاسخ‌دهندگان فهرستی از mitigationهای احتمالی ساختند. برآوردشان این بود که فقط سه مورد را می‌توان ظرف چند ساعت ایمن اجرا و تست کرد. Incident commander از سه پاسخ‌دهنده خواست جدا شوند و هرکدام روی اجرای یکی از ایده‌ها به‌طور موازی کار کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-e8865081d04c321c" data-anchor=""><div id="ch11_wednesday_26_april_2023" data-anchor="">
+<h3 id="block-a1641b4510aca67d" data-anchor="">چهارشنبه، <bdi dir="ltr">26</bdi> آوریل <bdi dir="ltr">2023</bdi></h3>
+
+<p id="block-8819b27b32bc23ab" data-anchor=""><bdi dir="ltr">00:52</bdi> — سامانهٔ اطفای حریق اتاق باتری احیا شد.</p>
+
+<p id="block-7c1ac1ffd8ed93e1" data-anchor=""><bdi dir="ltr">03:10</bdi> — اولین mitigation تازه‌پیاده‌شده آماده شد. پاسخ‌دهندگان آن را deploy کردند. کار دو ایدهٔ دیگر به‌عنوان پشتیبان ادامه داشت تا اگر اولی موفق نشد قابل‌استفاده باشند.</p>
+
+<p id="block-3f22cb67c3251746" data-anchor=""><bdi dir="ltr">03:23</bdi> — دومین mitigation تازه‌پیاده‌شده آماده شد. پاسخ‌دهندگان برای deploy آن در صورت کارنکردن mitigation قبلی آماده شدند.</p>
+
+<p id="block-14907c0410ea0eed" data-anchor=""><bdi dir="ltr">03:38</bdi> — mitigation اعمال‌شده موفق شد و مشکل جهانی در دسترس نبودن <bdi dir="ltr" lang="en">API</bdi> methodها رفع شد. اثر قطعی به یک region محدود شد.</p>
+
+<p id="block-3eeb3ddd37cac2d5" data-anchor=""><bdi dir="ltr">03:46</bdi> — Google شرح مفصلی از incident در status dashboard مربوط به Cloud گذاشت.</p>
+
+<p id="block-01446cfcb4d652a6" data-anchor=""><bdi dir="ltr">04:11</bdi> — گزارش رسید که آتش اتاق باتری خاموش شده است.</p>
+
+<p id="block-063fab08678a6d90" data-anchor=""><bdi dir="ltr">04:17</bdi> — عملیات دیتاسنتر روشن‌کردن تدریجی clusterهای آن ساختمان را که از آتش یا نشتی آب اثر نگرفته بودند شروع کرد. تیم‌های سرویس توانستند کار recovery را شروع کنند.</p>
+
+<p id="block-cce7e7990901901c" data-anchor=""><bdi dir="ltr">04:40</bdi> — نخستین cluster به‌طور کامل روشن شد.</p>
+
+<p id="block-3594d12170372445" data-anchor=""><bdi dir="ltr">07:24</bdi> — دومین cluster به‌طور کامل روشن شد.</p>
+
+<p id="block-46ab28679a4fc062" data-anchor="">در این مقطع Compute Engine منتظر ماند تا همهٔ dependencyهایش آنلاین شوند.</p>
+
+<p id="block-c072ee5f8a5fadd3" data-anchor=""><bdi dir="ltr">12:47</bdi> — <bdi dir="ltr" lang="en">quorum</bdi> مربوط به Spanner منطقه‌ای برقرار و عملیات داخلی Spanner از سر گرفته شد. سرویس‌ها توانستند در data storeهای منطقه‌ای بخوانند و بنویسند.</p>
+
+<p id="block-61fa7f44fe94abf0" data-anchor=""><bdi dir="ltr">13:00</bdi> — آتش‌نشانی تأیید کرد دمای باتری‌ها ثابت شده و بیشتر نیروهایش محل را ترک کردند.</p>
+
+<p id="block-79208a9928e8eca4" data-anchor=""><bdi dir="ltr">14:42</bdi> — آخرین dependency مربوط به Compute Engine آنلاین شد. پاسخ‌دهندگان Compute Engine، playbook روشن‌کردن همهٔ سرویس‌ها را آغاز کردند.</p>
+
+<p id="block-aff6c38ea259b8fd" data-anchor=""><bdi dir="ltr">19:00</bdi> — سرویس‌های control plane محصول Google Compute Engine در تمام zoneهای region برقرار شدند. برای clusterهای europe-west9-a که از نشتی آب اثر نگرفته بودند، همه‌چیز دوباره کار می‌کرد. cluster درگیر نشتی آب در europe-west9-a از دود آسیب دیده بود و نمی‌شد روشنش کرد. شدت آسیب دود به بازنشسته‌کردن کل cluster انجامید. پیش از بازنشستگی، آن را پاک‌سازی و تمام دادهٔ zone را کامل بازیابی کردیم.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ce324c88be8ef743" data-anchor=""><div id="ch11_interviews" data-anchor="">
+<h2 id="block-94797fd6bc68a8eb" data-anchor="">مصاحبه‌ها</h2>
+
+<p id="block-c51a75cd6fe4e606" data-anchor="">برای ثبت کامل تجربه، مسئول postmortem با افراد مختلف درگیر incident تماس گرفت تا دیدگاهشان را بداند. هم نمایندگان مشتری و هم مهندسانی که در incident response حاضر شده بودند در این گروه بودند.</p>
+
+<p id="block-0608a4b408c20c27" data-anchor="">از دید مشتری، دو مورد بیش از همه آزاردهنده بودند: زمان طولانی recovery پس از بازگشت برق (نزدیک <bdi dir="ltr">12</bdi> ساعت، از <bdi dir="ltr">07:24</bdi> تا <bdi dir="ltr">19:00</bdi>) و ارتباط کند و کم‌فایده با مشتری. مشتریان از شفافیت Google دربارهٔ وضعیت قدردانی می‌کردند و فکر می‌کردند اطلاع‌رسانی می‌توانست سریع‌تر، پیش‌دستانه‌تر و دقیق‌تر باشد. مسئول ارتباط محصول هم گفت تعادل میان صحت، دقت و سرعت دشوار بود. در آن مرحله اطلاعات محدود بود و درک پاسخ‌دهندگان مرتب تغییر می‌کرد. سخت بود مشخص بماند چه چیز را با اطمینان می‌دانیم و چه چیز فقط فرضیه است. مثلاً مسئول ارتباط محصول هنگام قطعی از عبارت «نفوذ آب» استفاده کرد. این عبارت بعدها حواس رسانه‌ها و کاربران شبکه‌های اجتماعی را پرت کرد و مایهٔ شوخی شد.</p>
+
+<p id="block-30b78ec63e75e1c3" data-anchor="">پاسخ‌دهندگان احساس می‌کردند گزینه‌های mitigation محدود و گزینه‌های موجود بیش از حد کندند. این مجبورشان کرد وسط incident حساس راهکار بسازند و فشار بیشتر شد. آن‌ها گفتند اندازه و پیچیدگی پاسخ ساختار فعلی incident management را به مرزش رساند. Incident commander کلی مسئول تمام قطعی بود، از عملیات دیتاسنتر تا محصولات متعدد Google Cloud که تحت تأثیر بودند. برای تصمیم به‌ازای هر محصول context کافی نداشت و اغلب نمی‌دانست تصمیم‌گیر درست آن محصول کیست.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a7973d083566406f" data-anchor=""><div id="ch11_analysis" data-anchor="">
+<h2 id="block-d6bf1f78c4f34928" data-anchor="">تحلیل</h2>
+
+<p id="block-a42aa4099b660987" data-anchor="">مسئول postmortem سه زمینهٔ مهم برای بهبود مختص Compute Engine شناسایی کرد:<sup><a id="id1934-marker" data-type="noteref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1934" data-fragment="id1934" role="doc-noteref" data-anchor="">21</a></sup> ساختار پاسخ، ارتباط مشتری و mitigation عمومی.</p>
+
+<p id="block-26a825c647a05988" data-anchor="">در سامان‌دهی پاسخ، بزرگ‌ترین شکاف این بود که سیستم‌های Google آن‌قدر پیچیده‌اند که حتی یک محصول هم چند نوبت‌بندی on-call دارد. حین قطعی، اعضای بسیاری از این نوبت‌بندی‌ها با توجه به نیاز به‌تدریج page می‌شوند. مثلاً Compute Engine برای control plane، data plane و سخت‌افزار نوبت‌بندی on-call دارد، چون هرکدام تخصص متفاوتی می‌خواهند. به‌علت پیچیدگی این قطعی هر سه پاسخ‌دهنده لازم بودند، و معلوم نبود چه کسی برای کل محصول باید تصمیم بگیرد. یک نقش کم بود.</p>
+
+<p id="block-a3ea5dcd1f4d185d" data-anchor="">در ارتباط با مشتری، زمان گردآوری جزئیات، بررسی درستی اطلاعات و بازبینی متن، رسیدن خبر به مشتریان را عقب انداخت. بازبینی‌ها هم خطاهای آشکار را نگرفتند. مثلاً status dashboard عمومی در مقطعی گفت us-east1 درگیر است، درحالی‌که نبود. علاوه بر آن، وقتی خواستیم پیش‌دستانه با مشتریان ارتباط بگیریم تا در اجرای workaround مثل <bdi dir="ltr" lang="en">failover</bdi> به region دیگر یا بازیابی workload در zone تازه کمک کنیم، دیدیم فرایند ارتباط گسترده از قبل نداریم و باید وسط قطعی بسازیم.</p>
+
+<p id="block-92ea5496ea3becb8" data-anchor="">دربارهٔ mitigation عمومی هم روشن شد چند گزینهٔ موجود برای این قطعی مناسب نیستند. mitigationهای عمومی‌ای که داشتیم کندتر از حد مطلوب بودند و در حالی که باید ظرف چند دقیقه اثر می‌کردند، چند ساعت طول کشیدند. پاسخ‌دهندگان دست‌وپا بسته نبودند و همان لحظه ایده‌های زیادی ساختند. با این حال توسعه و تست mitigation در چنین قطعی‌ای کند است.</p>
+
+<p id="block-90807eb1ccb0b870" data-anchor="">یادگیری از incident علاوه بر شناخت آنچه در قطعی بد پیش رفت، به شناسایی <em>آنچه خوب پیش رفت</em> هم وابسته است تا مطمئن شویم آن کارها ادامه پیدا می‌کنند. مثلاً page کردن مسئول ارتباط محصول برای کمک، ارتباط با مشتری را از مبهم، کند و عمدتاً کم‌فایده به اطلاع‌رسانی مشخص و به‌موقع‌تر تغییر داد. در چند مقطع قطعی هم پاسخ‌دهندگان باتجربه پیش‌قدم شدند و تصمیم‌های سخت لازم را گرفتند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9ab22675b56cb3ad" data-anchor=""><div id="ch11_action_items" data-anchor="">
+<h2 id="block-ec5fde4435fcdc20" data-anchor="">اقدام‌های پیگیری</h2>
+
+<p id="block-09ba6e99a2d5315d" data-anchor="">مسئول postmortem با تیم‌های مختلف کار کرد تا برای چالش‌ها اقدام تعریف کند. مثلاً در قطعی بزرگ‌مقیاس منطقی است برای هدایت پاسخ کلی هر محصول incident commander در سطح محصول تعیین شود، حتی اگر کل incident یک incident commander مرکزی داشته باشد. بلافاصله پس از قطعی، Compute Engine نوبت‌بندی on-call پاسخ به incident در سطح محصول از باتجربه‌ترین SREها تعریف کرد که برای ادارهٔ قطعی بزرگ‌تر وارد کار می‌شوند.</p>
+
+<p id="block-d3b385293ff41fd1" data-anchor="">برای بهتر کردن mitigationهای عمومی هم چند اقدام انجام شد. زمان خاموش‌کردن و سپس بازگرداندن cluster هنگام رویداد جدی برق را کم کردیم. یکی از mitigationهای عمومیِ اجراشده حین قطعی، یعنی پنهان‌کردن region، به‌صورت ابزار امن و تکرارپذیر پیاده شد. تیم‌ها mitigationهای عمومی ناموفق را هم تحلیل و بهتر کردند تا برای وضعیتی مانند پاریس و موارد دیگر جواب بدهند. دریافتیم برای اثرگذاری این mitigationها باید منظم سناریوهایی را که شاید به آن‌ها نیاز دارند تست کنیم. در نتیجه مجموعهٔ تمرین‌های disaster recovery را با سناریوهای بیشتری گسترش دادیم که در آن‌ها این mitigationها به کار می‌روند.</p>
+
+<p id="block-11c03f6550a7420a" data-anchor="">از آنجا که واردکردن مسئول ارتباط محصول را کار درستی می‌دانستیم، تصمیم گرفتیم همواره انجامش دهیم. Page کردن مسئول ارتباط محصول را برای همهٔ قطعی‌های مهم خودکار کردیم تا در اولین فرصت کسی ارتباط عمومی را اداره کند. همچنین playbook و template اطلاع‌رسانی ساختیم تا سریع‌تر و روشن‌تر عمل کنیم. در پایان فرایند ارتباط با مشتری را رسمی کردیم تا در صورت نیاز قابل‌تکرار باشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-237c45e31b935f66" data-anchor=""><div id="ch11_outcome" data-anchor="">
+<h2 id="block-f3f905359b866bc1" data-anchor="">نتیجه</h2>
+
+<p id="block-897a5b2811ac9237" data-anchor="">در مقیاس Google، failure در سطح cluster بیشتر از چیزی که دوست داریم رخ می‌دهد. کاری که برای یادگیری از قطعی پاریس کردیم نتیجه‌های زیر را داد:</p>
+
+<ul id="block-0e88627a81df5f0d" data-anchor="">
+<li id="block-d073b43683ad9cee" data-anchor="">
+<p id="block-46278983c85b7394" data-anchor="">کوچک‌تر شدن blast radius این نوع قطعی‌ها</p>
+</li>
+<li id="block-2e722537718fd184" data-anchor="">
+<p id="block-a9f4f65e668b4d9d" data-anchor="">کاهش زمان از کار انداختن و بازگرداندن cluster</p>
+</li>
+<li id="block-8e946167dec15cb0" data-anchor="">
+<p id="block-2cba8364b060d7ea" data-anchor="">بهبود سرعت و کیفیت ارتباط</p>
+</li>
+</ul>
+
+<p id="block-48c6169b8ca1f97e" data-anchor="">در مارس <bdi dir="ltr">2025</bdi>، برق clusterی در us-east5-c قطع شد. این بار از اثر جهانی یا حتی منطقه‌ای جلوگیری کردیم. علاوه بر آن، پاسخ، triage، بررسی و رفع قطعی در مجموع <bdi dir="ltr">6</bdi> ساعت و <bdi dir="ltr">10</bdi> دقیقه طول کشید، بهبود بزرگی نسبت به قطعی پاریس که بیش از <bdi dir="ltr">11</bdi> ساعت بود. پاسخ‌دهندگان گفتند فشار بسیار کمتر و اختیار بسیار بیشتر احساس کردند. Google فرهنگ بهبود مداوم دارد. می‌خواهیم باز هم بهتر شویم و این موفقیت‌های تدریجی را هم جشن می‌گیریم.</p>
+
+<p id="block-435a1a679e855e27" data-anchor="">مهم‌تر از همه، قطعی پاریس به ما آموخت اینکه افراد اختیار انجام کار درست در زمان درست را داشته باشند و آن کار جواب بدهد، برای reliability کلیدی است. علاوه بر پیشگیری از failure، راهکارهایی را بررسی کردیم که با دادن اختیار به <span id="id1935" data-type="indexterm" data-anchor=""></span><span id="id1936" data-type="indexterm" data-anchor=""></span><span id="id1937" data-type="indexterm" data-anchor=""></span><span id="id1938" data-type="indexterm" data-anchor=""></span>افراد درگیر، اثر را کم و resilience ایجاد کنند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-45206c66aa0d6db1" data-anchor=""><div id="ch11_conclusion" class="sect1" data-anchor="">
+<h1 id="block-4b7357173f62255b" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-60631c7ed822d20e" data-anchor="">Google پیوسته شیوه‌های postmortem بدون سرزنش را با استفاده از تجربهٔ داخلی و یافته‌های صنعت تکامل می‌دهد. در طول سال‌ها تحلیل بیشتر ارتباط و پاسخ را به رویکردمان افزوده‌ایم. همچنین افراد را به بررسی سیستم اجتماعی‌ـ‌فنی گسترده‌تر و فهم این تشویق می‌کنیم که چه چیز در آن سیستم باعث شده تصمیم‌ها در زمان خود درست به نظر برسند. این رویکرد جامع فرصت‌های غیرمنتظره‌ای برای بهبود شیوهٔ توسعهٔ نرم‌افزار، فرایند ارتباط و ساختار پاسخ نشان داده است. برای بهتر کردن پیوستهٔ نحوهٔ یادگیری از incident، تیم‌ها را به آزمایش رویکردهای مختلف در حوزه‌هایی مانند safety science، نظریهٔ پیچیدگی و resilience engineering تشویق می‌کنیم. چون مدیران از این شیوه حمایت و روی آن سرمایه‌گذاری می‌کنند، تیم‌ها زمان تحلیل و اجرای remediation پیشنهادی را دارند.</p>
+
+<p id="block-b211559eed221922" data-anchor="">فارغ از شیوهٔ مشخصی که هر تیم به کار می‌گیرد، تمرکز بر <em>یادگیری واقعی</em> از incident فراتر از رفع خرابی، مهم‌ترین جزء فرهنگ سالم SRE است.</p>
+</div></section>
+<div data-type="footnotes" id="block-4eb5ca2f5790e926" data-anchor=""><p id="id1876" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1876-marker" data-fragment="id1876-marker">1</a></sup> Tim Falzone و Ben Treynor Sloss، <a href="https://oreil.ly/OLrkl">«The Evolution of SRE at Google: Using STAMP to Improve Resilience in Google Production Systems»</a>، در <em>;login:</em>، دسامبر <bdi dir="ltr">2024</bdi>.</p><p id="id1877" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1877-marker" data-fragment="id1877-marker">2</a></sup> Nancy G. Leveson و John P. Thomas، <a href="https://oreil.ly/AcM1f"><em>STPA Handbook</em></a>، <bdi dir="ltr">2018</bdi>.</p><p id="id1878" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1878-marker" data-fragment="id1878-marker">3</a></sup> Nancy G. Leveson، <a href="https://oreil.ly/PSOfw"><em>CAST Handbook: How to Learn More from Incidents and Accidents</em></a>، <bdi dir="ltr">2019</bdi>.</p><p id="id1881" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1881-marker" data-fragment="id1881-marker">4</a></sup> مفهوم «restorative accountability» بسیار شبیه ایده‌هایی است که Sidney Dekker در کتاب <em>Just Culture: Balancing Safety and Accountability</em> بررسی کرد (CRC Press، <bdi dir="ltr">2007</bdi>).</p><p id="id1890" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1890-marker" data-fragment="id1890-marker">5</a></sup> Erik Hollnagel، David D. Woods و Nancy Leveson (ویراستاران)، <em>Resilience Engineering: Concepts and Precepts</em> (CRC Press، <bdi dir="ltr">2007</bdi>).</p><p id="id1891" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1891-marker" data-fragment="id1891-marker">6</a></sup> از George E. P. Box، <a href="https://oreil.ly/4Om3h">«Science and Statistics»</a>، <em>Journal of the American Statistical Association</em>، جلد <bdi dir="ltr">71</bdi>، شمارهٔ <bdi dir="ltr">356</bdi> (<bdi dir="ltr">1976</bdi>)، صفحات <bdi dir="ltr">791</bdi>–<bdi dir="ltr">99</bdi>.</p><p id="id1897" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1897-marker" data-fragment="id1897-marker">7</a></sup> برای اطلاعات بیشتر دربارهٔ تفکر سیستمی، کتاب <em>Thinking in Systems: A Primer</em> اثر Donella Meadows را ببینید (Chelsea Green Publishing، <bdi dir="ltr">2008</bdi>).</p><p id="id1902" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1902-marker" data-fragment="id1902-marker">8</a></sup> J. Reason، <a href="https://oreil.ly/rAF01">«The Contribution of Latent Human Failures to the Breakdown of Complex Systems»</a>، <em>Philosophical <bdi dir="ltr" lang="en">Transactions</bdi> of the Royal Society of London</em>، Series B, Biological Sciences، جلد <bdi dir="ltr">327</bdi>، شمارهٔ <bdi dir="ltr">1241</bdi>، Human Factors in Hazardous Situations (<bdi dir="ltr">12</bdi> آوریل <bdi dir="ltr">1990</bdi>)، صفحات <bdi dir="ltr">475</bdi>–<bdi dir="ltr">484</bdi>.</p><p id="id1907" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1907-marker" data-fragment="id1907-marker">9</a></sup> Jens Rasmussen، <a href="https://oreil.ly/c7osQ">«Risk Management in a Dynamic Society: A Modelling Problem»</a>، <em>Safety Science</em>، جلد <bdi dir="ltr">27</bdi>، شمارهٔ <bdi dir="ltr">2</bdi>–<bdi dir="ltr">3</bdi> (<bdi dir="ltr">1997</bdi>)، صفحات <bdi dir="ltr">183</bdi>–<bdi dir="ltr">213</bdi>.</p><p id="id1908" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1908-marker" data-fragment="id1908-marker">10</a></sup> Nancy G. Leveson و John P. Thomas، <a href="https://oreil.ly/AcM1f"><em>STPA Handbook</em></a>، <bdi dir="ltr">2018</bdi>.</p><p id="id1910" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1910-marker" data-fragment="id1910-marker">11</a></sup> Erik Hollnagel و همکاران، <a href="https://oreil.ly/HznNU">«From Safety-I to Safety-II: A White Paper»</a>، <bdi dir="ltr">2015</bdi>.</p><p id="id1916" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1916-marker" data-fragment="id1916-marker">12</a></sup> Richard I. Cook، <a href="https://oreil.ly/YPCOI">«How Complex Systems Fail»</a>، University of Chicago، <bdi dir="ltr">1998</bdi>.</p><p id="id1917" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1917-marker" data-fragment="id1917-marker">13</a></sup> <a href="https://oreil.ly/LcZnk">Fallacy of composition</a> را هم ببینید.</p><p id="id1918" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1918-marker" data-fragment="id1918-marker">14</a></sup> مقالهٔ <a href="https://oreil.ly/Zc5hQ">«Why Google Stores Billions of Lines of Code in a Single Repository»</a> نوشتهٔ Rachel Potvin و Josh Levenberg را ببینید، <em>Communications of the ACM</em>، جلد <bdi dir="ltr">59</bdi>، شمارهٔ <bdi dir="ltr">7</bdi> (<bdi dir="ltr">2016</bdi>)، صفحات <bdi dir="ltr">78</bdi>–<bdi dir="ltr">87</bdi>.</p><p id="id1922" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1922-marker" data-fragment="id1922-marker">15</a></sup> David D. Woods، <a href="https://oreil.ly/n6ZHe">«Four Concepts for Resilience and the Implications for the Future of Resilience Engineering»</a>، <em>Reliability Engineering and System Safety</em>، <bdi dir="ltr">2015</bdi>.</p><p id="id1929" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1929-marker" data-fragment="id1929-marker">16</a></sup> Nancy Leveson، <em>Engineering a Safer World: Systems Thinking Applied to Safety</em>، The MIT Press، <bdi dir="ltr">2011</bdi>.</p><p id="id1930" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1930-marker" data-fragment="id1930-marker">17</a></sup> Nancy G. Leveson، <a href="https://oreil.ly/PSOfw"><em>CAST Handbook: How to Learn More from Incidents and Accidents</em></a>، <bdi dir="ltr">2019</bdi>.</p><p id="id1931" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1931-marker" data-fragment="id1931-marker">18</a></sup> Nancy G. Leveson و John P. Thomas، <a href="https://oreil.ly/AcM1f"><em>STPA Handbook</em></a>، <bdi dir="ltr">2018</bdi>.</p><p id="id1932" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1932-marker" data-fragment="id1932-marker">19</a></sup> برای جزئیات کامل، <a href="https://oreil.ly/HQmun">گزارش رسمی بیرونی incident</a> را ببینید.</p><p id="id1933" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1933-marker" data-fragment="id1933-marker">20</a></sup> James C. Corbett و همکاران، <a href="https://oreil.ly/V6Xb1">«Spanner: Google’s Globally-Distributed Database»</a>، در <em>ACM <bdi dir="ltr" lang="en">Transactions</bdi> on Computer Systems (TOCS)</em>، <bdi dir="ltr">2013</bdi>.</p><p id="id1934" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/id1934-marker" data-fragment="id1934-marker">21</a></sup> قطعی کلی حوزه‌های بسیاری داشت و بعضی مشخصاً عوامل دیتاسنتر را پوشش می‌دادند.</p></div></div></section></article>

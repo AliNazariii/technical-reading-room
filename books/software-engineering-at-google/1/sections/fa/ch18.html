@@ -1,0 +1,581 @@
+<article><section data-type="chapter" id="block-691d9025dfab9643" data-anchor=""><div id="build_systems_and_build_philosophy" class="chapter" data-anchor="">
+<h1 id="block-0d1bc6581a1f40bc" data-anchor=""><span class="label">فصل <bdi dir="ltr">18</bdi>. </span>Build systemها و فلسفهٔ build</h1>
+
+<p class="byline" id="block-73bc5ca931a4b2fd" data-anchor="">نوشتهٔ Erik Kueffler</p>
+
+<p class="byline" id="block-3275628c07f4a7ba" data-anchor="">ویراستهٔ Lisa Carey</p>
+
+<p id="block-6e207e422e3865ef" data-anchor="">اگر از مهندسان Google بپرسید در کارشان <span id="ix_bldsys" data-type="indexterm" data-anchor=""></span>چه‌چیز را بیشتر دوست دارند، جز غذای رایگان و محصولات جالب، شاید جواب غافلگیرکننده باشد. مهندسان عاشق build system هستند.<sup><a id="ch01fn184-marker" data-type="noteref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn184" data-fragment="ch01fn184" role="doc-noteref" data-anchor="">1</a></sup> Google طی عمرش تلاش مهندسی زیادی برای ساخت build system خودش از پایه گذاشته تا مهندسان بتوانند کد را سریع و مطمئن build کنند.<span id="idm46445089223816" data-type="indexterm" data-anchor=""></span><span id="idm46445089222744" data-type="indexterm" data-anchor=""></span> موفقیت آن چنان بوده که Blaze، component اصلی build system، چند بار به‌دست Googlerهای سابق بازپیاده‌سازی شده است.<sup><a id="ch01fn185-marker" data-type="noteref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn185" data-fragment="ch01fn185" role="doc-noteref" data-anchor="">2</a></sup> در <bdi dir="ltr">2015</bdi>، Google سرانجام implementationی از Blaze با نام <a href="https://bazel.build">Bazel</a> را open source کرد.</p>
+
+<section data-type="sect1" id="block-19c7953c209ac339" data-anchor=""><div id="purpose_of_a_build_system" class="sect1" data-anchor="">
+<h1 id="block-0e77320372cae79f" data-anchor="">هدف build system</h1>
+
+<p id="block-10f28d04af5eb334" data-anchor="">همهٔ build systemها هدف ساده‌ای دارند. source code <span id="idm46445089215592" data-type="indexterm" data-anchor=""></span>نوشته‌شده به دست مهندسان را به binary قابل‌اجرایی تبدیل می‌کنند که ماشین می‌خواند. build system خوب عموماً برای دو <span class="keep-together">ویژگی</span> مهم بهینه می‌شود.</p>
+
+<dl id="block-4c1c2542231522f5" data-anchor="">
+	<dt id="block-3ac44194ae21a92e" data-anchor="">سرعت</dt>
+	<dd id="block-fd31bac5997428c7" data-anchor="">توسعه‌دهنده باید بتواند با تایپ یک فرمان، build را اجرا کند و binary حاصل را بگیرد، اغلب ظرف چند ثانیه.<span id="idm46445089212024" data-type="indexterm" data-anchor=""></span></dd>
+	<dt id="block-1a49ec708d087fd2" data-anchor="">درستی</dt>
+	<dd id="block-ca9509b992d6aca0" data-anchor="">هر بار هر توسعه‌دهنده روی هر ماشین <span id="idm46445089210008" data-type="indexterm" data-anchor=""></span>build اجرا کند، باید همان نتیجه را بگیرد، به شرط یکسان بودن source file و ورودی‌های دیگر.</dd>
+</dl>
+
+<p id="block-8ae966813f066500" data-anchor="">بسیاری از build systemهای قدیمی با میان‌برهایی که شاید build ناسازگار بسازند، بین سرعت و درستی trade-off می‌کنند.<span id="idm46445089207880" data-type="indexterm" data-anchor=""></span> هدف اصلی Bazel این است که مجبور به انتخاب میان آن‌ها نباشید. ساختار build system طوری باشد که همیشه build کارآمد و سازگار ممکن بماند.</p>
+
+<p id="block-144fc6db6ba59818" data-anchor="">Build system هم برای انسان است و هم اجازه می‌دهد ماشین برای testing یا release به production، خودکار build بسازد.<span id="idm46445089205576" data-type="indexterm" data-anchor=""></span> در واقع اکثریت عظیم buildها در Google خودکار آغاز می‌شوند. تقریباً همهٔ ابزارهای توسعه به‌نحوی به build system وصل‌اند و ارزش عظیمی برای همهٔ افراد codebase دارند. چند نمونه <bdi dir="ltr" lang="en">workflow</bdi> که از build system خودکار بهره می‌گیرند در ادامه‌اند.</p>
+
+<ul id="block-83a5cf02a341036d" data-anchor="">
+	<li id="block-b1e9c617d351546d" data-anchor="">
+	<p id="block-4ed0c38a430e1deb" data-anchor="">کد خودکار build و test و بدون دخالت انسان به production، push می‌شود. سرعت تیم‌ها فرق دارد، بعضی هفتگی، بعضی روزانه و بعضی تا جایی که سیستم build تازه را بسازد و اعتبارسنجی کند (رجوع کنید به <a data-type="xref" data-chapter="ch24" href="#/read/software-engineering-at-google/ch24/continuous_delivery-id00035" data-fragment="continuous_delivery-id00035">فصل <bdi dir="ltr">24</bdi></a>).</p>
+	</li>
+	<li id="block-537ec35faca4a599" data-anchor="">
+	<p id="block-55277e269ebc6de8" data-anchor="">تغییر توسعه‌دهنده هنگام ارسال برای code review خودکار test می‌شود (رجوع کنید به <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/critique_googleapostrophes_code_review" data-fragment="critique_googleapostrophes_code_review">فصل <bdi dir="ltr">19</bdi></a>) تا نویسنده و reviewer سریع مشکل build یا test ناشی از تغییر را ببینند.</p>
+	</li>
+	<li id="block-a013c7f82c0018fe" data-anchor="">
+	<p id="block-7a11377b1abbc301" data-anchor="">تغییرها درست پیش از merge به trunk دوباره test می‌شوند و submit تغییر ناسازگار را خیلی سخت‌تر می‌کنند.</p>
+	</li>
+	<li id="block-baad4b4799fdc425" data-anchor="">
+	<p id="block-c1492b5e57985e9f" data-anchor="">نویسندگان library سطح پایین می‌توانند تغییر را در کل codebase امتحان کنند و مطمئن شوند برای میلیون‌ها test و binary بی‌خطر است.</p>
+	</li>
+	<li id="block-bd00fcb37a062a2a" data-anchor="">
+	<p id="block-34c4e1106f6addc6" data-anchor="">مهندسان <span id="idm46445089196616" data-type="indexterm" data-anchor=""></span>می‌توانند large-scale change یا LSC بسازند که یکجا ده‌ها هزار source file را درگیر کند، مثلاً rename یک symbol رایج، و هنوز بتوانند امن submit و test کنند. در <a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a> مفصل‌تر دربارهٔ LSC می‌گوییم.</p>
+	</li>
+</ul>
+
+<p id="block-23701ac4d8711ebf" data-anchor="">همهٔ این‌ها با سرمایه‌گذاری Google روی build system شدنی است. شاید مقیاس Google یکتا باشد، ولی سازمان با هر اندازه می‌تواند با استفادهٔ درست از build system مدرن مزایای مشابه بگیرد. فصل توضیح می‌دهد Google چه چیزی را «build system مدرن» می‌داند و چگونه به کار می‌رود.</p>
+</div></section>
+
+<section data-type="sect1" id="block-d9efad383fde660e" data-anchor=""><div id="what_happens_without_a_build_systemques" class="sect1" data-anchor="">
+<h1 id="block-d532051a36420475" data-anchor="">بدون build system چه می‌شود؟</h1>
+
+<p id="block-dbe6640a8c3da624" data-anchor="">Build system امکان رشد توسعه را می‌دهد. <span id="ix_bldsysno" data-type="indexterm" data-anchor=""></span>در بخش بعد نشان می‌دهیم بدون محیط مناسب چه مشکل‌های scaling پیش می‌آیند.</p>
+
+<section data-type="sect2" id="block-8ccaf4046c1300a8" data-anchor=""><div id="but_all_i_need_is_a_compilerexclamation" class="sect2" data-anchor="">
+<h2 id="block-c007494117deaeb6" data-anchor="">اما من فقط compiler می‌خواهم!</h2>
+
+<p id="block-725232626efba205" data-anchor="">نیاز به build <span id="idm46445089187224" data-type="indexterm" data-anchor=""></span>system شاید فوری معلوم نباشد. <span id="idm46445089185320" data-type="indexterm" data-anchor=""></span>بیشترمان وقتی نخست کدنویسی یاد می‌گرفتیم احتمالاً build system نداشتیم. احتمالاً ابزارهایی مثل <code dir="ltr">gcc</code> یا <code dir="ltr">javac</code> را مستقیم در command line یا معادلشان در IDE صدا می‌زدیم.<span id="idm46445089182824" data-type="indexterm" data-anchor=""></span> تا وقتی همهٔ source code در یک directory است، فرمانی مثل نمونهٔ زیر خوب جواب می‌دهد.</p>
+
+<pre data-type="programlisting" dir="ltr" id="block-9dbdd91ef3f8ea29" data-anchor="">
+javac *.java</pre>
+
+<p id="block-fc3dd00c8d13509b" data-anchor="">این کار به compiler جاوا می‌گوید همهٔ source fileهای Java در directory فعلی را به binary class file تبدیل کند. در ساده‌ترین حالت همین کافی است.</p>
+
+<p id="block-1431a4c07aa6f307" data-anchor="">به محض بزرگ شدن کد، اوضاع سریع پیچیده می‌شود. <code dir="ltr">javac</code> به‌اندازهٔ کافی هوشمند است که زیرپوشهٔ directory فعلی را برای کد importشده بگردد. راهی برای پیدا کردن کد در بخش دیگر filesystem ندارد، مثلاً library مشترک چند پروژه. روشن است فقط بلد است Java را build کند. سامانهٔ بزرگ اغلب از بخش‌های متفاوت در زبان‌های گوناگون و شبکهٔ dependency میان آن‌ها ساخته می‌شود. هیچ compiler تک‌زبانی نمی‌تواند همهٔ سامانه را build کند.</p>
+
+<p id="block-2961cbaa5f3a6b20" data-anchor="">وقتی کد چند زبان یا چند واحد compilation داریم، build دیگر تک‌مرحله‌ای نیست. باید به dependency فکر کنیم و اجزا را به ترتیب درست build کنیم، شاید با ابزار متفاوت برای هر قسمت. اگر dependency عوض شود باید روند را تکرار کنیم تا به binary کهنه وابسته نشویم. حتی در codebase متوسط زود خسته‌کننده و <span class="keep-together">مستعد خطا</span> می‌شود.</p>
+
+<p id="block-058668ab7ed51f9d" data-anchor="">Compiler نمی‌داند dependency بیرونی مثل فایل JAR طرف سوم در Java را چطور اداره کند.<span id="idm46445089176632" data-type="indexterm" data-anchor=""></span><span id="idm46445089175256" data-type="indexterm" data-anchor=""></span> بدون build system اغلب بهترین کار دانلود dependency از اینترنت، گذاشتن در پوشهٔ <code dir="ltr">lib</code> روی دیسک و تنظیم compiler برای خواندن library از همان‌جاست. <span id="idm46445089173096" data-type="indexterm" data-anchor=""></span>به‌مرور آسان است فراموش کنید کدام library را گذاشته‌اید، از کجا آمده و هنوز استفاده می‌شود یا نه. به‌روز نگه داشتن آن با عرضهٔ نسخهٔ تازه از طرف نگهدارنده هم دردسر است.</p>
+</div></section>
+
+<section data-type="sect2" id="block-4e0ab0bb7c04911f" data-anchor=""><div id="shell_scripts_to_the_rescuequestion_mar" class="sect2" data-anchor="">
+<h2 id="block-78315594322c4b21" data-anchor="">آیا shell script نجاتمان می‌دهد؟</h2>
+
+<p id="block-0a1adbff474647c1" data-anchor="">فرض کنید پروژهٔ سرگرمی‌تان <span id="idm46445089169832" data-type="indexterm" data-anchor=""></span>آن‌قدر ساده شروع می‌شود <span id="idm46445089168552" data-type="indexterm" data-anchor=""></span>که با compiler می‌توانید build کنید، ولی به بعضی مشکل‌های قبلی می‌خورید. شاید هنوز فکر می‌کنید build system واقعی لازم نیست و با shell script ساده که build را به ترتیب درست انجام دهد می‌توانید بخش خسته‌کننده را خودکار کنید. مدتی کمک می‌کند، ولی خیلی زود مشکلات بیشتری می‌بینید.</p>
+
+<ul id="block-e809388a6ca53975" data-anchor="">
+	<li id="block-72947059aa847ae9" data-anchor="">
+	<p id="block-57d9fedf4574018b" data-anchor="">کار خسته‌کننده می‌شود. با پیچیده شدن سامانه، تقریباً به‌اندازهٔ کد اصلی روی build script وقت می‌گذارید. Debug کردن shell script با ترفندهایی که پیوسته روی هم سوار می‌شوند دردسر دارد.</p>
+	</li>
+	<li id="block-89705de6120b2973" data-anchor="">
+	<p id="block-8daa40df1fba14a9" data-anchor="">کند است. برای اطمینان از اینکه به library کهنه تکیه نمی‌کنید، build script هر بار هر dependency را به ترتیب build می‌کند. شاید فکر کنید منطقی اضافه کنید که تشخیص بدهد کدام بخش rebuild می‌خواهد، ولی برای script زیادی پیچیده و مستعد خطاست. شاید بخواهید هر بار خودتان بگویید چه بخشی rebuild شود که باز به نقطهٔ اول برمی‌گردید.</p>
+	</li>
+	<li id="block-3c2561a6f6818ee0" data-anchor="">
+	<p id="block-af14b3f296f40f14" data-anchor="">خبر خوب، وقت release است! همهٔ argumentهای فرمان <code dir="ltr">jar</code> برای <a href="https://xkcd.com/1168">ساخت build نهایی</a> را پیدا کنید. یادتان باشد چطور upload کنید و به repository مرکزی push کنید، و چگونه به‌روزرسانی مستندات را build و push و برای کاربران اعلان بفرستید. شاید یک script دیگر لازم باشد...</p>
+	</li>
+	<li id="block-9f7edae3cdd90136" data-anchor="">
+	<p id="block-c7f421169ab2fe8e" data-anchor="">فاجعه! دیسک خراب می‌شود و باید کل سامانه را دوباره بسازید. احتیاط کرده‌اید و همهٔ source fileها را در version control گذاشته‌اید، ولی libraryهایی که دانلود کردید چه؟ می‌توانید همه را دوباره پیدا کنید و مطمئن شوید دقیقاً همان نسخه‌اند؟ احتمالاً scriptها به نصب ابزارهای مشخص در مسیرهای مشخص وابسته بوده‌اند. می‌توانید همان محیط را برگردانید تا دوباره کار کند؟ متغیرهای محیطی‌ای که مدت‌ها قبل برای تنظیم compiler گذاشتید و از یاد بردید چه؟</p>
+	</li>
+	<li id="block-766e7fcad941485d" data-anchor="">
+	<p id="block-7e60eef19c792977" data-anchor="">با وجود مشکلات، پروژه آن‌قدر موفق است که مهندسان بیشتری می‌گیرید. می‌فهمید لازم نیست فاجعه‌ای پیش بیاید تا مشکلات قبل رخ بدهند. هر بار توسعه‌دهندهٔ تازه وارد می‌شود باید همان bootstrap دردناک را طی کنید. با همهٔ تلاش‌ها، هنوز سیستم افراد تفاوت کوچک دارد. بارها چیزی روی ماشین یک نفر کار می‌کند و روی دیگری نه و هر بار چند ساعت debug مسیر ابزار و نسخهٔ library لازم است تا تفاوت را بفهمید.</p>
+	</li>
+	<li id="block-c7625b98ae157e3f" data-anchor="">
+	<p id="block-9ed14b02f20711dc" data-anchor="">تصمیم می‌گیرید build system را خودکار کنید. از نظر نظری کافی است کامپیوتر تازه‌ای بگیرید تا هر شب با cron، build script را اجرا کند. هنوز setup دشوار را باید بگذرانید، ولی حالا ذهن انسان برای تشخیص و رفع مشکل‌های کوچک بالای سرش نیست. هر صبح می‌آیید و می‌بینید build دیشب fail شده چون دیروز تغییری روی سامانهٔ کسی کار کرده ولی روی build system خودکار نه. هر بار fix ساده است، ولی آن‌قدر زیاد اتفاق می‌افتد که هر روز وقت زیادی صرف پیدا کردن و اعمال همین fixهای ساده می‌کنید.</p>
+	</li>
+	<li id="block-14f6e12d7f80e274" data-anchor="">
+	<p id="block-1f58640139f8f3a8" data-anchor="">با رشد پروژه buildها پیوسته کندتر می‌شوند. روزی که منتظر اتمام build هستید، با حسرت کامپیوتر بیکار همکار در تعطیلات را نگاه می‌کنید و آرزو دارید از آن همه توان پردازش هدررفته استفاده کنید.</p>
+	</li>
+</ul>
+
+<p id="block-f8f0313aade2c534" data-anchor="">به مشکل کلاسیک مقیاس برخورده‌اید. برای یک توسعه‌دهنده با حداکثر چند صد خط کد به مدت حداکثر یکی دو هفته، که شاید تمام تجربهٔ توسعه‌دهندهٔ junior تازه‌فارغ‌التحصیل باشد، compiler کافی است. Script شاید کمی جلوتر ببرد. وقتی باید چند توسعه‌دهنده و ماشینشان را هماهنگ کنید، حتی build script بی‌نقص هم کافی نیست، چون حساب کردن تفاوت‌های کوچک ماشین‌ها خیلی دشوار می‌شود. اینجا رویکرد ساده از کار می‌افتد و وقت سرمایه‌گذاری روی build system واقعی است.<span id="idm46445089154232" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-4ca65de5410a3635" data-anchor=""><div id="modern_build_systems" class="sect1" data-anchor="">
+<h1 id="block-a36a4ecda64e2fc6" data-anchor="">Build systemهای مدرن</h1>
+
+<p id="block-587b1b4e1000eb8d" data-anchor="">خوشبختانه همهٔ مشکل‌هایی که دیدیم قبلاً بارها با build systemهای عمومی حل شده‌اند.<span id="ix_bldsysmod" data-type="indexterm" data-anchor=""></span> در اصل خیلی با رویکرد خودسازِ مبتنی بر script فرق ندارند. در پشت صحنه همان compiler را اجرا می‌کنند و برای فهم کار build system باید ابزارهای زیربنایی را بشناسید. اما این سیستم‌های موجود سال‌ها توسعه دیده‌اند و از script بداههٔ شما محکم‌تر و منعطف‌ترند.</p>
+
+<section data-type="sect2" id="block-c1bb16305bca9b5c" data-anchor=""><div id="itapostrophes_all_about_dependencies" class="sect2" data-anchor="">
+<h2 id="block-f7fbd79d2730af57" data-anchor="">همه‌چیز به dependency برمی‌گردد</h2>
+
+<p id="block-988ce6e30f540631" data-anchor="">در مرور <span id="idm46445089146632" data-type="indexterm" data-anchor=""></span>مشکل‌های <span id="idm46445089145096" data-type="indexterm" data-anchor=""></span>قبلی یک مضمون بارها تکرار می‌شود. ادارهٔ کد خودتان نسبتاً آسان و ادارهٔ dependency آن بسیار دشوارتر است. <a data-type="xref" data-chapter="ch21" href="#/read/software-engineering-at-google/ch21/dependency_management" data-fragment="dependency_management">فصل <bdi dir="ltr">21</bdi></a> مفصل سراغ همین مسئله می‌رود. dependency انواع زیادی دارد. گاهی به task است، مثل «پیش از کامل اعلام کردن release، مستندات را push کن». گاهی به artifact است، مثل «برای build کد به نسخهٔ تازهٔ library مربوط به computer vision نیاز دارم». گاهی dependency داخلی روی بخش دیگر codebase و گاهی بیرونی روی کد یا دادهٔ تیم دیگر، داخل سازمان یا طرف سوم، است. در هر حال «پیش از این، آن را لازم دارم» بارها در طراحی build system تکرار می‌شود و مدیریت dependency شاید بنیادی‌ترین کار آن است.</p>
+</div></section>
+
+<section data-type="sect2" id="block-4bac9f4cc70e9724" data-anchor=""><div id="task-based_build_systems" class="sect2" data-anchor="">
+<h2 id="block-32a0749991bdab79" data-anchor="">Build system مبتنی بر task</h2>
+
+<p id="block-0084a0ccf8436989" data-anchor="">Shell scriptهایی که در بخش <span id="ix_bldsysmodtsk" data-type="indexterm" data-anchor=""></span>قبل <span id="ix_tskbld" data-type="indexterm" data-anchor=""></span>شروع کردیم نمونهٔ ابتدایی <em>task-based build system</em> بودند. واحد بنیادی کار task است. هر task نوعی script است که هر منطق دلخواهی می‌تواند اجرا کند و taskهای دیگری را که باید اول اجرا شوند به‌عنوان dependency تعیین می‌کند. بیشتر build systemهای بزرگ زمان نگارش، مثل Ant، Maven، Gradle، Grunt و Rake، task-based هستند.<span id="idm46445089134632" data-type="indexterm" data-anchor=""></span><span id="idm46445089133528" data-type="indexterm" data-anchor=""></span><span id="idm46445089132424" data-type="indexterm" data-anchor=""></span><span id="idm46445089131512" data-type="indexterm" data-anchor=""></span><span id="idm46445089130392" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-4217f748cf539d2d" data-anchor="">بیشتر build systemهای مدرن از مهندسان می‌خواهند به‌جای shell script، <em>buildfile</em> بسازند که نحوهٔ build را توصیف کند.<span id="idm46445089128328" data-type="indexterm" data-anchor=""></span> این نمونه از <a href="https://oreil.ly/WL9ry">راهنمای Ant</a> را ببینید.</p>
+
+<div data-type="example" id="block-175b157ec0d72327" data-anchor="">
+<pre data-type="programlisting" dir="ltr" id="block-c0ad75183e603f4d" data-anchor="">
+<code class="nt" dir="ltr">&lt;project</code> <code class="na" dir="ltr">name=</code><code class="s" dir="ltr">"MyProject"</code> <code class="na" dir="ltr">default=</code><code class="s" dir="ltr">"dist"</code> <code class="na" dir="ltr">basedir=</code><code class="s" dir="ltr">"."</code><code class="nt" dir="ltr">&gt;</code>
+  <code class="nt" dir="ltr">&lt;description&gt;</code>
+    simple example build file
+  <code class="nt" dir="ltr">&lt;/description&gt;</code>
+  <code class="c" dir="ltr">&lt;!-- set global properties for this build --&gt;</code>
+  <code class="nt" dir="ltr">&lt;property</code> <code class="na" dir="ltr">name=</code><code class="s" dir="ltr">"src"</code> <code class="na" dir="ltr">location=</code><code class="s" dir="ltr">"src"</code><code class="nt" dir="ltr">/&gt;</code>
+  <code class="nt" dir="ltr">&lt;property</code> <code class="na" dir="ltr">name=</code><code class="s" dir="ltr">"build"</code> <code class="na" dir="ltr">location=</code><code class="s" dir="ltr">"build"</code><code class="nt" dir="ltr">/&gt;</code>
+  <code class="nt" dir="ltr">&lt;property</code> <code class="na" dir="ltr">name=</code><code class="s" dir="ltr">"dist"</code> <code class="na" dir="ltr">location=</code><code class="s" dir="ltr">"dist"</code><code class="nt" dir="ltr">/&gt;</code>
+
+  <code class="nt" dir="ltr">&lt;target</code> <code class="na" dir="ltr">name=</code><code class="s" dir="ltr">"init"</code><code class="nt" dir="ltr">&gt;</code>
+    <code class="c" dir="ltr">&lt;!-- Create the time stamp --&gt;</code>
+    <code class="nt" dir="ltr">&lt;tstamp/&gt;</code>
+    <code class="c" dir="ltr">&lt;!-- Create the build directory structure used by compile --&gt;</code>
+    <code class="nt" dir="ltr">&lt;mkdir</code> <code class="na" dir="ltr">dir=</code><code class="s" dir="ltr">"${build}"</code><code class="nt" dir="ltr">/&gt;</code>
+  <code class="nt" dir="ltr">&lt;/target&gt;</code>
+
+  <code class="nt" dir="ltr">&lt;target</code> <code class="na" dir="ltr">name=</code><code class="s" dir="ltr">"compile"</code> <code class="na" dir="ltr">depends=</code><code class="s" dir="ltr">"init"</code>
+        <code class="na" dir="ltr">description=</code><code class="s" dir="ltr">"compile the source"</code><code class="nt" dir="ltr">&gt;</code>
+    <code class="c" dir="ltr">&lt;!-- Compile the Java code from ${src} into ${build} --&gt;</code>
+    <code class="nt" dir="ltr">&lt;javac</code> <code class="na" dir="ltr">srcdir=</code><code class="s" dir="ltr">"${src}"</code> <code class="na" dir="ltr">destdir=</code><code class="s" dir="ltr">"${build}"</code><code class="nt" dir="ltr">/&gt;</code>
+  <code class="nt" dir="ltr">&lt;/target&gt;</code>
+
+  <code class="nt" dir="ltr">&lt;target</code> <code class="na" dir="ltr">name=</code><code class="s" dir="ltr">"dist"</code> <code class="na" dir="ltr">depends=</code><code class="s" dir="ltr">"compile"</code>
+        <code class="na" dir="ltr">description=</code><code class="s" dir="ltr">"generate the distribution"</code><code class="nt" dir="ltr">&gt;</code>
+    <code class="c" dir="ltr">&lt;!-- Create the distribution directory --&gt;</code>
+    <code class="nt" dir="ltr">&lt;mkdir</code> <code class="na" dir="ltr">dir=</code><code class="s" dir="ltr">"${dist}/lib"</code><code class="nt" dir="ltr">/&gt;</code>
+
+    <code class="c" dir="ltr">&lt;!-- Put everything in ${build} into the MyProject-${DSTAMP}.jar file --&gt;</code>
+    <code class="nt" dir="ltr">&lt;jar</code> <code class="na" dir="ltr">jarfile=</code><code class="s" dir="ltr">"${dist}/lib/MyProject-${DSTAMP}.jar"</code> <code class="na" dir="ltr">basedir=</code><code class="s" dir="ltr">"${build}"</code><code class="nt" dir="ltr">/&gt;</code>
+  <code class="nt" dir="ltr">&lt;/target&gt;</code>
+
+  <code class="nt" dir="ltr">&lt;target</code> <code class="na" dir="ltr">name=</code><code class="s" dir="ltr">"clean"</code>
+        <code class="na" dir="ltr">description=</code><code class="s" dir="ltr">"clean up"</code><code class="nt" dir="ltr">&gt;</code>
+    <code class="c" dir="ltr">&lt;!-- Delete the ${build} and ${dist} directory trees --&gt;</code>
+    <code class="nt" dir="ltr">&lt;delete</code> <code class="na" dir="ltr">dir=</code><code class="s" dir="ltr">"${build}"</code><code class="nt" dir="ltr">/&gt;</code>
+    <code class="nt" dir="ltr">&lt;delete</code> <code class="na" dir="ltr">dir=</code><code class="s" dir="ltr">"${dist}"</code><code class="nt" dir="ltr">/&gt;</code>
+  <code class="nt" dir="ltr">&lt;/target&gt;</code>
+<code class="nt" dir="ltr">&lt;/project&gt;</code></pre>
+</div>
+
+<p id="block-786cfc337faeaca9" data-anchor="">Buildfile با XML نوشته شده و metadata سادهٔ build را همراه فهرست taskها، یعنی tagهای <code dir="ltr">&lt;target&gt;</code> در XML<sup><a id="ch01fn187-marker" data-type="noteref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn187" data-fragment="ch01fn187" role="doc-noteref" data-anchor="">3</a></sup>، تعریف می‌کند. هر task فهرستی از فرمان‌های تعریف‌شدهٔ Ant را اجرا می‌کند، اینجا ساختن یا حذف directory، اجرای <code dir="ltr">javac</code> و ساختن JAR. <span id="idm46445088998248" data-type="indexterm" data-anchor=""></span>مجموعهٔ فرمان‌ها را با plugin کاربر می‌شود به هر منطق دلخواه گسترش داد. هر task هم با attribute به نام <code dir="ltr">depends</code>، taskهای موردنیاز را مشخص می‌کند. dependencyها گراف بدون دور می‌سازند (رجوع کنید به <a data-type="xref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/an_acyclic_graph_showing_dependencies" data-fragment="an_acyclic_graph_showing_dependencies">شکل <bdi dir="ltr">18-1</bdi></a>).</p>
+
+<figure id="an_acyclic_graph_showing_dependencies" class="figure" data-anchor=""><img data-resource="assets/seag-1801-306926220729.png" alt="گراف بدون دور برای نمایش dependencyها" width="806" height="259" id="block-3fc5cf21f4e30ac7" data-anchor="">
+<figcaption id="block-f18759d8590b07a1" data-anchor=""><span class="label">شکل <bdi dir="ltr">18-1</bdi>. </span>گراف بدون دور برای نمایش dependencyها</figcaption>
+</figure>
+
+<p id="block-3469f9b76b7870b3" data-anchor="">کاربر با دادن task به ابزار command line مربوط به Ant، build می‌کند. <span id="idm46445088993192" data-type="indexterm" data-anchor=""></span>مثلاً وقتی <code dir="ltr">ant dist</code> را می‌زند، Ant قدم‌های زیر را برمی‌دارد.</p>
+
+<ol id="block-a7dffe8bb8b0dd12" data-anchor="">
+	<li id="block-18db0a88a36553ba" data-anchor="">
+	<p id="block-085e5ffb0459db98" data-anchor="">فایل <em>build.xml</em> در directory فعلی را بارگیری و parse می‌کند تا ساختار گراف در <a data-type="xref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/an_acyclic_graph_showing_dependencies" data-fragment="an_acyclic_graph_showing_dependencies">شکل <bdi dir="ltr">18-1</bdi></a> ساخته شود.</p>
+	</li>
+	<li id="block-e4f1990918bf6da2" data-anchor="">
+	<p id="block-28fc133c29cc2df7" data-anchor="">task به نام <code dir="ltr">dist</code> داده‌شده در command line را پیدا می‌کند و می‌فهمد به task به نام <code dir="ltr">compile</code> وابسته است.</p>
+	</li>
+	<li id="block-40152588f6db6349" data-anchor="">
+	<p id="block-2dcb5004681366d6" data-anchor="">task به نام <code dir="ltr">compile</code> را پیدا می‌کند و می‌فهمد به task به نام <code dir="ltr">init</code> وابسته است.</p>
+	</li>
+	<li id="block-10d9925451c3e043" data-anchor="">
+	<p id="block-6e0487e2f19c7d91" data-anchor="">task به نام <code dir="ltr">init</code> را پیدا می‌کند و می‌فهمد dependency ندارد.</p>
+	</li>
+	<li id="block-9fcc1963ae23d485" data-anchor="">
+	<p id="block-ef908b99d0b2ac2e" data-anchor="">فرمان‌های تعریف‌شده در task به نام <code dir="ltr">init</code> را اجرا می‌کند.</p>
+	</li>
+	<li id="block-1521fbc6fe433c35" data-anchor="">
+	<p id="block-add889d2a76ca128" data-anchor="">حالا که همهٔ dependencyهای task به نام <code dir="ltr">compile</code> اجرا شده‌اند، فرمان‌های آن را اجرا می‌کند.</p>
+	</li>
+	<li id="block-a9b832177c566983" data-anchor="">
+	<p id="block-14130a77183ccaf8" data-anchor="">حالا که همهٔ dependencyهای task به نام <code dir="ltr">dist</code> اجرا شده‌اند، فرمان‌های آن را اجرا می‌کند.</p>
+	</li>
+</ol>
+
+<p id="block-42ddd7663b289bba" data-anchor="">در پایان، کدی که Ant هنگام اجرای task به نام <code dir="ltr">dist</code> اجرا می‌کند معادل shell script زیر است.</p>
+
+<div data-type="example" id="block-de00430a53d4d805" data-anchor="">
+<pre data-type="programlisting" dir="ltr" id="block-4fbb520526bc2ef5" data-anchor="">
+./createTimestamp.sh
+mkdir build/
+javac src/* -d build/
+mkdir -p dist/lib/
+jar cf dist/lib/MyProject-<code class="k" dir="ltr">$(</code>date --iso-8601<code class="k" dir="ltr">)</code>.jar build/*</pre>
+</div>
+
+<p id="block-74853d4e02bedc57" data-anchor="">اگر syntax را کنار بگذاریم، buildfile و build script آن‌قدرها متفاوت نیستند.<span id="idm46445088975896" data-type="indexterm" data-anchor=""></span> با این حال از همین حالا چیزهای زیادی به دست آورده‌ایم. می‌توانیم در directory دیگر buildfile تازه بسازیم و به هم وصلشان کنیم. به‌راحتی task تازه‌ای اضافه می‌کنیم که به‌شکل دلخواه و پیچیده به task موجود وابسته است. فقط نام یک task را به <code dir="ltr">ant</code> می‌دهیم و خودش همهٔ کارهای لازم را مشخص می‌کند.</p>
+
+<p id="block-3a6a1770123c04db" data-anchor="">Ant نرم‌افزار بسیار قدیمی‌ای است که اول در <bdi dir="ltr">2000</bdi> منتشر شد. شاید خیلی‌ها امروز build system «مدرن» حسابش نکنند. <span id="idm46445088973144" data-type="indexterm" data-anchor=""></span><span id="idm46445088970152" data-type="indexterm" data-anchor=""></span>ابزارهایی مثل Maven و Gradle در سال‌های بعد بهترش کردند و با ویژگی‌هایی مثل مدیریت خودکار dependency بیرونی و syntax تمیزتر بدون XML، عملاً <span id="idm46445088968536" data-type="indexterm" data-anchor=""></span>جایش را گرفتند. ماهیت سیستم تازه همان است. <span id="idm46445088966840" data-type="indexterm" data-anchor=""></span>مهندسان می‌توانند build script را به‌شکل task اصولی و modular بنویسند و ابزار برای اجرا و مدیریت dependency میانشان دارند.</p>
+
+<section data-type="sect3" id="block-02b9e73451df738f" data-anchor=""><div id="the_dark_side_of_task-based_build_syste" class="sect3" data-anchor="">
+<h3 id="block-d2499ffa5c90b072" data-anchor="">معایب build system مبتنی بر task</h3>
+
+<p id="block-8845535703d0eae3" data-anchor="">چون این ابزارها <span id="idm46445088946520" data-type="indexterm" data-anchor=""></span>عملاً اجازه می‌دهند هر script را task کنید، بسیار قدرتمندند و تقریباً هر کار قابل‌تصوری می‌شود کرد. توانشان عیب هم دارد و با پیچیدگی build script کار با task-based build system سخت می‌شود. مشکل این است که <em>اختیار بیش از حد به مهندسان می‌دهند و اختیار کافی برای سامانه نمی‌ماند</em>. چون سامانه نمی‌داند script چه می‌کند، در scheduling و اجرای گام‌ها باید محافظه‌کار باشد و performance آسیب می‌بیند. راهی هم برای تأیید کار درست هر script ندارد، پس scriptها پیچیده‌تر می‌شوند و خودشان نیازمند debugging هستند.</p>
+
+<section data-type="sect4" id="block-03335039d1c5c41f" data-anchor=""><div id="difficulty_of_parallelizing_build_steps" class="sect4" data-anchor="">
+<h4 id="block-a76e93da1e170536" data-anchor="">دشواری موازی کردن گام‌های build</h4>
+
+<p id="block-fbead3c71e6f2f2e" data-anchor="">Workstationهای توسعهٔ مدرن <span id="idm46445088942248" data-type="indexterm" data-anchor=""></span>معمولاً <span id="idm46445088940776" data-type="indexterm" data-anchor=""></span>قوی‌اند و چند core دارند که نظری می‌توانند چند گام build را موازی اجرا کنند. ولی سامانهٔ task-based اغلب حتی وقتی شدنی به نظر می‌رسد نمی‌تواند taskها را موازی اجرا کند. فرض کنید task A به B و C وابسته است. چون B و C به هم وابسته نیستند، آیا اجرای هم‌زمان برای سریع‌تر رسیدن به A ایمن است؟ شاید، اگر به منبع مشترک دست نزنند. شاید هر دو برای ثبت status روی یک فایل بنویسند و هم‌زمانی conflict بدهد. سامانه در حالت کلی نمی‌تواند بداند. یا باید ریسک conflict و مشکلات نادر و سخت‌تشخیص build را بپذیرد یا کل build را به یک thread در یک process محدود کند. می‌تواند توان workstation قوی را هدر بدهد و امکان توزیع build روی چند ماشین را کاملاً کنار بگذارد.</p>
+</div></section>
+
+<section data-type="sect4" id="block-7255b7d4771de0ca" data-anchor=""><div id="difficulty_performing_incremental_build" class="sect4" data-anchor="">
+<h4 id="block-1b6823be9d8eca1f" data-anchor="">دشواری build افزایشی</h4>
+
+<p id="block-dc04fc966c13c6be" data-anchor="">Build system خوب اجازه می‌دهد <span id="idm46445088936328" data-type="indexterm" data-anchor=""></span>مهندسان build افزایشی مطمئن داشته باشند تا تغییر کوچک به بازسازی کل codebase از صفر نیاز نداشته باشد.<span id="idm46445088934632" data-type="indexterm" data-anchor=""></span> اگر build system کند و بنا بر علت‌های قبلی ناتوان در موازی‌سازی باشد، بسیار مهم است. ولی task-based build system اینجا هم مشکل دارد. چون task می‌تواند هر کاری بکند، راه کلی برای تشخیص اینکه قبلاً انجام شده نیست. بسیاری از taskها چند source file را می‌گیرند و compiler را برای ساخت binary اجرا می‌کنند. اگر source عوض نشده لازم نیست تکرار شوند. بدون دادهٔ بیشتر سامانه نمی‌تواند مطمئن باشد. شاید task فایلی را که عوض شده دانلود کند یا timestamp متفاوتی در هر بار بنویسد. برای تضمین درستی، معمولاً باید هر task در هر build دوباره اجرا شود.</p>
+
+<p id="block-707cc1a3788ff8e5" data-anchor="">بعضی build systemها می‌کوشند با گذاشتن شرایط اجرای دوبارهٔ task به دست مهندسان، build افزایشی را ممکن کنند. گاهی شدنی است، ولی اغلب خیلی ظریف‌تر از ظاهرش است. مثلاً در زبانی مثل C++ که فایل می‌تواند مستقیماً در فایل دیگر include شود، بدون parse کردن source نمی‌شود کل فایل‌هایی را که باید تغییرشان دیده شود مشخص کرد. مهندسان اغلب میان‌بر می‌زنند و گاهی نتیجهٔ task وقتی نباید دوباره استفاده می‌شود. مشکل کمیاب و کلافه‌کننده است. اگر زیاد رخ بدهد، مهندسان عادت می‌کنند پیش از هر build، <code dir="ltr">clean</code> اجرا کنند تا state تازه بگیرند و کل هدف build افزایشی از دست می‌رود. تشخیص وقت اجرای دوباره ظریف است و ماشین بهتر از انسان انجامش می‌دهد.</p>
+</div></section>
+
+<section data-type="sect4" id="block-da988091f2e7b70c" data-anchor=""><div id="difficulty_maintaining_and_debugging_sc" class="sect4" data-anchor="">
+<h4 id="block-d7d40924aa5b7134" data-anchor="">دشواری نگهداری و debugging اسکریپت‌ها</h4>
+
+<p id="block-9ecc896616877598" data-anchor="">در پایان، کار با build script لازم در task-based build system اغلب دشوار است.<span id="idm46445088911816" data-type="indexterm" data-anchor=""></span><span id="idm46445088910408" data-type="indexterm" data-anchor=""></span> build script هرچند کمتر بررسی می‌شود، مثل خود سامانه کد است و جای آسانی برای پنهان شدن bug. چند نمونهٔ رایج در کار با task-based build system در ادامه است.</p>
+
+<ul id="block-bd94bdf61f0399d2" data-anchor="">
+	<li id="block-d4058c730810f123" data-anchor="">
+	<p id="block-0c38e714aab41872" data-anchor="">Task A به B وابسته است تا فایل معینی خروجی دهد. Owner مربوط به B نمی‌داند taskهای دیگر روی آن تکیه دارند و محل خروجی را عوض می‌کند. تا کسی A را اجرا نکند و شکست نبیند، پیدا نمی‌شود.</p>
+	</li>
+	<li id="block-f9bed4bc145b1e84" data-anchor="">
+	<p id="block-c2b689b05dcb98f7" data-anchor="">Task A به B و B به C وابسته است. C فایل خروجی‌ای را می‌سازد که A لازم دارد. owner مربوط به B تصمیم می‌گیرد دیگر C لازم نیست. A شکست می‌خورد با اینکه B اصلاً به C نیازی نداشت.</p>
+	</li>
+	<li id="block-1936f975112c8da1" data-anchor="">
+	<p id="block-261eb455eebe5199" data-anchor="">توسعه‌دهندهٔ task تازه ناخواسته دربارهٔ ماشین اجرا فرضی می‌کند، مانند مسیر ابزار یا مقدار متغیر محیطی. task روی ماشینش کار می‌کند ولی وقتی دیگری امتحان کند fail می‌شود.</p>
+	</li>
+	<li id="block-d8007d27ab56c621" data-anchor="">
+	<p id="block-d6ebf812ebc7c119" data-anchor="">Task componentی nondeterministic دارد، مانند دانلود فایل یا افزودن timestamp به build. هر بار ممکن است نتیجه فرق کند، پس مهندسان همیشه نمی‌توانند شکست همدیگر یا شکست در build system خودکار را بازتولید و رفع کنند.</p>
+	</li>
+	<li id="block-5c6ff4f60cc2ec6c" data-anchor="">
+	<p id="block-818716743779d30c" data-anchor="">Task با چند dependency می‌تواند race condition بسازد. اگر A به B و C وابسته است و هر دو همان فایل را عوض می‌کنند، نتیجهٔ A بستگی دارد اول B تمام شود یا C.</p>
+	</li>
+</ul>
+
+<p id="block-fcbfb576865e5bea" data-anchor="">راه عمومیِ رفع مشکل performance، درستی یا نگهداری‌پذیری در چارچوب task-based اینجا نیست. تا وقتی مهندسان کد دلخواه هنگام build اجرا کنند، سامانه اطلاعات کافی برای build همیشه سریع و درست ندارد. برای حل مشکل باید بخشی از اختیار را به سامانه برگردانیم و نقشش را تولید artifact تعریف کنیم. Google با Blaze و Bazel از همین رویکرد استفاده می‌کند که در بخش بعد توضیح می‌دهیم.<span id="idm46445088901688" data-type="indexterm" data-anchor=""></span><span id="idm46445088878056" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-c03f4e3a83ceb160" data-anchor=""><div id="artifact-based_build_systems" class="sect2" data-anchor="">
+<h2 id="block-7dcb008572826693" data-anchor="">Build system مبتنی بر artifact</h2>
+
+<p id="block-c7bec43a8fce3e68" data-anchor="">برای طراحی یک build system بهتر باید یک قدم عقب برویم. <span id="ix_bldsysmodart" data-type="indexterm" data-anchor=""></span><span id="ix_artibld" data-type="indexterm" data-anchor=""></span>مشکل سیستم‌های قبلی این بود که به هر مهندس اجازه می‌دادند task خودش را تعریف کند و به‌این‌ترتیب اختیار بیش از حدی به او می‌دادند. شاید بتوانیم تعریف تعداد محدودی task را به خود سیستم بسپاریم و اجازه دهیم مهندسان آن‌ها را در قالب مشخصی پیکربندی کنند. نام مهم‌ترین task را احتمالاً می‌شود از عنوان این فصل حدس زد. وظیفهٔ اصلی build system باید <em>build</em> کردن کد باشد. مهندسان همچنان باید به سیستم بگویند <em>چه چیزی</em> را build کند، اما <em>چگونگی</em> انجام build به عهدهٔ سیستم خواهد بود.</p>
+
+<p id="block-2aa979383332e419" data-anchor="">Blaze و دیگر build systemهای <em>artifact-based</em> برگرفته از آن، از جمله Bazel، Pants و Buck، همین رویکرد را دارند. <span id="idm46445088868824" data-type="indexterm" data-anchor=""></span><span id="idm46445088867720" data-type="indexterm" data-anchor=""></span><span id="idm46445088866616" data-type="indexterm" data-anchor=""></span><span id="idm46445088865512" data-type="indexterm" data-anchor=""></span>مثل build systemهای task-based، همچنان buildfile داریم، اما محتوای آن‌ها کاملاً متفاوت است. <span id="idm46445088864152" data-type="indexterm" data-anchor=""></span>buildfile در Blaze یک <em>declarative manifest</em> است که artifactهای لازم برای build، dependencyهای آن‌ها و مجموعه‌ای محدود از گزینه‌های تعیین‌کنندهٔ نحوهٔ build را مشخص می‌کند. در مقابل، buildfileهای task-based مجموعه‌ای از دستورهای imperative در یک زبان scripting از نوع Turing-complete بودند که نحوهٔ تولید خروجی را توضیح می‌دادند. مهندس هنگام اجرای <code dir="ltr">blaze</code> در خط فرمان، مجموعه‌ای از targetها را برای build تعیین می‌کند، یعنی «چه چیزی». Blaze هم پیکربندی، اجرا و زمان‌بندی مراحل compilation را به عهده می‌گیرد، یعنی «چگونه». حالا که build system کنترل کامل بر زمان اجرای هر ابزار دارد، می‌تواند ضمانت‌های قوی‌تری بدهد و با حفظ درستی خروجی، بسیار کارآمدتر عمل کند.</p>
+
+<section data-type="sect3" id="block-4dde4b78c1e99529" data-anchor=""><div id="a_functional_perspective" class="sect3" data-anchor="">
+<h3 id="block-aa05db700447357c" data-anchor="">نگاهی از دید functional programming</h3>
+
+<p id="block-d4b524539878c9a8" data-anchor="">قیاس میان build systemهای artifact-based و functional programming ساده است. <span id="idm46445088859304" data-type="indexterm" data-anchor=""></span>زبان‌های برنامه‌نویسی<span id="idm46445088857736" data-type="indexterm" data-anchor=""></span> رایجِ imperative <span id="idm46445088856456" data-type="indexterm" data-anchor=""></span>مثل Java، C و Python فهرستی از دستورها مشخص می‌کنند که یکی پس از دیگری اجرا می‌شوند. build systemهای task-based هم به برنامه‌نویس اجازه می‌دهند زنجیره‌ای از مراحل را برای اجرا تعریف کند. در مقابل، ساختار زبان‌های functional programming<span id="idm46445088854664" data-type="indexterm" data-anchor=""></span> مثل Haskell و ML بیشتر شبیه مجموعه‌ای از معادلات ریاضی است. در این زبان‌ها برنامه‌نویس محاسبهٔ مورد نظرش را توصیف می‌کند و زمان اجرا و جزئیات دقیق نحوهٔ اجرا را به compiler می‌سپارد. این شبیه آن است که در build systemی از نوع artifact-based یک manifest تعریف کنیم و تعیین شیوهٔ اجرای build را به سیستم واگذار کنیم.</p>
+
+<p id="block-ce735151ec1e7550" data-anchor="">بسیاری از مسائل را به‌سادگی نمی‌شود با functional programming بیان کرد، اما مسائلی که این‌طور بیان می‌شوند سود زیادی می‌برند. زبان اغلب می‌تواند اجرای چنین برنامه‌هایی را به‌سادگی موازی کند و دربارهٔ درستی آن‌ها ضمانت‌هایی بدهد که در زبان imperative ممکن نیست. ساده‌ترین مسائل برای بیان در functional programming آن‌هایی‌اند که فقط می‌خواهند با مجموعه‌ای از قواعد یا تابع‌ها، داده‌ای را به داده‌ای دیگر تبدیل کنند. کار build system دقیقاً همین است. کل سیستم عملاً تابعی ریاضی است که فایل‌های source و ابزارهایی مثل compiler را به‌عنوان ورودی می‌گیرد و binary تولید می‌کند. پس جای تعجب ندارد که بنا کردن یک build system بر اصول functional programming نتیجهٔ خوبی بدهد.</p>
+
+<section data-type="sect4" id="block-a53f23cc5a6a492b" data-anchor=""><div id="getting_concrete_with_bazel" class="sect4" data-anchor="">
+<h4 id="block-a7aec1463887a8b3" data-anchor="">یک مثال عملی با Bazel</h4>
+
+<p id="block-1603c1ace01d695a" data-anchor="">Bazel نسخهٔ open source ابزار build داخلی Google، یعنی Blaze، و نمونهٔ خوبی از build system نوع artifact-based است.<span id="idm46445088849592" data-type="indexterm" data-anchor=""></span><span id="idm46445088848216" data-type="indexterm" data-anchor=""></span> در Bazel یک <span id="idm46445088846632" data-type="indexterm" data-anchor=""></span>buildfile که معمولاً BUILD نام دارد، به این شکل است:</p>
+
+<div data-type="example" id="block-c886fbb1eb1f8021" data-anchor="">
+<pre data-type="programlisting" dir="ltr" id="block-fa61ae48b476d2c0" data-anchor="">
+java_binary(
+  name = "MyBinary",
+  srcs = ["MyBinary.java"],
+  deps = [
+    ":mylib",
+  ],
+)
+
+java_library(
+    name = "mylib",
+    srcs = ["MyLibrary.java", "MyHelper.java"],
+    visibility = ["//java/com/example/myproduct:__subpackages__"],
+    deps = [
+        "//java/com/example/common",
+        "//java/com/example/myproduct/otherlib",
+        "@com_google_common_guava_guava//jar",
+    ],
+)</pre>
+</div>
+
+<p id="block-74a0bc17824587c5" data-anchor="">در Bazel فایل‌های <em>BUILD</em>، <em>targetها را</em> تعریف می‌کنند. در این مثال دو نوع target داریم، <code dir="ltr">java_binary</code> و <code dir="ltr">java_library</code>. هر target متناظر با artifactی است که سیستم می‌تواند بسازد. targetهای <code dir="ltr">binary</code> فایل‌های binary قابل‌اجرای مستقیم تولید می‌کنند و targetهای <code dir="ltr">library</code> کتابخانه‌هایی می‌سازند که binaryها یا کتابخانه‌های دیگر می‌توانند از آن‌ها استفاده کنند. هر target یک <em>name</em> دارد که نحوهٔ ارجاع به آن را در خط فرمان و از targetهای دیگر تعیین می‌کند. <em>srcs</em> فایل‌های source لازم برای compile و تولید artifact آن target را مشخص می‌کند. <em>deps</em> هم targetهای دیگری را تعیین می‌کند که باید پیش از این target، build و به آن link شوند. dependency می‌تواند در همان package باشد، مثل وابستگی <code dir="ltr">MyBinary</code> به <code dir="ltr">":mylib"</code>، در package دیگری از همان سلسله‌مراتب source باشد، مثل وابستگی <code dir="ltr">mylib</code> به <code dir="ltr">"//java/com/example/common"</code>، یا artifact طرف ثالثی بیرون از آن سلسله‌مراتب باشد، مثل وابستگی <code dir="ltr">mylib</code> به <code dir="ltr">"@com_google_common_guava_guava//jar"</code>. به هر سلسله‌مراتب source یک <em>workspace</em> می‌گویند و وجود فایل ویژهٔ <em>WORKSPACE</em> در ریشه، آن را مشخص می‌کند.</p>
+
+<p id="block-f831b19f7937c353" data-anchor="">مانند Ant، کاربران با ابزار خط فرمان Bazel عملیات build را انجام می‌دهند.<span id="idm46445088833976" data-type="indexterm" data-anchor=""></span> برای build کردن targetِ <code dir="ltr">MyBinary</code>، کاربر <code dir="ltr">bazel build :MyBinary</code> را اجرا می‌کند. اگر این دستور برای اولین بار در یک repository تمیز اجرا شود، Bazel مراحل زیر را انجام می‌دهد:</p>
+
+<ol id="block-efd90b24266846e5" data-anchor="">
+	<li id="block-480db43d0642b813" data-anchor="">
+	<p id="block-12dcd192f8d515f0" data-anchor="">تمام فایل‌های <em>BUILD</em> در workspace را parse می‌کند تا گراف dependency میان artifactها را بسازد.</p>
+	</li>
+	<li id="block-cf42d213d43a6416" data-anchor="">
+	<p id="block-71c46bd60238c967" data-anchor="">با استفاده از گراف، <em>transitive dependencyهای</em> <code dir="ltr">MyBinary;</code> را مشخص می‌کند، یعنی تمام targetهایی که <code dir="ltr">MyBinary</code> به آن‌ها وابسته است و به‌صورت بازگشتی تمام targetهایی که آن targetها به آن‌ها وابسته‌اند.</p>
+	</li>
+	<li id="block-919de85c3a06ec63" data-anchor="">
+	<p id="block-ab80f93326beed32" data-anchor="">هر dependency را به‌ترتیب build می‌کند یا اگر خارجی باشد، آن را دانلود می‌کند. Bazel ابتدا targetهایی را build می‌کند که dependency دیگری ندارند و برای هر target پیگیری می‌کند کدام dependencyهایش هنوز build نشده‌اند. به‌محض آنکه همهٔ dependencyهای یک target آماده شوند، Bazel build خود آن target را آغاز می‌کند. این روند تا build شدن تمام transitive dependencyهای <code dir="ltr">MyBinary</code> ادامه می‌یابد.</p>
+	</li>
+	<li id="block-c43455df329a378e" data-anchor="">
+	<p id="block-bcaa86bbd1a28831" data-anchor=""><code dir="ltr">MyBinary</code> را build می‌کند تا یک binary قابل‌اجرای نهایی به دست آید که همهٔ dependencyهای ساخته‌شده در مرحلهٔ <bdi dir="ltr">3</bdi> به آن link شده‌اند.</p>
+	</li>
+</ol>
+
+<p id="block-8f1739a0dfed21fe" data-anchor="">در نگاه اول ممکن است کاری که اینجا انجام می‌شود چندان با build system نوع task-based فرق نداشته باشد. خروجی واقعاً همان binary است و فرایند تولید هم شامل تحلیل مجموعه‌ای از مراحل برای یافتن dependency میان آن‌ها و سپس اجرای ترتیبی آن‌ها بود. بااین‌حال، تفاوت‌های تعیین‌کننده‌ای وجود دارد.<span id="idm46445088822872" data-type="indexterm" data-anchor=""></span> نخستین تفاوت در مرحلهٔ <bdi dir="ltr">3</bdi> دیده می‌شود. چون Bazel می‌داند هر target فقط یک کتابخانهٔ Java تولید می‌کند، می‌داند کافی است Java compiler را اجرا کند و اسکریپت دلخواه کاربر در کار نیست. در نتیجه می‌تواند مطمئن باشد که اجرای موازی این مراحل امن است.<span id="idm46445088820744" data-type="indexterm" data-anchor=""></span> روی یک ماشین چند‌هسته‌ای این کار می‌تواند عملکرد را نسبت به build تک‌به‌تک targetها حدود یک مرتبهٔ بزرگی بهتر کند. این امکان از آنجا به دست می‌آید که رویکرد artifact-based راهبرد اجرا را به خود build system می‌سپارد تا بتواند دربارهٔ parallelism ضمانت‌های قوی‌تری بدهد.</p>
+
+<p id="block-f4998c52ac16dea9" data-anchor="">مزیت‌ها به parallelism محدود نمی‌شوند. اگر توسعه‌دهنده بدون هیچ تغییری برای بار دوم <code dir="ltr">bazel build :MyBinary</code> را وارد کند، یکی دیگر از مزایای رویکرد روشن می‌شود. Bazel در کمتر از یک ثانیه با پیامی مبنی بر به‌روز بودن target خارج می‌شود.<span id="idm46445088817560" data-type="indexterm" data-anchor=""></span> الگوی functional programming که پیش‌تر درباره‌اش گفتیم این کار را ممکن می‌کند. Bazel می‌داند هر target فقط حاصل اجرای Java compiler است و خروجی compiler تنها به ورودی‌هایش بستگی دارد. پس تا وقتی ورودی‌ها تغییر نکرده‌اند، خروجی قابل استفادهٔ مجدد است. این تحلیل در همهٔ سطح‌ها کار می‌کند. اگر <code dir="ltr">MyBinary.java</code> تغییر کند، Bazel می‌داند باید <code dir="ltr">MyBinary</code> را دوباره build کند و می‌تواند از <code dir="ltr">mylib</code> دوباره استفاده کند. اگر فایل source مربوط به <code dir="ltr">//java/com/example/common</code> تغییر کند، می‌داند باید آن کتابخانه، <code dir="ltr">mylib</code> و <code dir="ltr">MyBinary</code> را دوباره build کند و از <code dir="ltr">//java/com/example/myproduct/otherlib</code> دوباره استفاده کند. آگاهی از ویژگی‌های ابزارهایی که در هر مرحله اجرا می‌شوند به Bazel اجازه می‌دهد هر بار حداقل مجموعهٔ لازم از artifactها را دوباره بسازد و تضمین کند build کهنه‌ای تولید نمی‌شود.</p>
+
+<p id="block-910f66e108f8a854" data-anchor="">بازتعریف فرایند build بر اساس artifactها به‌جای taskها تغییری ظریف اما مؤثر است. با محدود کردن انعطافی که در اختیار برنامه‌نویس قرار می‌گیرد، build system می‌تواند دربارهٔ کاری که در هر مرحلهٔ build انجام می‌شود اطلاعات بیشتری داشته باشد. به کمک این اطلاعات می‌تواند فرایندهای build را موازی کند و خروجی‌هایشان را دوباره به کار بگیرد تا build بسیار کارآمدتر شود. این تازه قدم اول است و اجرای موازی و استفادهٔ دوباره، پایه‌های یک build system توزیع‌شده و بسیار مقیاس‌پذیر را می‌سازند که جلوتر بررسی می‌کنیم.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect3" id="block-c0c612cd995faaf0" data-anchor=""><div id="other_nifty_bazel_tricks" class="sect3" data-anchor="">
+<h3 id="block-c7a267d84e97b896" data-anchor="">چند قابلیت مفید دیگر Bazel</h3>
+
+<p id="block-ddfddea781a40471" data-anchor="">build systemهای artifact-based مشکلات بنیادی parallelism و استفادهٔ مجدد را که از ذات سیستم‌های task-based می‌آیند، حل می‌کنند.<span id="ix_artibldBzl" data-type="indexterm" data-anchor=""></span> بااین‌حال چند مشکل پیشین هنوز باقی‌اند. Bazel راه‌حل‌های هوشمندانه‌ای برای تک‌تک آن‌ها دارد که پیش از ادامه بررسی می‌کنیم.</p>
+
+<section data-type="sect4" id="block-b0018af459ba51fd" data-anchor=""><div id="tools_as_dependencies" class="sect4" data-anchor="">
+<h4 id="block-563da589cc238882" data-anchor="">ابزارها به‌عنوان dependency</h4>
+
+<p id="block-e4b4aba39dc38478" data-anchor="">یکی از مشکلاتی که <span id="idm46445088805480" data-type="indexterm" data-anchor=""></span>قبلاً با آن روبه‌رو شدیم این بود که build به ابزارهای نصب‌شده روی ماشین بستگی داشت و تفاوت نسخه یا محل این ابزارها می‌توانست بازتولید build را میان سیستم‌ها دشوار کند. مسئله وقتی دشوارتر می‌شود که پروژه از زبان‌هایی استفاده کند که بسته به پلتفرم اجرای build یا مقصد compilation، مانند Windows در برابر Linux، ابزارهای مختلفی می‌خواهند و هر پلتفرم برای انجام کار مشابه به مجموعه‌ای از ابزارهای کمی متفاوت نیاز دارد.</p>
+
+<p id="block-14c711651362e1dc" data-anchor="">Bazel بخش اول مشکل را با dependency دانستن ابزارها برای هر target حل می‌کند.<span id="idm46445088802968" data-type="indexterm" data-anchor=""></span> هر <code dir="ltr">java_library</code> در workspace به‌طور ضمنی به یک Java compiler وابسته است. پیش‌فرض یک compiler شناخته‌شده است، اما می‌توان آن را در سطح کل <span class="keep-together">workspace</span> پیکربندی کرد. Blaze هر بار هنگام build کردن یک <code dir="ltr">java_library</code> بررسی می‌کند که compiler مشخص‌شده در مکان معلومی موجود باشد و اگر موجود نیست آن را دانلود می‌کند. درست مثل هر dependency دیگر، اگر Java compiler تغییر کند باید همهٔ artifactهای وابسته به آن دوباره build شوند. همهٔ انواع target تعریف‌شده در Bazel با همین روش ابزارهای مورد نیاز خود را اعلام می‌کنند. در نتیجه Bazel می‌تواند آن‌ها را مستقل از نرم‌افزارهای موجود روی سیستم اجرای خود آماده کند.</p>
+
+<p id="block-0dc112f126cb2dcc" data-anchor="">Bazel بخش دوم <span id="idm46445088798712" data-type="indexterm" data-anchor=""></span>مشکل، یعنی استقلال از پلتفرم، را با <a href="https://oreil.ly/ldiv8">toolchain</a> حل می‌کند. targetها به نوع toolchain وابسته‌اند و ارجاع مستقیمی به ابزارهایشان ندارند. <span id="idm46445088796328" data-type="indexterm" data-anchor=""></span>هر toolchain مجموعه‌ای از ابزارها و دیگر ویژگی‌هایی است که شیوهٔ build نوع مشخصی از target را در یک پلتفرم تعیین می‌کند. workspace می‌تواند برای هر نوع toolchain، نمونهٔ مورد استفاده را بر اساس پلتفرم میزبان و پلتفرم مقصد تعیین کند. برای جزئیات بیشتر راهنمای Bazel را ببینید.</p>
+</div></section>
+
+<section data-type="sect4" id="block-24b333a38523c8f3" data-anchor=""><div id="extending_the_build_system" class="sect4" data-anchor="">
+<h4 id="block-2de50775c5270094" data-anchor="">گسترش build system</h4>
+
+<p id="block-9b540faa6069aebe" data-anchor="">Bazel از ابتدا برای چند زبان برنامه‌نویسی پرکاربرد target دارد، اما مهندسان همیشه<span id="idm46445088792824" data-type="indexterm" data-anchor=""></span> امکان‌های بیشتری می‌خواهند. بخشی از مزیت سیستم‌های task-based انعطاف در پشتیبانی از هر نوع فرایند build است و بهتر است در build system نوع artifact-based هم این امکان حفظ شود. <span id="idm46445088791032" data-type="indexterm" data-anchor=""></span>خوشبختانه Bazel اجازه می‌دهد با <a href="https://oreil.ly/Vvg5D">افزودن custom rule</a> انواع targetهایی را که پشتیبانی می‌کند گسترش دهیم.</p>
+
+<p id="block-c02b444d980262ae" data-anchor="">برای تعریف rule در Bazel، نویسنده ورودی‌های مورد نیاز آن را به‌شکل attributeهای ارسال‌شده در فایل <em>BUILD</em> و مجموعهٔ ثابت خروجی‌هایش را مشخص می‌کند. نویسنده همچنین <em>actionهایی</em> را که rule تولید خواهد کرد تعریف می‌کند. هر action ورودی‌ها و خروجی‌هایش را اعلام می‌کند، یک executable مشخص را اجرا می‌کند یا رشته‌ای مشخص را در فایلی می‌نویسد و می‌تواند از طریق ورودی‌ها و خروجی‌هایش به actionهای دیگر متصل شود. actionها پایین‌ترین سطح واحدهای قابل‌ترکیب build system هستند. یک action تا وقتی فقط از ورودی‌ها و خروجی‌های اعلام‌شده‌اش استفاده کند، می‌تواند هر کاری انجام دهد. Bazel زمان‌بندی actionها و cache کردن نتایجشان را در صورت لزوم به عهده می‌گیرد.</p>
+
+<p id="block-ddafcd2fe7886d27" data-anchor="">سیستم در برابر همهٔ خطاها مصون نیست، چون نمی‌شود جلوی توسعه‌دهندهٔ action را گرفت که مثلاً بخشی از action را به یک فرایند nondeterministic بسپارد. اما این اتفاق در عمل به‌ندرت رخ می‌دهد. محدود کردن امکان رفتار نادرست به همان سطح action احتمال خطا را بسیار کاهش می‌دهد. ruleهای سازگار با بسیاری از زبان‌ها و ابزارهای رایج به‌آسانی آنلاین در دسترس‌اند و بیشتر پروژه‌ها هیچ‌وقت به تعریف ruleهای خودشان نیازی ندارند. حتی آن‌هایی که نیاز دارند، کافی است ruleها را در یک محل مرکزی در repository تعریف کنند. بیشتر مهندسان می‌توانند بی‌آنکه درگیر نحوهٔ پیاده‌سازی ruleها شوند از آن‌ها استفاده کنند.</p>
+</div></section>
+
+<section data-type="sect4" id="block-ebaa6c451c7cbf85" data-anchor=""><div id="isolating_the_environment" class="sect4" data-anchor="">
+<h4 id="block-6b6e77b1f4a2c386" data-anchor="">جداسازی محیط</h4>
+
+<p id="block-0062a28fbf87d5ae" data-anchor="">به نظر می‌رسد actionها هم ممکن است به همان مشکلات<span id="idm46445088784136" data-type="indexterm" data-anchor=""></span> taskها در سیستم‌های دیگر دچار شوند. آیا هنوز نمی‌شود دو action نوشت که هر دو روی یک فایل بنویسند و در نهایت با هم تداخل پیدا کنند؟ <span id="idm46445088782376" data-type="indexterm" data-anchor=""></span>Bazel با <a href="https://oreil.ly/lP5Y9"><em>sandboxing</em></a> این <span class="keep-together">تداخل‌ها</span> را ناممکن می‌کند. در سیستم‌های پشتیبانی‌شده هر action از بقیهٔ actionها به کمک یک filesystem sandbox جدا می‌شود. در عمل هر action فقط نمای محدودی از filesystem را می‌بیند که شامل ورودی‌های اعلام‌شده و خروجی‌هایی است که خودش تولید کرده است. اجرای این محدودیت را سیستم‌هایی مانند LXC در Linux بر عهده می‌گیرند، همان فناوری‌ای که پشت Docker هم هست. در نتیجه actionها نمی‌توانند با هم تداخل پیدا کنند. آن‌ها اجازهٔ خواندن فایل‌های اعلام‌نشده را ندارند و فایل‌هایی که بدون اعلام بنویسند در پایان action دور ریخته می‌شوند. Bazel با sandbox ارتباط شبکه‌ای actionها را هم محدود می‌کند.</p>
+</div></section>
+
+<section data-type="sect4" id="block-000a360ab789a91e" data-anchor=""><div id="making_external_dependencies_determinis" class="sect4" data-anchor="">
+<h4 id="block-8b40460370f0dd3a" data-anchor="">قطعی کردن dependencyهای خارجی</h4>
+
+<p id="block-4ea5455996f8e03c" data-anchor="">هنوز یک مشکل باقی مانده است. build systemها اغلب برای dependencyها، چه ابزار چه کتابخانه، <span id="idm46445088776536" data-type="indexterm" data-anchor=""></span>باید به‌جای build مستقیم، آن‌ها را از منابع خارجی دانلود کنند.<span id="idm46445088774728" data-type="indexterm" data-anchor=""></span> نمونه‌اش dependencyِ <code dir="ltr">@com_google_common_guava_guava//jar</code> در این مثال است که یک فایل JAR را از Maven دانلود می‌کند.</p>
+
+<p id="block-a4d43b4679ac55a0" data-anchor="">وابستگی به فایل‌های بیرون از workspace فعلی خطر دارد. آن فایل‌ها هر لحظه ممکن است عوض شوند و در نتیجه build system مرتب مجبور باشد به‌روز بودنشان را بررسی کند.<span id="idm46445088772136" data-type="indexterm" data-anchor=""></span> اگر فایل remote بدون تغییر متناظر در source codeِ workspace عوض شود، build ممکن است بازتولیدپذیر نباشد. buildی که امروز کار می‌کند ممکن است فردا به‌علت تغییری که در یک dependency از چشم افتاده، بی‌دلیل ظاهری شکست بخورد.<span id="idm46445088770648" data-type="indexterm" data-anchor=""></span> همچنین dependency خارجی متعلق به طرف ثالث می‌تواند ریسک امنیتی بزرگی ایجاد کند.<sup><a id="ch01fn188-marker" data-type="noteref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn188" data-fragment="ch01fn188" role="doc-noteref" data-anchor="">4</a></sup> مهاجمی که به سرور طرف ثالث نفوذ کند می‌تواند فایل dependency را با فایلی که خودش ساخته جایگزین کند و در نتیجه احتمال دارد کنترل کامل محیط build و خروجی‌اش را به دست آورد.</p>
+
+<p id="block-7f194544e27cca54" data-anchor="">مسئلهٔ اصلی این است که می‌خواهیم build system از وجود این فایل‌ها باخبر باشد، بی‌آنکه مجبور شویم فایل‌ها را در source control ثبت کنیم. به‌روزرسانی dependency باید انتخابی آگاهانه باشد و این انتخاب باید یک بار در یک محل مرکزی انجام شود. اگر به هر مهندس یا به خودکارسازی سیستم واگذار شود، به هدف نمی‌رسیم. چون حتی با مدل «Live at Head» هم می‌خواهیم buildها deterministic باشند. یعنی وقتی یک commit از هفتهٔ پیش را checkout می‌کنیم، باید dependencyها را به همان شکل هفتهٔ پیش ببینیم.</p>
+
+<p id="block-011420acc0b2b86a" data-anchor="">Bazel و بعضی build systemهای دیگر برای حل این مشکل وجود یک فایل manifest در سطح workspace را الزامی می‌کنند که <em>cryptographic hash</em> تمام dependencyهای خارجی<span id="idm46445088765048" data-type="indexterm" data-anchor=""></span> در workspace را فهرست کند.<sup><a id="ch01fn189-marker" data-type="noteref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn189" data-fragment="ch01fn189" role="doc-noteref" data-anchor="">5</a></sup> hash روشی موجز برای نمایش یکتای فایل است که نیازی به ثبت تمام فایل در source control ندارد. هر بار که workspace به dependency خارجی جدیدی ارجاع می‌دهد، hash آن به‌صورت دستی یا خودکار به manifest افزوده می‌شود. Bazel هنگام build، hash واقعی dependency روی cache را با hash مورد انتظار در manifest مقایسه می‌کند و فقط در صورت تفاوت، فایل را دوباره دانلود می‌کند.</p>
+
+<p id="block-7deb12a8a2988a49" data-anchor="">اگر artifact دانلودشده hash متفاوتی با مقدار اعلام‌شده در manifest داشته باشد، build تا زمانی که hash در manifest عوض نشود شکست می‌خورد. تغییر می‌تواند خودکار باشد، اما تا تأیید و ثبت آن در source control انجام نشود، build نسخهٔ جدید dependency را نمی‌پذیرد. بنابراین همیشه سابقه‌ای از زمان به‌روزرسانی dependency وجود دارد و dependency خارجی بدون تغییر متناظر در source workspace عوض نمی‌شود. همچنین هنگام checkout کردن نسخه‌ای قدیمی از source، build تضمین می‌کند از همان dependencyهای هنگام ثبت آن نسخه استفاده کند. اگر دیگر موجود نباشند، build شکست می‌خورد.</p>
+
+<p id="block-06607d633b2c9446" data-anchor="">البته اگر سرور remote از دسترس خارج شود یا دادهٔ خراب ارائه کند، باز هم ممکن است مشکلی پیش بیاید. اگر نسخهٔ دیگری از dependency در دسترس نباشد، این اتفاق می‌تواند همهٔ buildها را با شکست مواجه کند. برای جلوگیری از این وضعیت توصیه می‌کنیم در هر پروژه‌ای که به‌اندازه‌ای پیچیده است، همهٔ dependencyها را روی سرورها یا سرویس‌هایی که به آن‌ها اعتماد دارید و در کنترل خودتان هستند mirror کنید. در غیر این صورت، حتی اگر hashهای ثبت‌شده امنیت build system را تضمین کنند، دسترس‌پذیری‌اش همچنان به طرف ثالث بستگی خواهد داشت.<span id="idm46445088759416" data-type="indexterm" data-anchor=""></span><span id="idm46445088757688" data-type="indexterm" data-anchor=""></span><span id="idm46445088755768" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-4c53d2a7dcfb4b7c" data-anchor=""><div id="distributed_builds" class="sect2" data-anchor="">
+<h2 id="block-4122f7b21b2aaf2e" data-anchor="">build توزیع‌شده</h2>
+
+<p id="block-d1ecddc1a63a7fd6" data-anchor="">codebase گوگل عظیم است. با بیش از دو<span id="ix_bldsysmoddst" data-type="indexterm" data-anchor=""></span> میلیارد خط کد، زنجیره‌های dependency می‌توانند بسیار عمیق شوند.<span id="ix_dstbld" data-type="indexterm" data-anchor=""></span> حتی binaryهای ساده در Google اغلب به ده‌ها هزار build target وابسته‌اند. در این مقیاس، تکمیل build روی یک ماشین در زمانی معقول ممکن نیست. هیچ build systemی نمی‌تواند از محدودیت قوانین بنیادین فیزیک بر سخت‌افزار ماشین عبور کند. این کار فقط با build systemی ممکن است که از <em>build توزیع‌شده</em> پشتیبانی کند. در چنین buildی واحدهای کار میان تعداد دلخواهی از ماشین‌ها پخش می‌شوند و می‌توان تعداد ماشین‌ها را افزایش داد. اگر کار سیستم را به واحدهای به‌اندازهٔ کافی کوچک شکسته باشیم که جلوتر بیشتر به آن می‌پردازیم، می‌توانیم هر build با هر اندازه‌ای را به همان سرعتی تکمیل کنیم که بودجه‌اش را داریم. این مقیاس‌پذیری همان هدف اصلی است که از تعریف build system نوع artifact-based دنبال کرده‌ایم.</p>
+
+<section data-type="sect3" id="block-33095199188794e2" data-anchor=""><div id="remote_caching" class="sect3" data-anchor="">
+<h3 id="block-34623947a6259472" data-anchor="">remote caching</h3>
+
+<p id="block-0028cbb74293df8a" data-anchor="">ساده‌ترین نوع<span id="idm46445088745736" data-type="indexterm" data-anchor=""></span> build توزیع‌شده فقط<span id="idm46445088744504" data-type="indexterm" data-anchor=""></span> از <em>remote caching</em> بهره می‌برد که در <a data-type="xref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/a_distributed_build_showing_remote_cach" data-fragment="a_distributed_build_showing_remote_cach">شکل <bdi dir="ltr">18-2</bdi></a> دیده می‌شود.</p>
+
+<figure id="a_distributed_build_showing_remote_cach" class="figure" data-anchor=""><img data-resource="assets/seag-1802-26a8583c98ac.png" alt="build توزیع‌شده با remote caching" width="806" height="301" id="block-9b341a27ba550ba5" data-anchor="">
+<figcaption id="block-ad118193d4e701cb" data-anchor=""><span class="label">شکل <bdi dir="ltr">18-2</bdi>. </span>build توزیع‌شده با remote caching</figcaption>
+</figure>
+
+<p id="block-b153cda6a4a0314e" data-anchor="">تمام سیستم‌هایی که build انجام می‌دهند، از ایستگاه‌های کاری توسعه‌دهندگان تا سیستم‌های continuous integration، به سرویس remote cache مشترکی ارجاع می‌دهند. این سرویس ممکن است یک سیستم ذخیره‌سازی محلی و سریع برای نگه‌داری کوتاه‌مدت مثل Redis یا یک سرویس ابری مثل Google Cloud Storage باشد. هر وقت کاربری بخواهد artifactی را مستقیم یا به‌عنوان dependency بسازد، سیستم ابتدا remote cache را بررسی می‌کند تا ببیند آن artifact از قبل موجود است یا نه. اگر موجود باشد، می‌تواند به‌جای build کردن آن را دانلود کند. در غیر این صورت، سیستم خودش artifact را build و نتیجه را در cache بارگذاری می‌کند. بنابراین dependencyهای سطح پایین که به‌ندرت تغییر می‌کنند می‌توانند یک بار build و میان کاربران مشترک شوند تا هر کاربر مجبور نباشد دوباره آن‌ها را بسازد. در Google بسیاری از artifactها از cache می‌آیند و نیازی به build از ابتدا ندارند. این کار هزینهٔ اجرای build system را به‌طور چشمگیری کاهش می‌دهد.</p>
+
+<p id="block-d7f4130f0497d30b" data-anchor="">برای کار کردن remote caching، build system باید بازتولیدپذیری کامل buildها را تضمین کند. یعنی برای هر target باید بتوان مجموعه‌ای از ورودی‌ها را تعیین کرد که روی هر ماشینی دقیقاً یک خروجی یکسان ایجاد کنند. فقط به این شکل می‌شود مطمئن شد که نتیجهٔ دانلود artifact با نتیجهٔ build کردن آن یکسان است. <span id="idm46445088737368" data-type="indexterm" data-anchor=""></span>خوشبختانه Bazel این ضمانت را می‌دهد و از <a href="https://oreil.ly/D9doX">remote caching</a> پشتیبانی می‌کند. توجه کنید که کلید هر artifact در cache باید ترکیبی از target و hash ورودی‌هایش باشد. به این ترتیب، مهندسان مختلف می‌توانند هم‌زمان در یک target تغییرهای مختلفی بدهند و remote cache تمام artifactهای حاصل را ذخیره کند و هرکدام را بدون تداخل در جای درست تحویل دهد.</p>
+
+<p id="block-26a343b0b787c86c" data-anchor="">البته remote cache زمانی فایده دارد که دانلود artifact سریع‌تر از build آن باشد. همیشه چنین نیست، به‌ویژه وقتی سرور cache از ماشین انجام‌دهندهٔ build دور باشد. شبکه و build system گوگل با دقت تنظیم شده‌اند تا نتایج build به‌سرعت به اشتراک گذاشته شوند. هنگام راه‌اندازی remote caching در سازمان خودتان به network <bdi dir="ltr" lang="en">latency</bdi> توجه کنید و با آزمایش بسنجید که cache واقعاً عملکرد را بهتر می‌کند.</p>
+</div></section>
+
+<section data-type="sect3" id="block-8a9d9924601f5325" data-anchor=""><div id="remote_execution" class="sect3" data-anchor="">
+<h3 id="block-08c84c90bfb012f2" data-anchor="">remote execution</h3>
+
+<p id="block-4808105957883cc5" data-anchor="">remote caching به‌تنهایی تمام کار یک build توزیع‌شده را انجام نمی‌دهد.<span id="idm46445088731848" data-type="indexterm" data-anchor=""></span> اگر cache از بین برود یا تغییری در سطح پایین ایجاد کنید <span id="idm46445088730344" data-type="indexterm" data-anchor=""></span>که همه‌چیز را نیازمند rebuild کند، باز باید کل build را روی ماشین محلی انجام دهید. هدف اصلی پشتیبانی از <em>remote execution</em> است که در آن خودِ کار build را می‌توان میان هر تعداد worker توزیع کرد. <a data-type="xref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/a_remote_execution_system" data-fragment="a_remote_execution_system">شکل <bdi dir="ltr">18-3</bdi></a> یک سیستم remote execution را نشان می‌دهد.</p>
+
+<figure id="a_remote_execution_system" class="figure" data-anchor=""><img data-resource="assets/seag-1803-5b65ada7792b.png" alt="یک سیستم remote execution" width="623" height="455" id="block-4170ccaa6b4b0dd7" data-anchor="">
+<figcaption id="block-eea9f91c1ea4b6cb" data-anchor=""><span class="label">شکل <bdi dir="ltr">18-3</bdi>. </span>یک سیستم remote execution</figcaption>
+</figure>
+
+<p id="block-8482d7fc60ae4916" data-anchor="">ابزار build که روی ماشین هر کاربر اجرا می‌شود، چه کاربر مهندس باشد چه یک سیستم build خودکار، درخواست‌هایش را به یک build master مرکزی می‌فرستد. build master درخواست‌ها را به actionهای تشکیل‌دهنده تقسیم می‌کند و اجرای آن‌ها را برای مجموعه‌ای مقیاس‌پذیر از workerها زمان‌بندی می‌کند. هر worker، actionهای درخواستی را با ورودی‌هایی که کاربر مشخص کرده انجام می‌دهد و artifactهای حاصل را می‌نویسد. ماشین‌های دیگری که برای اجرای actionهایشان به این artifactها نیاز دارند، از آن‌ها بهره می‌برند تا نهایتاً خروجی نهایی تولید و برای کاربر ارسال شود.</p>
+
+<p id="block-c486fda1aace7322" data-anchor="">سخت‌ترین بخش پیاده‌سازی چنین سیستمی مدیریت ارتباط بین workerها، master و ماشین محلی کاربر است. ممکن است workerها به artifactهای میانی تولیدشده به دست workerهای دیگر وابسته باشند و خروجی نهایی هم باید به ماشین محلی کاربر بازگردد. برای این کار می‌توانیم از cache توزیع‌شدهٔ قبلی استفاده کنیم و کاری کنیم که هر worker نتیجه‌اش را در cache بنویسد و dependencyهایش را از آن بخواند. master اجازه نمی‌دهد workerها تا زمان تکمیل همهٔ dependencyهایشان پیش بروند. بعد از آن می‌توانند ورودی‌ها را از cache بخوانند. محصول نهایی هم cache می‌شود تا ماشین محلی آن را دانلود کند. توجه کنید که برای export کردن تغییرات محلی در source tree کاربر به سازوکار جداگانه‌ای نیاز داریم تا workerها قبل از build آن‌ها را اعمال کنند.</p>
+
+<p id="block-31c91ff26550e0c9" data-anchor="">برای عملی شدن این روش، همهٔ اجزای build system نوع artifact-based که پیش‌تر شرح دادیم باید با هم کار کنند. محیط‌های build باید کاملاً self-describing باشند تا بتوانیم بدون دخالت انسان worker راه‌اندازی کنیم. خود فرایندهای build هم باید کاملاً خودبسنده باشند، زیرا هر مرحله ممکن است روی ماشین متفاوتی اجرا شود. خروجی‌ها باید کاملاً deterministic باشند تا هر worker بتواند به نتایج workerهای دیگر اعتماد کند. ارائهٔ چنین ضمانت‌هایی در سیستم task-based بسیار دشوار است و در نتیجه ساختن یک سیستم مطمئن remote execution روی آن تقریباً ناممکن می‌شود.</p>
+
+<section data-type="sect4" id="block-b564cdf2d0042350" data-anchor=""><div id="distributed_builds_at_google" class="sect4" data-anchor="">
+<h4 id="block-cee2a09aa1a7a970" data-anchor="">build توزیع‌شده در Google</h4>
+
+<p id="block-66aa464b155b485a" data-anchor="">گوگل از سال <bdi dir="ltr">2008</bdi> از build system توزیع‌شده‌ای <span id="idm46445088720152" data-type="indexterm" data-anchor=""></span>استفاده می‌کند که هم remote caching دارد و هم remote execution. <a data-type="xref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/googleapostrophes_distributed_build_sys" data-fragment="googleapostrophes_distributed_build_sys">شکل <bdi dir="ltr">18-4</bdi></a> این سیستم را نشان می‌دهد.</p>
+
+<figure id="googleapostrophes_distributed_build_sys" class="figure" data-anchor=""><img data-resource="assets/seag-1804-f1fa1a16a753.png" alt="build system توزیع‌شدهٔ Google" width="1020" height="527" id="block-3cb3f889c0931c19" data-anchor="">
+<figcaption id="block-ec140e6933f81904" data-anchor=""><span class="label">شکل <bdi dir="ltr">18-4</bdi>. </span>build system توزیع‌شدهٔ Google</figcaption>
+</figure>
+
+<p id="block-8ac90bf725c588a1" data-anchor="">remote cache گوگل ObjFS نام دارد.<span id="idm46445088715112" data-type="indexterm" data-anchor=""></span> این سیستم یک backend دارد که خروجی‌های build را در <a href="https://oreil.ly/S_N-D">Bigtableهای</a> توزیع‌شده میان ماشین‌های production ذخیره می‌کند. یک frontend هم دارد که FUSE daemonِ موسوم به objfsd است و روی ماشین هر توسعه‌دهنده اجرا می‌شود. FUSE daemon به مهندسان امکان می‌دهد خروجی‌های build را مانند فایل‌های معمول ایستگاه کاری ببینند. اما محتوا فقط در صورت درخواست مستقیم کاربر، برای همان چند فایل، دانلود می‌شود. تحویل محتوای فایل در زمان درخواست، مصرف شبکه و فضای دیسک را بسیار کم می‌کند. سیستم می‌تواند نسبت به زمانی که همهٔ خروجی‌های build را روی دیسک محلی توسعه‌دهنده ذخیره می‌کردیم، <a href="https://oreil.ly/NZxSp">با دو برابر سرعت build کند</a>.</p>
+
+<p id="block-40eac2685040ec66" data-anchor="">سیستم remote execution گوگل Forge نام دارد.<span id="idm46445088711144" data-type="indexterm" data-anchor=""></span><span id="idm46445088710040" data-type="indexterm" data-anchor=""></span> یک Forge <bdi dir="ltr" lang="en">client</bdi> در Blaze به‌نام Distributor درخواست هر action را به jobی به‌نام Scheduler می‌فرستد که در دیتاسنترهای ما اجرا می‌شود. Scheduler یک cache از نتایج actionها نگه می‌دارد. اگر کاربر دیگری در سیستم آن action را قبلاً ایجاد کرده باشد، Scheduler می‌تواند فوراً پاسخ دهد. در غیر این صورت action را در صف می‌گذارد. مجموعهٔ بزرگی از Executor jobها مرتب actionها را از صف می‌خوانند، اجرا می‌کنند و نتیجه را مستقیم در Bigtableهای ObjFS ذخیره می‌کنند. Executorها برای actionهای آینده می‌توانند از نتایج استفاده کنند و کاربر نهایی هم می‌تواند آن‌ها را با objfsd دانلود کند.</p>
+
+<p id="block-3b1e69979ff5fb34" data-anchor="">نتیجهٔ نهایی سیستمی است که با افزایش مقیاس می‌تواند به‌شکل کارآمد از تمام buildهای Google پشتیبانی کند. مقیاس buildهای Google واقعاً عظیم است. گوگل <em>روزانه</em> میلیون‌ها build اجرا می‌کند که میلیون‌ها test case را می‌آزمایند و از میلیاردها خط source code، پتابایت‌ها خروجی build تولید می‌کنند. چنین سیستمی هم به مهندسان ما امکان می‌دهد codebaseهای پیچیده را سریع build کنند و هم پیاده‌سازی شمار زیادی ابزار و سیستم خودکار وابسته به build را ممکن می‌کند. سال‌ها برای توسعهٔ آن وقت گذاشتیم. حالا ابزارهای open source به‌آسانی در دسترس‌اند و هر سازمانی می‌تواند سیستم مشابهی پیاده کند. استقرار چنین build systemی می‌تواند وقت و انرژی بخواهد، اما نتیجه برای مهندسان چشمگیر است و اغلب به زحمتش می‌ارزد.<span id="idm46445088706216" data-type="indexterm" data-anchor=""></span><span id="idm46445088704840" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-54a60ad1743b2786" data-anchor=""><div id="timecomma_scalecomma_trade-offs" class="sect2" data-anchor="">
+<h2 id="block-2397f3b326db2c22" data-anchor="">زمان، مقیاس و trade-offها</h2>
+
+<p id="block-b00d9126552e51d9" data-anchor="">build system برای آن است که کار با کد، در طول زمان و با افزایش مقیاس، آسان‌تر شود. در انتخاب نوع build system هم مثل هر کار دیگری در <span id="idm46445088701048" data-type="indexterm" data-anchor=""></span>مهندسی نرم‌افزار، trade-off وجود دارد. رویکرد DIY با shell script یا اجرای مستقیم ابزارها فقط برای کوچک‌ترین پروژه‌هایی مناسب است که با تغییر کد در مدت طولانی سروکار ندارند، یا برای زبان‌هایی مثل Go که <span class="keep-together">build system توکار دارند.</span></p>
+
+<p id="block-329c175bf9db35d6" data-anchor="">انتخاب build system نوع task-based<span id="idm46445088697976" data-type="indexterm" data-anchor=""></span> به‌جای اتکا به اسکریپت DIY، ظرفیت رشد پروژه را به‌شدت افزایش می‌دهد. می‌توانید buildهای پیچیده را خودکار کنید و آن‌ها را راحت‌تر روی ماشین‌های مختلف بازتولید کنید. هزینه‌اش این است که باید برای ساختار build فکر کنید و زمان و کار لازم برای نوشتن buildfile را بپذیرید، هرچند ابزارهای خودکار اغلب کمک می‌کنند. این trade-off معمولاً برای بیشتر پروژه‌ها ارزش دارد، اما در پروژه‌های بسیار ساده، مثلاً وقتی تمام پروژه در یک فایل source است، ممکن است هزینه‌اش فایدهٔ چندانی نداشته باشد.</p>
+
+<p id="block-8a597f8ec96f2e73" data-anchor="">با رشد بیشتر پروژه، build systemهای task-based به چند مشکل اساسی برمی‌خورند که با استفاده از build system نوع artifact-based می‌شود حلشان کرد.<span id="idm46445088695208" data-type="indexterm" data-anchor=""></span> چنین سیستم‌هایی راه را برای مقیاس کاملاً تازه‌ای باز می‌کنند. buildهای عظیم را می‌شود روی ماشین‌های متعدد توزیع کرد و هزاران مهندس می‌توانند با اطمینان بیشتری buildهای سازگار و بازتولیدپذیر داشته باشند. مثل بسیاری از بحث‌های دیگر این کتاب، trade-off اینجا انعطاف کمتر است. در سیستم‌های artifact-based نمی‌توانید taskهای عمومی را با یک زبان برنامه‌نویسی کامل بنویسید و باید در محدودهٔ قواعد سیستم کار کنید. این معمولاً برای پروژه‌هایی که از ابتدا برای چنین سیستم‌هایی طراحی شده‌اند مشکل نیست، اما مهاجرت از سیستم موجودِ task-based ممکن است دشوار باشد و اگر از قبل مشکلی در سرعت یا درستی build دیده نشده، همیشه به زحمتش نمی‌ارزد.</p>
+
+<p id="block-f5a566e73cdd224c" data-anchor="">تغییر build system یک پروژه می‌تواند پرهزینه باشد و با بزرگ‌تر شدن پروژه هزینه هم بیشتر می‌شود. از این رو Google معتقد است که تقریباً همهٔ پروژه‌های تازه از به‌کارگیری یک build system نوع artifact-based مثل Bazel از همان اول سود می‌برند. در Google عملاً تمام کد، از پروژه‌های آزمایشی کوچک تا Google Search، با Blaze ساخته می‌شود.<span id="idm46445088692120" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-a574cf3b78e2ee72" data-anchor=""><div id="dealing_with_modules_and_dependencies" class="sect1" data-anchor="">
+<h1 id="block-c3b5f329972259b9" data-anchor="">کار با moduleها و dependencyها</h1>
+
+<p id="block-ad6cd5e586651012" data-anchor="">پروژه‌هایی که از build system نوع <span id="ix_blssysMD" data-type="indexterm" data-anchor=""></span>artifact-based مثل Bazel استفاده می‌کنند به مجموعه‌ای از moduleها تقسیم می‌شوند. <span id="ix_mods" data-type="indexterm" data-anchor=""></span>moduleها وابستگی به یکدیگر را در فایل‌های <em>BUILD</em> بیان می‌کنند. سازمان‌دهی درست moduleها و dependencyها می‌تواند هم بر عملکرد build system و هم بر میزان کار لازم برای نگه‌داری آن اثر زیادی داشته باشد.</p>
+
+<section data-type="sect2" id="block-0d58df4d9011c441" data-anchor=""><div id="using_fine-grained_modules_and_the_oneo" class="sect2" data-anchor="">
+<h2 id="block-39f1da973a395a48" data-anchor="">استفاده از moduleهای ریزدانه و قانون <bdi dir="ltr">1:1:1</bdi></h2>
+
+<p id="block-4eb8f3a0b7150eca" data-anchor="">اولین سؤال در ساختاردهی به build نوع artifact-based این است که هر module<span id="idm46445088680376" data-type="indexterm" data-anchor=""></span> چه مقدار قابلیت<span id="idm46445088682216" data-type="indexterm" data-anchor=""></span> را باید در بر بگیرد. در Bazel یک «module» با targetی نمایش داده می‌شود که یک واحد buildشدنی مثل <code dir="ltr">java_library</code> یا <code dir="ltr">go_binary</code> را مشخص می‌کند. در یک سر طیف ممکن است کل پروژه در یک module قرار بگیرد. کافی است یک فایل BUILD در ریشه بگذاریم و با glob به‌صورت بازگشتی همهٔ فایل‌های source پروژه را یک‌جا بگیریم. در سر دیگر طیف می‌شود تقریباً هر فایل source را module مستقلی کرد. در عمل هر فایل باید در یک فایل <em>BUILD</em> تمام فایل‌های دیگری را که به آن‌ها وابسته است فهرست کند.</p>
+
+<p id="block-98a2deb5d00ce443" data-anchor="">بیشتر پروژه‌ها بین این دو سر طیف‌اند و انتخابشان trade-off میان عملکرد و نگه‌داری است. یک module برای کل پروژه احتمالاً یعنی جز هنگام افزودن یک dependency خارجی، دیگر نیازی به دست زدن به فایل <em>BUILD</em> نیست. در عوض build system همیشه باید کل پروژه را یک‌جا build کند. دیگر نمی‌تواند بخش‌هایی از build را موازی یا توزیع کند یا قسمت‌هایی را که قبلاً ساخته cache کند. یک module به‌ازای هر فایل وضع را معکوس می‌کند. build system بیشترین انعطاف را برای cache کردن و زمان‌بندی مراحل دارد، اما مهندسان هر بار که ارجاع فایل‌ها به یکدیگر را عوض می‌کنند باید بیشتر برای نگه‌داری فهرست‌های dependency وقت بگذارند.</p>
+
+<p id="block-7458e713122ddb58" data-anchor="">اندازهٔ دقیق module با زبان و حتی درون یک زبان هم فرق می‌کند، اما Google معمولاً moduleهای بسیار کوچک‌تری را نسبت به اندازهٔ متداول در build systemهای task-based ترجیح می‌دهد. یک binary معمولی production در Google احتمالاً به ده‌ها هزار target وابسته است و حتی تیمی با اندازهٔ متوسط می‌تواند مالک چندصد target در codebase خود باشد. <span id="idm46445088674744" data-type="indexterm" data-anchor=""></span>در زبان‌هایی مانند Java که مفهوم package در آن‌ها به‌خوبی جا افتاده، هر دایرکتوری معمولاً یک package، یک target و یک فایل <em>BUILD</em> دارد. Pants، build system دیگری مبتنی بر Blaze، به این روش <a href="https://oreil.ly/lSKbW">قانون <bdi dir="ltr">1:1:1</bdi></a> می‌گوید. در زبان‌هایی با قراردادهای packaging سست‌تر، غالباً چند target در هر فایل <em>BUILD</em> تعریف می‌شود.</p>
+
+<p id="block-909d0dac8451e17b" data-anchor="">مزیت targetهای کوچک‌تر در مقیاس بالا به‌خوبی مشخص می‌شود، زیرا buildهای توزیع‌شده را سریع‌تر می‌کنند و نیاز به build مجدد targetها کمتر می‌شود. با ورود testing این مزیت‌ها پررنگ‌تر می‌شوند. targetهای ریزدانه‌تر کمک می‌کنند build system فقط زیرمجموعهٔ محدودی از testها را اجرا کند که ممکن است از یک تغییر مشخص اثر بگیرند. از آنجا که Google به مزیت‌های فراگیر targetهای کوچک‌تر باور دارد، روی ابزارهای مدیریت خودکار فایل‌های <em>BUILD</em> سرمایه‌گذاری کرده است تا بار این کار به دوش توسعه‌دهندگان نیفتد. بسیاری از <a href="https://oreil.ly/r0wO7">این ابزارها</a> حالا open source هستند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-b371a1802c0dcb91" data-anchor=""><div id="minimizing_module_visibility" class="sect2" data-anchor="">
+<h2 id="block-4fdd1baca04d768c" data-anchor="">به حداقل رساندن visibility ماژول‌ها</h2>
+
+<p id="block-ed55c0708aafbc54" data-anchor="">Bazel و build systemهای دیگر اجازه می‌دهند هر target یک visibility مشخص کند، خاصیتی که تعیین می‌کند کدام targetهای دیگر اجازه دارند به آن وابسته باشند.<span id="idm46445088667144" data-type="indexterm" data-anchor=""></span><span id="idm46445088665464" data-type="indexterm" data-anchor=""></span><span id="idm46445088664264" data-type="indexterm" data-anchor=""></span> target می‌تواند <code dir="ltr">public</code> باشد تا هر target در workspace بتواند به آن ارجاع دهد. می‌تواند <code dir="ltr">private</code> باشد تا فقط از داخل همان فایل <em>BUILD</em> بتوان به آن ارجاع داد. همچنین می‌تواند تنها برای فهرست صریحی از targetهای دیگر قابل مشاهده باشد. جهت رابطهٔ visibility در اصل برعکس dependency است. اگر targetِ A بخواهد به B وابسته شود، B باید برای A قابل مشاهده باشد.</p>
+
+<p id="block-882ed08f8a8a4cf9" data-anchor="">در بیشتر زبان‌های برنامه‌نویسی و اینجا، معمولاً بهتر است visibility تا جای ممکن محدود بماند. تیم‌های Google عموماً فقط targetهایی را public می‌کنند که کتابخانه‌های پرکاربرد و در دسترس همهٔ تیم‌ها هستند. تیم‌هایی که می‌خواهند دیگران پیش از استفاده از کد با آن‌ها هماهنگ کنند، برای تعیین visibility، فهرستی از targetهای مجازِ تیم‌های مصرف‌کننده نگه می‌دارند. targetهای پیاده‌سازی داخلی هر تیم فقط به دایرکتوری‌های تحت مالکیت آن تیم محدود می‌شوند و بیشتر فایل‌های <em>BUILD</em> فقط یک target غیرِ private دارند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-3ba6cf783c9795c4" data-anchor=""><div id="managing_dependencies" class="sect2" data-anchor="">
+<h2 id="block-13002a6398ef5b35" data-anchor="">مدیریت dependencyها</h2>
+
+<p id="block-987797bac59d363a" data-anchor="">moduleها باید بتوانند<span id="ix_bldsysMDdep" data-type="indexterm" data-anchor=""></span> به هم ارجاع دهند.<span id="ix_modsdep" data-type="indexterm" data-anchor=""></span> دشواری تقسیم codebase به moduleهای ریزدانه این است که باید <span id="ix_depmg" data-type="indexterm" data-anchor=""></span>dependencyهای میان آن‌ها را مدیریت کنید، هرچند ابزارها می‌توانند بخشی از این کار را خودکار کنند. بیان این dependencyها معمولاً بخش عمدهٔ محتوای فایل <em>BUILD</em> را تشکیل می‌دهد.</p>
+
+<section data-type="sect3" id="block-38c8277d605218e3" data-anchor=""><div id="internal_dependencies" class="sect3" data-anchor="">
+<h3 id="block-276ae62e3e6cc70a" data-anchor="">dependencyهای داخلی</h3>
+
+<p id="block-e587a4ae5318a2df" data-anchor="">در پروژهٔ بزرگی که<span id="idm46445088649368" data-type="indexterm" data-anchor=""></span> به moduleهای ریزدانه تقسیم شده، بیشتر dependencyها احتمالاً داخلی‌اند. یعنی target از target دیگری استفاده می‌کند که در همان repositoryِ source تعریف و build می‌شود. تفاوت dependency داخلی با خارجی این است که در جریان build، اولی از source ساخته می‌شود و دومی به‌شکل artifact ازپیش‌ساخته دانلود می‌شود. بنابراین برای dependency داخلی نیازی به مفهوم «نسخه» نیست. هر target و همهٔ dependencyهای داخلی آن همواره از یک commit یا revision یکسان در repository ساخته می‌شوند.</p>
+
+<p id="block-bcc3368ddccf0854" data-anchor="">یکی از موضوع‌هایی که دربارهٔ dependencyهای داخلی باید با دقت به آن پرداخت، شیوهٔ <span id="idm46445088646472" data-type="indexterm" data-anchor=""></span>برخورد با <em>transitive dependencyها</em> است (<a data-type="xref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/transitive_dependencies" data-fragment="transitive_dependencies">شکل <bdi dir="ltr">18-5</bdi></a>). فرض کنید target A به target B وابسته است و B به target یک کتابخانهٔ مشترک به‌نام C وابسته است. آیا A باید بتواند از classهایی که در C تعریف شده‌اند استفاده کند؟</p>
+
+<figure id="transitive_dependencies" class="figure" data-anchor=""><img data-resource="assets/seag-1805-b34bac82d942.png" alt="transitive dependencyها" width="364" height="66" id="block-9ef5345ec6187a10" data-anchor="">
+<figcaption id="block-6690f65297e56cd8" data-anchor=""><span class="label">شکل <bdi dir="ltr">18-5</bdi>. </span>transitive dependencyها</figcaption>
+</figure>
+
+<p id="block-fdaa71873f101e1e" data-anchor="">از دید ابزارهای زیرین مشکلی وجود ندارد. B و C هر دو هنگام build به target A پیوند می‌خورند و در نتیجه A هر symbol تعریف‌شده در C را می‌شناسد. Blaze سال‌ها این کار را مجاز می‌دانست، اما با رشد Google مشکلات نمایان شدند. فرض کنید B را طوری refactor کنیم که دیگر به C نیازی نداشته باشد. اگر dependency میان B و C حذف شود، A و هر target دیگری که از راه dependency به B از C استفاده کند خراب می‌شود. در عمل dependencyهای target بخشی از قرارداد عمومی آن می‌شدند و دیگر نمی‌شد با اطمینان تغییرشان داد. بنابراین dependencyها به‌مرور انباشته شدند و buildهای Google شروع به کند شدن کردند.<span id="idm46445088640728" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-892a324d021fb697" data-anchor="">Google سرانجام با افزودن «strict transitive dependency mode» به Blaze این مسئله را حل کرد. در این حالت Blaze تشخیص می‌دهد که آیا target می‌خواهد بدون dependency مستقیم به یک symbol ارجاع دهد. اگر این اتفاق بیفتد، با خطا همراه با یک shell command که dependency را خودکار اضافه می‌کند، متوقف می‌شود. rollout این تغییر در سراسر codebase گوگل و refactor تک‌تک میلیون‌ها build target برای فهرست کردن صریح dependencyهایشان چند سال وقت برد، اما ارزشش را داشت. buildهای ما حالا بسیار سریع‌ترند، چون targetها dependencyهای اضافی کمتری دارند.<sup><a id="ch01fn190-marker" data-type="noteref" data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn190" data-fragment="ch01fn190" role="doc-noteref" data-anchor="">6</a></sup> مهندسان هم بدون نگرانی از خراب شدن targetهای وابسته، dependencyهای بی‌استفاده را حذف می‌کنند.</p>
+
+<p id="block-103eb9870811d755" data-anchor="">مثل همیشه، اعمال قاعدهٔ سخت‌گیرانهٔ transitive dependency هم trade-off داشت. فایل‌های build حجیم‌تر شدند، چون کتابخانه‌های پرکاربرد حالا باید در جاهای زیادی صریح نوشته شوند و به‌طور ضمنی وارد نشوند. مهندسان هم باید زمان بیشتری صرف افزودن dependencyها به فایل‌های <em>BUILD</em> می‌کردند. از آن زمان ابزارهایی ساخته‌ایم که بسیاری از dependencyهای جاافتاده را خودکار تشخیص می‌دهند و بدون دخالت توسعه‌دهنده در فایل‌های <em>BUILD</em> می‌نویسند. حتی بدون چنین ابزارهایی هم دیده‌ایم که با بزرگ‌تر شدن codebase این trade-off کاملاً می‌ارزد. افزودن مستقیم dependency به فایل <em>BUILD</em> هزینه‌ای یک‌باره دارد، اما transitive dependencyهای ضمنی ممکن است تا وقتی build target وجود دارد پیوسته مشکل ایجاد کنند. <a href="https://oreil.ly/Z-CqD">Bazel به‌طور پیش‌فرض strict transitive dependency را</a> روی کد Java اعمال می‌کند.</p>
+</div></section>
+
+<section data-type="sect3" id="block-0505f4b82e3b5336" data-anchor=""><div id="external_dependencies" class="sect3" data-anchor="">
+<h3 id="block-19f1bf46a62e0c55" data-anchor="">dependencyهای خارجی</h3>
+
+<p id="block-cf7fbaed19dc0e93" data-anchor="">هر dependency<span id="idm46445088630568" data-type="indexterm" data-anchor=""></span> که داخلی نباشد خارجی است. dependency خارجی به artifactی اشاره دارد که خارج از build system ساخته و ذخیره می‌شود. dependency مستقیم از یک <em>artifact repository</em>، معمولاً از طریق اینترنت، وارد می‌شود و به همان شکل به کار می‌رود. نیازی به build آن از source نیست. یکی از مهم‌ترین تفاوت‌های dependency خارجی و داخلی این است که dependency خارجی <em>نسخه</em> دارد و این نسخه‌ها مستقل از source code پروژه وجود دارند.</p>
+
+<section data-type="sect4" id="block-2e746605514b879c" data-anchor=""><div id="automatic_versus_manual_dependency_mana" class="sect4" data-anchor="">
+<h4 id="block-b815b7d1c0ceaf0d" data-anchor="">مدیریت خودکار و دستی dependencyها</h4>
+
+<p id="block-136873819ffa2b6d" data-anchor="">build system می‌تواند اجازه دهد نسخهٔ dependencyهای خارجی دستی یا خودکار مدیریت شوند. <span id="idm46445088625352" data-type="indexterm" data-anchor=""></span>در مدیریت دستی، buildfile نسخهٔ مورد نظر برای دانلود از <span id="idm46445088623336" data-type="indexterm" data-anchor=""></span>artifact repository را صریحاً فهرست می‌کند و اغلب از <a href="https://semver.org">semantic version string</a> مثل «<bdi dir="ltr">1.1.4</bdi>» استفاده می‌شود. در مدیریت خودکار، فایل source بازه‌ای از نسخه‌های مجاز را می‌دهد و build system همیشه تازه‌ترین نسخه را از آن بازه دانلود می‌کند.<span id="idm46445088621176" data-type="indexterm" data-anchor=""></span> مثلاً Gradle اجازه می‌دهد نسخهٔ dependency را «<bdi dir="ltr">1</bdi>.+» اعلام کنیم تا هر نسخهٔ minor یا patch پذیرفته شود، به شرطی که نسخهٔ major برابر <bdi dir="ltr">1</bdi> باشد.</p>
+
+<p id="block-6ebf096067d9b6b4" data-anchor="">مدیریت خودکار dependencyها برای پروژه‌های کوچک می‌تواند راحت باشد، اما معمولاً پروژه‌های بزرگ‌تر یا دارای چند مهندس را دچار مشکل جدی می‌کند. با dependencyهای خودکار نمی‌توانید تعیین کنید نسخه چه زمانی عوض شود. هیچ راهی برای تضمین این وجود ندارد که طرف‌های خارجی تغییر ناسازگار منتشر نکنند، حتی اگر بگویند از semantic versioning پیروی می‌کنند. پس buildی که امروز کار می‌کند ممکن است فردا خراب شود و راه آسانی هم برای کشف تغییر یا <bdi dir="ltr" lang="en">rollback</bdi> به وضعیت سالم وجود نداشته باشد. حتی اگر build نشکند، ممکن است رفتار یا عملکرد به‌شکل ظریفی تغییر کند و یافتن علت ممکن نباشد.</p>
+
+<p id="block-da68c7e001162f79" data-anchor="">در مدیریت دستی، به‌روزرسانی dependency مستلزم تغییر در source control است. پیدا کردن و <bdi dir="ltr" lang="en">rollback</bdi> کردن آن آسان است و می‌توان نسخه‌ای قدیمی از repository را checkout کرد و با dependencyهای قدیمی build گرفت.<span id="idm46445088617688" data-type="indexterm" data-anchor=""></span> Bazel الزام می‌کند نسخهٔ همهٔ dependencyها دستی مشخص شود. حتی در مقیاس متوسط هم پایداری به‌دست‌آمده ارزش هزینهٔ مدیریت دستی نسخه را دارد.</p>
+</div></section>
+
+<section data-type="sect4" id="block-f014d6a4498890ee" data-anchor=""><div id="the_one-version_rule" class="sect4" data-anchor="">
+<h4 id="block-7d1cbf4f3e150d1b" data-anchor="">قانون One-Version</h4>
+
+<p id="block-9f0219d71864606a" data-anchor="">نسخه‌های متفاوت یک کتابخانه معمولاً artifactهای جداگانه‌ای دارند. پس در نظر، دلیلی ندارد که نتوان دو نسخهٔ متفاوت<span id="idm46445088613928" data-type="indexterm" data-anchor=""></span><span id="idm46445088612824" data-type="indexterm" data-anchor=""></span> از یک dependency خارجی را هم‌زمان با نام‌های متفاوت در build system تعریف کرد. هر target می‌تواند نسخهٔ مناسب خودش را انتخاب کند. Google دریافته که این کار در عمل گرفتاری‌های زیادی ایجاد می‌کند، پس در codebase داخلی خود <a href="https://oreil.ly/OFa9V"><em>One-Version Rule</em></a> را برای همهٔ dependencyهای طرف ثالث سخت‌گیرانه اجرا می‌کند.</p>
+
+<p id="block-dd411dbb5c7a9040" data-anchor="">بزرگ‌ترین مشکل مجاز بودن چند نسخه، مسئلهٔ <em>diamond dependency</em> است. <span id="idm46445088608824" data-type="indexterm" data-anchor=""></span>فرض کنید target A به target B و نسخهٔ v1 یک کتابخانهٔ خارجی وابسته است. اگر بعداً B طوری refactor شود که به نسخهٔ v2 همان کتابخانه وابسته شود، A خراب می‌شود چون حالا عملاً به دو نسخهٔ متفاوت از یک کتابخانه وابسته است. در عمل افزودن dependency از یک target به کتابخانهٔ طرف ثالثی با چند نسخه هیچ‌وقت مطمئن نیست، چون هر یک از مصرف‌کنندگان target شاید به نسخهٔ دیگری وابسته باشد. One-Version Rule این تداخل را ناممکن می‌کند. اگر target یک dependency به کتابخانهٔ طرف ثالث اضافه کند، سایر dependencyهای موجود هم از قبل به همان نسخه‌اند و می‌توانند <span class="keep-together">با یکدیگر کار کنند.</span></p>
+
+<p id="block-c4a5cdd9fc49d6c0" data-anchor="">در <a data-type="xref" data-chapter="ch21" href="#/read/software-engineering-at-google/ch21/dependency_management" data-fragment="dependency_management">فصل <bdi dir="ltr">21</bdi></a> این موضوع را در چارچوب monorepo بزرگ بیشتر بررسی می‌کنیم.</p>
+</div></section>
+
+<section data-type="sect4" id="block-8cac6fa9dd7a8181" data-anchor=""><div id="transitive_external_dependencies" class="sect4" data-anchor="">
+<h4 id="block-4e0fbffd46837d52" data-anchor="">transitive dependencyهای خارجی</h4>
+
+<p id="block-764d6fb8323b1c41" data-anchor="">برخورد با transitive dependencyهای یک dependency خارجی می‌تواند به‌خصوص دشوار باشد.<span id="idm46445088602840" data-type="indexterm" data-anchor=""></span><span id="idm46445088601464" data-type="indexterm" data-anchor=""></span> بسیاری از artifact repositoryها مانند Maven Central اجازه می‌دهند artifactها به نسخه‌های خاصی از artifactهای دیگر در repository وابسته باشند. ابزارهای build مثل Maven یا Gradle معمولاً به‌طور پیش‌فرض همهٔ transitive dependencyها را بازگشتی دانلود می‌کنند. در نتیجه افزودن یک dependency در پروژه ممکن است در مجموع به دانلود ده‌ها artifact بینجامد.</p>
+
+<p id="block-a4a72f36df1355db" data-anchor="">این کار بسیار راحت است. هنگام افزودن یک کتابخانهٔ تازه، پیدا کردن و افزودن دستی تک‌تک transitive dependencyهایش زحمت زیادی دارد. مشکل بزرگ آن این است که کتابخانه‌های مختلف می‌توانند به نسخه‌های مختلف یک کتابخانهٔ طرف ثالث وابسته شوند. بنابراین این شیوه ناگزیر One-Version Rule را نقض می‌کند و به مسئلهٔ diamond dependency می‌رسد. اگر targetتان به دو کتابخانهٔ خارجی وابسته باشد که از نسخه‌های مختلف یک dependency استفاده می‌کنند، معلوم نیست کدام نسخه نصیبتان می‌شود. به همین ترتیب، به‌روزرسانی dependency خارجی می‌تواند در سراسر codebase خطاهایی به‌ظاهر نامرتبط ایجاد کند، اگر نسخهٔ تازه، نسخه‌های ناسازگار بعضی <span class="keep-together">dependencyهایش</span> را وارد کند.</p>
+
+<p id="block-b784f1dd7de94b6e" data-anchor="">به همین دلیل Bazel، transitive dependencyها را خودکار دانلود نمی‌کند. راه‌حل ساده و همه‌کاره‌ای هم وجود ندارد. جایگزین Bazel این است که الزامی می‌کند همهٔ dependencyهای خارجی repository، همراه با نسخهٔ صریحی که در سراسر repository برای هرکدام استفاده می‌شود، در یک فایل سراسری نوشته شوند. خوشبختانه <a href="https://oreil.ly/kejfX">Bazel ابزارهایی دارد</a> که می‌توانند چنین فایلی را خودکار با transitive dependencyهای مجموعه‌ای از artifactهای Maven تولید کنند. این ابزار را می‌توان یک بار برای تولید فایل <em>WORKSPACE</em> اولیهٔ پروژه اجرا کرد و سپس فایل را دستی تغییر داد تا نسخهٔ هر dependency تنظیم شود.</p>
+
+<p id="block-2a38ace79307c978" data-anchor="">اینجا هم انتخاب میان راحتی و مقیاس‌پذیری است. پروژه‌های کوچک شاید ترجیح دهند خودشان درگیر مدیریت transitive dependencyها نشوند و بتوانند از مدیریت خودکار استفاده کنند. با رشد سازمان و codebase این روش هرچه می‌گذرد کمتر جذاب است و تداخل‌ها و نتایج پیش‌بینی‌نشده بیشتر رخ می‌دهند. در مقیاس بزرگ‌تر، هزینهٔ مدیریت دستی dependencyها خیلی کمتر از هزینهٔ رفع مشکلات مدیریت خودکارشان است.</p>
+</div></section>
+
+<section data-type="sect4" id="block-2420bcd0d37fa0fe" data-anchor=""><div id="caching_build_results_using_external_de" class="sect4" data-anchor="">
+<h4 id="block-6650eeac4659b323" data-anchor="">cache کردن نتایج build به‌کمک dependencyهای خارجی</h4>
+
+<p id="block-eb910b2ef1421770" data-anchor="">dependency خارجی را <span id="idm46445088592376" data-type="indexterm" data-anchor=""></span>بیشتر وقت‌ها طرف ثالثی ارائه می‌کند که نسخه‌های پایدار یک کتابخانه را منتشر می‌کند و شاید source code را در اختیار دیگران نگذارد. <span id="idm46445088590312" data-type="indexterm" data-anchor=""></span>بعضی سازمان‌ها هم ترجیح می‌دهند بخشی از کد خودشان را به‌شکل artifact منتشر کنند تا بخش‌های دیگر کد بتوانند به آن به چشم dependency طرف ثالث نگاه کنند. اگر build کردن artifact طولانی و دانلودش سریع باشد، این روش در تئوری می‌تواند build را سریع‌تر کند.</p>
+
+<p id="block-28af2a40829732d0" data-anchor="">بااین‌حال این روش هزینه و پیچیدگی زیادی هم به همراه دارد. کسی باید مسئول build هر artifact و بارگذاری آن به artifact repository باشد و <bdi dir="ltr" lang="en">client</bdi>ها هم باید مطمئن شوند که از آخرین نسخه استفاده می‌کنند. debugging دشوارتر می‌شود، چون قسمت‌های مختلف سیستم با وضعیت‌های متفاوتی از repository ساخته شده‌اند و دید یکسانی از source tree وجود ندارد.</p>
+
+<p id="block-7f27de83dc9ea4cd" data-anchor="">راه بهتر برای حل مشکل زمان طولانی build artifactها استفاده از build systemی است که مانند توضیح پیشین از remote caching پشتیبانی کند. چنین سیستمی artifactهای حاصل از هر build را در محلی مشترک میان مهندسان ذخیره می‌کند. پس اگر توسعه‌دهنده‌ای به artifactی وابسته باشد که به‌تازگی شخص دیگری ساخته، build system به‌طور خودکار آن را دانلود می‌کند. این روش همهٔ مزایای عملکردی وابستگی مستقیم به artifact را دارد و در عین حال ثبات build را طوری تضمین می‌کند که گویی همهٔ خروجی‌ها از source مشترک ساخته شده‌اند. Google در داخل از همین روش استفاده می‌کند و Bazel را هم می‌توان برای استفاده از remote cache تنظیم کرد.</p>
+</div></section>
+
+<section data-type="sect4" id="block-d25bd2e6555f3370" data-anchor=""><div id="security_and_reliability_of_external_de" class="sect4" data-anchor="">
+<h4 id="block-c279615be0a3f17e" data-anchor="">امنیت و قابلیت اطمینان dependencyهای خارجی</h4>
+
+<p id="block-e88dffd069ece1cb" data-anchor="">وابستگی به artifactهای طرف ثالث<span id="idm46445088584872" data-type="indexterm" data-anchor=""></span> ذاتاً خطر دارد.<span id="idm46445088582936" data-type="indexterm" data-anchor=""></span> اگر منبع طرف ثالث، مثلاً یک artifact repository، از دسترس خارج شود ریسک دسترس‌پذیری<span id="idm46445088581368" data-type="indexterm" data-anchor=""></span> پیش می‌آید، چون اگر build نتواند dependency خارجی را دانلود کند شاید همهٔ آن متوقف شود. ریسک امنیتی هم وجود دارد. اگر مهاجمی کنترل سیستم طرف ثالث را به دست آورد، ممکن است artifact مورد استفاده را با ساختهٔ خود عوض کند و کد دلخواه در build شما وارد شود.</p>
+
+<p id="block-05e4a1662853d007" data-anchor="">می‌توان هر دو مشکل را با mirror کردن artifactهای لازم روی سرورهای تحت کنترل خود و بستن دسترسی build system به artifact repositoryهای طرف ثالث مثل Maven Central کاهش داد. هزینه این است که نگه‌داری mirrorها کار و منابع می‌خواهد، پس انتخاب استفاده از آن‌ها اغلب به مقیاس پروژه بستگی دارد. مشکل امنیتی را هم می‌توان با هزینهٔ کم به‌طور کامل برطرف کرد. کافی است مشخص کردن hash هر artifact طرف ثالث در source repository الزامی باشد تا در صورت دست‌کاری artifact، build شکست بخورد.</p>
+
+<p id="block-e8285c7a292f72f0" data-anchor="">راه دیگری که مسئله را یکسره دور می‌زند، <em>vendor</em> کردن dependencyهای پروژه است.<span id="idm46445088577512" data-type="indexterm" data-anchor=""></span> وقتی پروژه dependencyهایش را vendor می‌کند، آن‌ها را به‌شکل source یا binary کنار source code خودش در source control ثبت می‌کند. عملاً همهٔ dependencyهای خارجی پروژه به dependencyهای داخلی تبدیل می‌شوند. Google در داخل همین روش را دارد. تمام کتابخانه‌های شخص ثالث استفاده‌شده در سراسر Google در دایرکتوری <em>third_party</em> در ریشهٔ source tree گوگل ثبت می‌شوند. این راه در Google به این دلیل جواب می‌دهد که source control گوگل به‌طور اختصاصی برای یک monorepo عظیم ساخته شده است، پس شاید vendoring برای سازمان‌های دیگر ممکن نباشد.<span id="idm46445088575208" data-type="indexterm" data-anchor=""></span><span id="idm46445088573544" data-type="indexterm" data-anchor=""></span><span id="idm46445088571608" data-type="indexterm" data-anchor=""></span><span id="idm46445088569944" data-type="indexterm" data-anchor=""></span><span id="idm46445088568552" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-d7c1c4bf6de245d2" data-anchor=""><div id="conclusion-id00022" class="sect1" data-anchor="">
+<h1 id="block-addadb01d5a2a3a8" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-763a794bf6956dc8" data-anchor="">build system یکی از مهم‌ترین اجزای سازمان مهندسی است. هر توسعه‌دهنده ممکن است روزانه ده‌ها یا صدها بار با آن کار کند و در بسیاری موقعیت‌ها build system عامل محدودکنندهٔ بهره‌وری اوست. پس ارزش دارد برای طراحی درست آن وقت بگذاریم و فکر کنیم.</p>
+
+<p id="block-9b9a75d8cdd93b44" data-anchor="">همان‌طور که در این فصل گفتیم، یکی از درس‌های غیرمنتظره‌ای که Google یاد گرفته این است که <em>محدود کردن اختیار و انعطاف مهندسان می‌تواند بهره‌وری‌شان را بالا ببرد</em>. توانستیم build systemی بسازیم که نیازهایمان را برآورده کند، چون چارچوبی با ساختار دقیق تعریف کردیم که انتخاب فردی را محدود و بیشتر تصمیم‌های مهم را به ابزارهای خودکار واگذار کند. دادن اختیار کامل به مهندسان برای تعیین نحوهٔ build نتیجهٔ مشابهی نمی‌داد. برخلاف چیزی که ممکن است به ذهن برسد، مهندسان از این وضعیت ناراضی نیستند. Googlerها دوست دارند سیستم تا حد زیادی خودش کار می‌کند و می‌توانند به‌جای سر و کله زدن با منطق build، روی بخش‌های جذاب نوشتن برنامه‌هایشان تمرکز کنند. می‌شود به build اعتماد کرد. incremental buildها درست کار می‌کنند و تقریباً هیچ‌وقت لازم نیست build cache را خالی کرد یا مرحلهٔ «clean» را اجرا کرد.</p>
+
+<p id="block-0e00193aa641d0e2" data-anchor="">از این شناخت برای ساخت نوع تازه‌ای از build systemهای <em>artifact-based</em> در برابر build systemهای سنتیِ <em>task-based</em> استفاده کردیم. تعریف build بر محور artifactها کمک می‌کند buildهای ما تا اندازهٔ سازمانی مثل Google رشد کنند. در بیشترین مقیاس، یک <em>build system توزیع‌شده</em> می‌تواند از منابع کل compute cluster برای سرعت بخشیدن به کار مهندسان استفاده کند. ممکن است سازمان شما آن‌قدر بزرگ نباشد که از چنین سرمایه‌گذاری‌ای سود ببرد، اما به اعتقاد ما build systemهای artifact-based به همان خوبی که در مقیاس بزرگ جواب می‌دهند، برای مقیاس کوچک هم مناسب‌اند. build systemهایی مثل Bazel حتی برای پروژه‌های کوچک هم می‌توانند از نظر سرعت و درستی مزایای چشمگیری داشته باشند.</p>
+
+<p id="block-94aff010820516eb" data-anchor="">در ادامهٔ فصل بررسی کردیم که در یک سیستم artifact-based چطور dependencyها را مدیریت کنیم. به این نتیجه رسیدیم که <em>moduleهای ریزدانه بهتر از moduleهای درشت‌دانه مقیاس می‌گیرند</em>. دربارهٔ دشواری مدیریت نسخهٔ dependencyها هم گفتیم و O<em>ne-Version Rule</em> را توضیح دادیم. همچنین به این نتیجه رسیدیم که <em>نسخهٔ همهٔ dependencyها باید دستی و به‌صراحت تعیین شود</em>. این روش‌ها از گرفتاری‌های رایجی مثل diamond dependency پیشگیری می‌کنند و به codebase اجازه می‌دهند به مقیاس میلیاردها خط کد Google در یک repository واحد با build system مشترک برسد.</p>
+</div></section>
+
+<section data-type="sect1" id="block-6f91f2fef2574da4" data-anchor=""><div id="tlsemicolondrs-id00124" class="sect1" data-anchor="">
+<h1 id="block-ac1b2b5e10cbc13e" data-anchor="">نکته‌های کلیدی</h1>
+
+<ul id="block-0229a2805110f26d" data-anchor="">
+	<li id="block-d6ff86f98544823b" data-anchor="">
+	<p id="block-21fbac95198c759e" data-anchor="">با رشد سازمان، برای حفظ بهره‌وری توسعه‌دهندگان به build systemی با قابلیت‌های کامل نیاز است.</p>
+	</li>
+	<li id="block-2342e47d1068219f" data-anchor="">
+	<p id="block-505998604caea87d" data-anchor="">قدرت و انعطاف هزینه دارند. محدودیت‌های مناسب در build system کار را برای توسعه‌دهندگان آسان‌تر می‌کنند.</p>
+	</li>
+	<li id="block-83955930aaffa283" data-anchor="">
+	<p id="block-31273f25683d5cb0" data-anchor="">build systemهای مبتنی بر artifact عموماً از build systemهای مبتنی بر task مقیاس‌پذیرتر و قابل‌اعتمادترند.</p>
+	</li>
+	<li id="block-9f068d61614aa0da" data-anchor="">
+	<p id="block-3c591477d38bf404" data-anchor="">در تعریف artifactها و dependencyها بهتر است moduleهای ریزدانه داشته باشیم. moduleهای ریزدانه بهتر از parallelism و incremental build بهره می‌برند.</p>
+	</li>
+	<li id="block-cc7a51f1da039fbb" data-anchor="">
+	<p id="block-8bc6ecf8bfff7a85" data-anchor="">نسخهٔ dependencyهای خارجی باید به‌صراحت در source control ثبت شود. اتکا به «تازه‌ترین» نسخه‌ها زمینهٔ دردسر<span id="idm46445088551816" data-type="indexterm" data-anchor=""></span> و buildهای بازتولیدناپذیر را فراهم می‌کند.</p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-f16ee479412e226b" data-anchor=""><p id="ch01fn184" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn184-marker" data-fragment="ch01fn184-marker">1</a></sup> در یک نظرسنجی داخلی، <bdi dir="ltr">83%</bdi> از کارکنان Google گفتند که از build system راضی‌اند. از بین <bdi dir="ltr">19</bdi> ابزار ارزیابی‌شده، build system رتبهٔ چهارم رضایت را داشت. میانگین رضایت از ابزارها <bdi dir="ltr">69%</bdi> بود.</p><p id="ch01fn185" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn185-marker" data-fragment="ch01fn185-marker">2</a></sup> <a href="https://buck.build/"><em class="hyperlink">https://buck.build/</em></a> و <a href="https://www.pantsbuild.org/index.html"><em class="hyperlink">https://www.pantsbuild.org/index.html</em></a> را ببینید.</p><p id="ch01fn187" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn187-marker" data-fragment="ch01fn187-marker">3</a></sup> Ant واژهٔ «target» را برای چیزی استفاده می‌کند که در این فصل «task» نامیدیم و واژهٔ «task» را برای چیزی به کار می‌برد که «command» نامیدیم.</p><p id="ch01fn188" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn188-marker" data-fragment="ch01fn188-marker">4</a></sup> چنین حمله‌هایی به «<a href="https://oreil.ly/bfC05">software supply chain</a>» دارند رایج‌تر می‌شوند.</p><p id="ch01fn189" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn189-marker" data-fragment="ch01fn189-marker">5</a></sup> Go به‌تازگی <a href="https://oreil.ly/lHGjt">پشتیبانی اولیه از moduleها را با همین سیستم</a> افزوده است.</p><p id="ch01fn190" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch18" href="#/read/software-engineering-at-google/ch18/ch01fn190-marker" data-fragment="ch01fn190-marker">6</a></sup> البته <em>حذف خودِ</em> این dependencyها فرایند کاملاً جداگانه‌ای بود. بااین‌حال الزام هر target به اعلام صریح dependencyهایش قدم اول مهمی بود. برای جزئیات بیشتر دربارهٔ شیوهٔ ایجاد چنین تغییرهای بزرگ‌مقیاسی در Google، <a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a> را ببینید.</p></div></div></section></article>

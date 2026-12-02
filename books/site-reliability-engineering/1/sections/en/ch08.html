@@ -1,0 +1,1556 @@
+<article><section data-type="chapter" id="block-f7c35f0fa2a4c581" data-anchor=""><div id="ch08" class="chapter" data-anchor="">
+<h1 id="block-e823fa76705ee049" data-anchor=""><span class="label">Chapter 8. </span>Service Level Objectives</h1>
+
+
+<p class="byline" id="block-10b667412b0b6576" data-anchor="">By Alex Bramley, Brett Beekley, Chris Jones, 
+<span class="keep-together">David Huska,</span> 
+<span class="keep-together">Derek Remund,</span> Ethan Truong, Faraz Khan, 
+<span class="keep-together">Jose Andrade,</span> 
+<span class="keep-together">Micah Lerner,</span> Niall Richard Murphy, 
+<span class="keep-together">Parker Roth, and Yuri Grinshteyn</span><br>
+
+<span class="keep-together">with Carmela Quinito</span></p>
+
+<p id="block-6ddcdf40b4d1e20a" data-anchor="">The first edition of <em>Site Reliability Engineering</em> did much to
+popularize the SLO framework and kick-start its adoption across the
+wider computer industry. Others promptly took the baton and ran with it,
+producing a wide array of introductory, intermediate, and advanced
+material in almost every form imaginable. This reflects the continuing need for effective models at all levels of experience to help people understand the behavior of the systems they’re responsible for, the level of service they should provide to users, how much effort is justified to achieve it, and  what to do when those expectations aren’t met. As we were writing this edition, SLOs remained the most frequently queried topic in the online version of the first
+edition.</p>
+
+<p id="block-b48f1be311941890" data-anchor="">The challenge for this chapter is that the market for introductions is
+already well served, but much of the more advanced material does not make
+sense without a basic understanding of SLO concepts. Therefore, we’ll start with a brief overview before turning our attention to the following topics, which were either not covered or only briefly addressed the first time around:</p>
+
+<ul id="block-3fd7167e86f83772" data-anchor="">
+<li id="block-7fba068471ef4441" data-anchor="">
+<p id="block-2c56a0a4bc3d69f7" data-anchor="">Pitfalls in SLO adoption</p>
+</li>
+<li id="block-670330fc1bb413eb" data-anchor="">
+<p id="block-f5d6d632877c7e66" data-anchor="">Critical user journeys</p>
+</li>
+<li id="block-c30122970c610302" data-anchor="">
+<p id="block-33babcdf6cb245ee" data-anchor="">Subordinate SLOs</p>
+</li>
+<li id="block-510d09f7d9a7b122" data-anchor="">
+<p id="block-dd065d39a472f7bb" data-anchor="">SLOs for B2B businesses (and per-customer SLOs)</p>
+</li>
+<li id="block-dd1f44ec885a03c7" data-anchor="">
+<p id="block-9a55f87ea0850951" data-anchor="">Implicit SLOs</p>
+</li>
+<li id="block-e17fc7492e6b8a15" data-anchor="">
+<p id="block-c3f8d47e4c7295ab" data-anchor="">Client-side SLOs</p>
+</li>
+<li id="block-6f93629fb1546ecb" data-anchor="">
+<p id="block-6805ba790ad02b1f" data-anchor="">SLO tooling</p>
+</li>
+<li id="block-9c48397a8088d7f4" data-anchor="">
+<p id="block-ce997ee817e89b3a" data-anchor="">Detecting (and prioritizing) violations across a large field of SLOs</p>
+</li>
+<li id="block-f72d3c88c57d7c75" data-anchor="">
+<p id="block-8ac51d8c1c7fd245" data-anchor="">Weaknesses of the SLO model and some suggestions for how to deal
+with them</p>
+</li>
+</ul>
+
+<p id="block-1938429317cf4cd7" data-anchor="">Readers familiar with SLOs might want to skip the following section, but thanks to this expanded focus, we’re confident that just about every
+reader will find <em>something</em> here to assist them in their SLO journey.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-f7b6212c85ca18aa" data-anchor=""><div id="ch08_the_basics_of_slos" class="sect1" data-anchor="">
+<h1 id="block-db5acf6ebd65ec59" data-anchor="">The Basics of SLOs</h1>
+
+<p id="block-17ed719c4368d1a9" data-anchor="">SLO is, of course, an acronym<span id="slos" data-type="indexterm" data-anchor=""></span> for service level objective, but the term is also used to refer to a broader framework for understanding
+system behavior and determining how to respond to it.<sup><a id="id1546-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1546" data-fragment="id1546" role="doc-noteref" data-anchor="">1</a></sup> It has both technical
+and organizational components. The widespread popularity of SLOs is partly due to the simplicity of the base underlying
+technical model, though as we’ll see, there is a large amount of
+nuance and variation. That said, in many cases the organizational
+components are just as important, if not more so.</p>
+
+<p id="block-fb61d6cf4985ea1f" data-anchor="">Let’s start with a few definitions:</p>
+<dl id="block-822a32fc9c294304" data-anchor="">
+<dt id="block-4df08f97506b8b8d" data-anchor="">Metric</dt>
+<dd id="block-fbbc5efef00d946b" data-anchor="">
+<p id="block-7a3368027a932660" data-anchor="">A typically numerical measurement of some aspect of system behavior.</p>
+
+<p id="block-cec0f15e0e7c3cbf" data-anchor="">A common<span id="id1547" data-type="indexterm" data-anchor=""></span> example is <code translate="no" dir="ltr">http_responses_total_count</code>. Every time the system
+responds to a web request, that metric gets incremented. These days, most
+common pieces of (for example) server software running in a cloud
+environment come by default with some low-level metrics, but it’s
+absolutely possible to synthesize them if you need some that are
+missing.</p>
+</dd>
+<dt id="block-68033951d3172cb7" data-anchor="">Service level indicator (SLI)</dt>
+<dd id="block-70346ea25a100f6a" data-anchor="">
+<p id="block-80c7835601b1e6e8" data-anchor="">A quantifiable measure of service performance.</p>
+
+<p id="block-16da9ea6cffb7813" data-anchor="">SLIs combine<span id="id1548" data-type="indexterm" data-anchor=""></span><span id="id1549" data-type="indexterm" data-anchor=""></span> metrics into a
+higher-level construct that tells you how a service is performing. The art of creating good SLIs lies in choosing the right metrics and transforming them in a way that accurately
+represents the users’ experience of a service. In general, we
+recommend expressing them as the ratio of two numbers: the number of
+good events divided by the count of total events. Continuing with the previous example, if we were to calculate <code translate="no" dir="ltr">http_responses_200_count</code> /
+<code translate="no" dir="ltr">http_responses_total_count</code>, we would have an SLI. We’d probably name it
+something like <code translate="no" dir="ltr">http_success_ratio</code> or <code translate="no" dir="ltr">http_availability</code>, but naming is often highly domain-specific.</p>
+</dd>
+<dt id="block-eb957e0c927755b5" data-anchor="">Service level objective (SLO)</dt>
+<dd id="block-4a1d034392de86a3" data-anchor="">
+<p id="block-4ba95cc03bea112a" data-anchor="">A target for an SLI.</p>
+
+<p id="block-6acd4a840720edbf" data-anchor="">An SLO <span id="id1550" data-type="indexterm" data-anchor=""></span>combines one or more SLIs with a target. If you express your SLIs
+as previously recommended—a ratio—your SLO targets will generally be
+somewhere just short of 100%, for example 99.9%, or “three nines.”
+Numbers ending in 9 or 5 are very common in this context.
+SLOs invariably have a time or measurement
+window associated with them, so you might have an SLO of 99.9% per hour, day, 30 days, 90
+days, and so on. (We note that lifetime SLOs are not practical, but we
+have seen year-long SLOs.)</p>
+</dd>
+<dt id="block-8a6e155e7b64fda5" data-anchor="">Service level agreement (SLA)</dt>
+<dd id="block-0735eb139f8aafe5" data-anchor="">
+<p id="block-2f3288254e22da59" data-anchor="">An agreement for what happens when the target isn’t met.</p>
+
+<p id="block-40d8efbb8eef0ccb" data-anchor="">Targets, by <span id="id1551" data-type="indexterm" data-anchor=""></span><span id="id1552" data-type="indexterm" data-anchor=""></span>nature, are not always met. An SLA is an agreement between the provider of a service and a consumer of that service, specifying what happens when an SLO violation occurs. (In general, this takes the form of a financial penalty for the service provider, in favor of the service consumer.)</p>
+</dd>
+<dt id="block-2baa8582cce81785" data-anchor="">Error budget</dt>
+<dd id="block-fbbefd0ca36ffe52" data-anchor="">
+<p id="block-36bb2056ab729843" data-anchor="">The allowable limit of service unreliability.</p>
+
+<p id="block-bd9415adc2f8c42f" data-anchor="">An error <span id="id1553" data-type="indexterm" data-anchor=""></span><span id="id1554" data-type="indexterm" data-anchor=""></span>budget is the gap between perfect (100%) reliability and your
+service’s SLO target. It represents the maximum amount of unreliability or
+errors a service may accumulate over a measurement window before
+triggering a shift in engineering focus to address the breach of the
+internal target. For example, if your availability SLO is 99.9% over a
+30-day window, your error budget permits up to 0.1% of failed requests,
+or 43.2 minutes of downtime, during that period.</p>
+</dd>
+<dt id="block-c7e5f5638e4e384f" data-anchor="">Burn rate</dt>
+<dd id="block-cfdabb8925084051" data-anchor="">
+<p id="block-3281aaf7f4f8695b" data-anchor="">How quickly a service consumes its error budget.</p>
+
+<p id="block-f6a0df4a41760169" data-anchor="">A burn rate of 1 <span id="id1555" data-type="indexterm" data-anchor=""></span>means the budget will last exactly as long as you
+expect it to (the week, or month, or whatever measurement window over
+which it’s defined), while a higher burn rate means you’ll run out
+faster than you expect. Using the burn rate for SLO alerting makes it
+possible to move away from noisy, arbitrary thresholds and instead alert
+on the true severity of an incident.<sup><a id="id1556-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1556" data-fragment="id1556" role="doc-noteref" data-anchor="">2</a></sup></p>
+</dd>
+</dl>
+<dl id="block-f68b37bc61ec6cd8" data-anchor="">
+<dt id="block-1bea3942f8e9165c" data-anchor="">Critical user journey (CUJ)</dt>
+<dd id="block-3fe45af26c2681b6" data-anchor="">
+<p id="block-82efe369eb7f63c8" data-anchor="">A series of <span id="id1557" data-type="indexterm" data-anchor=""></span>steps a user takes with a service to
+accomplish some task that’s important to them.</p>
+
+<p id="block-25e4ac1ee529f639" data-anchor="">Distinct from single
+service SLIs or SLOs, CUJs generally involve multiple underlying calls
+to different services and/or computations, even though it looks like
+just one thing to the user (for example, logging in). Measuring service
+performance on CUJs is usually a better way to understand how users are
+actually experiencing that service.</p>
+</dd>
+</dl>
+
+<p id="block-539b446916af08fd" data-anchor="">All of this might make it seem as though SLOs are an overwhelmingly
+technical, or even technocratic, exercise. Actually, one of the best things
+about SLOs is the organizational component. SLOs are a way for the
+business side and the technical side to talk to each other about the
+service they’re offering, how it works, and, crucially, what
+customers should experience from that service. An equally important
+component is agreeing on what should be done to ensure that experience
+actually happens. (See <a data-type="xref" data-chapter="ch07" href="#/read/site-reliability-engineering/ch07/ch07" data-fragment="ch07">Chapter 7</a> for more on this.)</p>
+
+<p id="block-11b85ebba9ad7e1b" data-anchor="">In addition, it’s important for everyone to understand why the
+target is not 100% and what trade-offs are involved in
+tightening or loosening it (more on this later in the chapter). There are many
+ways that this can be achieved, but the key point, somewhat
+paradoxically, is that it is not <em>engineering</em> that decides. Instead, a
+cross-functional group including representatives from business, product,
+engineering, and operations should come together to discuss it, with the group as a
+whole, or the business in general, making the decision. This is because
+SLOs are closely tied to the customer experience—and often
+informed by CUJs—and therefore have direct business implications. As a
+result, the business must understand those implications and be prepared to act on them.</p>
+
+<p id="block-a7ac7bcb410e9bba" data-anchor="">Unsurprisingly, there’s a lot of variation in this part of the process.
+SLO-related decisions can be expressed in many ways: for example, the
+meeting could 
+<span class="keep-together">conclude with an</span> agreement on “three nines for everything except cart
+checkout, which is four nines,” or “login and repository checkout is
+99.95%, repo apply is 99.5%, and per-byte per-customer data is
+retrievable at 11 nines a year.” (Note 
+<span class="keep-together">that these 11 nines</span> are not an
+availability SLO but a durability one!) Not all metrics or SLIs
+required for SLOs have to be fully implemented, or even exist yet, when 
+<span class="keep-together">these decisions</span> are made.
+Usually there’s quite a bit of work to do at the start (especially for greenfield implementations). Generally, SLO adoption
+is a sustained and 
+<span class="keep-together">continual process,</span> benefiting both from tuning the underlying implementation—metrics, SLI choices, etc.—and from
+regular feedback. We find it typically takes
+fewer than five high-level SLOs to adequately represent users’
+reliability expectations for most services. This number remains practical for business use while still providing meaningful signals to the
+engineering team to constrain design choices and guide
+operations.<sup><a id="id1558-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1558" data-fragment="id1558" role="doc-noteref" data-anchor="">3</a></sup></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-fbec838f646da566" data-anchor=""><div id="ch08_external_versus_internal" data-anchor="">
+<h2 id="block-7ff76c6020043fd6" data-anchor="">External Versus Internal</h2>
+
+<p id="block-b4e2916f3a4f5571" data-anchor="">Most of what we just<span id="id1559" data-type="indexterm" data-anchor=""></span> covered is about SLOs that are offered to users—i.e., externally facing. Internal SLOs are also hugely relevant to
+running good services, but two aspects are different.
+First, the SLOs are usually defined on smaller components of the
+customer journey. For example, a login/security service
+might have an SLO with an internal storage service for access to password
+data. Second, financial penalties are not typically offered internally
+because generally there’s not much point to reallocating funds between
+divisions of the same company. That doesn’t mean there can’t be
+consequences of some kind, of course. A common approach is
+providing a way for the violated party to make sure the violating party
+puts engineering effort toward fixing the problem. This often occurs at
+the expense of regular development work.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2dcc2c8187e48d42" data-anchor=""><div id="ch08_selecting_slis_and_thresholds" data-anchor="">
+<h2 id="block-d57c0f9805b0e8dd" data-anchor="">Selecting SLIs and Thresholds</h2>
+
+<p id="block-19d084cc12dde00b" data-anchor="">A key part of<span id="id1560" data-type="indexterm" data-anchor=""></span><span id="id1561" data-type="indexterm" data-anchor=""></span> defining SLOs is how you select the SLIs
+and set the thresholds. We can’t treat this topic in the depth it deserves in the space available here, but we can give a few useful starting points.</p>
+
+<p id="block-25373fbb1c42a5e4" data-anchor="">We provide two sets of recommendations. The first offers foundational guidance on SLI selection to
+orient you in the wider space. The second presents more
+concrete implementations, which may be challenging for beginners to
+apply without understanding the supporting context. We include both
+so readers can navigate the material according to their
+experience level.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7b2d4386dc7e1292" data-anchor=""><div id="id126" data-anchor="">
+<h2 id="block-18d8894f9cd95c0e" data-anchor="">Recommendations for Beginners</h2>
+
+<p id="block-b7595d5ba424c9ff" data-anchor="">To begin, a one-sentence <span id="slo_sli_recom" data-type="indexterm" data-anchor=""></span><span id="sli_sel_rec" data-type="indexterm" data-anchor=""></span>summary of the initial approach to SLI
+selection might be something like “Pick the services associated with
+the most common or important things the user is trying to do, and choose
+SLIs based on the happy path of how those services work.” For example,
+let’s say the SLO is “users should be able to log in 99.9% of the
+time.” The simplest possible approach would be to find the entry point
+of the login service at your load balancer or frontend and check the
+overall return code. You’ll miss some detail about precisely what is causing failures, but it’s still a huge improvement over having no SLI at all. A more complex approach, which is beyond the scope of this discussion, would be to define SLIs for all the remote procedure calls or function calls involved in a successful login request (e.g., authentication, user state, and caching services) and then define the login SLO in terms of those SLIs.</p>
+
+<p id="block-e37a45c1e7abfc12" data-anchor="">In addition to picking a set of <span id="id1562" data-type="indexterm" data-anchor=""></span>metrics, you also have to pick some
+<em>thresholds</em>. We’ll consider two kinds here. The first is an availability threshold, which defines how consistently a given behavior must be delivered. The second is <span id="id1563" data-type="indexterm" data-anchor=""></span><span id="id1564" data-type="indexterm" data-anchor=""></span>a goodness threshold, which defines what constitutes acceptable behavior, such as the desirable service latency.</p>
+
+<p id="block-cc09c4c7d8a492d1" data-anchor="">Availability thresholds are typically expressed in nines (e.g., 99.9%).
+Briefly stated,
+the meaningful choice here is often understood to be what side of
+99.9% you want to be on: 99% is relaxed, and 99.99% is demanding. Most
+people end up around 99.9% (and a smaller proportion at 99.95%).
+If you are looking for a number to select thoughtlessly, 99.9%
+is not a terrible choice to start with, though we are unable to
+recommend thoughtless selection in general.</p>
+
+<p id="block-2cb1f61611a90028" data-anchor="">A key activity of threshold selection involves <em>goodness</em> thresholds,
+and in particular <em>latency.</em> It turns<span id="id1565" data-type="indexterm" data-anchor=""></span><span id="id1566" data-type="indexterm" data-anchor=""></span> out that how slow a service is
+affects both how much and how happily people use it. A great reference here
+is <a href="http://WPOstats.com">WPOstats.com</a>, which lists a large number of
+studies looking at web performance and user behavior. Frontend
+engineers are extremely aware of this kind of thing, but sadly they are
+not often the people actually constructing SLOs.</p>
+
+<p id="block-b0dac394efb80d75" data-anchor="">We recommend starting with a
+latency SLI (with, of course, a corresponding latency SLO) for your
+service(s), since neither monitoring nor acting on latency problems does
+your users a disservice. If you’re just getting
+started, two useful reference points are that 100 ms
+feels instantaneous to most people, while anything above 1,000 ms tends to
+feel quite slow and clunky. It’s possible to get way more precise about
+abandonment rates, but if you have literally nothing, these are not terrible places to start. One nuance that bears mentioning here is how these SLOs are constructed. A latency SLO is defined by the percentage of requests that meet the latency threshold—e.g., 99% of requests completing in less than 100 ms—not by the latency threshold itself. In other words, you follow the standard SLO pattern of dividing requests into “good” and “total” buckets and then measuring the proportion of good requests.</p>
+
+<p id="block-45c1026e8409679b" data-anchor="">Another generic approach—though it has significant downsides and is
+really meant to be used only when you’re experimenting—is to look at
+the performance of the existing system and codify that into SLOs. The
+advantage of this is that you know your existing practices are sufficient to
+deliver this level of performance, because they have been. However, this is
+an advantage for your organization, not for your users. There are many
+disadvantages, chief among them that you can rationalize yourself
+into believing existing service levels are okay simply because they happen to reflect
+today’s performance. This also means you avoid having the discussion about what the
+levels should <em>actually</em> be, which is the major organizational benefit
+of approaching the SLO question in the first place.</p>
+
+<p id="block-2b1dd062dc2c5fbc" data-anchor="">If you’re already familiar with the basics of SLI selection, <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_table_01" data-fragment="ch08_table_01">Table 8-1</a> provides some suggestions of SLI types and measurement approaches that are often appropriate for different <span id="id1567" data-type="indexterm" data-anchor=""></span>system types.</p>
+<table id="ch08_table_01" data-anchor="">
+<caption id="block-4ec18033ea993799" data-anchor=""><span class="label">Table 8-1. </span>Common SLIs for different user interactions</caption>
+<thead>
+<tr>
+<th id="block-12ca878591ecadc3" data-anchor="">User interaction style</th>
+<th id="block-789ce389f6ff59ac" data-anchor="">Suggested SLI types</th>
+<th id="block-71a71e42b9b51e0f" data-anchor="">Suggested measurement approaches</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-00480e76f8e9385e" data-anchor=""><p id="block-31b1346f2257e6f5" data-anchor="">Request/response</p></td>
+<td id="block-0877888fb2ce2b1b" data-anchor=""><p id="block-9c710148c93e68d7" data-anchor="">Availability<br>
+Latency<br>
+Quality</p></td>
+<td id="block-5023c464d77c72d4" data-anchor=""><p id="block-ea611d910dc11774" data-anchor="">% of valid requests served successfully.<br>
+% of valid requests served faster than a threshold.<br>
+% of valid requests served without degrading quality.</p></td>
+</tr>
+<tr>
+<td id="block-44f71545e326a2aa" data-anchor=""><p id="block-a461515555245e98" data-anchor="">Batch/data processing</p></td>
+<td id="block-dcda9e5ae55e489a" data-anchor=""><p id="block-cfcdaa4c681a636a" data-anchor="">Coverage<br>
+Correctness<br>
+Freshness<br>
+Throughput</p></td>
+<td id="block-91a55b15b8816eee" data-anchor=""><p id="block-d7ad41edd8662acf" data-anchor="">% of valid inputs processed successfully.<br>
+% of valid inputs producing correct output.<br>
+% of valid outputs produced more recently than a threshold.<br>
+% of time the rate of processing inputs is above a threshold.</p></td>
+</tr>
+<tr>
+<td id="block-1d27c0031360160f" data-anchor=""><p id="block-375bcc0aebc15f83" data-anchor="">Storage</p></td>
+<td id="block-8608fb8de7e9bd89" data-anchor=""><p id="block-58715a8fe0dfa9c4" data-anchor="">Throughput<br>
+Latency<br>
+Durability</p></td>
+<td id="block-a629a30f4aa588c1" data-anchor=""><p id="block-3a6f8a3618337256" data-anchor="">% of time read or write rates are above a threshold.<br>
+% of valid reads or writes completing faster than a threshold.<br>
+% of valid reads returning the correct (previously stored) data.</p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-35f6ff33113aecd1" data-anchor="">Choosing from this simple “menu” can make it easier to decide which
+aspects of a user interaction to measure. Of course, we haven’t covered the full range of user interaction styles here, but some combination
+of the approaches in this table is probably a useful place to start. For example, a
+source code control system exercises aspects of all of them:
+low-latency interactivity is important for some interactions, freshness of repository data is critical, and storage underpins almost
+everything. However, it also has requirements for storage durability and
+commit persistence that, say, an ecommerce<span id="id1568" data-type="indexterm" data-anchor=""></span><span id="id1569" data-type="indexterm" data-anchor=""></span> checkout system does not.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2e234111b24001a1" data-anchor=""><div id="ch08_why_not_100" data-anchor="">
+<h2 id="block-638a591d9813d64b" data-anchor="">Why Not 100%?</h2>
+
+<p id="block-a555f10561550bbd" data-anchor="">Why don’t <span id="slo_trgtprcnt" data-type="indexterm" data-anchor=""></span>people just pick 100% as the SLO target? Much has been written
+on this, but the short answer is the cost gradient—more reliability
+costs more, financially and temporally. Getting to 100% is very, very costly, and
+in practice you can’t achieve it anyway due to sources of marginal loss that are almost
+undetectable in normal operation but impossible to eliminate in
+principle (for example, <a href="https://oreil.ly/_B-_1">cosmic
+rays</a>). Given that 100% availability cannot be guaranteed
+regardless of what you do, you inevitably have to choose a
+spot in the trade-off space.</p>
+
+<p id="block-cfccf284bb4fd360" data-anchor="">If not 100%, though, then what? The core of the self-reinforcing
+feedback loop that drives improvements in service reliability is the
+<em>error budget</em>. If being more reliable than the target provides only
+marginal increases in user satisfaction, then being comfortably above
+it permits the service to take more risks, such as deploying
+faster or performing A/B tests on small fractions of live traffic.
+Conversely, being well short of the goal is an indication that <em>too
+much</em> risk has been taken, and that a time of stability may be required
+to restore users’ trust in the service.</p>
+
+<p id="block-99f1262b639ab21a" data-anchor="">In an idealized world, then, an SLO represents the dividing
+line between two binary states: business as usual/developing new
+features when there is error budget to spare, and improving service
+reliability when there isn’t. Most real engineering organizations will
+instead vary the engineering effort dedicated to reliability work at
+specific points on a spectrum between these two extremes, as business
+priorities dictate. This scenario might look something like <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_fig01" data-fragment="ch08_fig01">Figure 8-1</a>,
+where:</p>
+
+<ul id="block-6a736208a67f151d" data-anchor="">
+<li id="block-99c1be888790784a" data-anchor="">
+<p id="block-31d47f2701576fe7" data-anchor="">A baseline effort of,  say, 10–15%, is spent on reliability
+(e.g., pager rotation, weekly bug triage, etc.).</p>
+</li>
+<li id="block-181410c7e31ff356" data-anchor="">
+<p id="block-262457571600da3c" data-anchor="">When the remaining error budget drops below ~25%, the amount of
+engineering effort dedicated to maintaining service reliability quickly
+ramps up, reaching around 50% by the time the error budget is depleted.</p>
+</li>
+<li id="block-ecff69a5d7f24e36" data-anchor="">
+<p id="block-06288063b78efd96" data-anchor="">The effort plateaus at ~90% when the service is deep in the red.</p>
+</li>
+</ul>
+
+<p id="block-05eae2f1d30ca38d" data-anchor="">Please note that this scenario is an illustrative example, not a
+recommendation!</p>
+
+<figure id="ch08_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0801-78fba777a5bf.jpg" alt="A graph illustrating the balance between engineering time spent on reliability versus the remaining error budget, showing phases of &quot;feature freeze,&quot; &quot;increasing trade-offs,&quot; and &quot;business as usual.&quot;" id="block-698e36bf89cdc37d" data-anchor="">
+<figcaption id="block-57b6872dc58fc998" data-anchor=""><span class="label">Figure 8-1. </span>Example of varying engineering effort depending on error budget</figcaption>
+</figure>
+
+<p id="block-1b29a478427e59fe" data-anchor="">One mechanism that neatly encapsulates this trade-off between feature
+work and reliability work is to tie evaluation of a service’s remaining
+error budget directly to the development cycle, a practice we’ve
+observed works well for many of our cloud customers. Consider Agile
+development’s idea of two-week sprints as an example: a quick glance
+during the retrospective at the service’s SLO performance can provide insight into how much work on reliability should be
+scheduled in the next sprint. The value of such an approach is that it
+aligns all parts of the organization around a common goal: providing
+a service that is <em>reliable enough</em> to meet the <span id="id1570" data-type="indexterm" data-anchor=""></span>agreed-upon objective.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-39053d8bc6333ddb" data-anchor=""><div id="ch08_pitfalls_and_remedies_in_slo_adoption" class="sect1" data-anchor="">
+<h1 id="block-962ee5e4f2bf1275" data-anchor="">Pitfalls and Remedies in SLO Adoption</h1>
+
+<p id="block-4b7dd870ce1f713b" data-anchor="">We’ve written <a href="https://sre.google/resources/practices-and-processes/art-of-slos">elsewhere</a> about the importance of support when
+implementing SLOs. Any project<span id="slo_adptchlng" data-type="indexterm" data-anchor=""></span> that brings together all the key
+verticals in a business and entails making serious decisions about
+resource allocation shouldn’t be taken lightly. If internal support
+wavers, getting to the final destination can be delayed or even deferred
+indefinitely. This is true during both the planning and implementation
+phases.</p>
+
+<p id="block-d102ca0726108b29" data-anchor="">The key question to answer during the planning phase is why. Since most
+complex projects fall apart if they don’t have a clearly articulable
+purpose, it’s best if an SLO implementation project is tied to business
+objectives. For some sectors—finance, healthcare, retail—reliability
+improvements have an obvious positive effect, often felt on a day-by-day
+basis if not a second-by-second one. Companies in highly regulated industries often
+like having formal programs with targets, measurements, and so on that
+they can attach to organizational priorities everyone knows about.
+Sometimes you might even be in a position where a recent outage,
+or spate of outages, makes it easy to get the project going. “Never
+waste a good crisis,” as they say. Be warned, however: if the problems
+quiet down, so too, can the organizational momentum behind them.
+Another potential stumbling block is when
+an SLO adoption program is a firm organizational priority for every
+team, with milestones defined years out, but the rollout stalls on a
+particularly critical team or system where the effort is seen as a
+failure. Once SLOs become associated with a failed implementation on a critical team—perhaps due to a hastier or
+more haphazard rollout than usual—they can quickly acquire a reputation for failure. That association may be unfair, but it often persists regardless.</p>
+
+<p id="block-7aa22ac15166c63f" data-anchor="">Of course, these risks exist alongside other common organizational pitfalls, such as being overly failure-shy and
+hence not making progress. Our recommendation for all these situations
+is the same: take an iterative approach, capture and communicate your
+successes, and spread credit relentlessly. This may be hard within your current culture, but we believe these actions are at the
+root of success. Fear of failure and reluctance to address entrenched
+attitudes can be addressed through an emergent culture of innovation,
+championed by leaders and driven by practitioners. Sometimes the easiest
+thing to do is speak about this explicitly as a leader, giving your
+people clear permission to try something new.</p>
+
+<p id="block-afec81f9469ab767" data-anchor="">Even if teams embrace SLO adoption, the early challenges of SLI
+selection, target setting, or even simply identifying “good” and
+“bad” events may slow down the effort. This difficulty can prolong the
+initial dip in productivity (referred to as the
+<a href="https://oreil.ly/ieRlt">J-curve</a>) and
+hinder progress if not addressed quickly. Fortunately, based on our experience, we can offer a few suggestions for avoiding common pitfalls in
+SLO adoption within larger organizations.</p>
+
+<p id="block-d27cfac3b6d0cb18" data-anchor="">The first of <span id="id1571" data-type="indexterm" data-anchor=""></span>these is that the program manager should have an explicit
+goal of making it easier for teams to start taking the key steps involved in
+implementing SLOs. This includes deciding what matters for the business
+in this particular system, looking at existing metrics, selecting SLIs,
+and measuring reliability. As with many things, the software aspect is often the easiest part; in many organizations, the software needed for SLO monitoring, alerting, and reporting (whether homegrown, custom, or commercial) is already available or easy to get hold of. If you’re doing any monitoring at all, you almost certainly already have much of this in place. Generally speaking, it’s the non-software
+aspects that are more difficult. Producing reusable templates, providing clearly
+written and widely accessible guidance, and making practitioners
+available to assist teams is always useful and will reduce
+confusion during implementation (see <a data-type="xref" data-chapter="ch04" href="#/read/site-reliability-engineering/ch04/ch04" data-fragment="ch04">Chapter 4</a>).</p>
+
+<p id="block-eb23ac186f060301" data-anchor="">A key component of this is engineering support from SREs, where
+possible. Direct SRE support for teams facing challenges, or
+for business-critical services, can make it easier to adopt
+production SLOs. Mandates without enough resources to implement them are
+generally seen as burdens. SLO requirements that come with
+engineering assistance are far more welcome and generally more
+successful.</p>
+
+<p id="block-b14a1c6413947900" data-anchor="">Another pitfall can be the complexity around inter-service dependencies
+and extended hierarchies. These can make drafting the initial SLIs/SLOs
+seem intractable. One approach to make the task more manageable is the “eat from both ends” strategy: start with SLOs focused on the end user <em>and</em> SLOs for the most commonly used core system components. Teams typically feel more comfortable adopting SLOs within their own domains, so you start with the narrower scope and work toward the middle, negotiating
+boundaries and targets along the way.</p>
+
+<p id="block-dc425ea79becc2e1" data-anchor="">Sometimes, there’s a “chicken and egg” effect. This happens when teams
+lack the telemetry for the SLO effort, and in order to produce that
+telemetry they need to understand what services they need to observe.
+Frameworks like <em>RED</em>, which assesses the performance of user-facing
+services by observing Request rate, Error rate, and Duration, and <em>USE</em>,
+which monitors the health of underlying hardware resources by observing
+their Utilization, Saturation, and Errors, can give you a place to
+start. However, we recommend cheerfully discarding these if and when
+product teams identify better metrics based on a deeper understanding of user
+reliability needs.</p>
+
+<p id="block-8586279bf6a5b8c2" data-anchor="">Finally, on implementation: like most things, iteration time on SLI/SLO
+design typically reduces significantly after you’ve done it a few times,
+and once the organizational muscle for rapid observability development
+is trained, it tends to get used <span id="id1572" data-type="indexterm" data-anchor=""></span>continually and be a benefit to more or
+less everybody.</p>
+
+<p id="block-cd868a69247be3e2" data-anchor="">In the next sections, we’ll explore some more advanced SLO topics.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-a09ce871a6f91fcf" data-anchor=""><div id="ch08_critical_user_journeys" class="sect1" data-anchor="">
+<h1 id="block-244f5d2c7c79285c" data-anchor="">Critical User Journeys</h1>
+
+<p id="block-5081f4b2c6a65a5e" data-anchor="">CUJs extend <span id="id1573" data-type="indexterm" data-anchor=""></span><span id="id1574" data-type="indexterm" data-anchor=""></span>the concept of SLOs in the user
+experience domain by helping define the workflows that matter most
+to end users. The basic idea is that when a user interacts with a
+product, they are effectively making “journeys” to do the things they
+want to do with the software. Login, checkout, and search are
+examples in an ecommerce context. Some of these journeys are more
+important than others (hence “critical”), but the key thing
+is that they must be defined from the user’s point of view.</p>
+
+<p id="block-ba2968d5251dd2ac" data-anchor="">One way the SLO process can go wrong is if it’s driven
+completely or almost completely by SREs with primary responsibility for
+backend systems, which is a very common situation for SREs. As a result,
+the SLOs chosen will reflect primarily backend concerns, leading to a
+strong focus on, say, storage latency for subsystem X, end-to-end
+ingestion time for the recommendation pipeline, and so on. This is fine
+so far as it goes, but it’s a siloed, not a holistic, approach, and it misses a crucial aspect of truly being user-focused: that it’s always a cross-cutting effort
+involving multiple systems. To provide meaningful SLOs that work
+reliably and enable the business to succeed, the frontend, backend, and every intermediate layer must be considered together. The absence of
+frontend SLOs is a characteristic flaw of an SLO process driven
+exclusively by SREs.</p>
+
+<p id="block-13f3b2eee3426185" data-anchor="">An SLO for a CUJ is defined in terms of the overall success and
+performance of that journey. For example, you might define an “Add to
+cart” availability SLO of 99.9%, as measured by tracing successful
+requests through the frontend. This user-centric approach provides a
+much more accurate measure of <span id="id1575" data-type="indexterm" data-anchor=""></span>reliability as experienced by the user and
+helps to focus engineering efforts on what matters most. Another key
+practice is supplementing the usual backend traffic measurement with
+client-side SLIs and associated instrumentation (see <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_client_side_slos" data-fragment="ch08_client_side_slos">“Client-Side SLOs”</a>)
+and using synthetic monitoring (i.e., “fake”
+requests) to exercise the entire CUJ. The latter is particularly
+important: if your fake request only does the equivalent of a <code translate="no" dir="ltr">GET /</code>, you
+are testing only a subset of the things that matter in the CUJ. You need
+to fully test the entire code path.</p>
+<aside data-type="sidebar" id="block-894d32c62be577de" data-anchor=""><div id="ch08_case_study_catching_breakages_with_user_centric_slos" class="sidebar" data-anchor="">
+<h1 id="block-c68f0c6b45b44543" data-anchor="">Case Study: Catching Breakages with User-Centric SLOs</h1>
+<p id="block-3a940d806cb54bb3" data-anchor="">Google uses an
+<a href="https://oreil.ly/c1qsQ">access proxy</a> to enforce zero-trust security policies by proxying every
+internal request for every employee across the world. Historically, it
+had a single, service-centric 99.99% availability SLO using an SLI based
+on a synthetic probe that made an HTTP request to a static backend. A
+combination of SLO-based and internal monitoring caught most outages; in
+several outages, however, users encountered issues as monitoring and
+SLOs erroneously stayed green. The access proxy supports many
+request protocols and destination types, and postmortems revealed that
+several of these use cases were small enough that a complete breakage
+was not significant enough for either the SLO-based or internal-monitoring alerting
+to fire.</p>
+
+<p id="block-0ffd7c4f62fd7874" data-anchor="">To remediate this issue, we switched to a user-centric model of
+performance measurement. We defined individual CUJs as each combination
+of protocol and destination type, then built synthetic monitoring for
+each CUJ to serve as new user-centric SLIs. At the time of writing, SLO-based
+alerting has caught every significant access proxy outage since.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-5c28185e6a47d449" data-anchor=""><div id="ch08_per_customer_slos" class="sect1" data-anchor="">
+<h1 id="block-9e4659b075d16f2b" data-anchor="">Per-Customer SLOs</h1>
+
+<p id="block-4fa861bbb1c0ca7d" data-anchor="">Traditionally, SLO best <span id="slo_percust" data-type="indexterm" data-anchor=""></span><span id="percustslo" data-type="indexterm" data-anchor=""></span>practices have advised against highly granular,
+per-customer monitoring, particularly in business-to-consumer (B2C)
+environments where you might have millions or even billions of users.
+There have been two reasons for this: first, one of the original
+motivations for SLOs is the ability to discard information you decide is
+unimportant, so as to preserve your organization’s attention and the user experience; second, the sheer volume of users has often made it
+impractical to monitor each customer’s individual experience. Given
+that, product-wide CUJ-based SLOs, combined with service-wide metrics
+and alerts, have usually been regarded as sufficient.</p>
+
+<p id="block-c2edbf374d720b91" data-anchor="">While SLOs have proved useful across multiple domains, their expanding
+application has highlighted a new challenge: the need to define nuanced
+metrics that treat subsets of a measured population differently. This is
+most sharply relevant when the importance of customers adheres to a
+<a href="https://oreil.ly/fefn7">Pareto distribution</a>.
+In this model, a small percentage of customers can account for a
+significant portion of revenue, or pose substantial reputational risk.
+For instance, in enterprise contexts a single customer might represent a double-digit percentage
+of your company’s revenue. When such critical relationships exist, continuing to
+treat all customers identically becomes an untenable luxury—failures
+for these customers might not trigger a broad, product-wide SLO
+alert but still cause them pain and hurt their business.</p>
+
+<p id="block-9f8c53fe008a4c7d" data-anchor="">As a result, organizations have a choice to make: either support their most valuable customers, accepting the increased cost, overhead, and complexity, or rely on existing mechanisms and accept their limitations.<sup><a id="id1576-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1576" data-fragment="id1576" role="doc-noteref" data-anchor="">4</a></sup> In our opinion,
+this evolution of monitoring strategies is a journey that B2B providers
+should consider, and it’s one that Google Cloud has already embarked upon.
+Our experience indicates that operationalizing per-customer SLOs for even a small
+percentage of your most critical customers can be worth it, but it requires
+ongoing maintenance and regular reevaluation of whether the high
+operational cost is worth the results.</p>
+
+<p id="block-2f214b1f4d095621" data-anchor="">Definitionally, per-customer SLOs are the same as ordinary SLOs; it’s
+just that you maintain (and vary) them on a per-customer basis. In some
+cases, you can implement this using tags with the customer name on the same
+underlying metric. In others, you may need separately named metrics or
+even entirely different metric groups that exist only for a given customer—though of course that creates some scaling <span id="id1577" data-type="indexterm" data-anchor=""></span><span id="id1578" data-type="indexterm" data-anchor=""></span>difficulties as the number of
+customers grows.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-312b28c5dcb22e5a" data-anchor=""><div id="ch08_the_motivation_for_per_customer_reliability" data-anchor="">
+<h2 id="block-bc4bbc2254c763e8" data-anchor="">The Motivation for Per-Customer Reliability</h2>
+
+<p id="block-2ab0c20bc220a0fa" data-anchor="">Per-customer SLOs, and <span id="slo_percustben" data-type="indexterm" data-anchor=""></span><span id="percustsloben" data-type="indexterm" data-anchor=""></span>their associated monitoring, yield many benefits.
+One particularly useful one is proactive incident detection. Prior to
+per-customer SLOs, if a customer didn’t detect their own issue, the
+business- or service-wide SLOs almost certainly wouldn’t either (because SLOs, by design, discard failure information not reaching a
+certain threshold). But with per-customer SLOs, a service provider can
+sometimes be in the happy position of being able to alert a customer to
+a problem before they notice it. At Google Cloud, this
+proactive approach, primarily utilizing <span id="id1579" data-type="indexterm" data-anchor=""></span><span id="id1580" data-type="indexterm" data-anchor=""></span><span id="id1581" data-type="indexterm" data-anchor=""></span>customer-centric alerting, has
+led to numerous instances of early incident detection and mitigation,
+often before customers formally reported the issue. (Never forget
+the huge value of communicating early and often with your customers!)
+Consider that aggregating signals makes it impossible to distinguish if
+an average error budget burn rate of 10 comes from a single customer
+with a burn rate of 10; or one customer at 100 and nine customers at 0; or 20
+customers all experiencing a burn rate of 10. This limitation means that
+even severe “practical outages” for a top customer could go unnoticed
+in broader service-wide metrics.</p>
+
+<p id="block-a9753a5838d10dd2" data-anchor="">Additionally, a (timely) per-customer alert enables faster communication
+and mitigation. Instead of starting from a general alert that overall
+performance has some problem, and having to investigate across a
+potentially much wider field of possibilities, a per-customer SLO
+violation gives you a much better place to start. At Google Cloud,
+before the customer notifies us, the alert has already made us aware of the workload being impacted, which helps us quickly narrow
+down the contributing factors. Immediate notification is sent to the
+relevant teams allowing for faster mobilization of support, SRE,
+or product development on-call teams. This facilitates improved, more
+tailored communication with the affected customer. Additionally, shared
+understanding of the problem space accelerates troubleshooting and
+resolution.</p>
+
+<p id="block-5f9b4a195c4da980" data-anchor="">Finally, per-customer SLOs allow for additional care on workloads
+the customer has deemed critical. Instead of relying solely on
+aggregated service-wide metrics, which might mask single-customer
+outages, this approach targets the specific workloads and SLOs that
+matter most to individual top customers. This granularity enables teams
+to identify and respond to practical outages that disproportionately
+affect a high-value customer, even if the overall service appears to be
+operating within SLO for the broader user base.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8af42a529dae3722" data-anchor=""><div id="ch08_how_to_implement_per_customer_slos" data-anchor="">
+<h2 id="block-ea03d89e789bb7ad" data-anchor="">How to Implement Per-Customer SLOs</h2>
+
+<p id="block-31d53e45c8d59549" data-anchor="">Implementing granular, <span id="slo_percustimp" data-type="indexterm" data-anchor=""></span><span id="percustsloimp" data-type="indexterm" data-anchor=""></span>per-customer SLOs typically involves deliberate
+choices regarding coverage, thresholds, and alerting mechanisms, for
+both efficiency and manageable operational burdens.<sup><a id="id1582-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1582" data-fragment="id1582" role="doc-noteref" data-anchor="">5</a></sup> We provide a few best practices here.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-14adfe38ff23fb13" data-anchor=""><div id="ch08_scope_selecting_workloads_and_slis" data-anchor="">
+<h3 id="block-b5e073cef9e1b7c3" data-anchor="">Scope: Selecting workloads and SLIs</h3>
+
+<p id="block-66ce951c5fc492b9" data-anchor="">Avoid measuring all SLIs for every customer. Instead:</p>
+<dl id="block-c818d81da3c04543" data-anchor="">
+<dt id="block-32a940786de913c1" data-anchor="">Focus on importance</dt>
+<dd id="block-b420c225fe931696" data-anchor="">
+<p id="block-f3b7576967e3f00b" data-anchor="">Prioritize monitoring and alerting coverage for
+the customer’s critical workloads. Ideally, the customer tells you what
+is most important. This focus often requires maintaining a central
+repository of customer metadata (see <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_operationalizing_per_customer_slos" data-fragment="ch08_operationalizing_per_customer_slos">“Operationalizing Per-Customer SLOs”</a>)
+detailing the critical workloads and associated projects.</p>
+</dd>
+<dt id="block-98c4038bd74c7efc" data-anchor="">Use deemed/proxy SLIs</dt>
+<dd id="block-55592274615008c1" data-anchor="">
+<p id="block-fc1033bf4dd85eb7" data-anchor="">If you can’t get the customer to tell you
+what’s most important (or perhaps there isn’t a single answer
+internally), you may have to guess. Select existing SLIs that are
+deemed a good representation of the customer’s user experience for
+that workload, or at least that are not a bad proxy. Industry peers often have
+been there before you and may have useful ideas that can be
+recycled in your case.</p>
+</dd>
+<dt id="block-9a72a004c5361209" data-anchor="">The exception</dt>
+<dd id="block-022031cc74e0670b" data-anchor="">
+<p id="block-bc7474517982ba64" data-anchor="">While ideally the focus is on curated critical data,
+if you can’t get the data you need from the customer, you may just have to monitor their workload. Useful signals include what projects they spend time on, what has the
+most support tickets logged against it, and what gets the most traffic.
+See <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_operationalizing_per_customer_slos" data-fragment="ch08_operationalizing_per_customer_slos">“Operationalizing Per-Customer SLOs”</a> for more details.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-fe472d6ca11e0621" data-anchor=""><div id="ch08_slo_thresholds_and_burn_rate" data-anchor="">
+<h3 id="block-23736b12891202a8" data-anchor="">SLO thresholds and burn rate</h3>
+
+<p id="block-f2822210aeb218cd" data-anchor="">For alerting noise to be manageable at all, we must define alerts that
+reflect when a customer’s workload is truly down, rather than just
+slightly degraded. There are a few ways to determine this:</p>
+<dl id="block-baff310ebb981763" data-anchor="">
+<dt id="block-cd804d660593b794" data-anchor="">Custom thresholds</dt>
+<dd id="block-db1e1457c371f9e7" data-anchor="">
+<p id="block-b6dd77085376576d" data-anchor="">Per-customer SLOs may require manually tuned
+thresholds, though of course this contributes to the maintenance burden.
+You can use generic thresholds to start with, but custom
+tuning is often necessary for high-value customers.</p>
+</dd>
+<dt id="block-1f98f49cd055a073" data-anchor="">Leveraging burn rate</dt>
+<dd id="block-1e67aae80857702e" data-anchor="">
+<p id="block-42164a0bfa958784" data-anchor="">Burn rates are typically used for alerting.
+This can be done in the per-customer SLO case too, with the minor
+caveat that the customers need to be big or generate enough signal for
+statistically typical small variations not to <span id="id1583" data-type="indexterm" data-anchor=""></span><span id="id1584" data-type="indexterm" data-anchor=""></span>create too much burn rate
+alerting noise.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8f7d1b9993393ea8" data-anchor=""><div id="ch08_operationalizing_per_customer_slos" data-anchor="">
+<h2 id="block-06cbd9dbcd286cd9" data-anchor="">Operationalizing Per-Customer SLOs</h2>
+
+<p id="block-a38f714430b48416" data-anchor="">Operationalizing <span id="id1585" data-type="indexterm" data-anchor=""></span><span id="id1586" data-type="indexterm" data-anchor=""></span>per-customer SLOs requires careful management across
+several domains. First, a robust system for managing workload
+information is essential, typically involving a central repository of
+customer metadata, critical workloads, and resources for prioritization—you have to know what the customer is running in order to have a good-quality SLO for it. A generic model-based approach might be good enough
+if curated data is unavailable. Second, handling sensitive data
+correctly is critical, since per-customer monitoring can expose personally identifiable information (PII) and
+proprietary data. Monitoring systems must ensure compliance by using
+protections like anonymized identifiers. Third, maintaining alert
+fidelity is crucial since alerts quickly become stale or noisy due to
+individual customer workload changes; high-quality, actionable alerts
+are necessary to avoid toil. Fourth, tying per-customer SLOs to
+consequences differs from internal error budget policies. When a
+per-customer SLO is violated, the service provider should avoid
+interfering with the customer’s internal business decisions—the
+response should rely on negotiation and relationship management.</p>
+
+<p id="block-facf914c06c45ced" data-anchor="">Additional challenges include data granularity, latency of metric
+availability, securing customer engagement, and ensuring organizational
+alignment with executive support. Long-term sustainability demands
+continuous investment in tooling and automation.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-ad7b5b8e026aa106" data-anchor=""><div id="ch08_implicit_slos" class="sect1" data-anchor="">
+<h1 id="block-7cf8c6d87999ccf9" data-anchor="">Implicit SLOs</h1>
+
+<p id="block-caaa8406533c3260" data-anchor="">SLOs, as you know <span id="slo_impimp" data-type="indexterm" data-anchor=""></span><span id="ompslo_imp" data-type="indexterm" data-anchor=""></span>by now, have a dual nature: they are both
+organizational and technical. We’ve spent a lot of time talking about
+the technical aspects, but just as much as you use failure
+counts and worry about error budgets and exhaustion rates and so on, you
+are also using SLOs to <em>signal</em> to various audiences about your service.</p>
+
+<p id="block-17872e3df16138ee" data-anchor="">Like most human communications, these signals can be confused or
+misunderstood. For example, teams may think that a demanding
+SLO means a service is important, and because their service is important
+(of course), it must have a demanding SLO.</p>
+
+<p id="block-832e1f3d96c14f7d" data-anchor="">However, there’s one kind of signaling and one kind of audience where the
+communication is actually very hard to misinterpret. That
+communication is <em>the service level you’ve been offering already</em>, and
+the audience is <em>the existing users of the service</em>.</p>
+
+<p id="block-06d7a3d6ff3df5e8" data-anchor="">Think of it from the point of view of your own experience with
+computers. When you use something—an API, a web service, or an app—you build in your mind an idea of how useful and reliable it
+is, and you modify your behavior accordingly. If it never fails, you
+probably use it every time you want something the service provides.
+If it’s powerful or generally applicable enough, you probably
+even use it over other services that aren’t as reliable.</p>
+
+<p id="block-4954d7f936d1481e" data-anchor="">The historical performance of your service is what we call the <em>implicit
+SLO</em>. People, over time, come to expect that what you’ve been doing
+previously will continue into the future. The danger is when you change
+your behavior and violate people’s expectations.</p>
+
+<p id="block-1e9d322583a31f57" data-anchor="">Let’s think about the simplest case. If you implement SLOs for something
+previously unblighted by measurement, and your implicit and explicit
+SLOs end up at the same level, no one gets upset because no one can tell
+the difference. Your users are receiving the same level of service as before;
+maybe the actual performance turns up in some org-wide report whereas it
+didn’t previously, but otherwise the universe is mostly unperturbed.</p>
+
+<p id="block-f436d5201eebcae2" data-anchor="">It’s when things change, in <em>either</em> direction, that life can get
+tricky.</p>
+
+<p id="block-5e9ae15ed858c129" data-anchor="">Let’s consider another example, where you’ve been delivering two nines
+and all of a sudden it’s decided that you’ll now do five nines. That’s an
+inherently implausible change, but let’s say you accomplish it.
+Certainly, some users will be happier as a result—but strangely, you
+also stand a decent chance of annoying others. Why? Well, let’s say you
+have some service consumers who made the two nines work by building
+a set of infrastructure around the service so it worked
+for their use case—caching, fancy error handling, lots of
+retries, a close relationship with customer service, and so on. Thanks to the new performance level, all of that gets used about a thousand times less—but it’s roughly as costly to run and maintain, removing it would take effort, and implementing it in the first place was arguably a waste. This is even worse if the transition happens without communicating it’s happening in advance.</p>
+
+<p id="block-83fea9c90765bc60" data-anchor="">In essence, whenever the cost profile changes sharply <em>in either
+direction</em>, users may legitimately feel unfairly treated, and when it
+changes gradually, they may still feel left out. There is also a
+relationship with the
+<a href="https://oreil.ly/H81tN">Jevons paradox</a> in
+economics here; it states, in essence, that if you make something more
+efficient to use, people will use more of it, and that usually consumes
+the resource buffer you thought you’d create by making it more
+efficient. In the SLO/online service world, if you make something
+significantly more reliable, your downstream users may well decide that
+your increased reliability means they’ll consume way more of your
+service than they were previously, which could have a
+destabilizing effect.</p>
+
+<p id="block-dcdeabf99b610bee" data-anchor="">However, it’s the converse case that really annoys people: a
+significant relaxation of the observed performance. You were at five
+nines, you had to do some cost-cutting or reprioritization, and now you’re at (say)
+three nines. Even if you smoothly manage the transition—which is unlikely—if
+you fail 100× more often than you did previously, people are going to
+notice. They might feel they have to build additional infrastructure to make
+your new SLO levels tolerable, and that you’re effectively passing
+the consequences of your cost-saving efforts on to them.
+They’re right.</p>
+
+<p id="block-2e8aca6e6b107dfc" data-anchor="">This idea of violated expectations is key to
+understanding the shock, and in some cases outrage, that accompanied the
+publication of the <a href="https://sre.google/sre-book/service-level-objectives">Chubby story in the first edition of this book</a>. Chubby was a very
+important service and had a high SLO, which was generally exceeded. But
+SRE deliberately took actions to implement regular controlled outages
+in order to keep the reliability “at SLO” rather than exceeding it. As
+we’ve discussed, if you give people an implicit SLO of X, it doesn’t
+really matter if you say it’s not X; it’s behaving like it’s X, and
+that’s what they’ll remember. (It should be noted that the “at SLO”
+project was very successful in preventing barnacle-style accumulated and
+hidden dependencies that would have added reliability friction to
+production services as a whole.)</p>
+
+<p id="block-01bfb0c6f638463f" data-anchor="">Another way to think of implicit SLOs relates to a former Googler,
+<a href="https://www.hyrumwright.org">Hyrum Wright</a>, and
+<a href="https://www.hyrumslaw.com">his eponymous law</a>:</p>
+<blockquote id="block-928722a2eb797ca8" data-anchor=""><strong>Hyrum’s law:</strong> With a <span id="id1587" data-type="indexterm" data-anchor=""></span><span id="id1588" data-type="indexterm" data-anchor=""></span>sufficient number of users of an API, it does not matter what
+you promise in the contract: all observable behaviors of your system
+will be depended on by somebody.</blockquote>
+
+<p id="block-199ac112c0b4457f" data-anchor="">We’d like to discuss a corollary from<span id="id1589" data-type="indexterm" data-anchor=""></span> Alex Hidalgo, a noted SLO expert:</p>
+<blockquote id="block-db9a4883e2c62ae3" data-anchor=""><strong>Hidalgo’s corollary to Hyrum’s law:</strong> It turns <span id="id1590" data-type="indexterm" data-anchor=""></span>out that the reliability
+level is also an observable behavior of the system.</blockquote>
+
+<p id="block-60ba2907ee72cb13" data-anchor="">So, over time, people come to depend on your implicit SLO, and the <em>more</em>
+implicit you are about it, the worse it is when you have to change it.
+Be careful about this. The antidote to implicitness is explicitness.
+Overcommunicate, particularly during transitions, and pay regular
+attention to how actual performance and the SLO are being perceived, and
+you’re likely to get through without too much difficulty.<sup><a id="id1591-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1591" data-fragment="id1591" role="doc-noteref" data-anchor="">6</a></sup> But if your
+organization finds communication distasteful, implicit SLOs are likely
+to be serious booby traps for <span id="id1592" data-type="indexterm" data-anchor=""></span><span id="id1593" data-type="indexterm" data-anchor=""></span>both you and your customers.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-7ca60563b18b0094" data-anchor=""><div id="ch08_client_side_slos" class="sect1" data-anchor="">
+<h1 id="block-060ef4e763e8e329" data-anchor="">Client-Side SLOs</h1>
+
+<p id="block-7cdf36458bcfb566" data-anchor="">Another update to the <span id="id1594" data-type="indexterm" data-anchor=""></span><span id="id1595" data-type="indexterm" data-anchor=""></span>classic SLO model is client-side SLOs. These are a class of SLOs that are defined on SLIs sourced from
+clients (also known as end user devices, or applications on those
+devices; for example, the Google Maps application on a user’s phone).
+These SLIs capture important health signals not visible to backend
+telemetry, such as application crashes, network connectivity drops,
+rendering issues, and broken user flows. For more information about how
+to develop these SLIs, see <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_client_side_telemetry" data-fragment="ch09_client_side_telemetry">“Client-Side Telemetry”</a> and
+<a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_customer_centric_monitoring" data-fragment="ch09_customer_centric_monitoring">“Customer-Centric Monitoring”</a>.</p>
+
+<p id="block-96ac6e6eddf745e1" data-anchor="">Assuming you have the basics of client-side telemetry in place, turning
+that telemetry into accurate and actionable SLIs requires addressing the
+following additional 
+<span class="keep-together">challenges.</span></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2f8fc2a0f69fb768" data-anchor=""><div id="ch08_complex_instrumentation" data-anchor="">
+<h2 id="block-7cc518e8e225521a" data-anchor="">Complex Instrumentation</h2>
+
+<p id="block-ff6928ac2738e1a3" data-anchor="">Large chains or <span id="id1596" data-type="indexterm" data-anchor=""></span><span id="id1597" data-type="indexterm" data-anchor=""></span>cascades of asynchronous events, which are common in
+client-side programming, make it particularly difficult to reason about
+what’s going on. Given that the standard backend/server-side approach
+doesn’t easily translate to this context, a different approach is
+required.</p>
+
+<p id="block-80523f15a86b4db9" data-anchor="">One potential solution is to use an instrumentation model that requires
+explicitly instrumenting the start and end of interactions, enabling you
+to understand the percentage of those interactions that reach a
+definitive end state (success or failure). If application code fails to
+capture an error path, causing instrumentation to not terminate an
+active interaction, this omission would manifest as reduced interaction
+“completeness.” Establishing an explicit policy for instrumentation
+quality assures stakeholders that reported performance numbers are
+reliable and accurately represent the overall user experience.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8a83af0e5853183c" data-anchor=""><div id="ch08_high_noise_floor" data-anchor="">
+<h2 id="block-27213b1fa66f9263" data-anchor="">High Noise Floor</h2>
+
+<p id="block-07f7797951498560" data-anchor="">A significant <span id="slo_clsd_nfc" data-type="indexterm" data-anchor=""></span><span id="csslo_nfc" data-type="indexterm" data-anchor=""></span>challenge when defining SLOs is the presence of a high
+noise floor—the baseline level of unavoidable <span id="err_csslo" data-type="indexterm" data-anchor=""></span>errors or disruptions in a
+system. This noise level is particularly problematic in client-side
+metrics, where network failures and the inherent unreliability of older
+or lower-tier devices can drastically inflate observed error rates.
+While server-side operations can often achieve a near-zero error state,
+in practice this state is not observed on the client side. This fundamental
+divergence between client and server expectations profoundly impacts the
+concept of error budgets. For classical server-side SLOs, where the
+noise floor is minimal, most of the error budget is typically consumed
+during genuine outages. However, for client-side SLOs, a substantial
+portion of the error budget is allocated to these expected background
+errors, which are a constant presence. This discrepancy often
+necessitates very loose SLOs, expressed with fewer nines of reliability,
+thereby invalidating common assumptions about how these SLOs should be
+used (such as for setting alert thresholds). Very loose SLOs can create
+a situation where it is impossible to trigger a paging fast burn alert.</p>
+
+<p id="block-7733919a661c1254" data-anchor="">An additional concern is that the normal response to elevated
+client-side errors—pushing a new version—is usually managed by the
+client-side device software provider, and it can often take much longer
+than any period relevant to two-nines SLOs or above. (Sometimes, a
+server-side intervention can buy you some time for the client-side push
+to happen.)</p>
+
+<p id="block-ecc32b3d040226fc" data-anchor="">One potential solution is to eliminate or account for the noise. In
+certain services, the noise floor can exhibit significant variability, often stemming from customer-
+or query-specific performance characteristics or other system
+attributes. This variability introduces mix effects, where observed
+performance shifts are frequently a consequence of changes in traffic
+composition. For strategies to manage such variations, see
+<a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_variation_based_monitoring_and_statistics" data-fragment="ch09_variation_based_monitoring_and_statistics">“Variation-Based Monitoring and Statistics”</a>.</p>
+
+<p id="block-726af93559750920" data-anchor="">However, should the<span id="id1598" data-type="indexterm" data-anchor=""></span> noise floor prove relatively stable, let’s say at
+around a 5% error rate, it becomes feasible to factor this noise into
+the SLO definition through the <em>bad minute</em> model. In <span id="id1599" data-type="indexterm" data-anchor=""></span>this approach,
+service performance is assessed in one-minute intervals. The SLO owner
+establishes a threshold for what constitutes a “bad” 
+<span class="keep-together">minute—for</span>
+example, more than a 6% error rate—and the SLO budget is then set as
+the permissible number of such bad minutes: let’s say 43 within a given
+30-day reporting period. By positioning the bad minute threshold
+just above the observed noise floor, you can define tighter SLOs,
+which prove more effective at detecting acute performance changes that
+might otherwise be obscured by a simpler error budget. One example would
+be 99.9% of good minutes, versus the otherwise<span id="id1600" data-type="indexterm" data-anchor=""></span><span id="id1601" data-type="indexterm" data-anchor=""></span> maximum possible 
+<span class="keep-together">&lt;95%</span> of
+successful requests.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3efe5490b54e4f7a" data-anchor=""><div id="ch08_undefined_denominators" data-anchor="">
+<h2 id="block-1300142729c89ea4" data-anchor="">Undefined Denominators</h2>
+
+<p id="block-5427c5373d4e5eb3" data-anchor="">Some client events, such as <span id="slo_clsd_undenom" data-type="indexterm" data-anchor=""></span><span id="csslo_undenom" data-type="indexterm" data-anchor=""></span>clicks or crashes, serve as strong
+indicators of service health. An increase in crashes or a decrease in
+clicks on popular features often signals <span id="id1602" data-type="indexterm" data-anchor=""></span>service disruptions. While
+these metrics provide clear health signals, converting them into an SLI
+typically requires a relevant denominator, which can be hard to
+determine for client-side SLOs. Without one, the number of opportunities
+for failure are unclear, and you’re left with static thresholds—for
+example, fewer than X crashes per day—that demand constant adjustment
+as service usage fluctuates.</p>
+
+<p id="block-a69f02aeb607ed10" data-anchor="">A solution used by many teams at Google is to address undefined
+denominators by using a sessionization approach, defining the SLI as the
+“percentage of sessions (i.e., users) who experienced an <code translate="no" dir="ltr">$event</code>
+during a <code translate="no" dir="ltr">$period</code>.” This <code translate="no" dir="ltr">$event</code> refers to any observable
+client-side occurrence, such as app crashes, Application Not Responding
+(ANR) errors, empty home pages, or error prompts. This SLI formulation
+can be expanded to encompass complex combinations of events, leading to
+product-wide SLIs like “percentage of sessions with a critical
+failure.” This high-level metric 
+<span class="keep-together">provides</span> valuable abstraction by
+concealing underlying product and technical complexities that would
+otherwise be excluded or complicate the resulting metric. Teams adopting
+this formulation should carefully ensure that the events within these
+cohorts are of comparable severity to avoid confusing consumers of the
+SLI or inviting equivocation when regressions are observed. If simply
+measuring when the service is running and available to do useful work
+doesn’t adequately capture the user’s reliability <span id="id1603" data-type="indexterm" data-anchor=""></span><span id="id1604" data-type="indexterm" data-anchor=""></span>experience, this
+approach is useful (but specialized).</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0482df5d1c89bcd0" data-anchor=""><div id="ch08_trustworthy_slis" data-anchor="">
+<h2 id="block-b02c8f37021ecf38" data-anchor="">Trustworthy SLIs</h2>
+
+<p id="block-7e04281706b64c70" data-anchor="">The inherent complexity of <span id="id1605" data-type="indexterm" data-anchor=""></span>client-side SLIs can naturally lead to
+confusion about precisely what is being monitored. This confusion, in
+turn, can erode trust in the SLI, ultimately limiting the utility of the
+corresponding SLO. For example, an SLI designed to measure feature
+rendering might not account for critical details such as whether the
+feature was visible “above the fold” (i.e., immediately visible
+without scrolling), or the relative importance of that feature compared
+to other elements on the page. While such factors are often crucial for
+a true understanding of user experience, incorporating them adds a lot
+of complexity to the metric definition. This increased complexity by
+itself can make the SLI harder to explain to stakeholders and
+create uncertainty about how much to trust the reported reliability
+numbers, as it becomes less clear what is actually being represented.</p>
+
+<p id="block-17054db9069c0a63" data-anchor="">To avoid this, it’s essential to establish clear standards
+and guidelines for SLI definitions. This process involves defining
+common terminology, creating consistent methodologies for data
+collection and aggregation, and providing well-documented examples of
+effective SLIs. Standardizing metric definitions helps reduce ambiguity,
+ensures all stakeholders understand what’s being measured, and
+ultimately builds greater trust in reliability data.</p>
+
+<p id="block-64db668e49449043" data-anchor="">Moreover, a standardized approach to SLI definitions can foster
+alignment among stakeholders regarding the interpretation of SLO
+performance results. Such standards should ensure that definitions
+include sufficient metadata to clarify the specific product
+functionality being measured, the methodology of measurement, and any
+pertinent caveats for consumers of these metrics. Effective
+implementation of this standardization will ensure that SLO violations
+prompt immediate discussions on resource allocation to resolve the
+issue, rather than necessitating further investigation to rejustify
+whether a problem exists.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9707169f7968a91e" data-anchor=""><div id="ch08_slo_tooling_and_support_mechanisms" class="sect1" data-anchor="">
+<h1 id="block-fed36b7b5bc594fe" data-anchor="">SLO Tooling and Support Mechanisms</h1>
+
+<p id="block-3dabec868e866566" data-anchor="">Given the <span id="slo_tolsup" data-type="indexterm" data-anchor=""></span><span id="tol_slo" data-type="indexterm" data-anchor=""></span>growing need to define and manage SLOs, every major cloud
+provider and practically every major application monitoring service
+prominently advocates for the use of SLOs. Dedicated services can even
+take monitoring data from these application monitors and layer SLO best
+practices on top of it. There is of course no single guaranteed approach
+to success, and SLO tool providers have offerings that are very
+different from each other. Despite conceptual overlap on core SLO ideas,
+the different observability providers also have their own time-series
+databases and query languages to query the time-series data that
+underlies SLO definitions. The main differences in SLOs often stem from the
+differences between the underlying storage and processing. There are
+many similarities, such as the consensus with regard to alerting on
+burn rate, but there are also subtle differences among providers.
+Experienced readers will not be surprised to hear that having a plethora
+of options causes some teams to create their own SLO management
+platforms rather than spending time assessing others.</p>
+
+<p id="block-34ebdd15af45276f" data-anchor="">While there may be no single best SLO tool, it is vitally important that
+you at least <em>have</em> an SLO tool. Centralizing and standardizing on
+tooling early in your journey will save considerable headaches later, as the work of integrating multiple disparate systems only gets more
+complex and costly as the quantity of data in them grows. Google’s
+internal tool, “SLO Repository,” is centrally funded software
+permitting self-service definition of SLIs and SLOs that can be based on
+metrics or logs analysis. It offers varying levels of ease-versus-complexity
+trade-off, from basic RPC service SLOs derived from a request/error
+metric pair to sophisticated user journey monitoring for complex
+consumer products like Gmail. As engineers change teams, teams are
+reorganized, or engineers collaborate on matters such as postmortem
+investigations, all participants can use a single common set of tools.</p>
+
+<p id="block-b435291e282c469e" data-anchor="">If every service team set up its own SLO solution, each would have its own set of features, bugs, and idiosyncrasies, greatly reducing
+the capacity for engineers to collaborate across service boundaries.
+Instead, aligned with the value of convergence (aka platform
+standardization) discussed elsewhere in this book (see <a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18" data-fragment="ch18">Chapter 18</a>),
+we recommend teams consolidate their<span id="id1606" data-type="indexterm" data-anchor=""></span><span id="id1607" data-type="indexterm" data-anchor=""></span> choice of SLO tooling
+to avoid fragmentation and facilitate collaboration.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d7a6cb3ed2a788dd" data-anchor=""><div id="ch08_automatic_alert_configurations_on_slos" data-anchor="">
+<h2 id="block-7b4391471d4a69ae" data-anchor="">Automatic Alert Configurations on SLOs</h2>
+
+<p id="block-5b474023d12f60bd" data-anchor="">With all the <span id="slo_tolsup_aac" data-type="indexterm" data-anchor=""></span><span id="tol_slo_aac" data-type="indexterm" data-anchor=""></span><span id="id1608" data-type="indexterm" data-anchor=""></span>considerations that come with defining a good SLO, it may
+seem daunting to have to figure out alerting rules for each SLO you
+define. In fact, it may be natural to wonder if an SLO intrinsically
+describes the appropriate alert rules. After all, an SLO already
+consists of an SLI and threshold, and <em>The Site Reliability Workbook</em> has a
+whole chapter (<a href="https://sre.google/workbook/alerting-on-slos">Chapter 5</a>)
+discussing the intricacies of setting up robust alert policies.</p>
+
+<p id="block-7028b273aaeafdc0" data-anchor="">Since the workbook’s publication, Google has converged around many practices in that
+chapter, such as the multiwindow, multiburn rate alert for SLOs. We’ve
+built a <span id="cacs" data-type="indexterm" data-anchor=""></span>centralized alert configuration service that takes an SLO
+definition and deterministically creates a <span id="sba" data-type="indexterm" data-anchor=""></span><span id="fba" data-type="indexterm" data-anchor=""></span>slow burn alert, which
+creates a ticket, and a fast burn alert, which pages the on-call. The
+definitions of slow burn rates and fast burn rates are roughly similar
+to those in the workbook: fast burn alerts fire when your SLO has
+burned through 2% of its error budget within an hour, and slow burn
+alerts fire when your SLO has burned through 10% of its error budget
+within a three-day window (and the overall SLO window is 30 days). The
+generated alert rule also contains many different windowed computations
+described in
+<a href="https://sre.google/workbook/alerting-on-slos/#6-multiwindow-multi-burn-rate-alerts">“Multiwindow,
+Multi-Burn-Rate Alerts” in Chapter 5 of <em>The Site Reliability Workbook</em></a>, which allows the alert signal to recover when
+the underlying service recovers. The combination of these techniques
+produces alert configurations with many dozens of conditions organized
+with various conjunctions and<span id="id1609" data-type="indexterm" data-anchor=""></span><span id="id1610" data-type="indexterm" data-anchor=""></span> disjunctions.</p>
+
+<p id="block-eedbac25ae158620" data-anchor="">The alerting techniques
+described in the workbook are generalizable enough to
+automatically, deterministically create alert rules for many SLOs at
+Google. If you are looking for a place to get started, we expect you
+could successfully apply some of those approaches in your own
+situation.</p>
+
+<p id="block-d06e2794af6db6e6" data-anchor="">One large improvement to the published practices is better handling of
+low-traffic services, such as a service that handles fewer than 100
+requests an hour (although this approach can still provide benefits for
+services somewhat above that traffic level).</p>
+
+<p id="block-2fab36d98107b6a0" data-anchor="">Low-traffic services are a <span id="id1611" data-type="indexterm" data-anchor=""></span>class of problems that the workbook
+previously identified, and the centralized alert configuration service
+at Google has a novel technique to handle this: using a binomial test to
+measure our confidence level that the service will fail to meet its SLO
+in low-traffic conditions. We can intuit that low traffic is equivalent
+to a small sample size, and the smaller the sample size, the harder it
+is to make strong conclusions about the data. Prior to the centralized
+alert configuration service, some manually configured alert rules worked
+from this intuition and approximated a binomial test by having
+different buckets of traffic levels with looser burn measurements for the buckets with less traffic. Version control history of these alert
+rule configurations reveals that these buckets changed over time,
+presumably to try to avoid false positives (noisy alerts) and false
+negatives (missing alerts) that the SLO owner encountered. A binomial
+test like <a href="https://oreil.ly/Du0bX">the Wilson score interval</a> (discussed in the following sidebar) makes this intuition more rigorous
+and is now standard practice for SLO alerts at Google, since the use of
+the centralized alert configuration service is also <span id="id1612" data-type="indexterm" data-anchor=""></span><span id="id1613" data-type="indexterm" data-anchor=""></span><span id="id1614" data-type="indexterm" data-anchor=""></span>standard practice.</p>
+<aside data-type="sidebar" id="block-30da5135444ecb64" data-anchor=""><div id="ch08_using_binomial_testing" class="sidebar" data-anchor="">
+<h1 id="block-59a7710e8daf88c2" data-anchor="">Using Binomial Testing</h1>
+<p id="block-96a2f5e550a9f1be" data-anchor="">We can avoid some<span id="id1615" data-type="indexterm" data-anchor=""></span><span id="id1616" data-type="indexterm" data-anchor=""></span> hardcoded and high-maintenance ways of defining an
+appropriate threshold to fire an alert at every level of traffic by
+more elegantly choosing alert thresholds with a binomial test. Instead
+of defining different thresholds, we can use the lower bound of
+the
+Wilson score interval as our alert condition:</p>
+<div data-type="equation" id="block-920cb867c3c82d39" data-anchor="">
+<math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" display="block" id="block-71241538e534e17b" data-anchor=""><mrow><mi>T</mi><mi>R</mi><mi>I</mi><mi>G</mi><mi>G</mi><mi>E</mi><mi>R</mi><mi>_</mi><mi>E</mi><mi>R</mi><mi>R</mi><mi>O</mi><mi>R</mi><mi>_</mi><mi>R</mi><mi>A</mi><mi>T</mi><mi>E</mi><mo>=</mo><mi>P</mi><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mfrac><mrow><mi>Z</mi></mrow><mrow><mi>N</mi></mrow></mfrac><mo>×</mo><msqrt><mrow><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mi>N</mi><mo>×</mo><mi>P</mi><mo>×</mo><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mn>1</mn><mo>−</mo><mi>P</mi><mo fence="true" form="postfix" stretchy="true">)</mo></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow></mrow></msqrt><mo fence="true" form="postfix" stretchy="true">)</mo></mrow></mrow></math>
+</div>
+
+<p id="block-f47427f9827f4f1f" data-anchor="">Say you want to be very confident before firing an alert: for a
+confidence level of 99%, look up the <em>z</em>-score for 0.99 in the standard
+(two-tailed) normal distribution, and set <em>Z</em> accordingly (in this
+case, 2.575). <em>P</em> is the error rate you want to be confident to
+detect, even in low-traffic conditions (i.e., small sample sizes).</p>
+
+<p id="block-f95b567db63ef3ca" data-anchor="">Using the example in <a href="https://sre.google/workbook/alerting-on-slos">Chapter 5 of <em>The Site Reliability Workbook</em></a>, you could try to detect a 14.4 burn rate within a
+given one-hour window, and if you had a 99% SLO, you would want to try to
+alert when <em>P</em> = 14.4%. Within any one-hour window, you may measure
+different sample sizes of events, but if <em>N</em> = 1,000, the lower bound
+of the Wilson score interval gives a concrete number of failure events
+to be 99% confident that the true error rate is greater than or equal to
+14.4%. That concrete number is 17.3%, or 173 failure events out of
+1,000 events. What if only 200 events were measured within a one-hour
+window? You’d be looking for 42 failure events. If only 100 events were
+measured, you’d be looking for 24 failure events before firing that
+alert.</p>
+
+<p id="block-0c78f254550c59f0" data-anchor="">This approach gives a rigorous method to detect dangers to an SLO
+across the range of low-traffic conditions, and you can tune the
+confidence level for different circumstances. For example, you can lower
+the confidence level and the <em>z</em>-score in the alert configuration,
+increasing the alert sensitivity by<span id="id1617" data-type="indexterm" data-anchor=""></span> allowing lower-confidence alerts to fire.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b73cae17f39ddacb" data-anchor=""><div id="ch08_slo_taxonomy" data-anchor="">
+<h2 id="block-dd4668adabce7ec1" data-anchor="">SLO Taxonomy</h2>
+
+<p id="block-001b59dc8d452e46" data-anchor="">As the use of SLOs <span id="slo_lab" data-type="indexterm" data-anchor=""></span><span id="tax_slo" data-type="indexterm" data-anchor=""></span><span id="lab_slo" data-type="indexterm" data-anchor=""></span>scaled at Google, so did Google’s need to organize
+all of its SLOs. Google has thousands of teams, each of which may have
+tens or hundreds of SLOs of varying importance. As a result, it’s hard
+to get a holistic view of production health, especially for leaders with
+many teams under their responsibility, or business units with many
+products and many leaders.</p>
+
+<p id="block-beaa1296832a5eeb" data-anchor="">We addressed this by using <em>labels</em>. Labels are tags you add to SLO definitions indicating
+the organizational ownership for an SLO and its lifecycle. They’re a powerful building block for organizing SLOs. For example,
+a product area (such as Google Cloud) may have many products, a product (such as BigQuery) may have many
+feature areas, a feature area (such as Cloud Storage) may have many feature teams, and a
+feature team will have SLOs that the features and services it builds need to
+uphold (such as 99.9% availability in each
+region for requests making streaming writes). SLOs are labeled by their feature team, feature area, product,
+and product area, and this setup gives leaders a bird’s-eye view of the
+SLOs at their organizational level. This labeling has been
+useful to determine the criticality across organizations of certain
+failure types, such as a degradation of a common dependency, and to
+assess the impact of these shared root causes and the blast radius of
+different failures as measured by SLOs. It is a convenient way to treat
+a lot of data in the aggregate.</p>
+
+<p id="block-5e0eb248e81c931a" data-anchor="">We have also found explicit tagging of SLO lifecycles to be useful. For
+example, SLO definitions can be <em>experimental</em>, <em>aspirational</em>, <em>committed</em>,
+or <em>deprecated</em>. Labeling SLOs as experimental helps inform
+stakeholders that the underlying SLI or chosen target is still being
+refined. A committed SLO communicates the level of service
+the team feels is achievable and defensible—a team’s error budget
+policy might apply only to committed SLOs. For levels of service that
+may be valuable to achieve but that teams are not yet ready to defend,
+teams can define additional aspirational SLOs to track the next set
+of performance and reliability milestones. While these aspirational SLOs
+are not suited for and should not drive alerting, they are critical for
+validating the feasibility and value of stricter SLOs. By sorting SLOs
+in terms of gaps, stakeholders can identify progress or regressions in
+service levels even if<span id="id1618" data-type="indexterm" data-anchor=""></span><span id="id1619" data-type="indexterm" data-anchor=""></span><span id="id1620" data-type="indexterm" data-anchor=""></span> the service still complies with the committed
+SLOs.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-86d11979f794f731" data-anchor=""><div id="ch08_measuring_slo_failure_concentration" class="sect1" data-anchor="">
+<h1 id="block-f747f25b84fabc35" data-anchor="">Measuring SLO Failure Concentration</h1>
+
+<p id="block-700986bcfe92bb01" data-anchor="">One of the <span id="slo_avalrep_falcon" data-type="indexterm" data-anchor=""></span><span id="avarep_slo" data-type="indexterm" data-anchor=""></span>weaknesses of SLO availability reporting is that one number
+isn’t enough to capture detail that matters for high cardinalities.</p>
+
+<p id="block-28f5c132a0f30f09" data-anchor="">Let’s consider an example. Once your user population goes above a
+certain threshold, perfect adherence to a three- or four-nines SLO doesn’t
+tell you anything meaningful about who or what specifically is being
+affected by outages. Trivially, once you have a large enough user
+population or underlying service volume, a potentially significant
+number of customers or queries can be affected by an outage, and this
+won’t trigger an SLO violation. Indeed, whether something is a
+“widespread” violation or not depends on the size of the user
+population, <em>not on the SLO.</em></p>
+
+<p id="block-cec4d280cff1ad4c" data-anchor="">More importantly, one-number SLO reporting doesn’t allow for
+understanding the <em>distribution</em> of the failures. If some particular
+narrow subset of your user population is affected by an outage, perhaps
+even repeatedly, one-number SLO reporting doesn’t allow you to discover
+this. Of course, any particular cohort that is systematically punished is
+likely to exhibit much higher churn. (There is an argument
+that SLOs alone won’t help fix this,
+but for the purposes of this discussion we are going to presume you want to try to keep things in the SLO
+domain as much as possible.)</p>
+
+<p id="block-3a027d575b325d0e" data-anchor="">We previously discussed per-customer SLOs, which partially address
+this issue. Another possible approach is to have a way to
+measure the degree of concentration of the failures that can be
+displayed in a simple numerical format, alongside a standard one-number
+SLO compliance figure. This will allow the viewer to immediately
+understand how concentrated the failures are. Consider the example of
+standard deviation, a statistical metric designed to capture the degree
+of variance from a mean in a normally distributed population. Without
+retreading well-understood material in excessive detail, an example
+might help. The average height of men in Europe is 178 cm, with a
+standard deviation of 7 cm. This means that 68% of men’s heights range
+between 171 cm and 185 cm, with 95% falling within 164 cm and 192 cm. The
+ability to say precisely this flows from the specific properties of the
+normal distribution. In this example, if the standard deviation was
+much larger, you would expect to see much more variation in
+heights; conversely, if it was smaller, you would expect to see less. In
+some respects, it is therefore a measure of concentration.</p>
+
+<p id="block-4ef526a7f9ca2527" data-anchor="">Implementing this for online services rather than heights relies
+heavily on having labeled metrics—in other words, monitoring data
+in which each observation is tagged with one or more separately identifiable labels or attributes. This allows you to create cohorts or groupings in the
+data, permitting you to measure how concentrated the failures are across
+those cohorts.</p>
+
+<p id="block-222c88afaec55add" data-anchor="">Using a Prometheus-based example, let’s say we have a metric that has
+labels associated with it—browser-requested language, source IP
+address, hosted region, and so on. Naively, we could calculate
+concentration across such labels by looking at how evenly distributed
+across each label the data points are, but this will fail for low-cardinality data
+(for instance, if you support only one or two languages, or all
+your traffic appears to originate from a restricted set of
+load balancers). Instead, you need labels with high cardinality and
+ideally an underlying metric with (potentially) high variation—for
+example, latency. This allows you to detect concentration more
+effectively because you have a higher number of potential partitions to
+detect it in.</p>
+
+<p id="block-d7e116d2dac5c3c4" data-anchor="">The clearest way to implement this is to use <em>entropy loss</em>. This is
+illustrated in detail in the <a href="https://oreil.ly/D3Slh">twinslo
+repository</a>, but we can use decision trees—specifically in this
+example, the
+<a href="https://oreil.ly/1-dV-"><code translate="no" dir="ltr">DecisionTreeClassifier</code>
+method</a> of the <a href="https://oreil.ly/GbE24">scikit-learn
+module</a>—to compare the distribution of the failures (technically, it
+measures log loss, but the overall effect is the same). This can also be
+used to stack-rank the various contributors to loss, as well as to
+surface a specific one if there is one that stands out.</p>
+
+<p id="block-9dcd11b0a0fd409c" data-anchor="">Another way to think of it is to assume we have a collection of data labeled
+with categories, and the classifier takes new, unlabeled data and
+tries to predict the category, while the regressor tries to predict the
+value. As per classic ML/data science approaches, the training data is
+partitioned into two sets: set A, where <em>f</em><sub>1</sub> ≥ <em>x</em>, and set B, where <em>f</em><sub>1</sub> &gt; <em>x</em>.
+The classifier selects the feature (<em>f</em><sub>1</sub>) and threshold (<em>x</em>) that minimize either entropy or squared loss. Ultimately, no partition of your
+dataset should have a large decrease in entropy—or, less precisely but
+maybe more intuitively, no split should surprise you. If it does, that
+means one of the features is acting very differently from the
+others and is therefore appropriate for surfacing as the contributor to
+outages. For example, if you have a <code translate="no" dir="ltr">DecisionTreeClassifier</code> trained on
+<code translate="no" dir="ltr">region</code>, <code translate="no" dir="ltr">browser</code>, and <code translate="no" dir="ltr">user_type</code>, and one split gives you an 80% error
+rate on (say) <code translate="no" dir="ltr">browser = 'Firefox'</code>, while another split with
+<code translate="no" dir="ltr">user_type = 'Enterprise'</code> and <code translate="no" dir="ltr">browser = 'Firefox'</code> gives you a 95%
+error rate for the cohort, then the model has uncovered a strong
+interaction between<span id="id1621" data-type="indexterm" data-anchor=""></span><span id="id1622" data-type="indexterm" data-anchor=""></span> those features.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-8b7cac93f55c5536" data-anchor=""><div id="ch08_weaknesses_of_the_slo_model" class="sect1" data-anchor="">
+<h1 id="block-a003901b5c2e6e3a" data-anchor="">Weaknesses of the SLO Model</h1>
+
+<p id="block-0e497be528b3d6f3" data-anchor="">Like any model, the SLO model <span id="slo_wknss" data-type="indexterm" data-anchor=""></span>discards complexity observed in the real
+world in order to make simpler something that is typically useful for
+some particular goal. In a notable parallel, SLOs themselves are rather
+radical in the extent to which they recommend discarding information
+to focus on what matters. The great thing is that most of the
+time, this works out, and over time, we’ve been able to come up with
+approaches for things that didn’t previously work well. However,
+sometimes the features of the world that your model discarded in the
+service of making something tractable turn out to matter.</p>
+
+<p id="block-45b319479b13e618" data-anchor="">In the case of SLOs, one core, explicit assumption underlies the model: the thing being measured can be counted (i.e., it consists of discrete events) and classified as either a success or a failure. A related implicit assumption is that those measurements can drive a useful response. This is fine if you
+are an ecommerce webshop using the HTTP protocol, but less fine if you
+are running a continuous computational process like flight control, or
+dynamic systems more generally. The relevant layer of abstraction
+there is not protocol operations but differential equations. This
+doesn’t prevent you from writing an SLO, but it does make it difficult
+to have supporting metrics that you acquire by counting events.</p>
+
+<p id="block-875d678935f6e1dc" data-anchor="">Some situations also call into question even the categories of success and
+failure. For example, if you are running an AI model where a “success”
+means the model returned a response to the user, the protocol
+layer might happily count it as a success even if that response is wrong, unacceptable, or actively harmful, but the application layer
+might not. Again, it is possible to apply the model nonetheless, but the
+abstraction framework is at a different layer, and the membership of
+events in particular categories is not necessarily stable.</p>
+
+<p id="block-879fc834a661b674" data-anchor="">Setting aside how to <em>define</em> SLOs, some assumptions on the <em>response</em> side—that is, what happens when an SLO is violated—can occasionally be problematic. For a start, there’s little evidence
+that measuring reliability with percentages of repeating nines is
+meaningful to humans. There’s no natural boundary that suggests 4
+minutes and 23 seconds of downtime a month—i.e., four-nines availability—corresponds to any human-perceivable threshold. Nevertheless, this
+convention is now standard across the bulk of the industry and is
+effectively impossible to displace.</p>
+
+<p id="block-b2009fa44a0ad76d" data-anchor="">For all the complexity of CUJ modeling and SLI/aggregate selection,
+the response side is much simpler. There is basically one threshold that
+matters, and that is whether or not human response is possible (or even
+wanted). Everything else is in the realm of automation. If you had in
+mind that SLOs would give you a way to have a graduated or proportional
+response to tail risk, the most common implementation will not help you
+achieve that. It is Boolean in nature: things are bad, all/some hands on
+deck, or things are fine, no hands on deck. As a result, we have a
+framework that institutionalizes a sawtooth model of organizational
+response, and while this might be fine for “everything is down”
+scenarios, it doesn’t effectively capture the usefulness of intermediate
+responses, or prevention.</p>
+
+<p id="block-b3181c79df2bc4fd" data-anchor="">Finally, the error budget <span id="id1623" data-type="indexterm" data-anchor=""></span>feature of the SLO model, organizationally useful for risk communication and stakeholder alignment, has one key weakness: if you
+exceed your error budget by a very large amount, there’s always the
+question about how you handle that. For example, we’ve seen teams that
+exceeded their <em>yearly</em> error budget in January; it is not realistic to
+presume that the rest of the year will go without feature launches.
+Neither can there be no consequences to a big
+reliability blowout, since then the organization is effectively saying
+the user experience doesn’t matter. One organizationally cheap mechanism
+we’ve seen work well is scoping the error budget refresh to the
+month, so it resets regardless of how bad it’s been. However,
+projects to fix the underlying issues—and in particular, the buy-in from product
+and product engineering to support them—can continue over the
+month boundary in order to address the risk of recurrence. If your
+organization can support it, a wide array of other responses are of
+course possible, including
+<a href="https://oreil.ly/8ZVtk">Code Yellows</a>,<sup><a id="id1624-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1624" data-fragment="id1624" role="doc-noteref" data-anchor="">7</a></sup> reactive or preventative programs generally (of course,
+sometimes you need to react, but preventative is usually a better theme
+for programs related to critical reliability problems), or burndown-style “process a long list of to-do items in some<span id="id1625" data-type="indexterm" data-anchor=""></span> reasonable order”
+programs.<sup><a id="id1626-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1626" data-fragment="id1626" role="doc-noteref" data-anchor="">8</a></sup></p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-59cfaf6769e32918" data-anchor=""><div id="ch08_additional_resources" class="sect1" data-anchor="">
+<h1 id="block-41b86250e72901e4" data-anchor="">Additional Resources</h1>
+
+<p id="block-af4314969e4ec18b" data-anchor="">If you want to find out more about SLOs, the best comprehensive guide is
+Alex Hidalgo’s
+<a href="https://www.oreilly.com/library/view/implementing-service-level/9781492076803/"><em>Implementing
+Service Level Objectives</em></a>, also published by O’Reilly. The wider
+community has also written and spoken extensively on the topic and
+furthered our collective understanding. There are too many
+examples to list here, but two
+community-maintained aggregations of SRE resources, many pertaining to
+SLOs, are the <a href="https://oreil.ly/nUB16">Awesome Site Reliability Engineering list</a> and <a href="https://oreil.ly/JuCDc"><em>How
+They SRE</em></a>.</p>
+
+<p id="block-4af3ea62120f94e1" data-anchor="">Obviously, Google also has many resources on the topic, particularly on
+the mechanics of SLOs. <em>The Site Reliability Workbook</em> has an implementation-focused
+chapter—<a href="https://sre.google/workbook/implementing-slos">Chapter 2</a>—and
+is available in print and for free online. For self-directed individual
+learning, a Creative Commons–licensed workshop for large groups—<a href="https://sre.google/resources/practices-and-processes/art-of-slos">“The
+Art of SLOs”</a>—provides a comprehensive introduction to using SLIs and SLOs that anyone may use directly or remix as desired to upskill an entire organization. If you prefer podcasts, the <em>Google Cloud
+Platform Podcast</em> has
+<a href="https://oreil.ly/9xKQm">an
+episode covering SLOs</a>, the <a href="https://sre.google/prodcast"><em>SRE Prodcast</em></a>
+(yes, additional “r” intended) has many related episodes, and the same
+topics are covered in greater detail in a three-episode series on the
+<a href="https://www.case-podcast.org"><em>Conversations about Software Engineering (CaSE)</em> podcast</a>.
+ Finally, the
+<a href="https://oreil.ly/FNXIE"><em>CRE
+Life Lessons</em> blog</a> contains an archive of more detailed case studies of
+specific SLO use cases.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d012f40c7a28e8f8" data-anchor=""><div id="ch08_conclusion" class="sect1" data-anchor="">
+<h1 id="block-acbccd2b6290aae4" data-anchor="">Conclusion</h1>
+
+<p id="block-f7f935785baf9601" data-anchor="">SLOs are a means to an end: services with a level of reliability that
+balances the user expectations and business needs.
+They are not an end in themselves.</p>
+
+<p id="block-a3924da84cbb76a2" data-anchor="">It’s easy to get carried away and attempt to place SLOs on every API in
+sight, or every user interaction in an app—but not everything needs an
+SLO, and not every SLO needs an alert. Remember that the goal of these
+efforts is not to have SLOs but rather to have a tool that enables
+organizational agreement on acceptable performance and to mobilize
+engineering resources to improve that performance when needed. Thus, the best SLO is not the one that adheres
+dogmatically to some rigid structure; rather, it’s the one that best
+models the needs of both the user and the business.</p>
+
+<p id="block-507d06f9bc2bc873" data-anchor="">In the 10 years since the release of the first edition of this book,
+we’ve come to consider some aspects of SLOs differently. But one aspect
+remains constant: the power of SLOs lies in their ability to foster a
+shared understanding of success between engineering, operations, product
+development, and the business. When thoughtfully designed,
+consistently applied with appropriate consequences, and regularly updated, SLOs become a
+powerful tool for prioritizing engineering efforts and ensuring that
+engineering resources are directed toward the most meaningful reliability
+improvements, serving both the user and the business.</p>
+</div></section>
+<div data-type="footnotes" id="block-f6dcb0b4c07c85c8" data-anchor=""><p id="id1546" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1546-marker" data-fragment="id1546-marker">1</a></sup> SLOs are only part of the framework but are often used to implicitly refer to the whole.</p><p id="id1556" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1556-marker" data-fragment="id1556-marker">2</a></sup> See <a href="https://sre.google/workbook/alerting-on-slos">Chapter 5 of <em>The Site Reliability Workbook</em></a> for a lot more detail on this.</p><p id="id1558" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1558-marker" data-fragment="id1558-marker">3</a></sup> In general, prefer fewer SLOs to more, since attention and leverage are more effective when concentrated on a smaller surface area. However, there are occasions <span id="id1627" data-type="indexterm" data-anchor=""></span>where large numbers can be managed successfully, as we’ll see later in this chapter.</p><p id="id1576" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1576-marker" data-fragment="id1576-marker">4</a></sup> One additional argument is that a system constructed to do this for a small handful of more important customers can often be extended to others at a proportionally much smaller cost. In other words, if you’re doing it for some, it may not take too much effort to benefit your entire user base.</p><p id="id1582" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1582-marker" data-fragment="id1582-marker">5</a></sup> One useful resource for operationalization is Alex Palcuie’s <a href="https://oreil.ly/YtHl-">SRECon 2022 talk “Going from 30 to 3 Million SLOs”</a>.</p><p id="id1591" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1591-marker" data-fragment="id1591-marker">6</a></sup> <a href="https://oreil.ly/ciCpe">Ex-Googler John Looney</a> (personal communication) says that he<span id="id1628" data-type="indexterm" data-anchor=""></span> checked in with his service’s consumers every one to two quarters to ask questions like “Are you steadily getting annoyed with the SLO?” and make the occasional remark to the effect of “You do realize that we are frequently better than the stated SLO. Don’t get too comfortable.”</p><p id="id1624" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1624-marker" data-fragment="id1624-marker">7</a></sup> A Code Yellow at Google is the second highest priority code for problems. When such an event occurs, we immediately halt feature development work and form a temporary team to tackle the issue.</p><p id="id1626" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1626-marker" data-fragment="id1626-marker">8</a></sup> For example, <a href="https://oreil.ly/YXeoD">the Meltdown and Spectre remediation program</a> at Microsoft.</p></div></div></section></article>

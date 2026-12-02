@@ -1,0 +1,225 @@
+<article><section data-type="chapter" id="block-d8f052afb2331246" data-anchor=""><div id="deprecation" class="chapter" data-anchor="">
+<h1 id="block-0f306bde13ef3156" data-anchor=""><span class="label">فصل <bdi dir="ltr">15</bdi>. </span>Deprecation</h1>
+
+<p class="byline" id="block-250b68bedb0fea85" data-anchor="">نوشتهٔ Hyrum Wright</p>
+
+<p class="byline" id="block-f7e8eae3b0102e07" data-anchor="">ویراستهٔ Tom Manshreck</p>
+
+<blockquote data-type="epigraph" id="block-c0eb66a61181516a" data-anchor="">
+<p id="block-9143783ad59f7622" data-anchor="">عاشق مهلت‌ها هستم. صدای سوتشان را وقتی از کنارم می‌گذرند دوست دارم.</p>
+
+<p data-type="attribution" id="block-496402acb2f85659" data-anchor="">Douglas Adams</p>
+</blockquote>
+
+<p id="block-140ef66133f2a912" data-anchor="">همهٔ سامانه‌ها پیر می‌شوند. <span id="ix_depr" data-type="indexterm" data-anchor=""></span>با اینکه نرم‌افزار دارایی دیجیتال است و خود bitها فرسوده نمی‌شوند، فناوری، library، روش، زبان و تغییر محیط در گذر زمان سامانهٔ فعلی را منسوخ می‌کند. سامانهٔ قدیمی نگهداری مداوم، تخصص نادر و معمولاً با دور شدن از اکوسیستم اطراف، کار بیشتری لازم دارد. اغلب بهتر است effort را صرف خاموش کردن سامانهٔ منسوخ کنید تا اینکه در کنار جایگزینش تا ابد به زحمت به کار ادامه دهد. ولی تعداد سامانه‌های منسوخِ هنوز فعال نشان می‌دهد در عمل ساده نیست. فرایند مهاجرت منظم از سامانهٔ منسوخ و حذف نهایی آن را <em>deprecation</em> می‌نامیم.</p>
+
+<p id="block-68a218d33f8f6ae7" data-anchor="">Deprecation از موضوع‌هایی است که <span id="idm46445090073608" data-type="indexterm" data-anchor=""></span>بیشتر به مهندسی نرم‌افزار مربوط است، چون به فکر کردن دربارهٔ مدیریت سامانه در زمان نیاز دارد. در اکوسیستم‌های بادوام، برنامه‌ریزی و اجرای درست deprecation هزینهٔ منابع را کاهش می‌دهد و با برداشتن افزونگی و پیچیدگی انباشته، سرعت را بهتر می‌کند. برعکس، deprecation ضعیف ممکن است بیش از به حال خود گذاشتن سامانه هزینه داشته باشد. با اینکه deprecation تلاش بیشتری می‌خواهد، می‌شود حین طراحی برایش برنامه ریخت تا روزی از کار انداختن و حذف سامانه ساده‌تر باشد. دامنهٔ deprecation از یک function call تا همهٔ software stack ممکن است باشد. برای نمونه‌های ملموس، بیشتر ادامه روی deprecation در سطح کد متمرکز است.</p>
+
+<p id="block-653131e26ec51b93" data-anchor="">برخلاف بیشتر موضوع‌هایی که در کتاب گفتیم، Google هنوز دارد یاد می‌گیرد چطور بهتر سامانهٔ نرم‌افزاری را deprecate و حذف کند. این فصل درس‌هایی را شرح می‌دهد که از deprecate کردن سامانه‌های داخلی بزرگ و پرمصرف گرفته‌ایم. گاهی طبق انتظار کار می‌کند و گاهی نه، ولی مشکل کلی حذف سامانهٔ منسوخ هنوز مسئله‌ای دشوار و در حال تغییر در صنعت است.</p>
+
+<p id="block-abe4f36a45e864f4" data-anchor="">این فصل عمدتاً دربارهٔ deprecate کردن سامانهٔ فنی است. مرز تا حدی قراردادی است، چون <bdi dir="ltr" lang="en">API</bdi> بیرونی نوع دیگری از محصول است و <bdi dir="ltr" lang="en">API</bdi> داخلی شاید مصرف‌کنندگانی داشته باشد که خودشان را کاربر نهایی می‌دانند. گرچه اصول زیادی دربارهٔ پایان دادن به تولید محصول عمومی هم صدق می‌کنند، اینجا به جنبه‌های فنی و سیاست‌های deprecation و حذف سامانهٔ کهنه می‌پردازیم که owner آن به نحوهٔ استفاده دید دارد.</p>
+
+<section data-type="sect1" id="block-7531160c1693ca10" data-anchor=""><div id="why_deprecatequestion_mark" class="sect1" data-anchor="">
+<h1 id="block-71647f55acb648aa" data-anchor="">چرا deprecate کنیم؟</h1>
+
+<p id="block-46d9c1a176f2bfe8" data-anchor="">بحث deprecation <span id="idm46445090067624" data-type="indexterm" data-anchor=""></span>از این فرض بنیادی شروع می‌شود که <em>کد به‌خودی‌خود هزینه و تعهد نگهداری می‌آورد</em>. اگر کد دارایی بود، چرا وقت صرف از کار انداختن و حذف سامانهٔ منسوخ کنیم؟ کد هزینه دارد، بخشی در ساخت سامانه و بسیاری در نگهداری طی عمر سامانه. هزینهٔ پیوسته مثل منابع عملیاتی لازم برای فعال ماندن یا تلاش برای به‌روزرسانی دائمی codebase با تحول اکوسیستم اطراف یعنی باید trade-off میان فعال نگه داشتن سامانهٔ قدیمی و تلاش برای تعطیل کردنش را بسنجیم.</p>
+
+<p id="block-dca2b2fbd3b495dc" data-anchor="">سن سامانه به‌تنهایی deprecation را توجیه نمی‌کند. سامانه ممکن است طی سال‌ها چنان ظریف ساخته شود که نمونهٔ عالی فرم و عملکرد نرم‌افزار باشد. سامانه‌هایی مثل حروف‌چینی LaTeX طی دهه‌ها بهتر شده‌اند و تغییرها هنوز رخ می‌دهند ولی کم و با فاصله‌اند. قدیمی بودن به‌خودی‌خود منسوخ بودن نیست.</p>
+
+<p id="block-2253d12f2e6379e3" data-anchor="">Deprecation بیش از همه برای سامانه‌ای مناسب است که آشکارا منسوخ است و جایگزینی با عملکرد هم‌ارز دارد. سامانهٔ تازه شاید منابع را بهتر مصرف کند، ویژگی‌های امنیتی بهتری داشته باشد، به‌شکل پایدارتری ساخته شده باشد یا صرفاً bugها را رفع کند. داشتن دو سامانه برای یک کار شاید فوری مشکل‌ساز به نظر نرسد، ولی هزینهٔ نگهداری هر دو در گذر زمان می‌تواند بسیار زیاد شود. شاید کاربر به سامانهٔ تازه نیاز داشته باشد و هنوز dependencyهایی روی سامانهٔ منسوخ داشته باشد.</p>
+
+<p id="block-e7c605355e8db07b" data-anchor="">شاید دو سامانه مجبور باشند با هم interface داشته باشند و کد پیچیدهٔ تبدیل لازم شود. با تکامل هر دو، ممکن است به هم وابسته شوند و حذف نهایی هرکدام دشوارتر شود. در بلندمدت دریافته‌ایم وجود چند سامانه برای یک عملکرد، پیشرفت سامانهٔ تازه‌تر را هم کند می‌کند، چون هنوز باید compatibility قدیمی را حفظ کند. صرف وقت برای حذف سامانهٔ قدیمی می‌ارزد چون جایگزینش حالا سریع‌تر می‌تواند تغییر کند.</p>
+
+<aside data-type="sidebar" id="block-3399b2516a5d760d" data-anchor=""><div id="earlier_we_made_the_assertion_that_quot" class="sidebar" data-anchor="">
+<p id="block-58f8d1780adf4314" data-anchor="">پیش‌تر <span id="idm46445090060952" data-type="indexterm" data-anchor=""></span>گفتیم «کد تعهد نگهداری است و خودش دارایی نیست.» اگر درست است، چرا بیشتر کتاب را صرف بحث کارآمدترین راه ساخت سامانهٔ نرم‌افزاری با عمر چند دهه کردیم؟ چرا این‌همه تلاش برای کد بیشتر کنیم که سرانجام فقط در طرف بدهی ترازنامه می‌نشیند؟</p>
+
+<p id="block-109548835e53d100" data-anchor=""><em>خود</em> کد ارزش نمی‌آورد. <em>کارکردی</em> که فراهم می‌کند ارزش دارد. اگر نیاز کاربر را برآورده کند آن کارکرد دارایی است و کدی که پیاده‌اش می‌کند وسیلهٔ رسیدن به آن است. اگر همان کارکرد را بتوان از یک خط کد نگهداری‌پذیر و قابل‌فهم و از <bdi dir="ltr">10,000</bdi> خط spaghetti code پیچیده گرفت، اولی را انتخاب می‌کنیم. خود کد هزینه دارد. هرچه با حفظ همان کارکرد ساده‌تر باشد، بهتر است.</p>
+
+<p id="block-2a7f8710609536a7" data-anchor="">به‌جای تمرکز بر مقدار کد تولیدشده یا اندازهٔ codebase، تمرکز را بر کارکرد قابل‌ارائه به ازای هر واحد کد بگذارید و بکوشید آن metric را بیشینه کنید. یکی از آسان‌ترین راه‌ها حذف کد و سامانهٔ اضافی است که دیگر لازم نیستند. نوشتن کد بیشتر به‌امید کارکرد بیشتر لزوماً کمک نمی‌کند. سیاست‌ها و فرایندهای deprecation امکان حذف را می‌دهند.</p>
+</div></aside>
+
+<p id="block-0ddc97af970f524c" data-anchor="">با اینکه deprecation مفید است، در Google یاد گرفته‌ایم سازمان از نظر تیم‌های مجری و مشتریانشان تا حد معینی می‌تواند هم‌زمان درگیر آن شود. مثلاً همه از جادهٔ تازه آسفالت‌شده خوششان می‌آید، ولی اگر ادارهٔ راه بخواهد <em>همهٔ</em> جاده‌ها را هم‌زمان ببندد، هیچ‌کس به جایی نمی‌رسد. با تمرکز، تیم آسفالت کار مشخص را زودتر تمام می‌کند و بقیهٔ traffic هم راهش را ادامه می‌دهد. پروژهٔ deprecation را هم با دقت انتخاب کنید و بعد تا پایان پیگیرش بمانید.</p>
+</div></section>
+
+<section data-type="sect1" id="block-3f8096bf4f0e06ad" data-anchor=""><div id="why_is_deprecation_so_hardquestion_mark" class="sect1" data-anchor="">
+<h1 id="block-c47ba257592c5c39" data-anchor="">چرا deprecation این‌قدر سخت است؟</h1>
+
+<p id="block-0633a36cdb825a01" data-anchor="">قانون Hyrum را جاهای دیگری <span id="ix_deprdiff" data-type="indexterm" data-anchor=""></span>از این کتاب گفتیم و کاربردش اینجا ارزش تکرار دارد. هرچه سامانه کاربران بیشتری داشته باشد، احتمال <span id="idm46445090050952" data-type="indexterm" data-anchor=""></span>بیشتری دارد که به شکل پیش‌بینی‌نشده از آن استفاده کنند و deprecate و حذف کردنش سخت‌تر می‌شود. استفاده‌شان «اتفاقی جواب می‌دهد» و «تضمین نشده که جواب بدهد». از این دید، حذف سامانه شکل نهایی تغییر است. کل رفتار را برمی‌داریم. تغییری به این شدت بسیاری از dependencyهای غیرمنتظره را معلوم می‌کند.</p>
+
+<p id="block-d150a028bc4e9df9" data-anchor="">اوضاع پیچیده‌تر است چون deprecation معمولاً تا وقتی سامانهٔ تازه‌تر با قابلیت برابر یا بهتر آماده نباشد گزینه نیست. سامانهٔ تازه شاید بهتر باشد و متفاوت هم هست. اگر دقیقاً همان قبلی بود، برای کاربران مهاجرت‌کننده سودی نداشت، هرچند شاید به تیمی که اداره‌اش می‌کند سود می‌رساند. تفاوت کارکرد یعنی به‌ندرت بین قدیم و جدید برابری یک‌به‌یک هست و هر کاربرد سامانهٔ قدیمی باید در بستر سامانهٔ تازه بررسی شود.</p>
+
+<p id="block-97c5aa9a8dcd7946" data-anchor="">بی‌میلی غافلگیرکنندهٔ دیگری از دلبستگی عاطفی به سیستم قدیمی می‌آید، به‌خصوص اگر کسی که مسئول deprecation است خودش در ساخت آن سهم داشته باشد. هنگام حذف نظام‌مند کد قدیمی در Google گاهی چنین مقاومتی دیده‌ایم. «این کد را دوست دارم!» قانع کردن مهندسان به برچیدن چیزی که سال‌ها برایش وقت گذاشته‌اند دشوار است. واکنش قابل‌درکی است، ولی نتیجهٔ معکوس دارد. سامانهٔ منسوخ در مجموع هزینه‌ای برای سازمان دارد و باید برداشته شود. یکی از راه‌های برخورد با نگرانی دربارهٔ حفظ کد قدیمی در Google این است که source repository هم در trunk و هم در تاریخچه قابل جست‌وجو بماند. حتی کد حذف‌شده را می‌شود دوباره پیدا کرد (رجوع کنید به <a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">فصل <bdi dir="ltr">17</bdi></a>).</p>
+
+<aside data-type="sidebar" id="block-052df64aa8c98807" data-anchor=""><div id="thereapostrophes_an_old_joke_within_goo" class="sidebar" data-anchor="">
+<p id="block-8a76534b11aecdba" data-anchor="">شوخی قدیمی در Google این است که برای هر کار دو راه هست، راهی که deprecate شده و راهی که هنوز آماده نیست. معمولاً نتیجهٔ این است که راه تازه «تقریباً» آماده است و واقعیت ناخوشایند کار در محیط فناوری پیچیده و سریع همین است.</p>
+
+<p id="block-231eee99f733ca39" data-anchor="">مهندسان Google به این محیط عادت کرده‌اند و بااین‌حال هنوز ممکن است سردرگم شوند. مستندات خوب، نشانه‌گذاری کافی و تیم متخصص که در deprecation و migration کمک کند، تصمیم را آسان‌تر می‌کنند. آیا باید از سامانهٔ قدیمی با همهٔ ایرادهایش استفاده کنید یا از سامانهٔ تازه با همهٔ <span class="keep-together">عدم قطعیت‌هایش</span>؟</p>
+</div></aside>
+
+<p id="block-f9746f9b688b93e3" data-anchor="">در پایان، گرفتن بودجه و اجرای deprecation از نظر سیاسی دشوار است. تشکیل تیم و صرف وقت برای حذف سامانهٔ منسوخ هزینهٔ واقعی دارد، ولی هزینهٔ دست روی دست گذاشتن و رها کردن سامانه تا به زحمت ادامه دهد به‌سادگی دیده نمی‌شود. قانع کردن stakeholderهای مربوط به اینکه deprecation می‌ارزد دشوار است، به‌خصوص اگر بر توسعهٔ feature تازه اثر منفی بگذارد. روش‌های پژوهشی مثل موارد <a data-type="xref" data-chapter="ch07" href="#/read/software-engineering-at-google/ch07/measuring_engineering_productivity" data-fragment="measuring_engineering_productivity">فصل <bdi dir="ltr">7</bdi></a> می‌توانند شواهد روشنی برای توجیه deprecation بدهند.</p>
+
+<p id="block-181b3d8054e37429" data-anchor="">با توجه به دشواری deprecation و حذف سامانهٔ منسوخ، اغلب برای کاربر آسان‌تر است همان سامانه را <em>در محل</em> تکامل دهد. شیوهٔ incremental فرایند را کلاً کنار نمی‌زند، ولی آن را به بخش‌های کوچک و کنترل‌پذیر با سود تدریجی تقسیم می‌کند. در Google دیده‌ایم migration به سامانهٔ کاملاً تازه <em>بسیار</em> پرهزینه است و اغلب هزینه‌ها دست‌کم گرفته می‌شوند. deprecation تدریجی که با refactoring درجا <span class="keep-together">انجام می‌شود</span> می‌تواند سامانهٔ موجود را فعال بگذارد و ارائهٔ ارزش به کاربران را آسان‌تر کند.<span id="idm46445090038024" data-type="indexterm" data-anchor=""></span></p>
+
+<section data-type="sect2" id="block-b4e465af2006c5c1" data-anchor=""><div id="deprecation_during_design" class="sect2" data-anchor="">
+<h2 id="block-df8248f4890a5f8b" data-anchor="">در نظر گرفتن deprecation هنگام طراحی</h2>
+
+<p id="block-918c825951463493" data-anchor="">مانند بسیاری از کارهای مهندسی، deprecation سامانهٔ نرم‌افزاری را می‌شود از شروع ساخت برنامه‌ریزی کرد.<span id="idm46445090034152" data-type="indexterm" data-anchor=""></span><span id="idm46445090032952" data-type="indexterm" data-anchor=""></span> انتخاب زبان برنامه‌نویسی، معماری، ترکیب تیم و حتی سیاست و فرهنگ شرکت بر این اثر دارند که پس از پایان عمر مفید، حذف سامانه چقدر آسان باشد.</p>
+
+<p id="block-a54b25b5746aa100" data-anchor="">طراحی سامانه به‌گونه‌ای که بتوان در آینده deprecate کرد شاید در مهندسی نرم‌افزار رادیکال باشد، ولی در رشته‌های دیگر رایج است. نیروگاه هسته‌ای را در نظر بگیرید که پروژهٔ مهندسی بسیار پیچیده‌ای است. در طراحی، تعطیلی و برچیدن بعد از یک عمر خدمت مفید باید در نظر گرفته شود و حتی باید بودجه‌ای برای آن اختصاص دهند.<sup><a id="ch01fn146-marker" data-type="noteref" data-chapter="ch15" href="#/read/software-engineering-at-google/ch15/ch01fn146" data-fragment="ch01fn146" role="doc-noteref" data-anchor="">1</a></sup> وقتی مهندسان می‌دانند روزی نیروگاه باید از خدمت خارج شود، بسیاری از انتخاب‌های طراحی تحت تأثیر قرار می‌گیرند.</p>
+
+<p id="block-94d685654eee7c75" data-anchor="">متأسفانه سامانهٔ نرم‌افزاری به‌ندرت به این سنجیدگی طراحی می‌شود. بسیاری از مهندسان نرم‌افزار جذب ساخت و راه‌اندازی سامانهٔ تازه می‌شوند و علاقهٔ کمتری به نگهداری موجود دارند. فرهنگ شرکت‌های زیادی از جمله Google بر ساخت و عرضهٔ سریع محصول نو تأکید دارد و این اغلب انگیزهٔ طراحی با توجه به deprecation را کم می‌کند. با وجود تصور رایج از مهندسان نرم‌افزار به‌عنوان آدم‌های کاملاً data-driven، برنامه‌ریزی برای پایان چیزی که این‌همه برای ساختنش تلاش می‌کنیم از نظر روانی دشوار است.</p>
+
+<p id="block-878811e4d2011b8f" data-anchor="">هنگام طراحی سامانه‌ای که بعداً آسان‌تر بشود deprecate کرد، به چه چیزهایی فکر کنیم؟ در Google تیم مهندسی را تشویق می‌کنیم سؤال‌هایی مثل این‌ها بپرسد.</p>
+
+<ul id="block-e7a9d859ee791efb" data-anchor="">
+	<li id="block-2a03de0075d576a6" data-anchor="">
+	<p id="block-7a9800f1056dd67d" data-anchor="">مهاجرت مصرف‌کنندگان از محصول من به جایگزین احتمالی چقدر آسان است؟</p>
+	</li>
+	<li id="block-c81b25f374d7fd09" data-anchor="">
+	<p id="block-a0a1d0014eda1cfe" data-anchor="">چطور بخش‌های سامانه‌ام را تدریجی جایگزین کنم؟</p>
+	</li>
+</ul>
+
+<p id="block-f4be020d12bb213a" data-anchor="">بسیاری از سؤال‌ها به شیوهٔ ارائه و مصرف dependency در سامانه مربوط‌اند. برای بحث جامع‌تر دربارهٔ مدیریت dependency، <span class="keep-together"><a data-type="xref" data-chapter="ch16" href="#/read/software-engineering-at-google/ch16/version_control_and_branch_management" data-fragment="version_control_and_branch_management">فصل <bdi dir="ltr">16</bdi></a></span> را ببینید.</p>
+
+<p id="block-312be586f623a36b" data-anchor="">تصمیم پشتیبانی بلندمدت از پروژه همان موقع گرفته می‌شود که سازمان اول تصمیم می‌گیرد آن را بسازد. بعد از ساخت سامانه، گزینه‌های باقی‌مانده پشتیبانی، deprecation با دقت یا رها کردن تا وقتی رویداد بیرونی آن را از کار بیندازد است. هر سه معتبرند و trade-off برای هر سازمان فرق دارد. startup تازه با یک پروژه اگر ورشکست شود بی‌تشریفات قطعش می‌کند. شرکت بزرگ هنگام حذف پروژهٔ قدیمی باید گسترده‌تر به اثر بر مجموعهٔ محصولات و اعتبارش فکر کند. همان‌طور که گفتیم، Google هنوز دارد یاد می‌گیرد چگونه این trade-offها را برای محصولات داخلی و بیرونی‌اش بهتر انجام دهد.</p>
+
+<p id="block-95bc1a31fcdd0bfd" data-anchor="">خلاصه اینکه پروژه‌ای را که سازمانتان متعهد به پشتیبانی از آن تا طول عمر مورد انتظار سازمان نیست شروع نکنید. حتی اگر سازمان انتخاب کند پروژه را deprecate و حذف کند، هزینه باقی می‌ماند و با برنامه‌ریزی و سرمایه‌گذاری روی ابزار و سیاست می‌توان آن را کاهش داد.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-40c484fbcc252d51" data-anchor=""><div id="types_of_deprecation" class="sect1" data-anchor="">
+<h1 id="block-389b6324d7d5d80f" data-anchor="">انواع deprecation</h1>
+
+<p id="block-55a98b09d03540d9" data-anchor="">Deprecation یک <span id="ix_deprtyp" data-type="indexterm" data-anchor=""></span>فرایند یگانه نیست و پیوستاری از «امیدواریم یک روز خاموشش کنیم» تا «فردا سامانه حذف می‌شود، مشتری بهتر است آماده باشد» را در بر می‌گیرد. به‌طور کلی این پیوستار را به دو نوع توصیه‌ای و اجباری تقسیم می‌کنیم.</p>
+
+<section data-type="sect2" id="block-1ce5f92e8dc24da9" data-anchor=""><div id="advisory_deprecation" class="sect2" data-anchor="">
+<h2 id="block-943bd9250f0c8f3c" data-anchor="">Deprecation توصیه‌ای</h2>
+
+<p id="block-c098f98f67e247ed" data-anchor="">Deprecation <em>توصیه‌ای</em> مهلت <span id="idm46445090014584" data-type="indexterm" data-anchor=""></span>ندارد <span id="idm46445090012808" data-type="indexterm" data-anchor=""></span>و برای سازمان اولویت بالا نیست و شرکت حاضر نیست منابع اختصاص بدهد. می‌توانیم آن را <em>آرزومندانه</em> هم بنامیم. تیم می‌داند جایگزین هست و امیدوار است <bdi dir="ltr" lang="en">client</bdi>ها بالاخره مهاجرت کنند، ولی برنامهٔ نزدیک برای پشتیبانی جابه‌جایی <bdi dir="ltr" lang="en">client</bdi> یا حذف سامانهٔ قبلی ندارد. این نوع اغلب سازوکار الزام ندارد. امیدواریم <bdi dir="ltr" lang="en">client</bdi>ها بروند و نمی‌توانیم مجبورشان کنیم. به قول دوستان SRE، «امید استراتژی نیست.»</p>
+
+<p id="block-561c44e302193f1a" data-anchor="">Deprecation توصیه‌ای راه خوبی برای خبر دادن از سامانهٔ تازه و تشویق کاربران early adopter به امتحان کردن است. نباید سامانه را در دورهٔ beta <em>بدانیم</em>. باید برای کاربرد و بار production آماده باشد و بتواند برای مدتی نامحدود از کاربران تازه پشتیبانی کند. هر سامانهٔ تازه دردسرهای رشد دارد، ولی پس از هر نوع deprecation سامانهٔ قدیمی، سامانهٔ تازه بخشی حیاتی از <span class="keep-together">زیرساخت</span> سازمان می‌شود.</p>
+
+<p id="block-9416223fc5c66ba4" data-anchor="">یکی از حالت‌هایی که در Google مزیت زیاد deprecation توصیه‌ای را دیده‌ایم وقتی است که سامانهٔ تازه سود چشمگیری برای کاربر دارد. در این صورت <span class="keep-together">فقط</span> خبر دادن و فراهم کردن ابزار self-service برای migration اغلب adoption را تشویق می‌کند. بااین‌حال مزیت افزایشی اندک کافی نیست و باید تغییر بزرگی بسازد. کاربر برای سود حاشیه‌ای از طرف خودش مهاجرت نمی‌کند و حتی سامانه‌هایی با پیشرفت عظیم فقط با deprecation توصیه‌ای adoption کامل نمی‌گیرند.</p>
+
+<p id="block-02326125cc250a8d" data-anchor="">Deprecation توصیه‌ای به نویسندگان اجازه می‌دهد کاربران را آرام به جهت دلخواه هل بدهند، ولی نباید روی آن برای بیشتر کار migration حساب کنند. وسوسه می‌شوید فقط هشدار deprecation روی سامانهٔ قدیمی بگذارید و دیگر کاری نکنید. در Google دیده‌ایم شاید استفادهٔ تازه را اندکی کم کند، ولی به‌ندرت تیم‌ها فعالانه مهاجرت می‌کنند. استفاده‌های موجود نوعی کشش مفهومی یا فنی به سامانهٔ قدیمی ایجاد می‌کنند. وقتی استفادهٔ قبلی زیاد است، هرقدر بگوییم «لطفاً از سامانهٔ تازه استفاده کنید»، سهم زیادی از استفادهٔ تازه را می‌گیرد. سامانهٔ قدیمی همچنان نگهداری و منابع دیگر می‌خواهد، مگر اینکه فعالانه‌تر کاربرانش را به migration تشویق کنیم.</p>
+</div></section>
+
+<section data-type="sect2" id="block-3ec587bbdd930803" data-anchor=""><div id="compulsory_deprecation" class="sect2" data-anchor="">
+<h2 id="block-432cb2ecee25ff17" data-anchor="">Deprecation اجباری</h2>
+
+<p id="block-3a3297e3ab3690d6" data-anchor="">این تشویق فعالانه به‌شکل deprecation <em>اجباری</em> در می‌آید. <span id="idm46445090003272" data-type="indexterm" data-anchor=""></span><span id="idm46445090001592" data-type="indexterm" data-anchor=""></span>این نوع معمولاً برای حذف سامانهٔ منسوخ مهلت دارد. اگر کاربران بعد از تاریخ همچنان به آن تکیه کنند، سامانه‌هایشان دیگر کار نخواهند کرد.</p>
+
+<p id="block-d576de8fc65ed998" data-anchor="">شاید خلاف شهود باشد، ولی بهترین راه مقیاس گرفتن deprecation اجباری این است که تخصص migration کاربران <span id="idm46445089999592" data-type="indexterm" data-anchor=""></span>را در یک تیم متخصص جمع کنید که اغلب مسئول حذف کامل سامانهٔ قدیمی است. این تیم انگیزه دارد به دیگران در مهاجرت کمک کند و تجربه و ابزاری بسازد که بعد در کل سازمان به کار می‌رود. بسیاری از این migrationها با ابزارهای <a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a> انجام می‌شوند.</p>
+
+<p id="block-3deaa616f44cee0f" data-anchor="">برای اینکه deprecation اجباری واقعاً کار کند، برنامه‌اش باید سازوکار اجرا داشته باشد. برنامه می‌تواند تغییر کند، ولی تیمی که فرایند را اداره می‌کند باید بتواند پس از اخطار کافی و تلاش برای مهاجرت کاربران، استفادهٔ مشتریانی را که هنوز اقدام نکرده‌اند قطع کند. بدون این اختیار، تیم‌های مشتری به‌راحتی کار deprecation را به نفع feature یا کار فوری‌تر کنار می‌گذارند.</p>
+
+<p id="block-2cea09fa28488c9a" data-anchor="">هم‌زمان، deprecation اجباری بدون نیرویی برای انجام کار ممکن است برای تیم مشتری بی‌ملاحظه به نظر برسد و تمام شدن کار را سخت‌تر کند. مشتری‌ها آن را دستوری بدون منابع می‌بینند که آن‌ها را مجبور می‌کند برای سرپا نگه‌ داشتن سرویس خودشان، اولویت‌هایشان را کنار بگذارند. شبیه دویدن برای ماندن در همان جاست و بین نگهدارندگان زیرساخت و مشتری اصطکاک می‌سازد. برای همین جدی طرف‌دار این هستیم که تیم متخصص تا پایان فعالانه روی deprecation اجباری کار کند.</p>
+
+<p id="block-803743d03bae5657" data-anchor="">حتی با پشتوانهٔ سیاست، deprecation اجباری ممکن است مانع سیاسی داشته باشد. تصور کنید آخرین کاربر سامانهٔ قدیمی زیرساختی حیاتی برای کل سازمان باشد. چقدر حاضرید فقط برای رسیدن به مهلتی قراردادی آن زیرساخت و به‌شکل transitive همهٔ وابستگانش را از کار بیندازید؟ اگر آن تیم بتواند پیشرفت را وتو کند، سخت است باور کنیم deprecation واقعاً اجباری است.</p>
+
+<p id="block-1d3d18303bf27341" data-anchor="">Repository یکپارچه و dependency graph در Google دید زیادی به نحوهٔ استفاده از سامانه در اکوسیستم می‌دهد. بااین‌حال بعضی تیم‌ها شاید خودشان ندانند به سامانهٔ منسوخ وابسته‌اند و کشف تحلیلی این dependencyها ممکن است دشوار باشد. می‌شود آن‌ها را به‌صورت پویا با testهایی با تکرار و مدت بیشتر پیدا کرد که در آن‌ها سامانهٔ قدیمی موقت خاموش می‌شود. تغییر عمدی با نشان دادن چیزی که خراب می‌شود، dependency ناخواسته را پیدا می‌کند و به تیم خبر می‌دهد برای مهلت آماده شود. در Google گاهی نام symbolهای مخصوص implementation را تغییر می‌دهیم تا ببینیم چه کاربرانی بی‌خبر به آن‌ها وابسته‌اند.</p>
+
+<p id="block-4226a7dba9e96eea" data-anchor="">در Google زیاد پیش می‌آید که وقتی قرار است سامانه deprecate و حذف شود، تیم در ماه‌ها و هفته‌های پیش از خاموشی، outageهای برنامه‌ریزی‌شده و به‌تدریج طولانی‌تر اعلام کند. مثل تمرین Disaster Recovery Testing یا DiRT در Google، این رویدادها اغلب dependency ناشناخته میان سامانه‌های فعال را آشکار می‌کنند. <span id="idm46445089991896" data-type="indexterm" data-anchor=""></span>رویکرد تدریجی به تیم‌های وابسته اجازه می‌دهد وابستگی را کشف کنند، برای حذف نهایی برنامه بریزند یا حتی با تیم اجرا زمان‌بندی را عوض کنند. (همین اصول برای dependencyهای static هم صادق‌اند، ولی اطلاعات semantic ابزارهای static analysis اغلب برای یافتن همهٔ dependencyهای سامانهٔ منسوخ کافی است.)</p>
+</div></section>
+
+<section data-type="sect2" id="block-26006247557199d8" data-anchor=""><div id="deprecation_warnings" class="sect2" data-anchor="">
+<h2 id="block-5cc5eb9c21f2a4a5" data-anchor="">هشدارهای deprecation</h2>
+
+<p id="block-10373683071f47a8" data-anchor="">هم برای deprecation توصیه‌ای و هم اجباری، اغلب خوب است راهی برنامه‌ای <span id="idm46445089987960" data-type="indexterm" data-anchor=""></span>برای علامت زدن سامانه به‌عنوان deprecated داشته باشیم تا کاربران اخطار و تشویق به مهاجرت بگیرند. شاید وسوسه شوید تنها چیزی را deprecated علامت بزنید و امیدوار باشید همهٔ استفاده‌ها آخر ناپدید شوند. به یاد داشته باشید «امید استراتژی نیست». هشدار می‌تواند جلوی استفاده‌های تازه را بگیرد و به‌ندرت باعث مهاجرت استفاده‌های فعلی می‌شود.</p>
+
+<p id="block-54cf989ed8143b25" data-anchor="">معمولاً در عمل هشدارها روی هم جمع می‌شوند. اگر در بافت transitive ظاهر شوند، مثلاً library A به B و B به C وابسته باشد و هشدار C هنگام build کردن A نمایش داده شود، شاید زود آن‌قدر زیاد شوند که کاربران کلاً نادیده‌شان بگیرند.<span id="idm46445089985048" data-type="indexterm" data-anchor=""></span> در حوزهٔ سلامت به این پدیده «<a href="https://oreil.ly/uYYef">alert fatigue</a>» می‌گویند.</p>
+
+<p id="block-a0a3d037858d2a54" data-anchor="">هر هشدار deprecation برای کاربر باید هم قابل‌اقدام و هم مرتبط باشد. وقتی هشدار <em>قابل‌اقدام</em> است که کاربر بتواند واقعاً از آن برای عمل مربوط استفاده کند. فقط به‌صورت نظری کافی نیست و باید با تخصصی که از مهندس متوسط در آن حوزه انتظار می‌رود سازگار باشد. مثلاً ابزار می‌گوید فراخوانی function معین را با نسخهٔ به‌روز عوض کنید یا ایمیل گام‌های انتقال داده از سامانهٔ قدیم به تازه را توضیح می‌دهد. در هر نمونه، هشدار قدم‌هایی را می‌دهد که مهندس می‌تواند انجام دهد تا دیگر به سامانهٔ deprecated وابسته نباشد.<sup><a id="ch01fn147-marker" data-type="noteref" data-chapter="ch15" href="#/read/software-engineering-at-google/ch15/ch01fn147" data-fragment="ch01fn147" role="doc-noteref" data-anchor="">2</a></sup></p>
+
+<p id="block-bc99fab5d809e960" data-anchor="">هشدار شاید قابل‌اقدام و باز هم مزاحم باشد. هشدار مفید deprecation باید <em>مرتبط</em> هم باشد. یعنی در زمانی ظاهر شود که کاربر واقعاً عمل مشخص را انجام می‌دهد. بهترین وقت هشدار function منسوخ هنگامی است که مهندس کدِ استفاده‌کننده را می‌نویسد، نه چند هفته پس از check in. به همین شکل، ایمیل migration داده بهتر است چند ماه پیش از حذف سامانهٔ قدیمی برسد، نه یک آخر هفته قبل از حذف.</p>
+
+<p id="block-dfeb0382263093c9" data-anchor="">در برابر وسوسهٔ گذاشتن هشدار deprecation روی هر چیز ممکن مقاومت کنید. خود هشدار بد نیست، ولی ابزار ساده‌انگار پیام‌هایی می‌سازد که ممکن است مهندس بی‌خبر را غرق کنند. در Google function قدیمی را آزادانه deprecated علامت می‌زنیم و از ابزارهایی مانند <a href="https://errorprone.info">ErrorProne</a> یا clang-tidy کمک می‌گیریم تا هشدار هدفمند ظاهر شود. همان‌طور که در <a data-type="xref" data-chapter="ch20" href="#/read/software-engineering-at-google/ch20/static_analysis-id00082" data-fragment="static_analysis-id00082">فصل <bdi dir="ltr">20</bdi></a> گفتیم، آن‌ها را به خط‌های تازه‌تغییریافته محدود می‌کنیم تا دربارهٔ کاربرد جدید symbol هشدار بدهند. هشدار مداخله‌گرتر برای targetهای deprecated در dependency graph فقط در deprecation اجباری اضافه می‌شود و تیم فعالانه کاربران را جابه‌جا می‌کند. در هر دو مورد، ابزار اطلاعات مناسب را در زمان مناسب به شخص مناسب می‌رساند و اجازه می‌دهد بدون خسته کردن کاربر، هشدار بیشتری اضافه کنیم.<span id="idm46445089975096" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-1d3c662564f10182" data-anchor=""><div id="managing_the_deprecation_process" class="sect1" data-anchor="">
+<h1 id="block-3bbe52776cf6b456" data-anchor="">مدیریت فرایند deprecation</h1>
+
+<p id="block-e7f982186eefbabd" data-anchor="">پروژهٔ deprecation شاید <span id="ix_deprmg" data-type="indexterm" data-anchor=""></span>از نوع دیگری به نظر برسد چون سامانه‌ای را برمی‌چینیم، ولی شیوهٔ مدیریت و اجرای آن شبیه دیگر پروژه‌های مهندسی نرم‌افزار است. روی شباهت‌ها زیاد مکث نمی‌کنیم. اشاره به تفاوت‌ها ارزش دارد.</p>
+
+<section data-type="sect2" id="block-755c9df3ce7d267f" data-anchor=""><div id="process_owners" class="sect2" data-anchor="">
+<h2 id="block-749040255d277248" data-anchor="">Ownerهای فرایند</h2>
+
+<p id="block-9778cd1407ccebcd" data-anchor="">در Google یاد گرفته‌ایم <span id="idm46445089967512" data-type="indexterm" data-anchor=""></span>بدون <span id="idm46445089965736" data-type="indexterm" data-anchor=""></span>ownerهای صریح، به احتمال زیاد deprecation پیشرفت معناداری ندارد، هرقدر هم سامانه هشدار و اعلان بسازد. شاید سپردن مدیریت و اجرا به owner صریح استفادهٔ بدی از منابع به نظر برسد، ولی گزینه‌های دیگر بدترند. یا هیچ‌وقت هیچ‌چیز را deprecate نکنید یا آن را به کاربران سامانه بسپارید. دومی deprecation توصیه‌ای است که به‌طور طبیعی هیچ‌وقت تمام نمی‌شود. اولی تعهد نگهداری همهٔ سامانه‌های قدیمی تا ابد است. متمرکز کردن کار کمک می‌کند تخصص با شفاف‌تر کردن هزینه‌ها، واقعاً آن‌ها را <em>کم کند</em>.</p>
+
+<p id="block-fdadc39fb59dd444" data-anchor="">پروژه‌های رهاشده اغلب هنگام تعیین ownership و هم‌جهت کردن مشوق‌ها مشکل می‌سازند. هر سازمان نسبتاً بزرگی پروژه‌های پرکاربردی دارد که مشخصاً هیچ‌کس مسئول یا نگهدارشان نیست و Google هم دارد. گاهی دلیلش deprecation است. ownerهای اولیه سراغ پروژهٔ جایگزین رفته‌اند و سامانهٔ منسوخ دور از چشم با زحمت کار می‌کند، هنوز dependency پروژهٔ حیاتی است و همه امیدوارند کم‌کم خودش محو شود.</p>
+
+<p id="block-a5eb2fae0e3f44d2" data-anchor="">بعید است چنین پروژه‌ای خودبه‌خود محو شود. با همهٔ امیدمان، دیده‌ایم هنوز متخصص deprecation می‌خواهد تا حذفش کند و نگذارد در وقت نامناسب خراب شود. هدف اصلی چنین تیمی باید حذف باشد، نه کاری فرعی در کنار پروژهٔ دیگر. با اولویت‌های رقیب، معمولاً deprecation کم‌اهمیت‌تر به نظر می‌رسد و به‌ندرت توجه لازم را می‌گیرد. کار پاک‌سازی مهمِ غیرفوری استفادهٔ خوبی از <bdi dir="ltr">20%</bdi> زمان است و مهندس را با بخش‌های دیگر codebase آشنا می‌کند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-44dd634f8d3590b8" data-anchor=""><div id="milestones" class="sect2" data-anchor="">
+<h2 id="block-814161285a016ec7" data-anchor="">Milestoneها</h2>
+
+<p id="block-de0c39e0a1eb7f2b" data-anchor="">هنگام ساخت <span id="idm46445089959176" data-type="indexterm" data-anchor=""></span>سامانهٔ تازه، milestoneهای پروژه <span id="idm46445089957896" data-type="indexterm" data-anchor=""></span>عموماً روشن‌اند. «featureهای frobnazzer را تا سه‌ماههٔ بعد عرضه کنید.» با توسعهٔ incremental تیم قابلیت‌ها را تدریجی می‌سازد و تحویل می‌دهد و کاربر با هر feature تازه سودی می‌گیرد. شاید هدف نهایی عرضهٔ کل سامانه باشد، ولی milestoneهای تدریجی به تیم حس پیشرفت می‌دهند و لازم نیست تا آخر فرایند برای ارزش‌آفرینی در <span class="keep-together">سازمان</span> صبر کند.</p>
+
+<p id="block-b71e17566c2927a0" data-anchor="">در deprecation اغلب این‌طور حس می‌شود که تنها milestone، حذف کامل سامانهٔ منسوخ است. تیم ممکن است احساس کند تا وقتی چراغ‌ها را خاموش نکرده و به خانه نرفته پیشرفتی نداشته. شاید این معنادارترین گام برای تیم باشد، ولی اگر کار درست انجام شده باشد، معمولاً بیرون تیم کمترین توجه را می‌گیرد، چون سامانه در آن لحظه دیگر کاربری ندارد. مدیر پروژهٔ deprecation در برابر وسوسهٔ تنها milestone قابل‌اندازه‌گیری کردن آن مقاومت کند، به‌خصوص چون شاید در همهٔ پروژه‌ها اصلاً رخ ندهد.</p>
+
+<p id="block-e42defe13512aa3c" data-anchor="">مثل ساخت سامانهٔ تازه، ادارهٔ تیم deprecation هم باید milestoneهای عینی و تدریجی داشته باشد که قابل‌اندازه‌گیری‌اند و به کاربر ارزش می‌دهند. metricهای سنجش پیشرفت فرق دارند، ولی جشن گرفتن دستاوردهای تدریجی برای روحیه خوب است. در تجربهٔ ما تشخیص milestoneهای مناسب مثل حذف component کلیدی مفید است، همان‌طور که دستاوردهای ساخت محصول تازه را به رسمیت می‌شناسیم.</p>
+</div></section>
+
+<section data-type="sect2" id="block-94f9a15bb8a05664" data-anchor=""><div id="deprecation_tooling" class="sect2" data-anchor="">
+<h2 id="block-ae0d803928aaef9d" data-anchor="">ابزارهای deprecation</h2>
+
+<p id="block-83de4f94ad6f5b4f" data-anchor="">بسیاری از ابزارهای <span id="ix_deprmgtool" data-type="indexterm" data-anchor=""></span>ادارهٔ deprecation جای دیگری از کتاب مفصل آمده‌اند، مثل فرایند large-scale change یا LSC (<a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a>) یا ابزارهای code review (<a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/critique_googleapostrophes_code_review" data-fragment="critique_googleapostrophes_code_review">فصل <bdi dir="ltr">19</bdi></a>). اینجا کوتاه توضیح می‌دهیم در ادارهٔ deprecation سامانهٔ منسوخ چطور مفیدند. می‌شود آن‌ها را ابزار discovery، migration و جلوگیری از بازگشت دسته‌بندی کرد.</p>
+
+<section data-type="sect3" id="block-c5a33935cd2752b1" data-anchor=""><div id="discovery" class="sect3" data-anchor="">
+<h3 id="block-aef7bbb6e26bff16" data-anchor="">Discovery</h3>
+
+<p id="block-b27ab6a90ba462cf" data-anchor="">در <span id="idm46445089944776" data-type="indexterm" data-anchor=""></span>مراحل اول deprecation و در واقع در کل فرایند، دانستن اینکه سامانهٔ منسوخ <em>چطور</em> و <em>به دست چه کسی</em> استفاده می‌شود مفید است. بیشتر کار اولیه این است که بفهمیم چه کسی و به چه شکل‌های پیش‌بینی‌نشده‌ای از سامانهٔ قدیمی استفاده می‌کند. بسته به شکل استفاده، شاید بعد از دریافت اطلاعات تازه لازم باشد تصمیم deprecation را دوباره بررسی کنیم. همچنین در طول فرایند از این ابزارها برای فهمیدن میزان پیشرفت استفاده می‌کنیم.</p>
+
+<p id="block-0c265f059e9dd105" data-anchor="">در Google از Code Search (رجوع کنید به <a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">فصل <bdi dir="ltr">17</bdi></a>) و Kythe (رجوع کنید به <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/continuous_integration" data-fragment="continuous_integration">فصل <bdi dir="ltr">23</bdi></a>) استفاده می‌کنیم تا به‌شکل static بفهمیم کدام مشتری از library معینی استفاده می‌کند. اغلب از استفادهٔ فعلی نمونه می‌گیریم تا وابستگی مشتری به رفتارهای غیرمنتظره معلوم شود. چون dependencyهای runtime عموماً به library ایستا یا thin <bdi dir="ltr" lang="en">client</bdi> نیاز دارند، این روش بیشتر اطلاعات لازم برای شروع و اجرای deprecation را می‌دهد. Logging و sampling زمان runtime در production به شناخت مشکل‌های dependency پویا کمک می‌کنند.</p>
+
+<p id="block-429220c871b0e7c3" data-anchor="">در پایان، از test suite سراسری مثل یک oracle استفاده می‌کنیم تا بفهمیم همهٔ referenceهای symbol قدیمی حذف شده‌اند. همان‌طور که در <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">فصل <bdi dir="ltr">11</bdi></a> گفتیم، test با تکامل اکوسیستم از تغییر رفتاری ناخواسته جلوگیری می‌کند. Deprecation بخش بزرگی از آن تکامل است و مشتری باید test کافی داشته باشد تا حذف سامانهٔ منسوخ به او آسیب نزند.</p>
+</div></section>
+
+<section data-type="sect3" id="block-08bc9572cc62475b" data-anchor=""><div id="migration" class="sect3" data-anchor="">
+<h3 id="block-21f554db6877679c" data-anchor="">Migration</h3>
+
+<p id="block-e58aa039277856d0" data-anchor="">بخش بزرگی از کار <span id="idm46445089935576" data-type="indexterm" data-anchor=""></span>deprecation در Google با همان ابزار ساخت کد و review انجام می‌شود که پیش‌تر گفتیم. فرایند و ابزار LSC به‌خصوص برای کار بزرگ به‌روزرسانی codebase برای ارجاع به library یا سرویس runtime تازه مفیدند.</p>
+</div></section>
+
+<section data-type="sect3" id="block-def1c70c1f699eee" data-anchor=""><div id="preventing_backsliding" class="sect3" data-anchor="">
+<h3 id="block-af33d106b419a759" data-anchor="">جلوگیری از بازگشت</h3>
+
+<p id="block-6cc912e7d65026ba" data-anchor="">در پایان، بخشی از <span id="idm46445089931736" data-type="indexterm" data-anchor=""></span>زیرساخت deprecation که اغلب فراموش می‌شود ابزاری است برای جلوگیری از افزودن استفادهٔ تازه از همان چیزی که فعالانه حذف می‌شود. حتی در deprecation توصیه‌ای خوب است هنگام نوشتن کد تازه به کاربر هشدار بدهید از نمونهٔ قدیمی دوری کند و سراغ جدید برود. بدون جلوگیری از بازگشت، deprecation می‌تواند به بازی بی‌پایانی برسد که کاربر مرتب کاربرد تازه‌ای از سامانهٔ آشنا یا نمونه‌ای که جایی در codebase دیده اضافه کند و تیم deprecation پیوسته آن کاربرد را migrate کند. این روند هم نتیجهٔ معکوس دارد و هم روحیه را می‌گیرد.</p>
+
+<p id="block-f80ddfeff4f6a851" data-anchor="">برای جلوگیری از بازگشت در سطح خرد، از static analysis framework به نام Tricorder استفاده می‌کنیم <span id="idm46445089929272" data-type="indexterm" data-anchor=""></span>تا به کاربر خبر بدهیم دارد فراخوانی‌ای به سامانهٔ deprecated اضافه می‌کند و جایگزین مناسب را پیشنهاد کنیم. <span id="idm46445089927880" data-type="indexterm" data-anchor=""></span>Ownerها می‌توانند compiler annotation را روی symbolهای deprecated بگذارند، مثل annotation مربوط به Java به نام <code dir="ltr">@deprecated</code>. Tricorder استفادهٔ تازه را در زمان review نشان می‌دهد. annotation به تیم صاحب سامانه اجازه می‌دهد پیام را کنترل کند و هم‌زمان نویسندهٔ تغییر را خودکار خبر می‌کند. در بعضی موارد ابزار هم اصلاحی با فشردن یک دکمه پیشنهاد می‌دهد تا به جایگزین بروند.</p>
+
+<p id="block-7af4184bac12a58a" data-anchor="">در سطح کلان، با visibility whitelist در build system مطمئن می‌شویم dependency تازه‌ای به <span id="idm46445089925240" data-type="indexterm" data-anchor=""></span>سامانهٔ deprecated اضافه نمی‌شود. ابزار خودکار دوره‌ای whitelistها را بررسی و با migration سامانه‌های وابسته از <span id="idm46445089923528" data-type="indexterm" data-anchor=""></span>سامانهٔ منسوخ، موارد دیگر را حذف می‌کند.<span id="idm46445089921480" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-0549a8716614802f" data-anchor=""><div id="conclusion-id00019" class="sect1" data-anchor="">
+<h1 id="block-829d6c9c11d032aa" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-2e2b2512d9f95c12" data-anchor="">Deprecation شاید شبیه کار ناخوشایند تمیز کردن خیابان پس از رژهٔ سیرک باشد. بااین‌حال با کاهش overhead نگهداری و بار شناختی مهندسان، اکوسیستم نرم‌افزار را بهتر می‌کند. نگهداری مقیاس‌پذیر سامانهٔ پیچیده در گذر زمان علاوه بر ساخت و اجرای نرم‌افزار، توان حذف سامانهٔ منسوخ یا بی‌استفاده را می‌خواهد.</p>
+
+<p id="block-07284c7bfa53b2e1" data-anchor="">فرایند کامل deprecation شامل مدیریت موفق چالش اجتماعی و فنی با سیاست و ابزار است. سود deprecation سازمان‌یافته و خوب‌مدیریت‌شده برای سازمان اغلب دیده نمی‌شود، ولی برای پایداری بلندمدت ضروری است.</p>
+</div></section>
+
+<section data-type="sect1" id="block-16a6ded36765d23e" data-anchor=""><div id="tlsemicolondrs-id00120" class="sect1" data-anchor="">
+<h1 id="block-7865bc9e6a042979" data-anchor="">نکته‌های کلیدی</h1>
+
+<ul id="block-ba93b963b89a5cbd" data-anchor="">
+	<li id="block-6cafa8710d193f52" data-anchor="">
+	<p id="block-f769e6e860d735dd" data-anchor="">سامانه‌های نرم‌افزاری هزینهٔ نگهداری پیوسته دارند که باید در برابر هزینهٔ حذفشان سنجید.</p>
+	</li>
+	<li id="block-39bc8aa1062f990b" data-anchor="">
+	<p id="block-29f7f775096f6c93" data-anchor="">حذف اغلب از ساخت اولیه سخت‌تر است، چون کاربران فعلی معمولاً سامانه را فراتر از طراحی اولیه به کار می‌برند.</p>
+	</li>
+	<li id="block-fccb8faf35e79d08" data-anchor="">
+	<p id="block-4596af62a1c62945" data-anchor="">با احتساب هزینهٔ خاموش کردن، تکامل سامانهٔ فعلی عموماً ارزان‌تر از جایگزین کردنش با سامانهٔ تازه است.</p>
+	</li>
+	<li id="block-d7eaee5ac830ef77" data-anchor="">
+	<p id="block-13148197059fe673" data-anchor="">ارزیابی صادقانهٔ هزینه‌های تصمیم به deprecation دشوار است. علاوه بر هزینهٔ مستقیم نگهداری سامانهٔ قدیمی، انتخاب از میان چند سامانهٔ مشابه که شاید مجبور باشند با هم interoperable باشند هزینهٔ اکوسیستمی دارد. سامانهٔ قدیمی شاید به‌شکل غیرمستقیم توسعهٔ feature سامانهٔ تازه را کند کند. این هزینه‌ها پراکنده و دشوار برای سنجش‌اند. هزینهٔ deprecation و حذف هم اغلب همین ویژگی را دارد.<span id="idm46445089910824" data-type="indexterm" data-anchor=""></span></p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-22d1205b13dd6ff7" data-anchor=""><p id="ch01fn146" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch15" href="#/read/software-engineering-at-google/ch15/ch01fn146-marker" data-fragment="ch01fn146-marker">1</a></sup> <a href="https://oreil.ly/heo5Q">«Design and Construction of Nuclear Power Plants to Facilitate Decommissioning»</a>، Technical Reports Series شمارهٔ <bdi dir="ltr">382</bdi>، IAEA، وین (<bdi dir="ltr">1997</bdi>).</p><p id="ch01fn147" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch15" href="#/read/software-engineering-at-google/ch15/ch01fn147-marker" data-fragment="ch01fn147-marker">2</a></sup> برای نمونه <a href="https://abseil.io/docs/cpp/tools/api-upgrades"><em class="hyperlink">https://abseil.io/docs/cpp/tools/api-upgrades</em></a> را ببینید.</p></div></div></section></article>

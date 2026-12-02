@@ -1,0 +1,231 @@
+<article><div id="book-content" data-anchor=""><div id="sbo-rt-content" data-anchor=""><h2 id="ch26" class="h2" data-anchor=""><span class="ash">Chapter 26</span>. Clean Boundaries</h2>
+<p class="obj-att" id="block-c3b82ed38df76abf" data-anchor="">by James Grenning</p>
+<div class="image" id="block-67846fbc1faebd14" data-anchor=""><img data-resource="assets/pg-f0103-01-13dc151e8f55.jpg" alt="Images" width="664" height="531" id="block-3d5b4d2bb259a833" data-anchor=""></div>
+<p id="block-cf8b1025cd4bd347" data-anchor="">We seldom control all the software in our systems. Sometimes we buy third-party packages or use open source. Other times we depend on teams in our own company to produce components or subsystems for us. Somehow we must cleanly integrate this foreign code with our own. In this section, we look at practices and techniques to keep the boundaries of our software clean.</p>
+<h3 id="ch26lev1sec1" class="h3" data-anchor="">Third-Party IoT Framework: Lots o’ Boundaries</h3>
+<p id="block-a620a0fbf4286e01" data-anchor="">My brother had an idea for automating the manual process that users of his product perform. The product is used by a technician testing a high-capacity water pump. The pump is tested by flowing water and manually measuring and recording water pressure at several nozzles. Given the geometry of the nozzles, pressure is converted into flow rate.</p>
+<p id="block-2ae19ac31a1a4f88" data-anchor="">The pump is permanently installed in a commercial or industrial building; water flows outside, onto the curb, and down a storm drain. Pump capacities are measured in thousands of gallons per minute. A manual test can take 20 to 30 minutes, and a lot of water is wasted in the process. Typically, pressure measurements are made with a physical gauge at several locations: inside the building next to the pump, and outside at the nozzles, with records kept manually on a clipboard.</p>
+<p id="block-9a73137a11ef539f" data-anchor="">The big idea was to measure pressure with an electronic gauge that could report its pressure once per second and have the readings shown on a tablet computer or smart phone. The first design used Bluetooth to communicate from the sensor to the tablet. It worked great in the lab, but in the field there was always a brick wall (or worse) in the way. Bluetooth could not penetrate the brick wall. So we dreamed up the following idea.</p>
+<p id="block-533ac22ec90c0d32" data-anchor="">With an off-the-shelf Internet of Things (IoT) infrastructure, we could get the water pressure measurements through brick walls.</p>
+<div class="image" id="block-9655e0fd9cd0c367" data-anchor=""><img data-resource="assets/pg-f0104-01-fdeb0041039c.jpg" alt="Images" width="969" height="600" id="block-62e7cd992228cb2d" data-anchor=""></div>
+<p id="block-0f8841298d824ec6" data-anchor="">We selected an IoT vendor with infrastructure that let us build our application in Python. Their existing radio system, along with our production code in Python, would make it possible for us to get a proof-of-concept prototype developed quickly.</p>
+<p id="block-9bc690ae19a07f96" data-anchor="">We set off to build a prototype, knowing we might need a different vendor once we went to market. Why did we doubt this vendor? At the prototype stage, we weren’t that concerned with cost. That could change by the time we went to market. Also, in the rapidly growing IoT market, this vendor may go out of business or get eaten by another IoT supplier. We wanted to preserve our business logic investment, so in our prototype, we needed clean code, separation of concerns, and a limited dependency on our vendor’s infrastructure.</p>
+<p id="block-4469ed8e51770459" data-anchor="">Nicely, our vendor provided a simple “hello world” IoT application to get started. Their “hello world” demo allowed us to send messages between a small Linux box (it was kind of like an industrial Raspberry Pi) and the little microcontroller-driven radios that would be married to our pressure sensors. We could morph their “hello world” example code into a layer that would contain all the dependencies on the vendor infrastructure.</p>
+<p id="block-6c22e63a9d9816ec" data-anchor="">Something I learned the hard way leads me to prefer starting with a working system and focusing on small changes to grow functionality and not break stuff. You know, it’s easier to keep a system working than to fix it after you break it! Test-driven development (TDD) allowed me to see the value of small, verified changes.</p>
+<p id="block-4d2fa2c5b93eb103" data-anchor="">The vendor had an elaborate application infrastructure we could take advantage of. It had a lot of capabilities. We just would not need everything it offered. We wanted to use the radios for some simple message passing, not marry the vendor (until death do us part). Consequently, we used very little of the vendor’s very wide interface.</p>
+<p id="block-191b2b82d0adcc60" data-anchor="">Let’s start with the sensor and the hub getting to know each other. The vendor makes this very easy. The hub and radios interact using a remote procedure call (RPC) mechanism. The hub has a full Python environment while the radio is limited to MicroPython.</p>
+<p id="block-137ae98ae1aecfb8" data-anchor="">The project is code-named Hydra, after the many-headed monster. The class <code dir="ltr">HydraNetwork</code> encapsulates all dependencies in the hub on the IoT vendor. The functions are low complexity and delegate to the communications infrastructure. Starting at the beginning, initialization, the hub announces itself to all the radios listening, then polls the framework for replies.</p>
+<pre class="pre1" dir="ltr" id="block-2afdeed65dde2f5e" data-anchor=""><code dir="ltr"># In the hub
+class HydraNetwork:
+  …
+  def announceHub(self):
+    self.broadcast('announceHub', '')
+    self.poll_a_second()</code></pre>
+<p id="block-1844d211e9f9d5d7" data-anchor="">Through the magic of the infrastructure RPC mechanism, the <code dir="ltr">announceHub()</code> function is called in the radio. The radio remembers the hub’s address and sends an acknowledgment to the hub.</p>
+<pre class="pre1" dir="ltr" id="block-8315ee6c9cda527b" data-anchor=""><code dir="ltr"># In the radio
+def announceHub():
+  global hub_addr
+  hub_addr = rpcSourceAddr()
+  info = nodeIdentity()
+  sendAck(hub_addr, 'announceHub', info)</code></pre>
+<p id="block-767974cb4bbbc5fb" data-anchor="">This sequence chart shows the asynchronous communications between the <code dir="ltr">HydraNetwork</code> hub and its <code dir="ltr">PressureSensors</code> on the IoT LAN.</p>
+<div class="image" id="block-eaa948ecbee68353" data-anchor=""><img data-resource="assets/pg-f0105-01-5586d43a98fe.jpg" alt="Images" width="742" height="410" id="block-e978161a325ef6e3" data-anchor=""></div>
+<p id="block-73e1d6b1c720f4c6" data-anchor="">Now, going back to the hub, the infrastructure RPC facility calls the hub’s <code dir="ltr">HydraNetwork.processAck()</code> function.</p>
+<pre class="pre1" dir="ltr" id="block-53c4dc9876c3c5d3" data-anchor=""><code dir="ltr"># In the hub
+class HydraNetwork:
+  …
+  def processAck(self, command, payload):
+    sensor_id = self.source_addr()
+    self.ack_handler.handle_reply(sensor_id, command, payload)</code></pre>
+<p id="block-d6afdcd87683198f" data-anchor="">The <code dir="ltr">ack_handler</code> is an injected dependency, which happens to be an instance of <code dir="ltr">HydraDataSource</code>. The method <code dir="ltr">handle_reply()</code> passes the received bookkeeping and payload to other parts of the Hydra system. As it turns out, there is nothing to do for the <code dir="ltr">'announceHub'</code> ACK from the radio.</p>
+<p id="block-a6f3ed65432d686a" data-anchor="">The <code dir="ltr">HydraDataSource</code> initiates a network PSI<sup><a id="fn26_1" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_1a" data-fragment="fn26_1a" data-anchor="">1</a></sup> read when its <code dir="ltr">flow_update()</code> method is called. The <code dir="ltr">flow_update()</code> method is called once per second during a flow test. Each update has a <code dir="ltr">sync_token</code> so that asynchronous measurement replies can be grouped together by second. When a new second starts, a report is saved from the previous second. More on that later.</p>
+<p class="footnote" id="block-8c6bf47286fa79ad" data-anchor=""><sup><a id="fn26_1a" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_1" data-fragment="fn26_1" data-anchor="">1</a></sup> For example, [PPP02], <a href="http://www.butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod">http://www.butunclebob.com/ArticleS.UncleBob.PrinciplesOfOod</a>, and <a href="https://en.wikipedia.org/wiki/SOLID_(object-oriented_design)">https://en.wikipedia.org/wiki/SOLID_(object-oriented_design)</a> (or just google “SOLID”).</p>
+<pre class="pre1" dir="ltr" id="block-dd729f6b7e0a6ce8" data-anchor=""><code dir="ltr"># In the hub
+class HydraDataSource:
+   …
+   def flow_update(self):
+        self.sync_token.next()
+        self.network.broadcast(
+                        'initiateRead',
+                         self.sync_token.value())
+        self.report = self.reply_dispatcher.report()</code></pre>
+<p id="block-241a07541b0f000c" data-anchor="">When <code dir="ltr">'initiateRead'</code> is broadcast to the sensor network, each radio replies asynchronously. Again, via the IoT framework, <code dir="ltr">initiateRead()</code> is called in the <code dir="ltr">PressureSensor</code> module.</p>
+<p id="block-081c564a98c90bee" data-anchor="">First, <code dir="ltr">initiateRead()</code> responds with an ACK and then calls <code dir="ltr">reportMeasurement(sync_token)</code> to get the latest PSI value.</p>
+<p id="block-89729bb4d8daa8ba" data-anchor="">I neglected to tell you about another boundary. There is a separate microcontroller responsible for reading the analog-to-digital converter (ADC) and doing the needed math. The call to <code dir="ltr">reportMeasurement()</code> writes to a serial connection asking the ADC microcontroller for the next measurement.</p>
+<div class="image" id="block-821b256f9b9a79ce" data-anchor=""><img data-resource="assets/pg-f0107-01-e8236df24031.jpg" alt="Images" width="974" height="497" id="block-d9278678f95d2d4c" data-anchor=""></div>
+<pre class="pre1" dir="ltr" id="block-449f2c9e2126a2ba" data-anchor=""><code dir="ltr"># In the radio
+def initiateRead(sync_token):
+    global hub_addr
+    hub_addr = rpcSourceAddr()
+    sendAck(hub_addr, 'initiateRead', sync_token)
+    reportMeasurement(sync_token)
+
+def reportMeasurement(sync_token):
+    print 'RA ' + sync_token
+
+@setHook(HOOK_STDIN)
+def measurementDone(reply):
+    stdin_info = getInfo(STDIN_INFO)
+    if stdin_info != STDIN_RECEIVED:
+      reply = 'Error: Invalid STDIN_INFO'+
+                              str(stdin_info)
+    sendAck(hub_addr,'SensorReply',reply[:MAX_SIZE])</code></pre>
+<p id="block-4c63271ff85dcae0" data-anchor="">It takes a little time to get a new ADC value and convert it to PSI. When the measurement is ready, the ADC microcontroller sends back a CSV string using the serial connection. The <code dir="ltr">HOOK_STDIN</code> notifies <code dir="ltr">measurementDone()</code>, providing a reply. If there is no serial communication error, the reply includes the <code dir="ltr">sync_token</code> and sensor configuration. The reply is sent as a <code dir="ltr">SensorReply</code> ACK to the hub.</p>
+<p id="block-1ac5e3247fb5711f" data-anchor="">Meanwhile, back at the hub, the hub is collecting ACK messages. ACK messages are sent to <code dir="ltr">handle_reply()</code>. A <code dir="ltr">'SensorReply'</code> ACK is given to the <code dir="ltr">reply_dispatcher.sensor_update()</code>. The <code dir="ltr">reply_dispatcher</code> knows the message format, and where to send it once it is parsed. The payload is a simple set of CSVs. The <code dir="ltr">reply_dispatcher</code> and collaborators are test driven and free from IoT dependencies.</p>
+<pre class="pre1" dir="ltr" id="block-887ff458987e9fa5" data-anchor=""><code dir="ltr">class HydraDataSource:
+   …
+  def handle_reply(self, sensor_id,
+                   command, payload):
+   sync_token = self.sync_token.value
+    if command == 'SensorReply':
+      result = self.reply_dispatcher.
+                   sensor_update(sensor_id,
+                                sync_token,
+                                payload)</code></pre>
+<p id="block-822f4c55921bf407" data-anchor="">Because <code dir="ltr">HydraNetwork</code> encapsulated all IoT framework dependencies, we could substitute a different vendor’s IoT infrastructure.</p>
+<h3 id="ch26lev1sec2" class="h3" data-anchor="">UI/Application Boundary</h3>
+<p id="block-0c4c5708a42fd670" data-anchor="">Next, let’s look at the UI/application boundary. The user interface of the system is a Web browser on a tablet or smart phone. We used the popular Python/Flask Web server framework. The application runs on a small Linux box as two processes.</p>
+<p id="block-9e4bdefd80ddea3a" data-anchor="">The <code dir="ltr">Collector</code> process collects measurements from the <code dir="ltr">HydraNetwork</code>. The <code dir="ltr">WebServer</code> process runs the customized Flask Web server in the main thread. The user has buttons to start and stop the flow test, which comes to the <code dir="ltr">Collector</code> in the <code dir="ltr">CommandQueue</code>. Measurement updates are sent asynchronously to the <code dir="ltr">ReplyQueue</code> once a synchronized group of measurements is collected.</p>
+<div class="image" id="block-3300681bdc99fb6d" data-anchor=""><img data-resource="assets/pg-f0108-01-cb15a23f3ea8.jpg" alt="Images" width="967" height="422" id="block-4a4a8ae6a92a9516" data-anchor=""></div>
+<p id="block-67ccc8d9499d1bb3" data-anchor="">The <code dir="ltr">Collector</code> process entry point is the <code dir="ltr">measurement_loop()</code> function, which waits on the <code dir="ltr">CommandQueue</code> with a one-second timeout. Each timeout initiates a <code dir="ltr">refresh/flow_update</code> of the measurement data all the way down to the ADC microcontroller (not shown in this diagram).</p>
+<pre class="pre1" dir="ltr" id="block-8e4c90cbff08d072" data-anchor=""><code dir="ltr"># Collector process entry function
+def measurement_loop(command_q, reply_q,
+                    command_runner, update_interval):
+ command = None
+  while command != HYDRA_EXIT:
+    command = get_message(command_q, update_interval)
+    if command == None:
+      Command = HYDRA_REFRESH
+    reply = command_runner.run(command)
+    put_message(reply_q, reply)</code></pre>
+<p id="block-5e0fde45884f1716" data-anchor="">There are a number of application objects not shown, but then they are not at the boundary. We’ll look at a bigger picture soon.</p>
+<p id="block-315dda0d3a06f3f5" data-anchor="">Let’s take a quick look at <code dir="ltr">hydra_run()</code>. This function is called from <code dir="ltr">main()</code> with its <code dir="ltr">data_source</code> injected. In production, a <code dir="ltr">HydraDataSource</code>, with its <code dir="ltr">HydraNetwork</code>, is injected. During development and testing, we have a simulated data source where a network is not needed.</p>
+<p id="block-48862875395a4c4f" data-anchor="">The <code dir="ltr">hydra_run()</code> function puts everything in motion and is called from <code dir="ltr">main()</code>. The following code starts the <code dir="ltr">Collector</code> process running the Web server in the main thread of execution.</p>
+<pre class="pre1" dir="ltr" id="block-a95ac14572a1b6bc" data-anchor=""><code dir="ltr">def hydra_run(port, data_source, polling_rate,
+                                 logger):
+  logger.info("Hydra start")
+  command_runner = CommandRunner(data_source,
+                                   logger)
+  collector = Process(
+                target=measurement_loop,
+                args=(command_q, reply_q,
+                      command_runner, polling_rate))
+  collector.start()
+  sleep(1)
+  logger.info("Hydra collector started")
+  run_hydra_web_server(port, command_q, reply_q)
+  logger.info("Hydra web server exited")
+  command_q.put(HYDRA_EXIT)
+  collector.join()
+  logger.info("Hydra shut down")</code></pre>
+<p id="block-96dfd9e517336282" data-anchor="">This is a little messy, as all the dependencies come together here. On the plus side, the code is not complex and probably won’t change much.</p>
+<p id="block-8c0461680383b3f0" data-anchor="">Let’s review some of the important attributes of our clean boundaries.</p>
+<p id="block-0ff86ed50667c03f" data-anchor=""><strong>About the IoT isolation:</strong></p>
+<p class="bullet" id="block-a40c67fb24e1ea82" data-anchor="">▪ The business logic is free from the radio system knowledge.</p>
+<p class="bullet" id="block-9221693914187c5e" data-anchor="">▪ IoT-dependent functions are low complexity.</p>
+<p class="bullet" id="block-39ae1a8e066ed8f5" data-anchor="">▪ IoT-dependent functions are unlikely to change often or much.</p>
+<p id="block-237762cc93e4e20f" data-anchor=""><strong>About the UI isolation:</strong></p>
+<p class="bullet" id="block-c530032122b370df" data-anchor="">▪ Business logic is separate from the UI.</p>
+<p class="bullet" id="block-499c5805b1d4fb11" data-anchor="">▪ Communications between the application to the Web server rely on a simple queuing mechanism.</p>
+<p id="block-d78f9438530b6c70" data-anchor=""><strong>About concurrency:</strong></p>
+<p class="bullet" id="block-25f9da3950acc32f" data-anchor="">▪ None of the business logic is concerned with concurrency.</p>
+<p class="bullet" id="block-04da2a7d2e7ad857" data-anchor="">▪ Concurrency mechanisms are in low-complexity functions with a low risk of changes.</p>
+<p id="block-f3424f3bf76b970b" data-anchor=""><strong>About object creation and binding:</strong></p>
+<p class="bullet" id="block-6806bdebf8404c18" data-anchor="">▪ Object creation is separate from object usage.</p>
+<p class="bullet" id="block-b8320e7e5ca0952d" data-anchor="">▪ During initialization, the concrete objects are created and bound to processes and to each other.</p>
+<p class="bullet" id="block-efa1e5154aeb2ca1" data-anchor="">▪ Binding is based on a need-to-know basis.</p>
+<h4 id="ch26lev2sec1" class="h4" data-anchor="">SOLID and Hexagonal Architecture</h4>
+<p id="block-3685510927d99176" data-anchor="">We’ve looked at the little pieces; now let’s look at a bigger picture and the relationship between the classes in the design. Following the SOLID principles and isolating dependencies of the outside world naturally leads to something that Alistair Cockburn calls the <em>Hexagonal architecture</em><sup><a id="fn26_2" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_2a" data-fragment="fn26_2a" data-anchor="">2</a></sup> (aka Ports and Adapters).</p>
+<p class="footnote" id="block-4aae93162fdf63a5" data-anchor=""><sup><a id="fn26_2a" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_2" data-fragment="fn26_2" data-anchor="">2</a></sup> [Hex].</p>
+<p id="block-907bab0c4237223f" data-anchor="">Inside the hexagon is all the product’s logic and behavior. Instead of a big ball of mud inside, responsibilities are allocated to separate classes, functions, and domain objects. Outside the hexagon is the execution environment. The application depends on service abstraction layers and the edge of the hexagon.</p>
+<p id="block-6e242a9ac26711fa" data-anchor="">There are two <code dir="ltr">MessageQueue</code> instances: the <code dir="ltr">CommandQueue</code> and the <code dir="ltr">ReplyQueue</code>. The UI, through the <code dir="ltr">CommandQueue</code>, drives the system. The user starts a test with a button on the Web page, which writes the “start” command to the <code dir="ltr">CommandQueue</code>. The start command works its way to the sensors that start collecting measurements. The <code dir="ltr">CommandRunner</code> does a timed wait for new UI commands. Each one-second timeout causes the <code dir="ltr">CommandRunner</code> to initiate a new update from the sensors. The previous second’s sensor readings are bundled into a report that is sent to the <code dir="ltr">ReplyQueue</code>. The following diagram shows how that message starts the flow test. We also saw the connection of the <code dir="ltr">CommandRunner</code> to the queues in the <code dir="ltr">measurement_loop()</code> in a code snippet earlier.</p>
+<div class="image" id="block-e88bdac68aff39cd" data-anchor=""><img data-resource="assets/pg-f0110-01-3f70db8fde2a.jpg" alt="Images" width="974" height="584" id="block-c1a34f128b245f57" data-anchor=""></div>
+<p id="block-b9a3c329c093066e" data-anchor="">The <code dir="ltr">HydraNetwork</code> encapsulates the dependencies on the ACME IoT vendor framework. <code dir="ltr">HydraNetwork.broadcast()</code> tells all sensors in the network to report their latest measurements. As individual radio replies are received, <code dir="ltr">HydraNetwork</code> calls <code dir="ltr">handle_reply()</code>, feeding the latest <code dir="ltr">PressureSensor</code> messages into the Hydra application. Hydra knows nothing about the ACME IoT.</p>
+<p id="block-5bea44afa203bdeb" data-anchor="">The interfaces of <code dir="ltr">broadcast()</code> and <code dir="ltr">handle_reply()</code> have more to do with what the application wants from the ACME IoT than what the ACME IoT offers. <code dir="ltr">HydraDataSource</code> knows it has a network of sensors, but only needs it to broadcast the need for an update and to receive the updates. It’s important that the interfaces at the boundary of the hexagon are about the Hydra application’s needs and not about ACME’s offerings. The ACME IoT has facilities that are very close to our needs, so the adapter is very thin and has low complexity.</p>
+<p id="block-40e16b9d27f685c0" data-anchor="">As our product, or the IoT vendor offerings, evolve, we may want to change vendors. If the time comes where we need to replace the ACME IoT or support multiple vendors, the <code dir="ltr">HydraNetwork</code> class would have to be evolved.</p>
+<p id="block-f3e0c369123deaf3" data-anchor="">Imagine some new IoT vendor, BrandX, who could provide significant cost savings. Unfortunately, BrandX does not have a broadcast built in, as ACME does. Instead, each radio has to be addressed individually. The BrandX <code dir="ltr">HydraNetwork</code> implementation could implement <code dir="ltr">broadcast()</code>, but it would have knowledge of each sensor connection to do so. That layer might become nontrivial, but we could change the vendor without the risk of touching the Hydra core application.</p>
+<h4 id="ch26lev2sec2" class="h4" data-anchor="">Exploring and Learning Boundaries</h4>
+<p id="block-b52eed9164d67326" data-anchor="">Third-party code helps us get more functionality delivered in less time. Where do we start when we want to utilize some third-party package? It’s not our job to test the third-party code, but it may be in our best interest to write tests for the third-party code we use.</p>
+<p id="block-8bce0564c3550ee6" data-anchor="">Suppose it is not clear how to use our third-party library. We might spend a day or two (or more) reading the documentation and deciding how we are going to use it. Then, we might write our code to use the third-party code and see whether it does what we think. We would not be surprised to find ourselves bogged down in long debugging sessions trying to figure out whether the bugs we are experiencing are in our code or theirs.</p>
+<p id="block-e788e8f20760f160" data-anchor="">Learning the third-party code is hard. Integrating the third-party code is hard too. Doing both at the same time is doubly hard.</p>
+<p id="block-fbd6dab5aeda5b11" data-anchor="">What if we took a different approach? Instead of experimenting and trying out the new stuff in our production code, we could write some tests to explore our understanding of the third-party code. Jim Newkirk calls such tests <em>learning tests</em>.<sup><a id="fn26_3" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_3a" data-fragment="fn26_3a" data-anchor="">3</a></sup></p>
+<p class="footnote" id="block-0dbea74963b9437e" data-anchor=""><sup><a id="fn26_3a" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_3" data-fragment="fn26_3" data-anchor="">3</a></sup> [BeckTDD], pp. 136–137.</p>
+<p id="block-020384856d1f0445" data-anchor="">In learning tests, we call the third-party API, as we expect to use it in our application. We’re essentially doing controlled experiments that check our understanding of that API. The tests focus on what we want out of the API.</p>
+<p id="block-531701ded2412198" data-anchor="">Not having done concurrent programming in Python before, I thought it would be a good idea to learn how the concurrency and communications mechanisms work before using them. I could simply read the docs and integrate their usage into my production code, or I could experiment and learn from the comfort of test cases.</p>
+<p id="block-1177d34c242221c0" data-anchor="">From looking at the documentation, I decided to test-drive two functions, <code dir="ltr">put_message()</code> and <code dir="ltr">get_message()</code>, that put and get messages from a queue.</p>
+<p id="block-dd53233b9da51147" data-anchor="">Here are the tests that helped me know for sure that I understood how Python’s <code dir="ltr">Queue</code> works.</p>
+<pre class="pre1" dir="ltr" id="block-efa8fc181a77a9ea" data-anchor=""><code dir="ltr">class QueueTest(unittest.TestCase):
+    def test_get_message_returns_message(self):
+    q = Queue(maxsize=1)
+    self.assertTrue(put_message(q, 'hey'))
+    self.assertEqual('hey', get_message(q, 1.0))
+
+  def test_get_message_None_when_timeout(self):
+    q = Queue(maxsize=1)
+    self.assertEqual(None, get_message(q, 0.01))
+
+  def test_get_message_None_empty_no_wait(self):
+    q = Queue(maxsize=1)
+    self.assertEqual(None, get_message(q, 0.0))
+
+  def test_put_message_True_for_success(self):
+    q = Queue(maxsize=1)
+    self.assertTrue(put_message(q, 'hey'))
+    self.assertEqual('hey', get_message(q, 1.0))
+
+  def test_put_message_False_when_full(self):
+    q = Queue(maxsize=1)
+    self.assertTrue(put_message(q, 'hey1'))
+    self.assertFalse(put_message(q, 'hey2'))
+    self.assertEqual('hey1', get_message(q, 1.0))</code></pre>
+<p id="block-c178e25edb270219" data-anchor="">Now that we know how <code dir="ltr">Queue</code> functions work, let’s use them to communicate with a <code dir="ltr">Process</code>. First, we define a function, <code dir="ltr">worker()</code>, that will be executed on a separate <code dir="ltr">Process</code>. It gets from <code dir="ltr">in_q</code>, puts to <code dir="ltr">out_q</code>, and then exits. At the time, we expected to use this approach to separate the Hydra core from the <code dir="ltr">WebServer</code>.</p>
+<pre class="pre1" dir="ltr" id="block-e7612629e5693b78" data-anchor=""><code dir="ltr">def worker(in_q, out_q):
+  message = get_message(in_q, 0.05)
+  if message:
+    put_message(out_q, message)
+
+class ProcessLearningTest(unittest.TestCase):
+
+  def setUp(self):
+    self.command_q = Queue(maxsize=1)
+    self.reply_q = Queue(maxsize=1)
+    self.process = Process(target=worker,
+                      args=(self.command_q,
+                      self.reply_q,))
+    self.process.daemon = True
+
+  def test_thread_q_message_echos(self):
+    put_message(self.command_q, 'Do this')
+    self.process.start()
+    reply = self.reply_q.get(True, 0.1)
+    self.process.join()
+    self.assertEqual('Do this', reply)
+
+  def test_thread_message_timeout(self):
+    self.process.start()
+    reply = get_message(self.reply_q, 0.1)
+    self.process.join()
+    self.assertEqual(None, reply))</code></pre>
+<p id="block-5440dc4fa542030d" data-anchor="">These learning tests cost nothing. We have to learn mechanics anyway, and writing those tests was an easy and isolated way to get that knowledge. The learning tests were precise experiments that helped increase our understanding.</p>
+<p id="block-16ca53463ed656bc" data-anchor="">Not only are learning tests free, they have a positive return on investment. When there are new releases of the third-party package, we run the learning tests to see whether there are behavioral differences.</p>
+<p id="block-8dd2ecdc3f2d86a2" data-anchor="">Learning tests verify that the third-party packages we are using work the way we expect them to. Once integrated, there are no guarantees that the third-party code will stay compatible with our needs. The original authors will have pressures to change their code to meet new needs of their own. They will fix bugs and add new capabilities. With each release comes new risk. If the third-party package changes in some way that is incompatible with our tests, we will find out right away.</p>
+<p id="block-fbce03c5e1b42cdf" data-anchor="">In this case, who expects Python to change? So, there is no future payback. Well, actually, Python did change. While converting the Hydra code from Python 2 to Python 3, the packaging changed; some edits were needed to compile and run the tests. Nicely, our learning tests showed us the behavior was preserved.</p>
+<p id="block-cca3b88bb238f89c" data-anchor="">Regardless of whether you need the learning provided by the learning tests, a clean boundary should be supported by a set of boundary tests that exercise the interface the same way the production code does. Without these boundary tests to ease the migration, we might be tempted to stay with the old version longer than we should.</p>
+<h4 id="ch26lev2sec3" class="h4" data-anchor="">Using Code That Does Not Yet Exist</h4>
+<p id="block-7a8b65837366eca5" data-anchor="">There is another kind of boundary, one that separates the known from the unknown. There are often places in the code where our knowledge seems to drop off the edge. Sometimes what is on the other side of the boundary is unknowable (at least right now). Sometimes we choose to look no further than the boundary.</p>
+<p id="block-c6d67b81f74dc229" data-anchor="">A number of years back I was part of a team developing software for a radio communications system. There was a subsystem, the “Transmitter,” that we knew little about, and the people responsible for the subsystem had not gotten to the point of defining their interface. We did not want to be blocked, so we started our work away from the unknown part of the code.</p>
+<p id="block-947f6ca4473438dc" data-anchor="">We had a pretty good idea of where our world ended and the new world began. As we worked, we sometimes bumped up against this boundary. Though mists and clouds of ignorance obscured our view beyond the boundary, our work made us aware of what we <em>wanted</em> the boundary interface to be. We wanted to tell the transmitter something like this:</p>
+<p class="bq" id="block-04b074fac1657ec1" data-anchor=""><em>Key the transmitter on the provided frequency and emit an analog representation of the data coming from this stream.</em></p>
+<p id="block-301ce9e3fff52bff" data-anchor="">We had no idea how that would be done, because the hardware and the API had not been designed yet. So we would have to work out the details later.</p>
+<p id="block-5c5beb90fb71c7ab" data-anchor="">To keep from being blocked, we defined our own interface to the nonexistent hardware. We called it something catchy, like <code dir="ltr">Transmitter</code>. We gave it a method called <code dir="ltr">transmit</code> that took a frequency and a data stream. This was the interface we wished we had.</p>
+<p id="block-c97ae3a716a06e01" data-anchor="">One good thing about writing the interface is that it’s under our control. This helps keep client code more readable and focused on what it is trying to accomplish. On the client side of the boundary, we are not burdened by the many implementation details. If we had a hardware abstraction layer (HAL), we probably would have started depending on that. HALs usually are not all that abstract from the application perspective. Not knowing the HAL, we had no way to depend on it. Instead of a liability, for now it was an advantage.</p>
+<p id="block-20be60340bba732c" data-anchor="">In the following diagram, you can see that we insulated the <code dir="ltr">CommunicationsController</code> classes from the transmitter API (which was out of our control and currently undefined). By using our own application-specific interface, we kept our <code dir="ltr">CommunicationsController</code> code clean and expressive. Once the transmitter API was defined, we wrote the <code dir="ltr">TransmitterAdapter</code> to bridge the gap. The Adapter<sup><a id="fn26_4" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_4a" data-fragment="fn26_4a" data-anchor="">4</a></sup> encapsulated the interaction with the API and provides a single place to change when the API evolves.</p>
+<p class="footnote" id="block-549e717cc4cb9ecd" data-anchor=""><sup><a id="fn26_4a" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_4" data-fragment="fn26_4" data-anchor="">4</a></sup> See the Adapter pattern in [GOF95].</p>
+<div class="image" id="block-6ec69e919aee5830" data-anchor=""><img data-resource="assets/pg-f0114-01-26a92bc30560.jpg" alt="Images" width="975" height="346" id="block-593b02bdfbd5e54c" data-anchor=""></div>
+<p id="block-cb67fdb9c01f41ba" data-anchor="">This design also gives us a very convenient seam<sup><a id="fn26_5" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_5a" data-fragment="fn26_5a" data-anchor="">5</a></sup> in the code for testing. Using a suitable <code dir="ltr">FakeTransmitter</code>, we can test the <code dir="ltr">CommunicationsController</code> classes. Once we have the <code dir="ltr">TransmitterAPI</code>, we can also create boundary tests that make sure we are using the API correctly.</p>
+<p class="footnote" id="block-a98a610222667b2c" data-anchor=""><sup><a id="fn26_5a" data-chapter="ch26" href="#/read/clean-code/ch26/fn26_5" data-fragment="fn26_5" data-anchor="">5</a></sup> See more about seams in [WELC].</p>
+<h3 id="ch26lev1sec3" class="h3" data-anchor="">Clean Boundaries</h3>
+<p id="block-316c485b97dbcbd5" data-anchor="">Interesting things happen at boundaries. Change is one of those things. Good software designs accommodate change without huge investments and rework. When we use code that is out of our control, special care must be taken to protect our investment and make sure future change is not too costly.</p>
+<p id="block-79e62233c790ac91" data-anchor="">Code at the boundaries needs clear separation and tests that define expectations. We should avoid letting too much of our code know about the third-party particulars. It’s better to depend on something <em>you</em> control than on something you don’t control, lest it end up controlling you.</p>
+<p id="block-93d609ec4781ee8d" data-anchor="">We manage third-party boundaries by having very few places in the code that refer to them. We may wrap third-party dependencies in an ADAPTER to convert from our application-centered interface to the provided interface. Either way, our code speaks to us better, promotes internally consistent usage across the boundary, and has fewer maintenance points when the third-party code changes.</p>
+</div></div></article>

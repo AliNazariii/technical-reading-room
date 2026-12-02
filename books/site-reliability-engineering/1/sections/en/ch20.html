@@ -1,0 +1,1908 @@
+<article><section data-type="chapter" id="block-2ae45ee756601e45" data-anchor=""><div id="ch20" class="chapter" data-anchor="">
+<h1 id="block-2ff1dc9aaa410687" data-anchor=""><span class="label">Chapter 20. </span>How SRE Supports AI</h1>
+
+
+<p class="byline" id="block-5eebec9540c878da" data-anchor="">By Dan Dennison, Isaac Albarrán Muñoz, John Lunney, and Rita Lu<br>
+
+<span class="keep-together">with Garrett Holthaus</span></p>
+
+<p id="block-120d60a0701564bd" data-anchor="">This chapter is one of two in this book that discuss the intersection
+of AI and Site Reliability Engineering. Here, we focus on the application of the
+various aspects of the SRE discipline to the operation of AI
+services. <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21" data-fragment="ch21">Chapter 21</a> concentrates on the
+application of AI to the SRE discipline.</p>
+
+<p id="block-c2cc5d13cf0ceec9" data-anchor="">Artificial intelligence <span id="id2724" data-type="indexterm" data-anchor=""></span>is the overarching field dedicated to creating machines capable of
+human-like reasoning and problem solving, encompassing everything from
+simple expert systems to autonomous agents that use large language
+models (LLMs) as reasoning engines. While machine learning<span id="id2725" data-type="indexterm" data-anchor=""></span><span id="id2726" data-type="indexterm" data-anchor=""></span> (ML) is a
+specific subset of AI that allows systems to learn from data patterns
+without explicit programming—powering tasks such as image recognition and
+fraud detection—the two fields often overlap. This is most evident in
+technologies like<span id="id2727" data-type="indexterm" data-anchor=""></span><span id="id2728" data-type="indexterm" data-anchor=""></span> LLMs, which use deep learning (an ML technique) to
+achieve the sophisticated AI capability of understanding and generating
+human-like language, effectively blurring the lines between data-driven
+learning and broader intelligent behavior.</p>
+
+<p id="block-fd9b0042830cad50" data-anchor="">The wide proliferation of artificial intelligence and machine learning
+applications has not left the discipline of <span id="ml_sre_erlsup" data-type="indexterm" data-anchor=""></span><span id="ai_sre_erlsup" data-type="indexterm" data-anchor=""></span>SRE untouched. In fact, the
+first Google SRE team supporting ML applications was
+founded in 2009 to support the <span id="id2729" data-type="indexterm" data-anchor=""></span>Smart Ad Selection
+System,<sup><a id="id2730-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2730" data-fragment="id2730" role="doc-noteref" data-anchor="">1</a></sup> which had been created five years earlier to supply the Google Search ads auction
+with fresh predicted click-through rate data by training on log data.
+Since the formation of that first SRE team, the number of applications,
+use cases, systems developed, and SRE teams founded in support of AI and
+ML systems has expanded rapidly.</p>
+
+<p id="block-bedda9e991744591" data-anchor="">Today, Google SRE supports both AI and underlying ML systems of all
+sorts, with differing engagement models. Some infrastructure teams
+specialize in distinct areas, including a significant focus on the LLM
+serving and agent stack, experiment infrastructure, and storage. Other
+teams are more consumer-focused in nature, while still others are more
+enterprise-focused.</p>
+
+<p id="block-3bb45fed74c6c634" data-anchor="">Teams that are focused primarily on supporting researcher workflows have
+adopted a hybrid SRE engagement model, aligning with
+the enterprise segment’s focus on long-term partnerships while embracing a consumer-style “mitigate first, communicate
+second” viewpoint to maintain the high <span id="id2731" data-type="indexterm" data-anchor=""></span><span id="id2732" data-type="indexterm" data-anchor=""></span>velocity the business requires.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9b2ec486ef34d3fe" data-anchor=""><div id="ch20_core_ml_concepts" class="sect1" data-anchor="">
+<h1 id="block-57b924539b8b4ac7" data-anchor="">Core ML Concepts</h1>
+
+<p id="block-c7068c81fcfb00cc" data-anchor="">Let’s start with a<span id="ml_term" data-type="indexterm" data-anchor=""></span> few definitions, before we dive into the architecture and operational mechanics of delivering AI. This will ensure you have a clear reference point as we explore the stack. The following core ML-specific concepts are discussed in this chapter:</p>
+<dl id="block-668f31f638c3fe18" data-anchor="">
+<dt id="block-f6b7016be04f2a25" data-anchor="">Training (model creation)</dt>
+<dd id="block-95da71ef35758ddd" data-anchor="">
+<p id="block-19b6eb79fb8cc34f" data-anchor="">The computationally <span id="id2733" data-type="indexterm" data-anchor=""></span>intensive process of feeding vast amounts of
+prepared data into an algorithm. During this phase, the system learns
+patterns and adjusts its internal parameters (weights and biases) until
+it can accurately execute its intended task. To prevent a model from
+degrading over time, this process is frequently transformed into an
+automated, recurring production pipeline, often referred to as
+continuous training<span id="id2734" data-type="indexterm" data-anchor=""></span> (CT).</p>
+</dd>
+<dt id="block-f0e96929483181f6" data-anchor="">Inference (model serving)</dt>
+<dd id="block-22b8339a676e655c" data-anchor="">
+<p id="block-09b31a6209f41ea0" data-anchor="">The phase in which a trained <span id="id2735" data-type="indexterm" data-anchor=""></span>model is deployed to an environment where
+it can receive new, unseen input data and produce a prediction,
+classification, or generated response.</p>
+</dd>
+<dt id="block-9671f04fa64a203c" data-anchor="">Model quality and performance</dt>
+<dd id="block-9116921a3289ffd4" data-anchor="">
+<p id="block-4b6b8f616caaf18b" data-anchor="">The measure of a <span id="id2736" data-type="indexterm" data-anchor=""></span><span id="id2737" data-type="indexterm" data-anchor=""></span>model’s effectiveness and reliability in performing its
+intended task. This encompasses its predictive accuracy, precision, and
+recall, as well as its adherence to fairness and safety constraints.</p>
+</dd>
+<dt id="block-2151ec607a9eca5f" data-anchor="">Online machine learning</dt>
+<dd id="block-409a89a6258804c7" data-anchor="">
+<p id="block-e5cd297ecc37e6a3" data-anchor="">A paradigm where a system <span id="id2738" data-type="indexterm" data-anchor=""></span>continuously updates its model using a stream
+of live data, allowing it to adapt to changing patterns in
+near real time. This is in contrast to models that are trained offline
+on a static dataset and then served, such as many LLMs.</p>
+</dd>
+</dl>
+<dl id="block-6a38e0cf9b1178ae" data-anchor="">
+<dt id="block-c356c3fdc9dc6216" data-anchor="">Tokens and context windows</dt>
+<dd id="block-ee813d00cd7a2f5d" data-anchor="">
+<p id="block-45e7d93669b39919" data-anchor="">In generative AI, a token <span id="id2739" data-type="indexterm" data-anchor=""></span><span id="id2740" data-type="indexterm" data-anchor=""></span>is the fundamental unit of data processed by
+the model. While often representing text (such as a word or subword),
+tokens can also represent discrete elements of images, audio, or video
+in multimodal models. The context window is the maximum number of tokens
+a model can process in a single request. This window is a composite: it
+typically contains the system prompt (the preamble and configuration
+that dictate the model’s behavior), the user’s current input, and the
+accumulated history of previous<span id="id2741" data-type="indexterm" data-anchor=""></span> inputs and generated outputs from the
+ongoing session.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d7a1be3f946fa5e3" data-anchor=""><div id="ch20_delivering_ai_and_ml_systems" class="sect1" data-anchor="">
+<h1 id="block-fec3802aa2ebf35a" data-anchor="">Delivering AI and ML Systems</h1>
+
+<p id="block-42f17bc846e8e64c" data-anchor="">AI systems, like <span id="aisys_arch" data-type="indexterm" data-anchor=""></span><span id="mlsysarch" data-type="indexterm" data-anchor=""></span><span id="archi_aiml" data-type="indexterm" data-anchor=""></span>traditional systems, are structured in layers. An
+example reference architecture starts with specialized hardware, like
+GPUs or other accelerators such as TPUs and Trainiums, and is supported
+by high-performance networking and storage. Above this, a cluster
+management layer (e.g., Kubernetes or other proprietary cluster and job
+management systems) orchestrates these resources, handling complex
+scheduling needs such as topology awareness and gang scheduling—critical
+elements for large-scale training and inference.<sup><a id="id2742-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2742" data-fragment="id2742" role="doc-noteref" data-anchor="">2</a></sup> The ML frameworks
+and systems layer manages the distributed math operations, ensuring that,
+regardless of the framework chosen (e.g., PyTorch plus custom kernels), compilation produces the correct architecture-specific code and
+job layout for the learning task.<sup><a id="id2743-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2743" data-fragment="id2743" role="doc-noteref" data-anchor="">3</a></sup>
+As an example, with Google Cloud, either
+JAX<sup><a id="id2744-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2744" data-fragment="id2744" role="doc-noteref" data-anchor="">4</a></sup> or PyTorch can compile
+to <a href="https://oreil.ly/JqivA">Accelerated Linear Algebra (XLA)</a> for deployment to
+<a href="https://oreil.ly/lTyP2">Pathways</a>.</p>
+
+<p id="block-4508ba46935dc2eb" data-anchor="">Adopting a vertically integrated platform such as the one shown in
+<a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig01" data-fragment="ch20_fig01">Figure 20-1</a>—whether developed internally or accessed through advanced
+cloud services—allows organizations to achieve a higher baseline of
+reliability and efficiency across their AI workloads. By using platforms
+that unify hardware, libraries, and compilers, teams can move away from
+bespoke, unscalable solutions and benefit from centralized
+services that implement sophisticated resource management for expensive
+accelerators. This platform-based
+approach offers off-the-shelf components for model training and serving,
+creating a “flywheel effect” where infrastructure improvements benefit
+all users and allow product teams to focus on core logic rather than
+underlying systems. Ultimately, choosing an integrated AI stack where
+reliability is embedded from the outset ensures the environment is
+observable, scalable, and resilient enough to meet high-velocity
+requirements.</p>
+
+<figure id="ch20_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2001-6d94ce20ea96.jpg" alt="Diagram of an ML system architecture stack showing layers from hardware to applications, illustrating integrated components for scalable AI workloads." id="block-d0529fec9727d8fc" data-anchor="">
+<figcaption id="block-c4d7769c202d2429" data-anchor=""><span class="label">Figure 20-1. </span>Layers of the ML system architecture at Google</figcaption>
+</figure>
+
+<p id="block-f72cb6ec12ce8bc7" data-anchor="">Moving up the stack, the shared model inference layer, where a trained
+model makes a prediction given an input, provides a common set of
+primitives to enable serving models at scale. The data management
+systems layer handles lineage and policy enforcement for both the
+training data and the models themselves. While recommended, this layer is not always implemented as widely as it should be. Finally, the agents and applications layers consume the model
+outputs, ranging from direct API calls to sophisticated multistep
+agentic systems leveraging the agency framework for planning and tool
+use.</p>
+
+<p id="block-b5390ecdfbf7dc05" data-anchor="">From an SRE perspective, reliable AI system architecture depends on
+these 
+<span class="keep-together">principles</span>:</p>
+
+<ul id="block-ed5b62bd915e8696" data-anchor="">
+<li id="block-135ad8eac244aa8d" data-anchor="">
+<p id="block-b600df4b137a973a" data-anchor="">A clear separation of control and data planes</p>
+</li>
+<li id="block-2b9b85eca366b56a" data-anchor="">
+<p id="block-42b03ebdea945ec6" data-anchor="">Robust resource management for coveted accelerators</p>
+</li>
+<li id="block-7999440d80bf2246" data-anchor="">
+<p id="block-aaf4993d02829edb" data-anchor="">Excellent observability</p>
+</li>
+<li id="block-c46973caa8c42cf6" data-anchor="">
+<p id="block-a9553413120b4e5c" data-anchor="">A seamless AI artifact management lifecycle (versioning, deployment,
+rollback)</p>
+</li>
+</ul>
+
+<p id="block-b6ece27988120059" data-anchor="">Since inference (and even training) demands fluctuate so much,
+scalability and elasticity are critical. AI inference loads benefit
+enormously from solid autoscaling and load-balancing designs.
+To ensure reliability, performance, and quick diagnosing of issues, the
+stack must also meet traditional requirements such as data flow
+reliability and failure<span id="id2745" data-type="indexterm" data-anchor=""></span><span id="id2746" data-type="indexterm" data-anchor=""></span><span id="id2747" data-type="indexterm" data-anchor=""></span> domain isolation.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a1d7de764aed9438" data-anchor=""><div id="ch20_application_and_agents" data-anchor="">
+<h2 id="block-c5ec2f03a723a84e" data-anchor="">Applications and Agents</h2>
+
+<p id="block-921c7dcc71fcc6de" data-anchor="">With their position<span id="id2748" data-type="indexterm" data-anchor=""></span><span id="id2749" data-type="indexterm" data-anchor=""></span><span id="id2750" data-type="indexterm" data-anchor=""></span> at the top of the hierarchy, application and agent
+systems lean more toward the AI side of the AI–ML continuum. The
+applications themselves look just like any other systems that SRE delivers, complete with frontends, user state, and standard business
+logic. The distinction is in their backends, which embed agents and
+model serving infrastructure to implement their intelligent features.</p>
+
+<p id="block-f4e25110ed97058e" data-anchor="">An AI agent is a software entity that uses a model’s reasoning
+capabilities to independently plan and execute tasks—such as calling an
+API or querying a database—to achieve a high-level goal. It’s common for
+an application to have specialized agents that interact with the model
+and other application backends to execute the intended outcome. For
+example, a self-driving car will have agents or agent-like components
+corresponding to the steering, acceleration, and braking systems to drive
+to the user-requested destination. Reusable agent platform components
+and capabilities exist and are necessary for the rapid development of
+applications that can use AI technology. At the time of writing,
+recent advances in AI include memory management, cross-agent
+communication, and sandboxing, and these areas continue to evolve.</p>
+
+<p id="block-ec40a059156d2c88" data-anchor="">Because agents contain specialized code tailored to products, Google has found it helpful to align with the existing SRE team to support a new AI application within their product scope rather than implementing a specialized team just for AI use cases in the application. This is also true for any application-specific agents
+that are needed, since the expertise required to keep them running is specific to
+the subject matter area.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-23d3660a03a73960" data-anchor=""><div id="ch20_model_serving" data-anchor="">
+<h2 id="block-9c403220bc9cdc7e" data-anchor="">Model Serving</h2>
+
+<p id="block-57d3ed3d40be780e" data-anchor="">A model serving <span id="id2751" data-type="indexterm" data-anchor=""></span><span id="id2752" data-type="indexterm" data-anchor=""></span>stack that can intelligently route queries based on a
+set of constraints is required to make inferences and provide answers to
+calling applications and agents. For example, many model serving stacks
+serve multiple sizes and families of models with different
+configurations (e.g., context window sizes). This routing
+layer also acts as a lever for reliability. If a primary model
+experiences a capacity shortfall or latency spike, the infrastructure
+can seamlessly fall back to a smaller, less resource-intensive alternative, intentionally trading a slight degradation in response quality for continued system availability. Similarly, this routing capability
+facilitates live A/B testing, allowing SREs to cautiously shift traffic
+to new model weights without jeopardizing the user experience.</p>
+
+<p id="block-e66c2d05506d8510" data-anchor="">Managing this variety of routing constraints, along with the highly
+variable computational cost and latency of AI inference, requires a
+multilayered frontend infrastructure. This layer employs specialized
+distributed load-balancing techniques and frequently manages
+streaming connections,<sup><a id="id2753-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2753" data-fragment="id2753" role="doc-noteref" data-anchor="">5</a></sup> returning generated tokens in real time to
+maintain a responsive user experience. Because of the complexity of this
+environment, model serving infrastructure is usually managed by one
+or more specialized SRE teams. Despite the wide variety of applications,
+Google has found that a unified model serving system works for the vast
+majority of use cases, ranging <span id="id2754" data-type="indexterm" data-anchor=""></span>from small fraud detection and
+click-through rate models to the largest LLMs.<sup><a id="id2755-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2755" data-fragment="id2755" role="doc-noteref" data-anchor="">6</a></sup></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-810f1951b0ac5dd5" data-anchor=""><div id="ch20_model_creation" data-anchor="">
+<h2 id="block-b6542f69796242f8" data-anchor="">Model Creation</h2>
+
+<p id="block-f4912ca621ef1f49" data-anchor="">Delivering <span id="mod_stgcreat" data-type="indexterm" data-anchor=""></span><span id="mlmod_stgcreat" data-type="indexterm" data-anchor=""></span>high-quality models for production
+serving involves several key stages.<sup><a id="id2756-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2756" data-fragment="id2756" role="doc-noteref" data-anchor="">7</a></sup> First, a
+foundation of high-quality input data needs to be established. Robust
+data processing pipelines ingest streams of raw data; clean up
+inaccuracies, duplicates, and outliers; and format the data for model consumption. This is essential for both online and batch
+learning systems. Because an ML model is fundamentally defined by its
+training set, data is compiled into the system’s core logic.
+Consequently, any pipeline failure that introduces anomalies, bias, or
+stale information may result in regressions that lead to degraded user
+experiences, confident but incorrect outputs, or cascading logic
+failures in downstream agent workflows.</p>
+
+<p id="block-1823023c67d49fe3" data-anchor="">Second, the model <span id="mod_trn" data-type="indexterm" data-anchor=""></span><span id="trn_mod" data-type="indexterm" data-anchor=""></span>is trained using this prepared data. The training
+process can range from fully automated pipelines for online machine
+learning models that continuously incorporate new data to interactive,
+experimentation-driven model training by engineers. Finally, newly
+trained models must be rigorously evaluated. This validation assesses
+not only predictive quality and performance but also other critical
+attributes, such as <a href="https://oreil.ly/N7n6S">fairness</a>, <a href="https://oreil.ly/OF43d">safety</a>, and resource efficiency.</p>
+
+<p id="block-b1987fc36be1737f" data-anchor="">Model training is much less standardized than model serving, in part
+because the structure of the tasks is much more complex and in part
+because researchers are constantly experimenting with different
+approaches. That said, different products tend to use different types of
+frameworks or infrastructure for model training. The trigger for deep
+SRE engagement typically occurs when a model transitions from a
+researcher’s experimental sandbox into an automated, recurring
+production pipeline—the continuous training mentioned earlier. Where
+there is a commonly used automated system for data ingestion or model
+training, as is the case at Google in Ads, SRE is able to defend the
+SLOs of the end-to-end
+system (see <a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_service_level_objectives_in_ai_systems" data-fragment="ch20_service_level_objectives_in_ai_systems">“Service Level Objectives in AI Systems”</a>). In these mature pipelines, a failure to generate a fresh model
+within a specified time frame is treated as a production outage. However,
+for the initial research phases or manually driven model training, SRE
+usually takes a more limited<span id="id2757" data-type="indexterm" data-anchor=""></span><span id="id2758" data-type="indexterm" data-anchor=""></span><span id="id2759" data-type="indexterm" data-anchor=""></span><span id="id2760" data-type="indexterm" data-anchor=""></span> advisory role, delivering on strategic
+efforts to make the work more efficient and cost-effective across a
+large number of products.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-1f31028dd18b5311" data-anchor=""><div id="ch20_how_sre_supports_ai_workloads" class="sect1" data-anchor="">
+<h1 id="block-6edb7dd73587356e" data-anchor="">How SRE Supports AI Workloads</h1>
+
+<p id="block-97dc5c6b9c70fc7c" data-anchor="">While the<span id="id2761" data-type="indexterm" data-anchor=""></span><span id="id2762" data-type="indexterm" data-anchor=""></span> core mission of SRE remains unchanged, AI workloads introduce
+unique complexities compared to traditional software systems. The
+fast-paced nature of AI development, marked by constant iteration on
+models and infrastructure, demands a delicate balance between velocity
+and stability. Additionally, the nondeterministic nature of AI means
+that output quality
+itself becomes a primary measure of reliability.<sup><a id="id2763-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2763" data-fragment="id2763" role="doc-noteref" data-anchor="">8</a></sup> This section explores
+how SRE principles are adapted to navigate these challenges across the
+entire ML lifecycle, from defining SLOs in probabilistic environments to
+managing the extreme capacity constraints of accelerator hardware.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-04f8e306004ba8d6" data-anchor=""><div id="ch20_service_level_objectives_in_ai_systems" data-anchor="">
+<h2 id="block-dc17e2b5411a3e1b" data-anchor="">Service Level Objectives in AI Systems</h2>
+
+<p id="block-4b068e2e64d4ecc1" data-anchor="">SLOs are critical<span id="sre_aisyssup_slo" data-type="indexterm" data-anchor=""></span><span id="aisys_sresup_slo" data-type="indexterm" data-anchor=""></span><span id="slo_aisys" data-type="indexterm" data-anchor=""></span> for managing the reliability of any system, and AI
+systems are no exception. However, the unique characteristics of AI
+workloads, such as their nondeterministic nature and multidimensional
+complexity, require a tailored layer-by-layer approach to consistently
+define and measure them.</p>
+
+<p id="block-280039e78eb93d0b" data-anchor="">To simplify this complexity, it is helpful to categorize AI SLOs into
+four primary pillars before applying them across the stack:</p>
+
+<ul id="block-55a14592b36907ba" data-anchor="">
+<li id="block-a19e64c5b07c9319" data-anchor="">
+<p id="block-4a01d36af150a70d" data-anchor=""><em>Availability</em> extends beyond basic uptime. In ML, this includes the
+availability of specialized hardware, the reliability of the control
+plane orchestrating training jobs, and the active enforcement of
+security attestations.</p>
+</li>
+<li id="block-fbbc952be81fc64c" data-anchor="">
+<p id="block-5923d39e066c0c0c" data-anchor=""><em>Throughput</em> is essential for long-running and resource-intensive
+workloads. The primary metric here is <em>ML goodput</em>, which measures the
+proportion of time allocated resources are effectively performing useful
+computation, accounting for disruptions and system overhead.</p>
+</li>
+<li id="block-0458693d37a55192" data-anchor="">
+<p id="block-890d6e8d9af56fd0" data-anchor=""><em>Latency</em> is a traditional request/response metric that must be
+augmented by generation-specific metrics, such as task scheduling
+latency for offline workloads and time to first token (TTFT) for
+streaming generative models. Alternatively, for online training, where
+freshness matters, latency SLOs can focus on the staleness of the data.</p>
+</li>
+<li id="block-fd3f2b48ceeff88c" data-anchor="">
+<p id="block-e3e473c753048e3b" data-anchor=""><em>Quality</em> is the defining pillar for AI. Since models can return
+successfully generated but factually incorrect responses, SLIs must
+measure output correctness. This includes monitoring for prediction
+bias, validation against golden datasets, and the success rate of tool
+usage within agentic systems.</p>
+</li>
+</ul>
+
+<p id="block-c65ace51d25d6a64" data-anchor="">Training workloads are generally throughput-oriented and
+can endure episodes of unavailability. On the other hand, they require
+the underlying hardware, its runtime, and the workloads themselves to
+work in synergy to execute as efficiently as possible. A widely accepted
+concept to measure this effectiveness is <span id="id2764" data-type="indexterm" data-anchor=""></span><span id="id2765" data-type="indexterm" data-anchor=""></span>ML goodput, which is
+consistently used to define SLOs at this layer.<sup><a id="id2766-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2766" data-fragment="id2766" role="doc-noteref" data-anchor="">9</a></sup> Likewise, the cluster management
+layer has SLOs centered on reliable job orchestration, as well as control plane
+availability and scheduling latency guarantees.</p>
+
+<p id="block-ab980a71d4753d38" data-anchor="">For <span id="oml_dqslo" data-type="indexterm" data-anchor=""></span>online machine learning especially, where models ingest live data,
+input quality directly impacts model reliability. SLOs must be strictly
+enforced on upstream data producers, such as data ingestion pipelines,
+feature stores, or raw telemetry systems. If an upstream data source
+degrades, this failure state must propagate through the system’s control
+plane to pause downstream consumers, including model training jobs or
+inference servers, before the model is corrupted. To defend these data
+quality SLOs without overwhelming compute budgets, SREs use a tiered
+approach to automated evaluation comprising:</p>
+<dl id="block-0cc811ac3ae79283" data-anchor="">
+<dt id="block-080dbe2167bc2886" data-anchor="">Dependency tracking</dt>
+<dd id="block-02fccb99d0e59465" data-anchor="">
+<p id="block-321c101027a29fcf" data-anchor="">By analyzing data lineage, SREs map complex
+dependency trees. The system can automatically raise an alert and halt downstream ML processes if the freshness or volume of data in a critical upstream table drops below some threshold.</p>
+</dd>
+<dt id="block-ea961086aaa73c39" data-anchor="">Statistical monitoring</dt>
+<dd id="block-0b5280bd8386acf1" data-anchor="">
+<p id="block-51677f345f11b685" data-anchor="">To detect <em>prediction bias</em>—a drift between
+the model’s predicted output distribution and observed reality—we use
+statistical checks that continuously monitor the shape of incoming
+data and output distributions. These provide a cheap, real-time tripwire for
+model degradation.</p>
+</dd>
+<dt id="block-2e9f9510c52d2e4d" data-anchor="">AI-assisted evaluation</dt>
+<dd id="block-b940db7a89b1e770" data-anchor="">
+<p id="block-5b6812c936781a39" data-anchor="">For nuanced quality analysis, systems employ
+AI mechanisms such as learning dynamic error thresholds from validation
+data or using secondary models to score outputs
+(model-as-a-judge).<sup><a id="id2767-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2767" data-fragment="id2767" role="doc-noteref" data-anchor="">10</a></sup> Because these methods are computationally
+expensive, they are typically applied periodically or on a sampled
+subset of traffic, complementing the<span id="id2768" data-type="indexterm" data-anchor=""></span> real-time statistical monitoring.</p>
+</dd>
+</dl>
+
+<p id="block-c2ba3ef3d36ddaed" data-anchor="">Once a model clears these rigorous data and quality gates, it
+enters production serving. At this stage, the SLO paradigm shifts
+dramatically: we move from measuring the throughput and statistical
+correctness of training pipelines to evaluating the application’s immediate, real-time performance.</p>
+
+<p id="block-698c1aad9d0c5a14" data-anchor="">Model serving workloads, which<span id="msw_slo" data-type="indexterm" data-anchor=""></span><span id="slos_modsrvwrklds" data-type="indexterm" data-anchor=""></span> often power real-time, user-facing
+applications, demand stringent SLOs focused on high availability and low
+latency. Unlike in training, even brief disruptions or delays can
+significantly degrade the user experience. At the hardware and cluster
+management layers, this translates into infrastructure-level SLOs focused
+on the health and responsiveness of the individual serving replicas (the
+backend model server tasks that make up the load-balanced pool), as well
+as low task scheduling latency. The most critical inference SLOs are
+defined at the inference platform level. A current example is Vertex AI
+Prediction, which serves models from a variety of frontier AI labs. These
+SLOs cover high prediction availability and low-latency targets. They
+typically measure platform overhead at various percentiles  while also encompassing reliable, swift model deployment and scaling capabilities, as well as
+highly available control plane APIs for management.</p>
+
+<p id="block-aa4ad9ee74358af4" data-anchor="">The agentic and application layers, where the model outputs are consumed
+and combined with other business logic, also require SLOs that reflect
+the end-to-end user experience. Model serving–specific metrics such as
+time to first token (TTFT) are a crucial foundation to form SLOs around
+to ensure a fluid user interaction. On top of the usual availability and
+latency guarantees, ML-specific quality SLOs
+representing correctness, accuracy, and quality are required. Because AI agents
+frequently execute complex, multistep reasoning chains, a single
+hallucination early in the sequence can cascade and derail the entire
+workflow. To safeguard these workflows, SREs must track the success rate
+of tool usage within agentic systems—for instance, how reliably an agent
+formulates a valid search against a vector database, invokes an internal
+API to retrieve user state, or triggers a downstream mutation such as
+filing a ticket. Other critical quality indicators include the
+structural validity of response formats (e.g., ensuring a model returns
+parsable JSON) and the rate of workflow errors or divergences from the
+user’s intended task.</p>
+
+<p id="block-9c8fd7ac840fa081" data-anchor="">While these metrics are not typically referred to using these terms in
+the literature, model evaluation scores themselves form a kind of SLI.
+Evaluations are defined to pass or fail relative to a threshold. In SRE
+terms, that minimum threshold is the SLO. Forming a model quality SLO is
+thus drawing a line using automated evaluation tooling at a particular
+score. SRE can then “defend the SLO” by troubleshooting and fixing
+these quality events when they occur.</p>
+
+<p id="block-ffda097f4c73af64" data-anchor="">Finally, as AI systems are increasingly used in sensitive and regulated
+domains, SLOs must also be extended to cover security, privacy, and
+compliance guarantees. This encompasses the entire process flow from the
+throughput-oriented workloads of training up through the inference,
+agentic, and application layers. This is where evidence and attestation
+come into play. <em>Evidencing</em> is the process of disclosing the security and
+compliance posture to the customer, providing a transparent
+“declaration of state” that includes model lineage and measurements of
+the environment state. <em>Attestation</em> provides the cryptographic assurance
+that this evidence is actively enforced. By utilizing hardware roots of
+trust, attestation ensures that the model and software stack have not
+been tampered with since the evidence was generated. For some products,
+like Private AI Compute, attestation failures are equivalent to outages
+from an end user’s perspective.<sup><a id="id2769-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2769" data-fragment="id2769" role="doc-noteref" data-anchor="">11</a></sup>
+In these situations, it is crucial to define SLOs for the attestation
+systems themselves. Such SLOs cover the freshness of the evidence, the
+latency of the attestation process, and the availability of the attested
+serving environment. For example, a client might refuse to send data to
+a system that cannot provide a valid attestation, which makes
+attestation availability<span id="id2770" data-type="indexterm" data-anchor=""></span><span id="id2771" data-type="indexterm" data-anchor=""></span><span id="id2772" data-type="indexterm" data-anchor=""></span><span id="id2773" data-type="indexterm" data-anchor=""></span><span id="id2774" data-type="indexterm" data-anchor=""></span> a key component of the overall service
+reliability.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-120269e914df5e96" data-anchor=""><div id="ch20_ai_reliability" data-anchor="">
+<h2 id="block-3745925374818f66" data-anchor="">AI Reliability</h2>
+
+<p id="block-c0a4fdd88bf8bbf7" data-anchor="">AI reliability, <span id="aisys_rel_measur" data-type="indexterm" data-anchor=""></span>in its simplest terms, refers to the ability of an AI
+system to consistently perform its intended task while maintaining
+acceptable levels of accuracy, consistency, and dependability. An AI
+system is considered reliable when it delivers expected outcomes
+regardless of the operating conditions. Despite all the novelty brought
+by AI, the traditional SRE discipline still applies, meaning core
+practices like SLOs, monitoring and alerting, capacity planning, release
+and change management, automation, and incident response are
+all still required.</p>
+
+<p id="block-862afb8d0b5a98d9" data-anchor="">That said, a significant difference with AI applications is that the
+responses are evaluated along a spectrum ranging from outright server errors, through the
+AI “choosing” to give up or return low-quality responses, to high-quality responses. While a server error should be a <code translate="no" dir="ltr">500</code>, we see
+inconsistency in the error codes used for giving up on queries and
+degraded queries (especially when there are many layers to the serving
+stack). As a result, it’s possible to return responses that are
+successful at the API layer but don’t satisfy users because they
+don’t deliver the intended outcome.</p>
+
+<p id="block-f26dbe02d6aaa447" data-anchor="">To systematically measure these degraded responses, we must look beyond
+traditional HTTP status codes. This requires instrumenting the serving
+layer to log when a system intentionally degrades a response (e.g., by routing the request to a smaller, less capable model during a capacity shortfall) or
+when a request hits a safety filter. At the application layer, we
+capture proxy metrics for quality by tracking explicit user feedback
+(such as downvotes) and implicit behavioral signals (such as immediate prompt
+rewrites or session abandonment). Finally, by routing a sample of these
+technically successful responses through asynchronous automated
+evaluations (such as structural validation or model-as-a-judge scoring),
+we can convert subjective degradation into a measurable SLI.</p>
+
+<p id="block-756639afe6fc0763" data-anchor="">One of the causes for these responses is related to probabilistic
+outputs or retraining cycles. The same input might generate different
+outputs, making traditional approaches relying upon exact outputs
+ineffective. This unpredictability makes it challenging to consistently
+measure performance and complicates reliability observability efforts.
+Instead, monitoring frameworks must accommodate acceptable ranges of
+outputs and focus on validating behavioral patterns.</p>
+
+<p id="block-9ce34a0ec79b23c3" data-anchor="">As indicated earlier, another common cause of poor responses is degradation to compensate for
+a capacity shortfall. This raises the question of whether these
+conditions should be surfaced differently. Often, when capacity is
+constrained, free users and requests that exceed available capacity can be routed to
+alternative models, which may lead to lower-quality results. SRE’s
+definition of reliability and our SLO definitions take capacity-related
+degradations into account so that they are visible through the stack, enabling the creation of an
+end-to-end SLO. During the engagement process, SREs align with
+product engineering leadership on the reliability objective. Once
+they’re on the same page, that objective cascades down the stack to
+define SLOs for the underlying infrastructure services. As always, these SLOs must be
+achievable and iterative. While the <span id="id2775" data-type="indexterm" data-anchor=""></span>initial values may not match the
+ultimate product objective, they converge over time.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-64b0c1c90c56ec27" data-anchor=""><div id="ch20_practical_observability_and_capacity_challenges" data-anchor="">
+<h2 id="block-e5e911abd50777fe" data-anchor="">Practical Observability and Capacity Challenges</h2>
+
+<p id="block-a131caf7f087ccf5" data-anchor="">Although generative AI product features<span id="id2776" data-type="indexterm" data-anchor=""></span><span id="id2777" data-type="indexterm" data-anchor=""></span><span id="id2778" data-type="indexterm" data-anchor=""></span><span id="id2779" data-type="indexterm" data-anchor=""></span> typically serve requests at a much lower rate
+than traditional features, the high cost of each request means SREs must
+apply the same attention to reliability here as they would to
+high-request-rate systems. This has implications for monitoring rules
+and observability practices that include thresholding features to limit
+noise or have assumptions around the uniform distribution of query
+cost. Because query size, latency, and computational cost can vary
+significantly from one request to the next, these dimensions must be
+tracked closely to prevent resource contention. Without this granular
+observability, a sudden influx of complex, token-heavy queries can
+easily saturate a backend, causing severe latency spikes, timeouts, or
+degraded response quality for all users sharing the service. This
+extreme variance requires creative solutions for efficient provisioning
+and fair capacity sharing across the user base.</p>
+
+<p id="block-d1c12af06b1506f8" data-anchor="">The current scarcity of accelerator resources forces a level of rigor in
+capacity planning that stands in sharp relief to traditional software
+products. For traditional systems, the combination of massive scale and
+sophisticated automation has made capacity planning a comparatively
+simpler, lower-friction process. In the AI context, however, expensive
+hardware means that standard reliability practices—such as 
+<span class="keep-together"><em>N</em> + 1</span>
+provisioning—must be scrutinized against their financial and opportunity
+costs. Simply put, accelerators are so costly compared to traditional
+compute infrastructure that most organizations simply cannot afford the
+same levels of spare capacity that they would for non-AI workloads.
+Furthermore, as these systems can serve degraded responses while
+remaining technically available, load <span id="id2780" data-type="indexterm" data-anchor=""></span><span id="id2781" data-type="indexterm" data-anchor=""></span><span id="id2782" data-type="indexterm" data-anchor=""></span>testing must be evolved to include
+quality thresholds.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d63c69503c31b390" data-anchor=""><div id="ch20_launching_an_ai_feature" data-anchor="">
+<h2 id="block-0ab0a43d3e8a2bc7" data-anchor="">Launching an AI Feature</h2>
+
+<p id="block-4120fbcb84dc5a36" data-anchor="">Those who’ve <span id="aisys_pqfc_bp" data-type="indexterm" data-anchor=""></span><span id="sre_aiftr_bp" data-type="indexterm" data-anchor=""></span>tinkered at home or taken part in an AI hackathon will
+attest that building a rough version of Gmail’s “Help me write” or
+Meet’s “Take notes for me” using an existing model is not that
+difficult. You can make a functional prototype in a few days. However, turning
+that prototype into a production-ready feature with sufficient quality,
+predictability, reliability, and scalability, especially at Google’s scale,
+is a very different matter.</p>
+
+<p id="block-fc48cf046ca3214d" data-anchor="">A prototype or simple feature may use straightforward prompt engineering
+techniques on top of a large model to guide the generation to fit the
+target use case, but achieving production-grade quality requires more
+involved workflows that improve the model’s accuracy and performance. This is known as <em>hill climbing</em>, and it 
+<span class="keep-together">necessitates</span>
+high-quality training data and multiple iteration cycles. The following
+SRE best practices are essential for derisking AI feature launches and
+ensuring their 
+<span class="keep-together">reliability:</span></p>
+<dl id="block-2684036f9f0b6650" data-anchor="">
+<dt id="block-4c363ef025b042f3" data-anchor="">Phased rollouts and experimentation</dt>
+<dd id="block-d92abef5fe1a4a35" data-anchor="">
+<p id="block-5e1e21d5f7dff7ba" data-anchor="">Gradually roll out AI features,
+starting with small experiments. Use frameworks that support A/B testing
+to compare different model versions or configurations. This allows for
+careful monitoring of performance, quality, and resource impact before
+full-scale deployment.</p>
+</dd>
+<dt id="block-ac430011babbd5f7" data-anchor="">Comprehensive monitoring</dt>
+<dd id="block-8b895707c9a4b910" data-anchor="">
+<p id="block-faf7f0e0c81975e7" data-anchor="">Implement monitoring that covers both system
+health (latency, error rates, resource utilization) and AI-specific
+metrics. This includes tracking model output quality, drift in data or
+predictions, and the frequency of fallback responses or errors.</p>
+</dd>
+<dt id="block-341be1d782c5b57d" data-anchor="">Capacity management</dt>
+<dd id="block-f74938c03900c5ec" data-anchor="">
+<p id="block-ed88cf11a666aa91" data-anchor="">AI features, especially those using large models,
+can have significant computational costs. Thorough load testing and
+capacity planning are critical to ensure smooth operation and cost
+efficiency, particularly for specialized hardware like GPUs or TPUs.</p>
+</dd>
+<dt id="block-dea5b57c98702760" data-anchor="">Rapid rollback mechanisms</dt>
+<dd id="block-28099ccb11ce5de2" data-anchor="">
+<p id="block-cad08b0d14b64b1d" data-anchor="">Ensure that, if issues arise, there are well-tested
+procedures to quickly revert to a previous model version or to disable the
+feature. Model versioning and management systems are key
+enablers.</p>
+</dd>
+<dt id="block-4bf87718955a6098" data-anchor="">Continuous feedback loops</dt>
+<dd id="block-9cdabca3fa783400" data-anchor="">
+<p id="block-975fc16ac62ac1ff" data-anchor="">The launch is just the beginning. Establish
+pipelines for continuous evaluation and to feed user feedback and
+production data back into the hill-climbing process for ongoing
+improvement and adaptation.</p>
+</dd>
+</dl>
+
+<p id="block-7293c002624fefac" data-anchor="">By integrating these iterative <span id="id2783" data-type="indexterm" data-anchor=""></span><span id="id2784" data-type="indexterm" data-anchor=""></span>development and evaluation cycles with
+robust SRE launch practices, teams can more reliably transition AI
+features from promising concepts to valuable and dependable production
+services.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-797b2f3ee5c04bdf" data-anchor=""><div id="ch20_how_sre_qualifies_new_architectures_and_models" class="sect1" data-anchor="">
+<h1 id="block-d145d105119c06e8" data-anchor="">How SRE Qualifies New Architectures and Models</h1>
+
+<p id="block-ea075b5dbe6f0caf" data-anchor="">Qualifying ML models <span id="id2785" data-type="indexterm" data-anchor=""></span>for production introduces complexities beyond
+traditional software releases. While binary rollouts focus on code
+correctness and performance, ML models require additional scrutiny
+because of their intricate dependency on specific hardware, the
+often subtle nature of quality regressions, and their potential for
+wider impacts on system stability and user trust. These subtle
+regressions can be amplified by
+<a href="https://hyrumslaw.com">Hyrum’s law</a>, <span id="id2786" data-type="indexterm" data-anchor=""></span>whereby a specific and
+undocumented behavior becomes crucial to correctness. The hybrid nature
+of SRE engagements supporting AI researchers creates a unique
+vulnerability to Hyrum’s law: while consumer SREs can often ignore the
+long tail of undocumented dependencies via statistical averages, some AI
+researchers may rely on those very behaviors for experimental integrity.
+Until AI-specific CI/CD processes mature to capture these implicit
+guarantees, velocity will remain in a natural, high-stakes tension with
+system stability.</p>
+
+<p id="block-cb990359ed8b2002" data-anchor="">SREs play a crucial role in closing this gap by establishing robust
+qualification pipelines that ensure new models or versions are safe,
+reliable, efficient, and effective when deployed at scale. This involves
+a multifaceted approach, examining everything from hardware
+compatibility to the nuanced behavior of complex AI systems.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b9d064008fdf38f1" data-anchor=""><div id="ch20_product_lifecycle_integration" data-anchor="">
+<h2 id="block-398216226cf05ce6" data-anchor="">Product Lifecycle Integration</h2>
+
+<p id="block-126c78820b4f2317" data-anchor="">Because accelerator hardware <span id="id2787" data-type="indexterm" data-anchor=""></span><span id="id2788" data-type="indexterm" data-anchor=""></span><span id="hrdw_acc_qfp" data-type="indexterm" data-anchor=""></span>evolves so rapidly, production environments
+frequently host multiple generations of hardware—or even entirely
+different accelerator platforms—that must operate simultaneously while
+sharing the same foundational software libraries. Collective SRE
+experience demonstrates that platform qualification for accelerators is
+a continuous process. This is necessary because of the rapid pace of
+change and low levels of CI/CD integration test coverage for
+dependencies at many levels in the stack. What worked well for a given
+ML model under a specific hardware accelerator may lead to latency
+and/or correctness regressions with a new generation of models or with a
+different PyTorch release, XLA compiler, or CUDA library. SRE drives this
+process with SLOs to ensure that hardware and the software platforms the
+hardware depends on (e.g., XLA) are reliable and ready for production
+workloads. This qualification process is deeply integrated into the
+product lifecycle and continues throughout the life of the architecture.
+SRE’s involvement begins early in the lifecycle of a new accelerator
+architecture, often late during the engineering validation and
+test (EVT) stage.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-b001485999c10501" data-anchor=""><div id="ch20_common_testing_strategy_from_evt_forward" data-anchor="">
+<h3 id="block-7e6158a8f3163533" data-anchor="">Common testing strategy from EVT forward</h3>
+
+<p id="block-75164d86cc0550d6" data-anchor="">The tests used across all phases of the product lifecycle from EVT
+forward are the same. They break down roughly into three classes that focus on answering the following questions: Is the output
+performant (latency and throughput)? Does the output make sense
+(correctness)? How does the output compare along various metrics
+(relative quality of the output)? The tests themselves scale according
+to the differences in the scale of the system under test. That is, if
+only a single chip is being tested, microbenchmarks are preferred. If
+it’s a larger system, a complete integration test is used.</p>
+
+<p id="block-b450b334977f4bb2" data-anchor="">Validation naturally includes the shared platform that supports
+the models because of the deep vertical integration of the stack. This
+includes the frameworks like Pathways and compilers
+including XLA. SRE must ensure that these frameworks function correctly
+on the new hardware and that models compiled with TorchTPU or XLA
+produce both correct and performant results. This validation is critical
+for achieving hardware fungibility across different accelerator
+architectures, driving the core SRE goal of enabling seamless updates to
+maximize hardware utilization and efficiency.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-649046b93770475b" data-anchor=""><div id="ch20_validation_with_first_party_models" data-anchor="">
+<h3 id="block-4cf4c5dd7a29813b" data-anchor="">Validation with first-party models</h3>
+
+<p id="block-356e0df08194246f" data-anchor="">As the new accelerator matures and enters the pilot stage, SRE takes a
+leading role in acceptance testing. These acceptance tests leverage
+common testing strategies but use real production models to establish
+if a new chip is able to function as deployed. As the lifecycle
+approaches general availability (GA), testing expands to cover
+product-specific needs.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8bc381620c2320c5" data-anchor=""><div id="ch20_continuous_hardware_qualification" data-anchor="">
+<h2 id="block-0bbae2316a04e164" data-anchor="">Continuous Hardware Qualification</h2>
+
+<p id="block-f565f82e46015306" data-anchor="">Qualifying a new <span id="id2789" data-type="indexterm" data-anchor=""></span><span id="id2790" data-type="indexterm" data-anchor=""></span>hardware architecture is not a one-time event. The
+software stack that runs on it is constantly changing, with frequent
+updates to kernels, drivers, and ML frameworks. Each of these changes
+carries the risk of introducing regressions. These regressions can come
+from all parts of the stack, from the kernel and device drivers, to the
+XLA compiler, to the binaries and models. To mitigate this, SRE drives a
+continuous hardware qualification process that leverages the common
+testing strategy.</p>
+
+<p id="block-a5063d3d7163e52a" data-anchor="">The core of the common testing strategy is a comprehensive testing
+matrix that covers workload, architecture, and topology. The
+workloads tested are chosen to be representative of real user journeys
+across inference and training. The architectures correspond to
+the various accelerators available, as well as the CPU architecture.
+Finally, the topologies correspond to the available arrangements of chips.
+To manage the high cardinality of the problem, SRE uses statistics from
+production systems to identify the most broadly used architectures and
+topologies, and focuses testing on those.</p>
+
+<p id="block-70611aaaa8c6e5e9" data-anchor="">This continuous testing provides the data needed to confidently gate new
+software releases such as a kernel update or a new driver before they are
+rolled out to production. This unified strategy helps to catch
+incompatibilities or potential resource issues early and prevents
+regressions from reaching production.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-42ce65dd6e846ee4" data-anchor=""><div id="ch20_what_it_means_for_accelerators_to_be_slo_eligible" data-anchor="">
+<h2 id="block-40ff172d117b2239" data-anchor="">What It Means for Accelerators to be SLO-Eligible</h2>
+
+<p id="block-6a9705a99d5fe351" data-anchor="">SLOs are meaningful only<span id="id2791" data-type="indexterm" data-anchor=""></span><span id="id2792" data-type="indexterm" data-anchor=""></span><span id="id2793" data-type="indexterm" data-anchor=""></span> when they can be defended. The term
+<em>SLO-eligible</em> refers to the <span id="id2794" data-type="indexterm" data-anchor=""></span>criteria that must be met for the
+SLO to be defended. For example, prerelease hardware is not yet
+supported due to being under development, whereas obsolete hardware is
+no longer supported due to age, lack of parts, or prioritization.</p>
+
+<p id="block-1aeef68a7007a2c8" data-anchor="">A new architecture is considered SLO-eligible only after it has proven
+its stability through this rigorous qualification process. As data from
+the continuous qualification tests becomes available, SREs and platform
+engineers work iteratively to resolve any discovered edge cases. An
+architecture is ready for an SLO when there is a stable stream of data
+from these tests, demonstrating that the architecture can consistently
+and reliably serve production traffic. This data-driven approach ensures
+that the SLOs are not just aspirational targets but are defensible and
+accurately reflect the user experience.</p>
+
+<p id="block-919bb3fd1ada1b1c" data-anchor="">The concept of SLO eligibility introduces a healthy tension between
+velocity and reliability. As product lifecycle processes mature, new
+platforms become SLO-eligible faster and existing platforms can remain
+SLO-eligible for longer.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bedec98a8ad2fb2e" data-anchor=""><div id="ch20_qualification_of_candidate_models" data-anchor="">
+<h2 id="block-cffbf5c6a3485c30" data-anchor="">Qualification of Candidate Models</h2>
+
+<p id="block-4d9fd0b30b487a78" data-anchor="">Google’s model <span id="id2795" data-type="indexterm" data-anchor=""></span>inference platform gates all new model submissions using
+an automated validation process that performs a series of checks, as
+shown in <a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig02" data-fragment="ch20_fig02">Figure 20-2</a>. These checks include verifying the model’s
+structure, ensuring all operations are compatible with the target
+serving binaries and hardware, and estimating baseline resource
+requirements. By catching incompatibilities or potential resource issues
+early, we can ensure smoother model rollouts, more predictable
+performance, and seamless transitions as new hardware generations are
+introduced. This pre-qualification gatekeeping is crucial for
+maintaining the stability and reliability of the ML serving
+infrastructure.</p>
+
+<figure id="ch20_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2002-2dae880f9b50.jpg" alt="Diagram of an automated model lifecycle pipeline illustrating stages from development through testing, readiness checks, and deployment, emphasizing feedback and iteration for reliable model releases." id="block-484d24a87694e88c" data-anchor="">
+<figcaption id="block-fb36b8500ea11106" data-anchor=""><span class="label">Figure 20-2. </span>Standardized, automated CI/CD flow for reliable model releases</figcaption>
+</figure>
+
+<p id="block-60c25a6bd03a657f" data-anchor="">Model weight rollouts are the first change surface that comes to mind.
+Configuration changes may be nearly as important as the model weights
+themselves, providing parameters, preambles, and prompt templates that
+tailor the model to the feature it implements. All of these assets
+should be pushed progressively, by means of automation, while scanning
+for regressions using canary analysis techniques.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-023e5f33f6b3b339" data-anchor=""><div id="ch20_performance_and_quality" data-anchor="">
+<h3 id="block-9f8ad325697b76eb" data-anchor="">Performance and quality</h3>
+
+<p id="block-1a581db96a4100a7" data-anchor="">Beyond fundamental <span id="id2796" data-type="indexterm" data-anchor=""></span>infrastructure compatibility, rigorous testing for
+both performance and quality regressions is essential before an ML model
+can be considered production-ready. Performance regression testing
+focuses on ensuring the model meets the service’s operational
+requirements. This involves subjecting the model to continuous
+benchmarking and load tests to measure key metrics such as serving
+latency, query throughput, and hardware accelerator resource utilization, including accelerator duty cycle (busy time) and high-bandwidth memory (HBM) utilization. SREs work to define and enforce
+performance standards, ensuring that new model versions or changes in
+the serving stack do not introduce regressions that could jeopardize
+SLOs or lead to inefficient resource utilization. Automated alerts and
+blocking criteria in the rollout process are often based on these
+performance metrics.</p>
+
+<p id="block-1f374a2f7f8ab22d" data-anchor="">Equally critical is <span id="id2797" data-type="indexterm" data-anchor=""></span>quality regression testing, which assesses the
+model’s effectiveness and reliability in performing its intended task.
+This goes beyond just raw performance to evaluate the actual output of
+the model. A suite of evaluations is typically employed, designed to
+measure the model’s efficacy against core use cases. These evaluations
+aim to detect any degradation or drift in prediction accuracy,
+precision, recall, and fairness. The process often involves running the
+candidate model against golden datasets and human-rated examples, or
+conducting A/B tests (live experiments) by performing statistical
+comparisons of its
+<a href="https://oreil.ly/EfaKl">vectorized</a>
+outputs to the current production model. Significant deviations in
+quality metrics can block a release, triggering further investigation
+into the model’s training data or underlying layers in the stack.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-4c99bb0354484c5d" data-anchor=""><div id="ch20_model_lifecycle" data-anchor="">
+<h3 id="block-b6750e9dc4443837" data-anchor="">Model lifecycle</h3>
+
+<p id="block-9e48a41edb059a4b" data-anchor="">ML model qualification <span id="id2798" data-type="indexterm" data-anchor=""></span>must be integrated across the entire model
+lifecycle (from development to deprecation) and all serving stack
+layers. This requires checks at the hardware, infrastructure, model
+serving inference, and application layers. Application-level evals are
+paramount because the true impact and correctness of a model can often
+only be assessed within the context of the product and business logic it
+influences. This involves simulating real user interactions and
+measuring the impact on the user journey trajectory and proximity to
+the expected result, not just raw model output quality.</p>
+
+<p id="block-cfca26dc6b6c898d" data-anchor="">Given the complexity and multifaceted nature of these evaluations,
+automation and standardization are key to achieving reliable and
+efficient model lifecycle management. SREs champion the adoption of
+platforms and tools that aim to orchestrate and automate the end-to-end
+process of deploying and managing models. This includes versioning,
+qualification, and integration with safe, progressive rollout
+strategies such as canary analysis. By standardizing the qualification
+checks and automating their execution as part of a CI/CD pipeline for
+models, teams can reduce manual toil, minimize human error, and ensure
+that all models meet production readiness 
+<span class="keep-together">standards</span> before being
+exposed to users. This systematic approach enables continuous validation
+and allows for faster, more reliable updates.</p>
+
+<p id="block-160b2d8c6dd2620c" data-anchor="">Unfortunately, some organizations push back on the structure and
+requirements of formal <span id="id2799" data-type="indexterm" data-anchor=""></span>lifecycle management for models, believing that
+process and infrastructure will slow experimentation, innovation, and launch velocity. While this can be true during the development and adoption phases of model lifecycle management tools, what we see in production is that these tools introduce effective controls that improve confidence in CI/CD and drive significant increases in research and launch velocity beyond what can be realized otherwise. Boundaries catch problems early and deliver
+actionable feedback to model developers immediately, rather than letting
+bugs sit latently in production.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e1a35c6b4c29f25f" data-anchor=""><div id="ch20_ai_workflow_evaluation" data-anchor="">
+<h2 id="block-117b6eeaa8cc9d82" data-anchor="">AI Workflow Evaluation</h2>
+
+<p id="block-6759022488a8f473" data-anchor="">The advent of complex, agentic<span id="id2800" data-type="indexterm" data-anchor=""></span> workflows—where multiple ML models,
+tools, or knowledge sources interact in sequence or in parallel to
+achieve a higher-level goal—introduces significant new qualification
+challenges. Unlike single-model systems, the behavior of an agentic
+system is determined not only by the quality of its individual
+components but also by the dynamics of their interactions. Emergent
+behaviors, cascading failures, or unpredictable outcomes can arise from
+the interplay between models, making traditional model-centric
+qualification methods insufficient. Qualifying these systems requires a
+more holistic approach, focusing on the end-to-end reliability and
+effectiveness of the entire workflow.</p>
+
+<p id="block-98d243e8adbb1f78" data-anchor="">SREs are <span id="id2801" data-type="indexterm" data-anchor=""></span>adapting and developing new practices to address the
+qualification needs of these sophisticated systems. Unlike standard
+model quality evaluation—which typically measures the safety or accuracy
+of a single, isolated output against a static dataset—qualifying an
+agent requires evaluating dynamic execution loops. This often involves
+designing scenario-based tests in which the entire agentic workflow is
+evaluated against realistic use cases and potential edge cases. Instead
+of just measuring model accuracy, these tests assess the success rate,
+robustness, and safety of overall task completion: for example,
+measuring whether an agent can correctly formulate a multistep plan and
+successfully resolve the user’s request without taking unauthorized or
+destructive actions. Sophisticated evaluation frameworks are needed to
+capture the nuances of these interactions, potentially involving
+simulations, human-in-the-loop evaluations, or comparisons against
+baseline behaviors. Ensuring the predictability, controllability, and
+safe operation of agentic systems requires a shift toward qualifying
+the system’s behavior as a whole, a new frontier for production AI
+reliability.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-bf58dc3c17cd39b4" data-anchor=""><div id="ch20_utilization_efficiency_and_capacity_planning" class="sect1" data-anchor="">
+<h1 id="block-f4b6d3f3952b02df" data-anchor="">Utilization, Efficiency, and Capacity Planning</h1>
+
+<p id="block-1ae2ea40e7b07a07" data-anchor="">AI accelerators <span id="id2802" data-type="indexterm" data-anchor=""></span><span id="id2803" data-type="indexterm" data-anchor=""></span>are currently a highly sought-after and constrained
+compute resource. While traditional cluster management systems often
+make standard compute resources feel effectively unlimited, AI
+accelerators—such as GPUs and TPUs—operate under a different economic
+and physical reality. They are expensive, subject to supply chain
+volatility, and have rigorous power and cooling requirements.</p>
+
+<p id="block-043f269be820d4d5" data-anchor="">Given these constraints, capacity planning for AI is significantly more
+critical than for traditional products. The scarcity of resources forces
+a reevaluation of standard SRE practices; for example, the traditional
+<em>N</em> + 1 capacity provisioning model may be
+cost-prohibitive in an AI context, leading to the introduction of
+products without strict availability guarantees. Furthermore, estimating
+demand is fraught with difficulty. Determining the TPU capacity required
+per query per second (QPS) is challenging for new features, particularly
+when a single user query may fan out to trigger multiple models or
+safety checks.</p>
+
+<p id="block-2675c0991921fabb" data-anchor="">Delivery timelines for accelerators are uncertain, so their allocation
+to any particular use becomes a matter of business priority rather than
+a technical challenge. Running out means errors or unacceptable latency.
+There is also the complexity of keeping up with new hardware releases,
+which change the cost profile and lead to rebalancing against
+utilization goals.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-53680c57118e0629" data-anchor=""><div id="ch20_accelerator_utilization_and_the_loss_framework" data-anchor="">
+<h2 id="block-5a2dc8b02ffc65f7" data-anchor="">Accelerator Utilization and the Loss Framework</h2>
+
+<p id="block-5845896e6daf7673" data-anchor="">While the ultimate goal is <span id="cappln_acchrdw_ume" data-type="indexterm" data-anchor=""></span>business efficiency, this is often difficult
+to quantify directly. Instead, we use accelerator utilization as a proxy
+metric. Roughly defined as the duty cycle, this metric can be aggregated
+across all accelerators a product uses. As an example, the target
+metric may be measured at the 95th percentile over a week (7d95
+occupancy). However, relying solely on utilization can incentivize
+unproductive busy work. To counter this, we employ a loss analysis
+framework.</p>
+
+<p id="block-e0e7b128a57c3083" data-anchor="">In our capacity model, we begin with a theoretical baseline of 100%
+utilization. We then characterize any deviation from this baseline as a
+loss. By categorizing these losses, we can identify which are
+unavoidable and which can be mitigated through engineering investment.
+We generally categorize these into six primary losses, described in the following sections.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-f0cc8cd746fd33b7" data-anchor=""><div id="ch20_max_utilization_loss" data-anchor="">
+<h3 id="block-d5bfebbe59aa7110" data-anchor="">Max utilization loss</h3>
+
+<p id="block-0b0ce9731a4099ce" data-anchor="">Machine learning <span id="met_buseff" data-type="indexterm" data-anchor=""></span>models cannot effectively be served at 100% utilization
+across all available hardware resources without incurring significant
+inference errors or latency spikes. The exact “safe” ceiling varies
+widely by model and configuration: real-time inference with strict
+latency SLOs might hit a queueing bottleneck at 50% utilization, whereas
+asynchronous batch processing can safely be pushed closer to 90%. This
+large variance is driven by a combination of operational trade-offs and
+physical limits: strict latency SLOs require smaller, less efficient
+batch sizes; autoregressive decoding in generative models is inherently
+bound by memory bandwidth rather than pure compute; and large models
+introduce unavoidable inter-chip communication and host-level I/O
+bottlenecks. The gap between this ceiling and 100% is the max
+utilization loss.</p>
+
+<p id="block-ccb4481d2b5d9f96" data-anchor="">The recommended solution to minimize the max utilization loss is to frequently load-test key models with
+representative traffic. Implementing a redline canary—a subset of
+production instances pushed to failure—helps identify the true breaking
+point. Ideally, automate this within the CI/CD process to detect
+regressions in new model releases.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-aa42f319991f76ff" data-anchor=""><div id="ch20_unrealized_demand_loss" data-anchor="">
+<h3 id="block-bd92ebdf25dc994a" data-anchor="">Unrealized demand loss</h3>
+
+<p id="block-1be4f01ca53a7ac8" data-anchor="">We typically provision model deployment based on forecasted demand.
+However, if a feature launch is delayed or user adoption ramps up slower
+than predicted, the result is “launch buffers” and overprovisioned
+capacity.</p>
+
+<p id="block-e342904aca9c8d10" data-anchor="">Recommended solutions include:</p>
+<dl id="block-29a171ef3fdc8292" data-anchor="">
+<dt id="block-52487d424238a16c" data-anchor="">Preemptible workloads</dt>
+<dd id="block-1d2b9308ed7eaedc" data-anchor="">
+<p id="block-739ec145beeb7a3a" data-anchor="">Use unlaunched or buffer capacity for
+valuable but interruptible work such as model training, evaluations, or
+batch processing.</p>
+</dd>
+<dt id="block-23e7038a9c57e47f" data-anchor="">Pooled capacity</dt>
+<dd id="block-3e03017cdd40d21c" data-anchor="">
+<p id="block-f7f4dbade608bdef" data-anchor="">Unlock unused capacity for use by other teams
+(mutual benefit) rather than hoarding it within a specific product silo.</p>
+</dd>
+<dt id="block-191076a45613e2d9" data-anchor="">Step-wise growth</dt>
+<dd id="block-74b92a2acaf768e9" data-anchor="">
+<p id="block-55aff01079dfa2a0" data-anchor="">Provision capacity in steps aligned with the actual
+launch ramp, rather than 100% up front.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-9393c2db4277004d" data-anchor=""><div id="ch20_redundancy_n_1_loss" data-anchor="">
+<h3 id="block-a84ca2236a28e593" data-anchor="">Redundancy (N + 1) loss</h3>
+
+<p id="block-db91c8ca42784ea4" data-anchor="">To ensure reliability, SREs traditionally provision systems with <em>N</em> + 1
+redundancy, allowing the largest isolated failure domain to go down
+while still serving full demand. For massive AI workloads, this idle
+redundancy is exceptionally expensive.</p>
+
+<p id="block-b8ee47e3762b2702" data-anchor="">Recommended solutions include:</p>
+<dl id="block-744b9f5535982bfa" data-anchor="">
+<dt id="block-beb30b65e99cb748" data-anchor="">Smaller failure domains</dt>
+<dd id="block-b020a742926cf426" data-anchor="">
+<p id="block-ed131c444564e3d1" data-anchor="">Using a greater <em>N</em> reduces the percentage
+overhead of the +1. However, it also increases the risk of losing more
+than one failure domain.</p>
+</dd>
+<dt id="block-a66dc273a1132a88" data-anchor="">Scope reduction</dt>
+<dd id="block-09c430814dc08af1" data-anchor="">
+<p id="block-46a817e3015323cf" data-anchor="">Limit the scope of the redundancy requirements to
+applicable workload criticality or user class.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-bda7acfa4f7063cd" data-anchor=""><div id="ch20_disaggregation_imbalance_loss" data-anchor="">
+<h3 id="block-e84f434da70d5f9f" data-anchor="">Disaggregation imbalance loss</h3>
+
+<p id="block-781043d7d52f01d8" data-anchor="">In advanced model serving architectures such as disaggregated model
+serving, the prefill (prompt processing) and decode (token generation)
+phases are scaled independently. While this usually yields better
+performance than interleaved serving, improper balancing of these stages
+relative to the traffic mix leads to bottlenecks and stranded capacity.</p>
+
+<p id="block-bb71ae4e444eca3e" data-anchor="">The recommended solution is to continuously monitor production bottlenecks and
+adjust the ratio of prefill to decode servers. Verify these ratios via
+load testing with representative traffic mixes.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-762d99a98488781b" data-anchor=""><div id="ch20_load_balancing_loss" data-anchor="">
+<h3 id="block-0ce558a627ac6308" data-anchor="">Load-balancing loss</h3>
+
+<p id="block-3a8f28838a8773b7" data-anchor="">Even with sufficient aggregate capacity, deficient load balancing can
+lead to “hot spots” where some replicas are overwhelmed while others
+sit idle. This is particularly acute in AI inference, where request
+costs are highly nonuniform (varying significantly by prompt length and
+decoding steps). Additionally, generative AI serving relies heavily on
+key-value (KV) caches—memory structures that store conversational
+history or shared prompt prefixes to avoid recomputing tokens. This
+introduces a strict tension between routing for cache locality and
+routing for even compute distribution. Simple algorithms like
+Round Robin fail to account for this variance, forcing the fleet to
+overprovision to accommodate the hottest replicas.</p>
+
+<p id="block-e5c5273e113f8a69" data-anchor="">Recommended solutions include:</p>
+<dl id="block-98e3177718d1a3bc" data-anchor="">
+<dt id="block-ea615b0be1a00c06" data-anchor="">Advanced algorithms</dt>
+<dd id="block-5b1c885e0803d315" data-anchor="">
+<p id="block-74ffbf1bc2897555" data-anchor="">Move away from Round Robin toward dynamic
+algorithms such as Least-Loaded or Peak Exponential Weighted Moving
+Average (EWMA) that account for current server load.</p>
+</dd>
+<dt id="block-e2340418f96cd82d" data-anchor="">Cost-aware routing</dt>
+<dd id="block-2ed39db4a4cb9fc2" data-anchor="">
+<p id="block-4b61112c61332461" data-anchor="">Implement load balancers that inspect request
+characteristics (e.g., input token count) to predict cost and distribute
+heavy queries more intelligently.</p>
+</dd>
+<dt id="block-1b118b5f2b180446" data-anchor="">Global traffic shaping</dt>
+<dd id="block-84bdd001b1376688" data-anchor="">
+<p id="block-2f5b4a37be8f814e" data-anchor="">Use global load balancers to smooth out
+regional traffic imbalances, shifting load to underutilized regions when
+latency budgets allow.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-9341ef9dc2c1e303" data-anchor=""><div id="ch20_fragmentation_loss" data-anchor="">
+<h3 id="block-1b1d331cd70a58c5" data-anchor="">Fragmentation loss</h3>
+
+<p id="block-08efd2db70b388ae" data-anchor="">Every LLM has a minimum serving footprint. A single large instance is
+generally more efficient than several fragmented smaller ones. However,
+large foundation models often have a massive minimum footprint (e.g.,
+100 chips per cluster). If two products (say, Gmail and Chat) deploy
+the same model separately but neither fully utilizes it, the leftover
+capacity in each deployment is wasted.</p>
+
+<p id="block-571081a666175121" data-anchor="">Recommended solutions include:</p>
+<dl id="block-2d8c9912ed6e4909" data-anchor="">
+<dt id="block-d799a3269777cf29" data-anchor="">Model consolidation</dt>
+<dd id="block-8a74303970e73e5f" data-anchor="">
+<p id="block-e5d9b927e5166d25" data-anchor="">Limit the number of unique model variants
+deployed in production.</p>
+</dd>
+<dt id="block-3eb608d27b3f5ad2" data-anchor="">Prompt engineering over fine-tuning</dt>
+<dd id="block-86dbb9261cf1394e" data-anchor="">
+<p id="block-3a4a4d63720191d6" data-anchor="">Encourage the use of system
+prompts to customize a single general model for multiple use cases,
+rather than deploying separate specialized models for every feature.</p>
+</dd>
+<dt id="block-3fdc90582a61d2e8" data-anchor="">Multitenant serving</dt>
+<dd id="block-f307bf7675fdc515" data-anchor="">
+<p id="block-dcaabf3c6c127e2a" data-anchor="">Explore sharing model deployments across
+different products to avoid fragmentation<span id="id2804" data-type="indexterm" data-anchor=""></span><span id="id2805" data-type="indexterm" data-anchor=""></span><span id="id2806" data-type="indexterm" data-anchor=""></span> at the infrastructure level.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-105e95374773fdf0" data-anchor=""><div id="ch20_centralized_fleet_management_to_enable_agility" data-anchor="">
+<h2 id="block-4e15497e1227b231" data-anchor="">Centralized Fleet Management to Enable Agility</h2>
+
+<p id="block-012ddf8923f660f0" data-anchor="">Managing a large <span id="id2807" data-type="indexterm" data-anchor=""></span><span id="id2808" data-type="indexterm" data-anchor=""></span>fleet of diverse accelerators distributed across
+various teams and product areas can lead to significant inefficiencies,
+including stranded resources and an inability to shift capacity to where
+it’s most needed. Implementing a centralized fleet management strategy
+allows for the creation of large, shared pools of accelerator capacity.
+Pooling resources enhances statistical multiplexing effects, smoothing
+out peak demands from individual users and improving overall fleet
+utilization.</p>
+
+<p id="block-af28be80b43e4d85" data-anchor="">This shared model, often managed by a central function, enables more
+agile resource allocation, allowing capacity to be dynamically shifted
+to areas with the highest impact or most pressing needs. This approach
+breaks down silos and ensures that expensive hardware is not sitting
+idle in one part of the organization while another is starved of
+resources.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0e2d8daffbab6055" data-anchor=""><div id="ch20_accelerator_hardware_fungibility" data-anchor="">
+<h2 id="block-97be8113b4a02ae9" data-anchor="">Accelerator Hardware Fungibility</h2>
+
+<p id="block-2911d0c531bde691" data-anchor="">The AI hardware <span id="acchrdw_fngblt" data-type="indexterm" data-anchor=""></span><span id="hdwr_fng" data-type="indexterm" data-anchor=""></span>landscape is characterized by the rapid evolution of
+accelerator generations and diverse architectures. Tightly coupling ML
+workloads to specific hardware types and generations involves a trade-off
+between the time-consuming, largely manual work required to optimize
+for a given platform and the flexibility this approach grants in terms of
+capacity planning and scheduling.</p>
+
+<p id="block-2ea69fcf7b22a16b" data-anchor="">Hardware fungibility aims to abstract away the specifics of the
+underlying accelerator, allowing workloads to run seamlessly across
+different types (TPU versus GPU) and generations. This decoupling is
+crucial for:</p>
+<dl id="block-aae576d9d9c16c8a" data-anchor="">
+<dt id="block-87df0257bc782810" data-anchor="">Supply chain resilience</dt>
+<dd id="block-881d648ce37a15b0" data-anchor="">
+<p id="block-61d6e456a0226072" data-anchor="">It reduces dependence on a single type of
+chip.</p>
+</dd>
+<dt id="block-b57c224599d82c9b" data-anchor="">Cost optimization</dt>
+<dd id="block-9f44742337b89089" data-anchor="">
+<p id="block-eb02deada64e4c9d" data-anchor="">It enables opportunistic scheduling on the most
+cost-effective hardware available. Accelerator flexibility also improves
+your negotiating position and reduces costs overall.</p>
+</dd>
+<dt id="block-b6073a57736d4454" data-anchor="">Improved schedulability</dt>
+<dd id="block-bc1a80b22fbf0e64" data-anchor="">
+<p id="block-97cd9c61ed16f0d0" data-anchor="">This increases the pool of available resources
+for any given job.</p>
+</dd>
+<dt id="block-c25c67864844c25d" data-anchor="">Simplified capacity planning</dt>
+<dd id="block-59f96f03985f7dcc" data-anchor="">
+<p id="block-361ff6ed7825ef7e" data-anchor="">This allows planning based on aggregate
+compute needs rather than specific hardware.</p>
+</dd>
+</dl>
+
+<p id="block-9da265fe1091ba66" data-anchor="">Achieving fungibility requires either software abstractions and compiler
+support, or a dedicated team to implement platform-specific,
+high-performance kernels for each target accelerator. Technologies like
+XLA play a vital role by compiling ML models to run efficiently across
+various hardware configurations. Platform-level initiatives to
+standardize datacenter infrastructure, power, and cooling also
+contribute to making hardware<span id="id2809" data-type="indexterm" data-anchor=""></span><span id="id2810" data-type="indexterm" data-anchor=""></span> more interchangeable.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-579f7037b27199cc" data-anchor=""><div id="ch20_automating_capacity_planning" data-anchor="">
+<h2 id="block-d265d831f15866d3" data-anchor="">Automating Capacity Planning</h2>
+
+<p id="block-eac5307492d3c98b" data-anchor="">Manual capacity <span id="id2811" data-type="indexterm" data-anchor=""></span><span id="id2812" data-type="indexterm" data-anchor=""></span>planning for LLMs can become untenable as the system
+scales up.</p>
+
+<p id="block-4d304152d55d2a15" data-anchor="">A possible approach is to instrument the inference engine to report cost
+per query. Capacity automation then projects organic demand (the
+natural, gradual growth of existing traffic), and adds in planned
+inorganic launches (step-function increases driven by new features,
+model upgrades, or onboarding large tenants). The automation then
+proposes a capacity deployment plan based on these inputs. To estimate
+the expected inorganic growth from new features, we track the capacity
+usage of servers running small-percentage experiments for a feature
+and extrapolate the cost to a full deployment. This automation (<a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig03" data-fragment="ch20_fig03">Figure 20-3</a>) handles medium-term sizing (baseline capacity), while autoscaling
+manages short-term spikes.</p>
+
+<figure id="ch20_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2003-993e71168e99.jpg" alt="Diagram illustrating the flow of capacity planning, showing the interaction between organic and inorganic demand, order accelerators, allocation processes, and production endpoints." id="block-9975e85d1bf5e24a" data-anchor="">
+<figcaption id="block-7bf4ca7f71d1c1c6" data-anchor=""><span class="label">Figure 20-3. </span>Automating capacity planning</figcaption>
+</figure>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-376c0be977178824" data-anchor=""><div id="ch20_scheduling_primitives" data-anchor="">
+<h2 id="block-782fd3de0c717ddc" data-anchor="">Scheduling Primitives</h2>
+
+<p id="block-47add2513fd6eeca" data-anchor="">Traditional <span id="acchrdw_schd" data-type="indexterm" data-anchor=""></span><span id="mlwrkld_shdlr_ftrs" data-type="indexterm" data-anchor=""></span><span id="schdlrs_mlwrklds" data-type="indexterm" data-anchor=""></span>schedulers designed for CPU-based workloads often lack the
+necessary primitives to efficiently manage ML accelerator resources,
+leading to poor bin packing and low utilization.<sup><a id="id2813-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2813" data-fragment="id2813" role="doc-noteref" data-anchor="">12</a></sup> ML workloads
+have unique characteristics that necessitate specialized scheduling
+features. Some of the most relevant are:</p>
+<dl id="block-a4e5826f552c59dc" data-anchor="">
+<dt id="block-90674737de599407" data-anchor="">Topology-aware scheduling</dt>
+<dd id="block-c83534fef2dbd9f1" data-anchor="">
+<p id="block-260451d2da57f675" data-anchor="">Many large-scale training jobs require a
+specific network topology between accelerator chips—for example, TPU slices
+connected via high-speed inter-chip interconnect (ICI) links. The
+scheduler must understand these topology constraints to place jobs on a
+set of machines that meet the necessary requirements.</p>
+</dd>
+<dt id="block-c154915b6cb3ef08" data-anchor="">Gang scheduling</dt>
+<dd id="block-da37055917cdf203" data-anchor="">
+<p id="block-7e1e8a713fc14a1d" data-anchor="">For tightly coupled distributed training jobs, all
+tasks must be scheduled 
+<span class="keep-together">simultaneously.</span></p>
+</dd>
+<dt id="block-3d0a34615434e4a8" data-anchor="">Goodput-aware scheduling</dt>
+<dd id="block-f1c65c8269b3fcb9" data-anchor="">
+<p id="block-e03529d74c1b676d" data-anchor="">The scheduler prioritizes jobs based on their progress
+and likelihood of completion, especially in environments with frequent
+preemptions and high workload contention.</p>
+</dd>
+<dt id="block-2c0c681caf0356cd" data-anchor="">Accelerator topology defragmentation</dt>
+<dd id="block-a6ef49ddd7f4d32e" data-anchor="">
+<p id="block-ad02a49fc3ca423e" data-anchor="">The scheduler actively manages job placement to keep large groups of contiguous accelerators
+available for large-model <span id="id2814" data-type="indexterm" data-anchor=""></span><span id="id2815" data-type="indexterm" data-anchor=""></span> <span id="id2816" data-type="indexterm" data-anchor=""></span>training and inference.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ad28440ec391e8e9" data-anchor=""><div id="ch20_job_specific_optimizations" data-anchor="">
+<h2 id="block-aecaca06a457ce99" data-anchor="">Job-Specific Optimizations</h2>
+
+<p id="block-4f7c746e66aa1be8" data-anchor="">Beyond general fleet <span id="id2817" data-type="indexterm" data-anchor=""></span><span id="id2818" data-type="indexterm" data-anchor=""></span>and scheduling efficiencies, significant gains can
+be realized by optimizing how individual ML jobs are structured and run.</p>
+
+<p id="block-e8a4b52a74f1162d" data-anchor="">Bin packing multiple models from the same serving unit can dramatically
+improve accelerator utilization, particularly for inference workloads
+where individual models may not have enough traffic to fully saturate
+the hardware. This requires effective resource isolation between
+models,<sup><a id="id2819-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2819" data-fragment="id2819" role="doc-noteref" data-anchor="">13</a></sup> intelligent bin packing of models within a server based on
+their resource footprints (HBM, compute), and the dynamic loading and
+unloading of models.</p>
+
+<p id="block-31631bb410aac063" data-anchor="">ML accelerator fleets may run a mix of production-critical jobs and
+lower-priority workloads, for example running training and research jobs
+in the spare capacity left by occasional dips in serving demand.
+Effective preemption mechanisms are essential to ensure high-priority
+jobs can access resources when needed. For long-running training jobs,
+preemption must be paired with frequent and efficient checkpointing to
+minimize lost work. The ability to quickly save and restore state is
+crucial for maintaining high fleet productivity.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-5a7dd5d9ed9d02e3" data-anchor=""><div id="ch20_energy_consumption_and_sustainability" class="sect1" data-anchor="">
+<h1 id="block-f4af71cc0f3f211f" data-anchor="">Energy Consumption and Sustainability</h1>
+
+<p id="block-3fdc1f55d02b5379" data-anchor="">The energy<span id="aiinf_eccons" data-type="indexterm" data-anchor=""></span><span id="enrgcons_aiinfr" data-type="indexterm" data-anchor=""></span> demands of AI infrastructure represent a real challenge to
+our industry. This is not a peripheral concern for SRE; it sits at the
+intersection of capacity planning, infrastructure design, and the
+physical limits of the electrical grid itself. Addressing it requires us
+to rethink long-standing assumptions about how we provision, operate,
+and optimize our datacenters. This challenge also presents an
+opportunity: by leveraging the inherent flexibility of AI workloads,
+SREs should include demand response capabilities in capacity plans to
+make the entire grid safer.<sup><a id="id2820-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2820" data-fragment="id2820" role="doc-noteref" data-anchor="">14</a></sup> This section examines how the
+energy landscape has shifted, the techniques we use to manage power
+responsibly as a first-class resource constraint, and the safety
+mechanisms required to prevent failures when consumption outpaces
+capacity.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bb2939ad8664a88d" data-anchor=""><div id="ch20_shifting_landscape" data-anchor="">
+<h2 id="block-16d7479b5d42c46e" data-anchor="">Shifting Landscape</h2>
+
+<p id="block-64fab5b32dbe0bd4" data-anchor="">Datacenter power consumption patterns have changed drastically to accommodate
+the increasing focus on ML workloads. While energy was previously
+plentiful relative to other system bottlenecks, it has now become a
+bottleneck itself. The reason for this is twofold: on a per-machine level, each machine contains more chips, and each chip draws more
+power. A typical ML machine has upwards of 3× higher power consumption
+than a CPU-only machine.</p>
+
+<p id="block-d4a6c1fb665ccc51" data-anchor="">ML machines have stringent colocation requirements. A classical CPU-only
+serving workload can make progress independently of the presence of
+other machines. The smallest unit of fungibility is one machine. An ML
+training workload, however, can only proceed when all of its required
+machines are present on the same network, or at least within very close
+proximity. Its smallest unit of fungibility is much larger, often on the
+order of thousands of machines. This typically means thousands of machines, all of which need to be located on the same electrical grid. Assuming a workload requires 1,000 machines, this means the minimally useful energy footprint is roughly 3,000 times higher (3× higher consumption × 1,000 machines) than that of a classical CPU workload. Datacenter designs grow larger to
+accommodate this increased energy need.</p>
+
+<p id="block-342d34b7b5fc7a7a" data-anchor="">Usage patterns also differ. While serving CPU workloads usually follows
+a daily peak-and-trough pattern, ML training workload usage is more like a
+massive square wave, with power fluctuations in the 10s of megawatts
+and near-instantaneous ramp speeds.<sup><a id="id2821-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2821" data-fragment="id2821" role="doc-noteref" data-anchor="">15</a></sup>
+Sudden power consumption increases and decreases can have drastic impacts,
+such as reducing the lifespan of TPUs or GPUs due to constant thermal
+fluctuations and damaging rack and datacenter equipment. Outside the
+datacenter, the grid and utilities can be affected as well. Large energy
+consumers have long had interruptible power agreements in place
+with suppliers. Creating a demand response plan is thus
+a critical part of planning for large datacenters, the power grid, and
+energy generation in order to reduce costly infrastructure investment,
+alleviate transmission congestion, enhance operational reliability, and
+support decarbonization goals.<sup><a id="id2822-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2822" data-fragment="id2822" role="doc-noteref" data-anchor="">16</a></sup> To learn more about Google’s <span id="id2823" data-type="indexterm" data-anchor=""></span>sustainability efforts
+in these and other areas, follow <a href="https://sustainability.google">Google Sustainability</a>.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0fbddbcdb78f1f64" data-anchor=""><div id="ch20_power_oversubscription" data-anchor="">
+<h2 id="block-f0f1bb1d272b72db" data-anchor="">Power Oversubscription</h2>
+
+<p id="block-f906b1d7ded59bc4" data-anchor="">With energy emerging <span id="id2824" data-type="indexterm" data-anchor=""></span>as a bottleneck across hardware and software
+systems, traditional optimization strategies must evolve. The general
+principle is to oversubscribe energy capacity in relation to physical
+machines.</p>
+
+<p id="block-525803fe4f28d63e" data-anchor="">To better understand what this means in practice, let’s consider an
+analogy. Selling 105 tickets for a flight with only 100 seats is
+analogous to provisioning 105 machines when the available power capacity can only support 100. Passengers who do not show up due to unforeseen delays or
+last-minute emergencies are akin to underutilized machines, resulting
+in lower-than-expected power consumption.</p>
+
+<p id="block-d5979b06ca2f7106" data-anchor="">Some passengers are more flexible about their departure time, and are
+fine with taking a later flight. These
+are analogous to batch jobs that are flexible about when they are
+scheduled.</p>
+
+<p id="block-d4abbd27ee122b0e" data-anchor="">What about failure cases? If all 105 passengers show up, 5 passengers
+will not have seats. They won’t be happy, and the airline will have to pay them compensation. However, this extra expense is offset by the
+additional ticket sales in normal operations, so the airline is willing to
+occasionally accept this outcome.</p>
+
+<p id="block-b8873de884e16179" data-anchor="">In datacenters, it’s possible for all machines to experience simultaneous utilization spikes. In this case, some workloads may have to be
+forcibly shed to avoid exceeding the power rating of the power
+domain. This may result in a reduction of workload availability (while
+not necessarily violating SLOs), analogous to the airline needing to
+compensate passengers who don’t have seats.</p>
+
+<p id="block-63764fe67dd3141e" data-anchor="">Continuous and accurate power monitoring, along with a latency-sensitive
+feedback loop for software-triggered power reduction, is required to act quickly and reduce power consumption before a circuit
+breaker trips.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-38d598ce8a31f2b8" data-anchor=""><div id="ch20_slos" data-anchor="">
+<h2 id="block-57e7940db23dea1a" data-anchor="">SLOs</h2>
+
+<p id="block-8df1d39607831936" data-anchor="">Unavailability due <span id="id2825" data-type="indexterm" data-anchor=""></span>to power capacity fits into the error budget for the
+workload SLO, along with other types of disruptions. But unlike with other sources of disruptions, correlated simultaneous failures across many workloads is common in power failures. Services sensitive to these types
+of failures should provision redundantly across power domains
+(e.g., racks, rows, bus ducts).</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f1bd2698d35f84d9" data-anchor=""><div id="ch20_optimization_principles" data-anchor="">
+<h2 id="block-d56a32ca00495551" data-anchor="">Optimization Principles</h2>
+
+<p id="block-7abee257c17858d7" data-anchor="">The relationship <span id="id2826" data-type="indexterm" data-anchor=""></span>between power consumption and machine utilization is
+not linear. This has significant implications for how we obtain the most
+performance per unit of power (<a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig04" data-fragment="ch20_fig04">Figure 20-4</a>).</p>
+
+<figure id="ch20_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2004-097e267fd347.jpg" alt="Graph showing the relationship between normalized GCU utilization and normalized power utilization, illustrating the non-linear increase in power consumption with machine utilization, and highlighting the median power utilization curve." id="block-13b91b203a83d712" data-anchor="">
+<figcaption id="block-c9414d0f79db5b8d" data-anchor=""><span class="label">Figure 20-4. </span>Performance per unit of power</figcaption>
+</figure>
+
+<p id="block-63b5594c242658d6" data-anchor="">The Y-intercept is machine idle power (power utilization at 0% machine
+utilization). A machine idling at 0% utilization still consumes a
+nontrivial amount of power. The power consumption curve flattens at
+higher machine utilization. For example, increasing machine utilization
+from 75% to 80% only marginally increases power consumption, while increasing utilization from 30% to 35% causes a much larger increase. This means machines should run at as high a
+utilization as possible to make power consumption more efficient, maximizing FLOPS per watt. However, machine utilization is capped for performance reasons. Multitenancy, common in CPU-only workloads but
+less common in ML training, frequently results in machine isolation
+failures (e.g., kernel lock contention, CPU access contention, memory
+bandwidth saturation) between workloads, which only become evident at
+higher machine 
+<span class="keep-together">utilization.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8b767f511a23762c" data-anchor=""><div id="ch20_safety_principles" data-anchor="">
+<h2 id="block-41e441c105c1fff9" data-anchor="">Safety Principles</h2>
+
+<p id="block-b67e39e7605f64ad" data-anchor="">The main <span id="aiinf_ecc_sftcons" data-type="indexterm" data-anchor=""></span>safety principle in optimization is to build a system capable
+of detecting when consumption is greater than capacity and quickly
+shedding power before a physical circuit breaker trip results in an
+unnecessarily long recovery time.</p>
+
+<p id="block-b54f40b9e9e4ed27" data-anchor="">Power-related failures, whether due to excessive consumption (e.g., from
+oversubscription) or the failure of underlying infrastructure
+(e.g., a transformer going offline) are abrupt and ungraceful. Recovery
+from unclean machine shutdowns is lengthy and messy. Rebooting complex
+software systems with complex dependency chains also increases recovery
+time.</p>
+
+<p id="block-9c9d82ff1a38e678" data-anchor="">There are three main ways to curtail energy consumption through
+controlling software workloads: these should be combined to balance
+power reduction ability, reaction time, recovery time, and performance
+impact. Reaction time is particularly important, as a typical circuit
+breaker can withstand an excess of power or current for only a <em>few
+seconds</em> before it trips and the whole domain instantly loses power. The options are:</p>
+<dl id="block-9c08a03e3f764486" data-anchor="">
+<dt id="block-d624609c50bd8b38" data-anchor="">Throttling</dt>
+<dd id="block-0d1d06dc57b1da46" data-anchor="">
+<p id="block-0de3cd4142f4ad41" data-anchor="">On ML machines, throttling accelerator compute (as
+opposed to host CPU or accelerator memory) is the most power-effective
+approach because it targets the most power-hungry part of the machine. This results in
+immediate power reduction (within milliseconds) and rapid power restoration
+once throttling ends. It allows granular power consumption reduction
+down to approximately machine idle power (power consumption at 0%
+machine utilization). However, the performance impact in relation to
+throttle depth is difficult to establish.</p>
+</dd>
+<dt id="block-45b2c0aa54550e44" data-anchor="">Task termination</dt>
+<dd id="block-8491d9b85be8bd30" data-anchor="">
+<p id="block-f614fd3ffb68c79e" data-anchor="">With this approach, you assign workloads a priority ordering and successively
+terminate tasks (via the SIGKILL signal) within each priority band, checking whether power consumption has decreased below a safe threshold. If not, you move
+on to the next priority band. The loop of task termination and power consumption checks takes on the order of seconds to take effect. When all
+workloads on a machine have been removed, power consumption is reduced to machine
+idle power.</p>
+</dd>
+<dt id="block-4c62534d67cd4571" data-anchor="">Machine shutdown</dt>
+<dd id="block-75f497179c8dfe51" data-anchor="">
+<p id="block-ab567579d0637828" data-anchor="">Shutting down a machine is the only way to remove
+the remaining idle power consumption. Since the machines must be shut
+down within seconds, care must be taken to verify that the shutdown is
+clean and the machines can be booted up without issue.</p>
+</dd>
+</dl>
+
+<p id="block-8828b5b996a2ab5f" data-anchor="">The overall goals when managing energy consumption are to minimize
+performance loss per kW shed and to shed as little power as possible in
+order to reduce power consumption to safe levels.</p>
+
+<p id="block-aaaa2fd66336f24a" data-anchor="">Upon detection of a power event, the demand response plan kicks
+in. First, throttling is employed to quickly reduce power consumption, minimizing
+unnecessary workload shedding during transient events such as sags or swells. If the power event persists for more than five seconds, the task
+termination sequence or machine shutdown procedure is initiated. The choice between task
+termination and machine shutdown depends on whether the
+datacenter has been provisioned <span id="id2827" data-type="indexterm" data-anchor=""></span><span id="id2828" data-type="indexterm" data-anchor=""></span>to support machine idle power during a power shortage.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-0a918bb356cf6ef2" data-anchor=""><div id="ch20_security_and_compliance" class="sect1" data-anchor="">
+<h1 id="block-96073efaa6c63235" data-anchor="">Security and Compliance</h1>
+
+<p id="block-ca886ed339c4a343" data-anchor="">Google has long championed the <a href="https://saif.google">Secure AI Framework
+(SAIF)</a> to <span id="id2829" data-type="indexterm" data-anchor=""></span><span id="id2830" data-type="indexterm" data-anchor=""></span>encourage the right mindset regarding AI risks
+and ensure that systems are built and deployed responsibly. The integration of
+AI, and particularly LLMs and generative AI, into production systems
+introduces novel security challenges and amplifies existing ones. For SREs, understanding and mitigating these risks at scale using SAIF
+is crucial to building and operating reliable and secure AI services.
+This section explores the production threat landscape, platform
+capabilities for defense, and the evolving compliance requirements.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-1ce42d83fd18f43b" data-anchor=""><div id="ch20_threats_and_challenges" data-anchor="">
+<h2 id="block-1c43168fda21e5c5" data-anchor="">Threats and Challenges</h2>
+
+<p id="block-66a767c52f1def72" data-anchor="">In traditional <span id="aisys_sec_chlngs" data-type="indexterm" data-anchor=""></span><span id="sec_aisyschal" data-type="indexterm" data-anchor=""></span>systems, code binaries are rarely the primary target of
+theft; user data is. In AI systems, the model itself—and the data used
+to train it—represents a massive capital investment and valuable
+intellectual property. ML assets can be a prime target for attackers,
+necessitating security controls to protect them throughout their
+lifecycle. This includes preventing direct model exfiltration and
+detecting unauthorized access.</p>
+
+<p id="block-f4962e77a4efc7af" data-anchor="">AI systems also introduce architectural patterns and dependencies that
+significantly expand the attack surface. Unlike traditional APIs with
+strictly typed inputs, AI APIs are often open-ended and flexible,
+designed to accept natural language and other unstructured inputs. Crucially, the
+architecture of these systems creates a fundamental vulnerability by
+blending control logic with user data. In this environment, the system
+prompt—which serves as the foundational configuration and 
+<span class="keep-together">operating</span>
+boundary for the model—is processed through the same channel as user
+input. This mixture of instructions and data makes it exceptionally
+difficult to prevent the model from treating a user’s malicious input as
+a legitimate override of its original system constraints. This
+flexibility makes these systems prone to prompt injection, where malicious inputs
+manipulate the model into overriding its system instructions or safety
+filters. Mitigating these types of risks requires a layer to check model
+inputs and outputs, such as Google Cloud Armor.<sup><a id="id2831-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2831" data-fragment="id2831" role="doc-noteref" data-anchor="">17</a></sup></p>
+
+<p id="block-685f2fd74a2b1613" data-anchor="">Beyond the input layer, the composition of AI systems introduces other
+risks, 
+<span class="keep-together">including:</span></p>
+<dl id="block-a17482336390a515" data-anchor="">
+<dt id="block-c9f3ab4f71334a17" data-anchor="">Supply chain vulnerabilities</dt>
+<dd id="block-0dd206c1a7de4bf9" data-anchor="">
+<p id="block-07decbf20fafc743" data-anchor="">AI systems rely heavily on a complex
+supply chain of pretrained models, open source datasets, and
+third-party frameworks. SREs must treat these external dependencies with
+the same scrutiny as binary imports, as compromised weights and poisoned
+datasets can introduce backdoors that are difficult to detect through
+existing processes.</p>
+</dd>
+<dt id="block-1d5ac7f92176619c" data-anchor="">Agentic risks</dt>
+<dd id="block-8539d3810e9b5337" data-anchor="">
+<p id="block-b23af0728ac31922" data-anchor="">The shift toward agents that interact with external
+systems (via protocols 
+<span class="keep-together">like the</span> Model Context Protocol) creates new
+trust boundaries. When agents interact with other agents
+(agent-to-agent), the complexity of these trust relationships
+multiplies. Production owners should consider the blast radius of an
+
+<span class="keep-together">autonomous</span> agent that has permission to invoke tools or modify state in
+other systems. Consider <a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_fig05" data-fragment="ch20_fig05">Figure 20-5</a>, which illustrates our defense-in-depth approach for handling agentic and dynamic code execution risks.</p>
+</dd>
+<dt id="block-ab40315f1628ee76" data-anchor="">Dynamic code execution</dt>
+<dd id="block-1a6e5884e6f10ecd" data-anchor="">
+<p id="block-c9b4610792ec22c9" data-anchor="">Perhaps most critical for production
+stability is the trend of systems that generate and execute code on the
+fly to perform tasks like data analysis. This effectively introduces
+remote code execution as a feature rather than a bug. Without rigorous
+sandboxing and resource constraints, this capability presents a
+significant risk to the entire underlying infrastructure.</p>
+</dd>
+</dl>
+
+<figure id="ch20_fig05" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2005-379e89425247.jpg" alt="Diagram illustrating Google&#x27;s layered AI agent security approach, emphasizing runtime policy enforcement, reasoning-based defenses, and testing for vulnerabilities." id="block-721573568d2b9d30" data-anchor="">
+<figcaption id="block-9de9a394fe5ea90a" data-anchor=""><span class="label">Figure 20-5. </span>Google’s hybrid, defense-in-depth approach to AI agent security<sup><a id="id2832-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2832" data-fragment="id2832" role="doc-noteref" data-anchor="">18</a></sup></figcaption>
+</figure>
+
+<p id="block-e1eb91961a44c872" data-anchor="">These technical challenges exist within an unstable regulatory
+environment. AI regulation is immature and volatile, meaning compliance
+requirements can change at a moment’s notice. This uncertainty forces us
+to adopt a forward-looking design mindset. We cannot bake every
+compliance assumption deeply into the architecture; instead, we must
+build flexible systems that allow us to adapt security postures without
+requiring a complete rearchitecture<span id="id2833" data-type="indexterm" data-anchor=""></span><span id="id2834" data-type="indexterm" data-anchor=""></span> of the stack.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f0778410595b164d" data-anchor=""><div id="ch20_scaling_through_the_platform" data-anchor="">
+<h2 id="block-171c11b55698521c" data-anchor="">Scaling Through the Platform</h2>
+
+<p id="block-9a9e11174dc7141d" data-anchor="">As the ultimate <span id="aisys_sec_polthrtmod" data-type="indexterm" data-anchor=""></span>owners of production systems, we are uniquely positioned
+to operationalize security and compliance requirements. To do so, we must
+collaborate closely with other engineering functions to develop the
+relevant policies and threat models, then leverage our extensive
+background in production platforms, monitoring, and automation to
+implement the resulting controls at scale, with reliability and
+sustainability in mind.</p>
+
+<p id="block-b03c8c0f3e2fa66b" data-anchor="">The most effective way to achieve these goals is by driving convergence
+onto common AI infrastructure and platform services. Just as SRE
+champions common platforms to optimize for resource efficiency, this
+same centralization allows for the uniform application of security
+postures and compliance requirements. By embedding controls directly
+into the model serving platform, we can ensure that capabilities such as
+audit logging, access transparency, and other enforceable constraints
+are scalable across a large number of applications and use cases.</p>
+
+<p id="block-259aead5e7215876" data-anchor="">An example is Google’s Private AI Compute offering, which ensures inference
+payloads are inaccessible to insiders and infrastructure operators. This
+is achieved through the seamless platform support of trusted execution
+environments, which isolate the workload all the way down to the
+hardware layer. This cryptographic isolation guarantees that neither the
+sensitive user data nor the valuable model IP is visible in memory
+during processing, mitigating the risk of data exfiltration by insiders
+or compromised infrastructure.</p>
+
+<p id="block-42909739f01e408a" data-anchor="">However, mandating a centralized platform can introduce unaffordable
+friction and significantly reduce flexibility for individual teams
+engaged in fast-paced, frontier AI development. Balancing this trade-off
+is essential; locking down infrastructure too early can stifle the
+business velocity required to find product-market fit. It is therefore
+paramount to time the platformization of AI stack components carefully,
+accepting that during early exploratory stages, bespoke solutions might
+be the most practical <span id="id2835" data-type="indexterm" data-anchor=""></span>path forward.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d654d5e44c8f4a2b" data-anchor=""><div id="ch20_enhanced_observability_for_ai_security" data-anchor="">
+<h2 id="block-a7494405a5c8d00e" data-anchor="">Enhanced Observability for AI Security</h2>
+
+<p id="block-f64162d9dfca7870" data-anchor="">Traditional <span id="id2836" data-type="indexterm" data-anchor=""></span><span id="id2837" data-type="indexterm" data-anchor=""></span>observability is insufficient for the unique security and
+compliance challenges posed by AI systems. AI systems, especially those
+involving LLMs and agents, often function opaquely, making it hard to
+understand their behavior and detect unwanted activity. Observability
+enhancements are necessary to demystify these systems and ensure they
+operate securely. This means instrumenting not just the infrastructure
+but also the AI-specific components and abstractions. We need detailed
+logging of prompts and responses (with appropriate redaction of
+sensitive data), the inputs and outputs of any tools or APIs called by
+agents, and even a trace of the agent’s internal “reasoning” or
+decision-making process where possible.</p>
+
+<p id="block-2666b5a54044ae76" data-anchor="">This specialized observability data is critical for several reasons. It
+enables the detection of potential prompt injection attempts by
+analyzing input patterns and unexpected deviations in AI behavior. It
+also allows for auditing the actions taken by autonomous agents, ensuring
+they align with expected permissions and user intent. This observability
+data may need to be consumed in real time for time-critical detection. In
+this case, fast mechanisms such as semantic drift checks using
+embeddings or heuristic and regex filters are preferred. For more
+comprehensive detection, we can take advantage of advanced techniques
+such as model-as-a-judge, where an advanced ML model is used to assess
+the AI workflow and determine whether it entails any risk, including but
+not limited to security.</p>
+
+<p id="block-430f750fbd066a74" data-anchor="">In the event of a security incident, this rich data is invaluable for
+forensics, helping us understand how an attack occurred and how to
+prevent future occurrences. Without this deep level of insight, securing
+and trusting complex AI systems becomes a near-impossible task.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4cb398cc4ba0fa7a" data-anchor=""><div id="ch20_conclusion" class="sect1" data-anchor="">
+<h1 id="block-a08d82601ffeb7d4" data-anchor="">Conclusion</h1>
+
+<p id="block-d60b351c18e72294" data-anchor="">The advent of AI and ML has affected software engineering profoundly, and
+SRE is no exception. The role of SRE has expanded from managing
+deterministic software to engineering for probabilistic AI workloads at
+higher velocity and with greater resource constraints than ever before.
+But SREs have always been engaged in this balancing act: resolving the
+inherent tension between the business-critical demand for rapid feature
+deployment and the pillars of operational reliability and efficiency.</p>
+
+<p id="block-b5ca57cdbe34dbc0" data-anchor="">Even if conceptually the same, the shift to supporting AI has
+necessitated deep technical and operational adaptations across the SRE
+toolbelt. Reliability is no longer a binary measure; it now encompasses
+quality and nondeterministic outcomes informed by tailored SLOs and
+specialized latency metrics for serving.<sup><a id="id2838-marker" data-type="noteref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2838" data-fragment="id2838" role="doc-noteref" data-anchor="">19</a></sup> Robust qualification pipelines are now business-critical to
+safely deploy and manage the frequent updates of models and
+configurations, as well as to defend against losses from unmaterialized demand
+and fragmentation.</p>
+
+<p id="block-32dbd996e8f06225" data-anchor="">The practices discussed in this chapter represent the early days of SRE
+for AI. We recognize we are operating in a nascent and rapidly evolving
+domain, and as the underlying models and architectures continue their
+super-exponential progression, we expect our established practices to
+mature and new ones to emerge. We look forward to what comes next.</p>
+</div></section>
+<div data-type="footnotes" id="block-29f8a180c6b277e6" data-anchor=""><p id="id2730" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2730-marker" data-fragment="id2730-marker">1</a></sup> See Todd Underwood’s keynote address, <a href="https://oreil.ly/8vQt1">“SRE for ML: The First 10 Years and the Next 10”</a> at SREcon21.</p><p id="id2742" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2742-marker" data-fragment="id2742-marker">2</a></sup> We’ll discuss scheduling primitives in <a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20_scheduling_primitives" data-fragment="ch20_scheduling_primitives">“Scheduling Primitives”</a>.</p><p id="id2743" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2743-marker" data-fragment="id2743-marker">3</a></sup> Consider TorchTPU; see Claudio Basile et al., <a href="https://oreil.ly/rfCCg">“TorchTPU: Running PyTorch Natively on TPUs at Google Scale”</a>, Google for Developers blog, April 7, 2026.</p><p id="id2744" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2744-marker" data-fragment="id2744-marker">4</a></sup> Roy Frostig, Matthew James Johnson, and Chris Leary, <a href="https://oreil.ly/uMG89">“Compiling Machine Learning Programs via High-Level Tracing”</a>, SysML Conference, 2018.</p><p id="id2753" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2753-marker" data-fragment="id2753-marker">5</a></sup> Wenxin Zhang et al., <a href="https://oreil.ly/jCFp_">“Distributed Load Balancing with Workload-Dependent Service Rates”</a>, in <em>Proceedings of the 26th ACM Conference on Economics and Computation</em> (2025).</p><p id="id2755" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2755-marker" data-fragment="id2755-marker">6</a></sup> Christopher Olston et al., <a href="https://oreil.ly/t53PS">“TensorFlow-Serving: Flexible, High-Performance ML Serving”</a>, NIPS 2017 Workshop on ML Systems.</p><p id="id2756" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2756-marker" data-fragment="id2756-marker">7</a></sup> Distinct from production training, production serving is a technical term referring to models with a high expectation of responsiveness and serving interactive traffic.</p><p id="id2763" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2763-marker" data-fragment="id2763-marker">8</a></sup> For example, the identification of model quality (performance/correctness) as the most relevant SLI for ML was noted by Todd Underwood in his SREcon22 presentation, “SRE and ML: Why It Matters” Presentation at USENIX SREcon22 EMEA, Amsterdam, Netherlands, October 2022. <a href="https://oreil.ly/9Qr2U"><em>https://oreil.ly/9Qr2U</em></a></p><p id="id2766" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2766-marker" data-fragment="id2766-marker">9</a></sup> Arissa Wongpanich et al., <a href="https://oreil.ly/cDiLV">“Machine Learning Fleet Efficiency: Analyzing and Optimizing Large-Scale Google TPU Systems with ML Productivity Goodput”</a>, preprint, arXiv, April 20, 2025.</p><p id="id2767" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2767-marker" data-fragment="id2767-marker">10</a></sup> For additional information, see D. Sculley et al., <a href="https://oreil.ly/tJdkL">“Hidden Technical Debt in Machine Learning Systems”</a>, in <em>Proceedings of the 29th International Conference Neural Information Processing Systems (NIPS)</em>, 2015.</p><p id="id2769" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2769-marker" data-fragment="id2769-marker">11</a></sup> Google Platforms and Devices, Google DeepMind, and Google Cloud, <a href="https://oreil.ly/Ta64x">“Google Private AI Compute: Extending On-Device Privacy with the Power of the Cloud”</a> (2025).</p><p id="id2813" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2813-marker" data-fragment="id2813-marker">12</a></sup> Bin packing refers to the process of intelligently scheduling and placing multiple distinct workloads—such as individual ML models—onto a shared set of hardware resources (e.g., servers or accelerators) based on their specific compute and HBM footprints. The goal of bin packing is to maximize overall hardware utilization and minimize fragmented, wasted capacity.</p><p id="id2819" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2819-marker" data-fragment="id2819-marker">13</a></sup> While traditional isolation focuses on more standard resources (CPU, RAM, I/O, and network), AI serving environments introduce a more complex dimension of scarcity. Effective isolation must now account for <em>HBM</em> capacity and throughput, the <em>PCIe/interconnect bandwidth</em> used for constant weights and activations shuffling, and <em>accelerator core duty cycles</em> that operate independently of the host CPU. Failure to isolate these can lead to inter-model interference, where one model’s prefill phase starves another’s decode phase of memory bandwidth.</p><p id="id2820" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2820-marker" data-fragment="id2820-marker">14</a></sup> For more information around demand response capabilities, see Michael Terrell, <a href="https://oreil.ly/80COk">“A New Milestone for Smart, Affordable Electricity Growth”</a>, <em>News from Google</em>, March 19, 2026.</p><p id="id2821" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2821-marker" data-fragment="id2821-marker">15</a></sup> Houle Gan and Parthasarathy Ranganathan, <a href="https://oreil.ly/TeCki">“Balance of Power: A Full-Stack Approach to Power and Thermal Fluctuations in ML Infrastructure”</a>, Figure 5, <em>Google Cloud Blog</em>, February 12, 2025.</p><p id="id2822" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2822-marker" data-fragment="id2822-marker">16</a></sup> Xin Chen et al., <a href="https://oreil.ly/W-E2y">“Electricity Demand and Grid Impacts of AI Data Centers: Challenges and Prospects”</a>, preprint, arXiv, July 2, 2026.</p><p id="id2831" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2831-marker" data-fragment="id2831-marker">17</a></sup> For a codelab to get started with this quickly, see Abirami Sukumaran’s <a href="https://oreil.ly/RrUnS">“Building a Secure Agent System with Model Armor”</a>.</p><p id="id2832" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2832-marker" data-fragment="id2832-marker">18</a></sup> Santiago Díaz, Christoph Kern, and Kara Olive, <a href="https://oreil.ly/mypXe">“Google’s Approach for Secure AI Agents: An Introduction”</a> (2025).</p><p id="id2838" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/id2838-marker" data-fragment="id2838-marker">19</a></sup> For more about model quality assessment, consult D. Sculley et al., <a href="https://oreil.ly/tJdkL">“Hidden Technical Debt in Machine Learning Systems”</a>, in <em>Proceedings of the 29th International Conference Neural Information Processing Systems (NIPS)</em>, 2015, as well as Eric Breck et al., <a href="https://oreil.ly/8RVLB">“Data Validation for Machine Learning”</a>, in <em>Proceedings of the 2nd SysML Conference</em>, 2019.</p></div></div></section></article>

@@ -1,0 +1,596 @@
+<article><div id="book-content" data-anchor=""><div id="sbo-rt-content" data-anchor=""><h2 id="ch08" class="h2" data-anchor=""><span class="ash">Chapter 8</span>. Function Heuristics</h2>
+<div class="image" id="block-0f7537c3206828c1" data-anchor=""><img data-resource="assets/f0132-01-7642a90df524.jpg" alt="Images" width="523" height="523" id="block-70c2b9a9f104e4a7" data-anchor=""></div>
+<p id="block-66d4fc8f5c7a9c79" data-anchor="">What follows are some heuristics that I have found helpful in keeping my code clean. I don’t follow them as hard-and-fast rules, but when all else is equal, these are my biases.</p>
+<h3 id="ch08lev1sec1" class="h3" data-anchor="">Function Arguments</h3>
+<p id="block-c37ed7c42ababc6f" data-anchor="">Every argument you add to a function signature makes that function harder to understand. The easiest argument list to understand is the empty argument list.</p>
+<p id="block-ad8d9c53d9bc3f89" data-anchor="">In the first edition of this book, this statement confused a number of people. Their complaint was that a function with an empty argument list can do little other than return a constant. So, apparently, some further explanation is needed.</p>
+<p id="block-6ab49c5e379044f7" data-anchor="">In an object-oriented program, every method of an object has at least one argument. In Python and Go, it is explicitly declared and named <code dir="ltr">self</code> by convention. In Java, C#, and C++, it is the implicit <code dir="ltr">this</code>. This argument, whether explicit or implicit, represents the enclosing scope.</p>
+<p id="block-a8b887b1d0a72622" data-anchor="">Do functions in C have an implied first argument? Of course they do; it is the enclosing global scope. A C function always has access to that scope, so it plays the same role as <code dir="ltr">this</code> or <code dir="ltr">self</code>. Thus, every function ever written has an implied argument that represents the enclosing scope.</p>
+<p id="block-0f0a2a5af75cb083" data-anchor="">Therefore, when I say that the easiest argument list to understand is the empty argument list, I am not counting the implied enclosing scope. The easiest argument list to understand is the argument list with no declared arguments.</p>
+<p id="block-3ea73bc6ae5126fe" data-anchor="">Do such methods or functions exist? Of course they do. <code dir="ltr">Stack.pop()</code>, <code dir="ltr">file.close()</code>, <code dir="ltr">semaphore.release()</code>, <code dir="ltr">buffer.flush()</code>: They are very common and very easy to read.</p>
+<p id="block-112f0bca28e45667" data-anchor="">The next-easiest argument list to understand is the list with one declared argument. The call <code dir="ltr">f(x)</code> is pretty easy to understand. There’s no chance you’ll get the arguments out of order.</p>
+<p id="block-ac6b3450670cc9aa" data-anchor="">Two arguments aren’t too hard. Keeping track of which comes first is pretty easy—I mean, there’s only one way to get it wrong. You can make this easier by making the two arguments commutative.</p>
+<p id="block-a4a95a362537bc21" data-anchor="">Three arguments starts to get difficult. There are five ways to get them into the wrong order. Yes, I know that the IDEs have gotten quite helpful with this; but still, why tempt fate?</p>
+<p id="block-a3cd71154b5debca" data-anchor="">Arguments are couplings and are therefore hard enough as it is without having to worry about their order in the calling sequence. What’s more, they are harder to read than they are to write. The IDE will give you a lot of help while writing, but much less while reading. So three is usually my limit.</p>
+<p id="block-98160a67da282c1a" data-anchor="">Yes, a limit of three is arbitrary. You might be comfortable with more. You do you, I’ll do me.</p>
+<p id="block-50149fe16af8f262" data-anchor="">If I need to pass more than three arguments into a function, I try to find a way to group them. I might be able to put them into an object—after all, if four things are so cohesive that they can be passed, as a unit, into a function, then why aren’t they already an object? Or, I might put them into a hash map with nice names to identify them.</p>
+<p id="block-f3aca559449aecdf" data-anchor="">One of the simplest ways to reduce argument lists is to create fields in the current class to hold the values that we would otherwise pass as arguments. Indeed, one of the reasons that OO is a powerful tool is that it allows us to create contexts that allow functions to communicate without passing a lot of arguments.</p>
+<h4 id="ch08lev2sec1" class="h4" data-anchor="">Variadic Arguments</h4>
+<p id="block-4383a792f8a4dcff" data-anchor="">Sometimes we want to write functions that take an unlimited number of arguments. In Java, the <code dir="ltr">String.format</code> function is like that.</p>
+<pre class="pre-l" dir="ltr" id="block-8d35f99a43e77b09" data-anchor=""><code dir="ltr">public String format(String format, Object... args)</code></pre>
+<p id="block-9b8f1d4243aa7854" data-anchor="">I think it’s safe to assume that this function really just takes two arguments: the <code dir="ltr">format</code>, and the array of <code dir="ltr">Object</code>s named <code dir="ltr">args</code>.</p>
+<h4 id="ch08lev2sec2" class="h4" data-anchor="">More Than Three?</h4>
+<p id="block-4f983e3cc5f3918a" data-anchor="">Sometimes there is a rationale behind the ordering. For example, it is not hard to keep the arguments of <code dir="ltr">distance(x1,y1,x2,y2)</code> in order. On the other hand, if there is no rationale, then there are 23 ways to get the order wrong. Even with the help of the IDE, that’s a fairly large risk. It’s an even bigger risk while reading the code, since you are not likely to notice when the arguments are out of order. So usually, if there are more than three arguments, I find some other means.</p>
+<h4 id="ch08lev2sec3" class="h4" data-anchor="">Keyword Arguments</h4>
+<p id="block-063f91ee3f78b8b1" data-anchor="">Some languages allow you to name the arguments in your function calls. For example, in C# you can prefix your arguments with the name of the argument:</p>
+<pre class="pre-l" dir="ltr" id="block-5e6c886e3bc86591" data-anchor=""><code dir="ltr">createRental(movie: m, daysRented: 3);</code></pre>
+<p id="block-68ba64c74ae29e6c" data-anchor="">When using a language feature like that, I don’t worry as much about the order of the arguments and might, on occasion, pass more than three.</p>
+<p id="block-db40c8fb07b4b322" data-anchor="">In some languages, hash maps are so easy to define that they provide a nice way to pass named arguments. For example, in Clojure I can pass a hash map as follows:</p>
+<pre class="pre-l" dir="ltr" id="block-bf29e87eef0b57b3" data-anchor=""><code dir="ltr">(create-rental {:movie m, :daysRented 3})</code></pre>
+<p id="block-670b0928a47299eb" data-anchor="">Ruby provides a similar bit of syntactic sugar:</p>
+<pre class="pre-l" dir="ltr" id="block-45d3421d7a33354c" data-anchor=""><code dir="ltr">createRental(movie: m, daysRented: 3)</code></pre>
+<p id="block-dcc75a6b24e1966e" data-anchor="">In Ruby, if the <code dir="ltr">createRental</code> function is declared to take a hash map, then the arguments will automatically be assumed to be keyword/value pairs.</p>
+<h4 id="ch08lev2sec4" class="h4" data-anchor="">Flag Arguments</h4>
+<p id="block-c4095419c90be40b" data-anchor="">Flag arguments are ugly. Passing a <code dir="ltr">boolean</code> into a function is generally careless. It immediately complicates the signature of the function, and loudly proclaims that the function does more than one thing. It does one thing if the flag is <code dir="ltr">true</code> and another if the flag is <code dir="ltr">false</code>. They are also difficult to read. For example:</p>
+<pre class="pre-l" dir="ltr" id="block-338f69afe3b75fd8" data-anchor=""><code dir="ltr">String monthNames[] = getMonths(false);</code></pre>
+<p id="block-b2bfd2f22e7188bd" data-anchor="">What does this mean? Are we getting the months or not?</p>
+<p id="block-362abc4889f28c41" data-anchor="">The definition of the function shows us that the <code dir="ltr">boolean</code> argument is used to select between long and short month names. But there’s no way to know that by looking at the call. The only way to know it is to read the implementation of the function, or at least the ugly Javadoc.</p>
+<pre class="pre1" dir="ltr" id="block-6029ad0bbb25d59b" data-anchor=""><code dir="ltr">/**
+ * Returns an array of month names.
+ *
+ * @param shortened a flag indicating that shortened month names should
+ *                  be returned.
+ * @return an array of month names.
+ */
+public static String[] getMonths(final boolean shortened) {
+
+  if (shortened) {
+    return DATE_FORMAT_SYMBOLS.getShortMonths();
+  } else {
+    return DATE_FORMAT_SYMBOLS.getMonths();
+  }
+}</code></pre>
+<p id="block-340817dc03b2f279" data-anchor="">Boolean flags can be pretty confusing if you don’t know what they mean. That glaring <code dir="ltr">true</code> or <code dir="ltr">false</code> is indicating some kind of option; but if you don’t know what that option is, you’ll have to click through to the function and read the implementation—and who wants to do that?</p>
+<p id="block-d1f9fd747e41df73" data-anchor="">The solution, where possible, is to split the function into two functions: one that does the <code dir="ltr">true</code> case and one that does the <code dir="ltr">false</code> case.</p>
+<pre class="pre1" dir="ltr" id="block-8ac71372c3ed68be" data-anchor=""><code dir="ltr">String[] getLongMonthNames() {…}
+String[] getShortMonthNames() {…}</code></pre>
+<p id="block-dff03a1605e2068d" data-anchor="">There are, of course, exceptions to this rule. For example, some objects have binary flags within them that are set with a <code dir="ltr">setFlag(boolean)</code> method. I’m not going to complain about them.</p>
+<h4 id="ch08lev2sec5" class="h4" data-anchor="">Output Arguments</h4>
+<p id="block-d7528338769d9bd3" data-anchor="">Arguments are most naturally interpreted as inputs to a function. But sometimes people will use arguments to catch <em>output</em> values. This is often because they want to return more than one value from a function. For example, in C# you can use <code dir="ltr">out</code> arguments, in C you can use pointers, and in C++ you can pass references as follows.</p>
+<pre class="pre1" dir="ltr" id="block-484f4f78562b9886" data-anchor=""><code dir="ltr">void stats(double* ns, int n, double&amp; mean, double&amp; sum) {
+  sum=0;
+  for (int i=0; i&lt;n; i++)
+    sum += ns[i];
+  mean=sum/n;
+}</code></pre>
+<p id="block-a5e32eafdee0fe18" data-anchor="">I try to avoid output arguments like this. They violate the principle of least surprise.<sup><a id="fn8_1" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_1a" data-fragment="fn8_1a" data-anchor="">1</a></sup> People generally don’t expect an argument to catch an output, so if they see the following call, they may wonder why we are passing the sum and mean into the function.</p>
+<p class="footnote" id="block-3aabfee268d2b074" data-anchor=""><sup><a id="fn8_1a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_1" data-fragment="fn8_1" data-anchor="">1</a></sup> The Law of Least Astonishment<em>, PL/1 Bulletin</em>, 1967.</p>
+<pre class="pre-l" dir="ltr" id="block-f311af67d16afda4" data-anchor=""><code dir="ltr">stats(list, listSize, listMean, listSum);</code></pre>
+<p id="block-024dab3dcfb3f71e" data-anchor="">Reading a line of code like that can cause the reader to do a double take or to stop and wonder what’s going on. That’s because they expect data to go into functions through the arguments and out from functions through the return value.</p>
+<p id="block-3c6aafb04e8964dc" data-anchor="">In Go, Python, or Ruby,<sup><a id="fn8_2" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_2a" data-fragment="fn8_2a" data-anchor="">2</a></sup> we could return multiple values from a function.</p>
+<p class="footnote" id="block-0daac5b60c536def" data-anchor=""><sup><a id="fn8_2a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_2" data-fragment="fn8_2" data-anchor="">2</a></sup> Ruby returns a mutable array. Caveat emptor.</p>
+<pre class="pre-l" dir="ltr" id="block-f29dc9e9f8285e85" data-anchor=""><code dir="ltr">  mean, sum = stats(list);</code></pre>
+<p id="block-147da53d4e402cb1" data-anchor="">In other languages, we could return an object with two elements.</p>
+<p id="block-bf8d665f681fcb2b" data-anchor="">Or, in all cases, we could create two functions: one for <code dir="ltr">sum</code> and the other for <code dir="ltr">mean</code>. All else being equal, that’s probably the best solution.</p>
+<p id="block-863adffc88ae34ef" data-anchor="">In the days before object-oriented programming, it was sometimes necessary to have output arguments. However, much of the need for output arguments disappears in OO languages because the object itself can act as the output argument of its methods. In other words, it might be better for <code dir="ltr">stats.calculate</code> to be invoked as follows:</p>
+<pre class="pre1" dir="ltr" id="block-5e6995b54dae750b" data-anchor=""><code dir="ltr">stats.calculate(list);
+double mean = stats.getMean();
+double sum = stats.getSum();</code></pre>
+<h4 id="ch08lev2sec6" class="h4" data-anchor="">Error Codes</h4>
+<p id="block-84c9480600f8167e" data-anchor="">Go programmers often use the ability to return multiple values from a function to return error codes along with values:</p>
+<pre class="pre1" dir="ltr" id="block-310b0c83f2120cca" data-anchor=""><code dir="ltr">f, err := os.Open("someFile")
+if err != nil {
+    log.Fatal(err)
+}</code></pre>
+<p id="block-621f746abf4f7fb9" data-anchor="">This strategy can also be used in languages with <code dir="ltr">out</code> arguments.</p>
+<pre class="pre-l" dir="ltr" id="block-32405e0091aa91a7" data-anchor=""><code dir="ltr">File f = os.open("someFile", out error);</code></pre>
+<p id="block-279f833546c00df8" data-anchor="">So long as this convention is applied narrowly and consistently, I think it’s a reasonable convention; especially in a language like Go that does not have exceptions.</p>
+<h3 id="ch08lev1sec2" class="h3" data-anchor="">Command Query Separation</h3>
+<p id="block-0ff892a30cd1c97e" data-anchor="">CQS is a convention that many programmers adopt when and where appropriate. I’ve used it, and it is often very helpful. It should be considered where practical.</p>
+<p id="block-821996109e079aa0" data-anchor="">Under the CQS convention, functions either do something or answer something, but not both. Either a function is a command that creates a side effect (i.e., it changes the state of the system), or it is a query that returns some information. Doing both can lead to confusion. Consider, for example, the following function:</p>
+<pre class="pre-l" dir="ltr" id="block-29201b2832ff184e" data-anchor=""><code dir="ltr">public boolean set(String attribute, String value);</code></pre>
+<p id="block-7050b85562a76188" data-anchor="">This function sets the value of a named attribute and returns <code dir="ltr">true</code> if it is successful and <code dir="ltr">false</code> if no such attribute exists. This leads to odd statements like this:</p>
+<pre class="pre-l" dir="ltr" id="block-84376aaf62cf93ca" data-anchor=""><code dir="ltr">if (set("username", "unclebob"))...</code></pre>
+<p id="block-d59376bec3f8b1f5" data-anchor="">Imagine this from the point of view of the reader. What does it mean? Is it asking whether the "<code dir="ltr">username</code>" attribute was previously set to "<code dir="ltr">unclebob</code>"? Or is it asking whether the "<code dir="ltr">username</code>" attribute was successfully set to "<code dir="ltr">unclebob</code>"? It’s hard to infer the meaning from the call because it’s not clear whether the word <em>set</em> is a verb or an adjective.</p>
+<p id="block-d18ddf7ba84c28cd" data-anchor="">The author intended <code dir="ltr">set</code> to be a verb, but in the context of the <code dir="ltr">if</code> statement, it <em>feels</em> like an adjective. We could try to resolve this by renaming the <code dir="ltr">set</code> function to <code dir="ltr">setAndCheckIfExists</code>, but that doesn’t much help the readability of the <code dir="ltr">if</code> statement. The real solution is to separate the command from the query so that the ambiguity cannot occur.</p>
+<pre class="pre1" dir="ltr" id="block-ec414d37527887a0" data-anchor=""><code dir="ltr">if (attributeExists("username")) {
+    setAttribute("username", "unclebob");
+    ...
+}</code></pre>
+<p id="block-ccb2f0b0560b7bb5" data-anchor="">But, as I said, there are situations where conforming to CQS is impractical or just inconvenient. For example, consider the following:</p>
+<pre class="pre-l" dir="ltr" id="block-e72daa98a817cb62" data-anchor=""><code dir="ltr">int top = stack.pop();</code></pre>
+<p id="block-ee8caa9b165b0c72" data-anchor="">That simple line of code violates CQS. It queries the top of the stack and also changes the state of the stack.</p>
+<p id="block-7ab975ffdfc2fbca" data-anchor="">Is there a cost to violating CQS in convenient situations like this? Yes: concurrency. If the <code dir="ltr">pop</code> function is not made atomic with the proper use of semaphores or locks, then it could be possible for a race condition to cause the top of the stack to be returned to two different threads before that object was properly removed from the stack.</p>
+<p id="block-ba5fbe28cafbbb95" data-anchor="">Those of you who are C++ programmers will recognize that the C++ standard template library does not allow you to query and alter a container in a single statement. In that library the above <code dir="ltr">pop</code> operation requires two statements that conform to CQS:</p>
+<pre class="pre1" dir="ltr" id="block-3dbddf340c1ee0de" data-anchor=""><code dir="ltr">Thing top = myStack.top();
+myStack.pop();</code></pre>
+<p id="block-c069968632b9869b" data-anchor="">In C++, the reason for this, aside from the concurrency argument, is that the <code dir="ltr">Thing</code> class may override the assignment operator,<sup><a id="fn8_3" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_3a" data-fragment="fn8_3a" data-anchor="">3</a></sup> and it might therefore throw an exception. If the pop operation both changed the stack and returned the top, then when an exception was thrown by the assignment operator it could leave the stack in an unknown state.</p>
+<p class="footnote" id="block-5f451667a8a2934d" data-anchor=""><sup><a id="fn8_3a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_3" data-fragment="fn8_3" data-anchor="">3</a></sup> That’s right, folks, in C++ you can override the <code dir="ltr">=</code> operator for the assignment of objects.</p>
+<p id="block-85dde5e8946b6f8f" data-anchor="">So, although I cannot claim to use CQS in every circumstance, I take the advice seriously and violate it only after considering the possible outcomes.</p>
+<h3 id="ch08lev1sec3" class="h3" data-anchor="">Prefer Exceptions to Returning Error Codes</h3>
+<p id="block-4d7e9ca66705d901" data-anchor="">Exceptions can be a tricky matter. In most of our modern languages, they are a reliable way to transmit error information up the calling stack. In older languages, most notably C++, that reliability is not guaranteed. And in some languages, like Go, exceptions just don’t exist.</p>
+<h4 id="ch08lev2sec7" class="h4" data-anchor="">Caveat Emptor</h4>
+<p id="block-a3cff30f4e866aa4" data-anchor="">In general, I prefer exceptions to error codes where possible. Returning error codes from command functions is a subtle violation of command query separation. It promotes commands being used as expressions in the predicates of <code dir="ltr">if</code> statements.</p>
+<pre class="pre-l" dir="ltr" id="block-0aeb539d943dae66" data-anchor=""><code dir="ltr">if (deletePage(page) == E_OK)</code></pre>
+<p id="block-e907861dee755df8" data-anchor="">This does not suffer from verb/adjective confusion but does lead to deeply nested structures. When you return an error code, you create the problem that the caller must deal with the error immediately.</p>
+<pre class="pre1" dir="ltr" id="block-6815573386ed618d" data-anchor=""><code dir="ltr">   if (deletePage(page) == E_OK) {
+     if (registry.deleteReference(page.name) == E_OK) {
+       if (configKeys.deleteKey(page.name.makeKey()) == E_OK){
+         logger.log("page deleted");
+         return E_OK;
+       } else {
+         logger.log("configKey not deleted");
+         return E_ERROR;
+       }
+     } else {
+       logger.log("deleteReference from registry failed");
+       return E_ERROR;
+     }
+   } else {
+     logger.log("delete failed");
+     return E_ERROR;
+   }</code></pre>
+<p id="block-78ab7e3240c3f2f8" data-anchor="">Programmers sometimes use guards to pretend that the structure is not deeply nested. But the lack of those <code dir="ltr">else</code> clauses doesn’t mean they aren’t actually there.</p>
+<pre class="pre1" dir="ltr" id="block-5beb129461374574" data-anchor=""><code dir="ltr">   if (deletePage(page) != E_OK) {
+     logger.log("delete failed");
+     return E_ERROR;
+   }
+
+   if (registry.deleteReference(page.name) != E_OK) {
+     logger.log("deleteReference from registry failed");
+     return E_ERROR;
+   }
+
+   if (configKeys.deleteKey(page.name.makeKey()) != E_OK){
+     logger.log("configKey not deleted");
+     return E_ERROR;
+   }
+        
+   logger.log("page deleted");
+   return E_OK;
+  </code></pre>
+<p id="block-09578305efa2441c" data-anchor="">On the other hand, if you use exceptions instead of returned error codes, then the error processing code can be separated from the happy path code and can be simplified:</p>
+<pre class="pre1" dir="ltr" id="block-100d92b8ede9c3e3" data-anchor=""><code dir="ltr">   try {
+     deletePage(page);
+     registry.deleteReference(page.name);
+     configKeys.deleteKey(page.name.makeKey());
+   }
+   catch (Exception e) {
+     logger.log(e.getMessage());
+   }</code></pre>
+<h4 id="ch08lev2sec8" class="h4" data-anchor="">Extract <code dir="ltr">Try</code>/<code dir="ltr">Catch</code> Blocks</h4>
+<p id="block-bf9e6a890112e28f" data-anchor=""><code dir="ltr">Try/catch</code> blocks are ugly in their own right. They confuse the structure of the code and mix error processing with normal processing. So it is better to extract the bodies of the <code dir="ltr">try</code> and <code dir="ltr">catch</code> blocks out into functions of their own.</p>
+<pre class="pre1" dir="ltr" id="block-eac15d93f3694061" data-anchor=""><code dir="ltr">  public void delete(Page page) {
+    try {
+      deletePageAndAllReferences(page);
+    }
+    catch (Exception e) {
+      logError(e);
+    }
+  }
+
+  private void deletePageAndAllReferences(Page page) throws Exception {
+    deletePage(page);
+    registry.deleteReference(page.name);
+    configKeys.deleteKey(page.name.makeKey());
+  }
+
+  private void logError(Exception e) {
+    logger.log(e.getMessage());
+  }</code></pre>
+<p id="block-ea5240d4cf432ce7" data-anchor="">In the above, the <code dir="ltr">delete</code> function is all about error processing. It is easy to understand and then ignore. The <code dir="ltr">deletePageAndAllReferences</code> function is all about the processes of fully deleting a <code dir="ltr">page</code>. Error handling can be ignored. This provides a nice separation that makes the code easier to understand and modify.</p>
+<h4 id="ch08lev2sec9" class="h4" data-anchor="">Error Handling Is One Thing</h4>
+<p id="block-b957b72140ebe176" data-anchor="">As we have learned, functions should do one thing. Error handling is one thing. Thus, a function that handles errors should do nothing else. This implies (as in the example above) that if the keyword <code dir="ltr">try</code> exists in a function, it should be the very first word in the function (after, perhaps, some variable declarations) and that there should be nothing after the <code dir="ltr">catch</code>/<code dir="ltr">finally</code> blocks.</p>
+<h4 id="ch08lev2sec10" class="h4" data-anchor="">The Dependency Magnet of Error Codes</h4>
+<p id="block-680c3b3f032abd20" data-anchor="">If you must return error codes, be careful not to turn them into a dependency magnet.</p>
+<p id="block-f4d1f1a2b9346e55" data-anchor="">In C, we used to create the header file <em>error.h</em>. It would look like this (though it would usually be much longer):</p>
+<pre class="pre1" dir="ltr" id="block-21b92f519bdfae46" data-anchor=""><code dir="ltr">#define E_OK 0
+#define E_INVALID 1
+#define E_NO_SUCH 2
+#define E_LOCKED 3
+#define E_OUT_OF_RESOURCES 4</code></pre>
+<p id="block-67767669cdaef329" data-anchor="">Every module in the system would <code dir="ltr">#include</code> <em>error.h</em>. Anytime a new error code was added to <em>error.h</em>, every module in the system had to be recompiled—because the build system used the dates of the source files to determine which were out of date and needed recompilation.</p>
+<p id="block-53205bbfd16b7ca1" data-anchor="">This put a negative pressure on the error codes. Programmers didn’t want to add new errors, because then they had to rebuild and redeploy everything, and in those days a rebuild could take hours. So they reused old error codes in “creative” ways instead of adding new ones. And, of course, that led to confusion, disillusion, and heartache.</p>
+<p id="block-63f45640b278535e" data-anchor="">Modern build environments can be smarter than that. For example, in Java you might use enums in a file named <em>Error.java</em>:</p>
+<pre class="pre1" dir="ltr" id="block-1c2cb06811d14667" data-anchor=""><code dir="ltr">   public enum Error {
+      OK,
+      INVALID,
+      NO_SUCH,
+      LOCKED,
+      OUT_OF_RESOURCES;
+   }</code></pre>
+<p id="block-ef374b74bdb75e19" data-anchor="">A file like this is still a dependency magnet because many other classes will import and use it. However, when programmers add a new error code to <em>Error.java</em>, only those files that are directly impacted by the change will need to be recompiled and redeployed. Files that simply use the previously existing error codes will not.</p>
+<p id="block-a3138ba67fd495f0" data-anchor="">So it’s a good idea to know how your build system works, and whether dependency magnets will cause thrashing of the build and require redeployment.</p>
+<p id="block-fb0b83d7ab55bf4d" data-anchor="">In languages like Go, <code dir="ltr">Error</code> is an interface, and any error codes that the programmers want to add implement that interface. That means they can be kept in separate source files and run no risk of becoming a dependency magnet.</p>
+<p id="block-2672ba9ef41c7131" data-anchor="">Of course, this approach can be used in any language that supports interfaces, or an equivalent kind of dynamic polymorphism. For example, error codes can be independent duck-type classes in Python.</p>
+<h4 id="ch08lev2sec11" class="h4" data-anchor="">DRY: Don’t Repeat Yourself</h4>
+<p id="block-91b52c1135020d50" data-anchor="">We have long felt that duplication of code should be avoided. We’ve heard this advice many times over the years. The authors of <em>The Pragmatic Programmer</em><sup><a id="fn8_4" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_4a" data-fragment="fn8_4a" data-anchor="">4</a></sup> told us this way back in 2000. But they were certainly not the first. Most of Codd’s normal forms for organizing databases are techniques for reducing duplication in the data. Bertrand Meyer told us this way back in 1988 when he wrote about the Single Choice Principle.<sup><a id="fn8_5" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_5a" data-fragment="fn8_5a" data-anchor="">5</a></sup> Suffice it to say that the advice is old.</p>
+<p class="footnote" id="block-9b5466b19b0c171d" data-anchor=""><sup><a id="fn8_4a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_4" data-fragment="fn8_4" data-anchor="">4</a></sup> [Prag].</p>
+<p class="footnote" id="block-95d2366dde4cc0f8" data-anchor=""><sup><a id="fn8_5a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_5" data-fragment="fn8_5" data-anchor="">5</a></sup> [OOSC].</p>
+<h4 id="ch08lev2sec12" class="h4" data-anchor="">Simple Repeated Code</h4>
+<p id="block-b21a9722dd72acdd" data-anchor="">So, what does it mean to duplicate or repeat code? There’s the obvious case where the same <em>L</em> lines of code are repeated over and over in <em>P</em> different places. This is often the result of a programmer being a bit overanxious with the mouse. If both <em>L</em> and <em>P</em> are small, then very little harm is done by the duplication, and the effort to eliminate that duplication may do more harm than good.</p>
+<p id="block-5fda1d83c3e80d05" data-anchor="">For example, if you were to see these two lines repeating twice, it would probably not make much sense to turn them into a function just for the purpose of removing the duplication.</p>
+<pre class="pre1" dir="ltr" id="block-2016856858c8d07a" data-anchor=""><code dir="ltr">count=0
+list=[]</code></pre>
+<p id="block-512c9061791b2801" data-anchor="">You might extract them into the <code dir="ltr">initializeList</code> function as a convenience to your readers. But that’s a different matter. The duplication itself is not very harmful.</p>
+<p id="block-44c4a5bf3db25cb4" data-anchor="">What if <em>L</em> is likely to grow? For example, what if you need to add a new variable to that initialization?</p>
+<pre class="pre1" dir="ltr" id="block-8026bd44509a306e" data-anchor=""><code dir="ltr">count=0
+odds=0
+list=[]</code></pre>
+<p id="block-67abb11d5392a0e0" data-anchor="">If <em>P</em> is 2, then you have to make that change in two places. That might be a little inconvenient, but it’s a minor issue.</p>
+<p id="block-06c29312419c34dd" data-anchor="">On the other hand, if <em>P</em> is large, then you’d have to find all the duplicated instances and add the new initialization. If, on the other hand, you had extracted the initialization out into the <code dir="ltr">initializeList</code> function, you could make that change in one place.</p>
+<p id="block-01e4183540416148" data-anchor="">So, if <em>P</em> is large, even if <em>L</em> is small, it is probably best to extract the duplication into a single, nicely named function.</p>
+<p id="block-8baeb761cfbcbd24" data-anchor="">What are the odds that a snippet of <em>L</em> lines will need modification later? That’s probably a function of <em>L</em>. The larger <em>L</em> is, the larger the odds that the snippet will need to be changed.</p>
+<p id="block-56df335f3180b041" data-anchor="">Thus, when <em>L</em> is large, even if <em>P</em> is small, it probably pays to extract the duplication.</p>
+<p id="block-8ece9d11fdbbb983" data-anchor="">We can describe this with this table.</p>
+<div class="image" id="block-d81734b649f1180f" data-anchor=""><img data-resource="assets/f0141-01-e116e4563ed2.jpg" alt="Images" width="978" height="197" id="block-b04c6da0d45b3121" data-anchor=""></div>
+<h4 id="ch08lev2sec13" class="h4" data-anchor="">Similar Code</h4>
+<p id="block-fcaa81fc4e60b863" data-anchor="">Often we will find repeated snippets of code that are not perfectly duplicated. They may differ by one or two constants or variables. Such snippets often tend to have a larger <em>L</em>, and so should be extracted.</p>
+<p id="block-dd937c14796fb9ef" data-anchor="">Here’s an example from the first edition of this book—and one that was in the FitNesse<sup><a id="fn8_6" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_6a" data-fragment="fn8_6a" data-anchor="">6</a></sup> project circa 2001. The snippets in bold are similar and could be extracted.</p>
+<p class="footnote" id="block-4ba81563e9c93031" data-anchor=""><sup><a id="fn8_6a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_6" data-fragment="fn8_6" data-anchor="">6</a></sup> <a href="http://fitnesse.org">http://fitnesse.org</a>; <a href="https://github.com/unclebob/fitnesse">https://github.com/unclebob/fitnesse</a></p>
+<pre class="pre1" dir="ltr" id="block-7cddfd8c66320518" data-anchor=""><code dir="ltr">public class TestableHtml {
+  public static String testableHtml(
+    PageData pageData,
+    boolean includeSuiteSetup) throws Exception {
+    WikiPage wikiPage = pageData.getWikiPage();
+    StringBuffer buffer = new StringBuffer();
+    if (pageData.hasAttribute("Test")) {
+      if (includeSuiteSetup) {
+<strong>        WikiPage suiteSetup =</strong>
+<strong>          PageCrawlerImpl.getInheritedPage(</strong>
+<strong>            SuiteResponder.SUITE_SETUP_NAME, wikiPage);</strong>
+<strong>        if (suiteSetup != null) {</strong>
+<strong>          WikiPagePath pagePath =</strong>
+<strong>            suiteSetup.getPageCrawler().getFullPath(suiteSetup);</strong>
+<strong>          String pagePathName = PathParser.render(pagePath);</strong>
+<strong>          buffer.append("!include -setup .")</strong>
+<strong>            .append(pagePathName)</strong>
+<strong>            .append("\n");</strong>
+<strong>        }</strong>
+<strong>      }</strong>
+<strong>      WikiPage setup =</strong>
+<strong>        PageCrawlerImpl.getInheritedPage("SetUp", wikiPage);</strong>
+<strong>      if (setup != null) {</strong>
+<strong>        WikiPagePath setupPath =</strong>
+<strong>          setup.getPageCrawler().getFullPath(setup);</strong>
+<strong>        String setupPathName = PathParser.render(setupPath);</strong>
+<strong>        buffer.append("!include - setup.")</strong>
+<strong>          .append(setupPathName)</strong>
+<strong>          .append("\n");</strong>
+<strong>      }</strong>
+    }
+    buffer.append(pageData.getContent());
+    if (pageData.hasAttribute("Test")) {
+<strong>      WikiPage teardown =</strong>
+<strong>        PageCrawlerImpl.getInheritedPage("TearDown", wikiPage);</strong>
+<strong>      if (teardown != null) {</strong>
+<strong>        WikiPagePath tearDownPath =</strong>
+<strong>          teardown.getPageCrawler().getFullPath(teardown);</strong>
+<strong>        String tearDownPathName = PathParser.render(tearDownPath);</strong>
+<strong>        buffer.append("\n")</strong>
+<strong>          .append("!include - teardown.")</strong>
+<strong>          .append(tearDownPathName)</strong>
+<strong>          .append("\n");</strong>
+<strong>      }</strong>
+      if (includeSuiteSetup) {
+<strong>        WikiPage suiteTeardown =</strong>
+<strong>          PageCrawlerImpl.getInheritedPage(</strong>
+<strong>            SuiteResponder.SUITE_TEARDOWN_NAME,</strong>
+<strong>            wikiPage</strong>
+<strong>          );</strong>
+<strong>        if (suiteTeardown != null) {</strong>
+<strong>          WikiPagePath pagePath =</strong>
+<strong>            suiteTeardown.getPageCrawler().getFullPath(suiteTeardown);</strong>
+<strong>          String pagePathName = PathParser.render(pagePath);</strong>
+<strong>          buffer.append("!include -teardown .")</strong>
+<strong>            .append(pagePathName)</strong>
+<strong>            .append("\n");</strong>
+<strong>        }</strong>
+      }
+    }
+    pageData.setContent(buffer.toString());
+    return pageData.getHtml();
+  }
+}</code></pre>
+<p id="block-6bf734edf1ca0412" data-anchor="">Usually the extraction of similar snippets like this simply involves adding an argument or two to the extracted function. Let’s try this.</p>
+<pre class="pre1" dir="ltr" id="block-bc56440a3181f046" data-anchor=""><code dir="ltr">public class TestableHtml {
+  public static String testableHtml(
+    PageData pageData,
+    boolean includeSuiteSetup) throws Exception {
+    WikiPage wikiPage = pageData.getWikiPage();
+    StringBuffer buffer = new StringBuffer();
+    if (pageData.hasAttribute("Test")) {
+      if (includeSuiteSetup) {
+<strong>        includeInheritedPage(SuiteResponder.SUITE_SETUP_NAME,</strong>
+<strong>          wikiPage, buffer, "!include -setup .");</strong>
+      }
+      <strong>includeInheritedPage("SetUp", wikiPage, buffer,</strong>
+<strong>                           "!include -setup .");</strong>
+    }
+    buffer.append(pageData.getContent());
+    if (pageData.hasAttribute("Test")) {
+<strong>      includeInheritedPage("TearDown", wikiPage, buffer,</strong>
+<strong>                           "\n!include -teardown .");</strong>
+      if (includeSuiteSetup) {
+<strong>        includeInheritedPage(SuiteResponder.SUITE_TEARDOWN_NAME,</strong>
+<strong>          wikiPage, buffer, "!include -teardown .");</strong>
+      }
+    }
+    pageData.setContent(buffer.toString());
+    return pageData.getHtml();
+  }
+
+<strong>  private static void</strong>
+<strong>  includeInheritedPage(String pageName, WikiPage wikiPage,</strong>
+<strong>                      StringBuffer buffer,</strong>
+<strong>                      String includeString) {</strong>
+<strong>    WikiPage inheritedPage =</strong>
+<strong>      PageCrawlerImpl.getInheritedPage(pageName, wikiPage);</strong>
+<strong>    if (inheritedPage != null) {</strong>
+<strong>      WikiPagePath pagePath =</strong>
+<strong>        inheritedPage.getPageCrawler().getFullPath(inheritedPage);</strong>
+<strong>      String pagePathName = PathParser.render(pagePath);</strong>
+<strong>      buffer.append(includeString)</strong>
+<strong>        .append(pagePathName)</strong>
+<strong>        .append("\n");</strong>
+<strong>    }</strong>
+<strong>  }</strong>
+}</code></pre>
+<p id="block-2858a69d6a18ece3" data-anchor="">This is clearly better. It vastly improves the flow of the <code dir="ltr">testableHtml</code> function and it makes sure that any modifications to <code dir="ltr">includeInheritedPage</code> will be in one place instead of four. However, the number of arguments to our new function is larger than I like. So let’s move some of those variables into fields.</p>
+<pre class="pre1" dir="ltr" id="block-16056681a86dd23f" data-anchor=""><code dir="ltr">public class TestableHtml {
+
+<strong>  private static StringBuffer buffer;</strong>
+<strong>  private static WikiPage wikiPage;</strong>
+
+  public static String testableHtml(
+    PageData pageData,
+    boolean includeSuiteSetup) throws Exception {
+<strong>    wikiPage = pageData.getWikiPage();</strong>
+<strong>    buffer = new StringBuffer();</strong>
+    if (pageData.hasAttribute("Test")) {
+      if (includeSuiteSetup) {
+<strong>        includeInheritedPage(SuiteResponder.SUITE_SETUP_NAME,</strong>
+<strong>          "!include -setup .");</strong>
+<strong>      }</strong>
+<strong>      includeInheritedPage("SetUp", "!include -setup .");</strong>
+    }
+    buffer.append(pageData.getContent());
+    if (pageData.hasAttribute("Test")) {
+<strong>      includeInheritedPage("TearDown", "\n!include -teardown .");</strong>
+      if (includeSuiteSetup) {
+<strong>        includeInheritedPage(SuiteResponder.SUITE_TEARDOWN_NAME,</strong>
+<strong>          "!include -teardown .");</strong>
+      }
+    }
+    pageData.setContent(buffer.toString());
+    return pageData.getHtml();
+  }
+
+  private static void
+  <strong>includeInheritedPage</strong>(String pageName, String includeString) {
+    WikiPage inheritedPage =
+      PageCrawlerImpl.getInheritedPage(pageName, wikiPage);
+    if (inheritedPage != null) {
+      WikiPagePath pagePath =
+        inheritedPage.getPageCrawler().getFullPath(inheritedPage);
+      String pagePathName = PathParser.render(pagePath);
+      buffer.append(includeString)
+        .append(pagePathName)
+        .append("\n");
+    }
+  }
+}</code></pre>
+<p id="block-29c09bf8e4b771d9" data-anchor="">This is nicer still. If you look closely at the result, you ought to be able to detect more duplication. I’ll leave the elimination of that to you.</p>
+<h4 id="ch08lev2sec14" class="h4" data-anchor="">Loop Duplication</h4>
+<p id="block-d8952aedafafede8" data-anchor="">Often we find that there are data structures within our application that we must traverse in many different places. The loop that does the traversal is always the same, but the body of that loop is always different.</p>
+<p id="block-36f1e873dd11c5ad" data-anchor="">Nowadays, the popular way to eliminate that duplication is to use a lambda. Older, and sometimes better options are to use the Command pattern, the Strategy pattern, or the TemplateMethod pattern.<sup><a id="fn8_7" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_7a" data-fragment="fn8_7a" data-anchor="">7</a></sup></p>
+<p class="footnote" id="block-4555fc12b1b23129" data-anchor=""><sup><a id="fn8_7a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_7" data-fragment="fn8_7" data-anchor="">7</a></sup> [GOF95].</p>
+<p id="block-85cae604752cc34e" data-anchor="">As an example of these techniques, consider a problem my team and I faced way back in the late ’90s. We had a data structure that described the internals of a building. Below is a vastly simplified diagram of that data structure.</p>
+<div class="image" id="block-fa7460ed6a49d947" data-anchor=""><img data-resource="assets/f0145-01-89af29deced6.jpg" alt="Images" width="724" height="363" id="block-cb1cf80bf494027e" data-anchor=""></div>
+<p id="block-f2a5a392b9b75350" data-anchor="">Our task was to determine several dozen different scorable features of the building by inspecting each of the floors and spaces (and doors and windows and hallways, but never mind that). The scores for these features were determined by a set of C++ classes, each of which had to walk the data structure in order to perform the calculation.</p>
+<p id="block-efebacb22c2fbe8d" data-anchor="">Below is some Ruby code that shows the duplication that could have resulted from all those features.</p>
+<pre class="pre1" dir="ltr" id="block-ef9735ad699955d7" data-anchor=""><code dir="ltr">class SpaceFeature
+  def score(building)
+    spaces = 0
+    building.floors.each do |floor|
+      floor.spaces.each do |space|
+        spaces += 1
+      end
+    end
+    spaces
+  end
+end
+
+class AreaFeature
+  def score(building)
+    area = 0
+    building.floors.each do |floor|
+      floor.spaces.each do |space|
+        area += space.width * space.length
+      end
+    end
+    area
+  end
+end</code></pre>
+<p id="block-be0e5a1dd816b1c0" data-anchor="">You can see the problem. The nested loops are identical, but the body of the loop is different in each case. Now imagine this repeated several dozen times with a much more complicated data structure and traversal loop.</p>
+<p id="block-0c83f6cff910a5a7" data-anchor="">We can address this in modern languages by using a lambda (sometimes called a <em>block</em>) as follows.</p>
+<pre class="pre1" dir="ltr" id="block-2a560a6db0ac4cca" data-anchor=""><code dir="ltr">class Feature
+  def do_score(building, block)
+    value = 0
+    building.floors.each do |floor|
+      floor.spaces.each do |space|
+        value = block.call(value, floor, space)
+      end
+    end
+    value
+  end
+End
+
+class SpaceFeature &lt; Feature
+  def score(building)
+    do_score(building, -&gt;(value, floor, space) {return value+1})
+  end
+end
+
+class AreaFeature &lt; Feature
+  def score(building)
+    do_score(building, -&gt;(value, floor, space)
+                       {return value + (space.width * space.length)})
+  end
+end</code></pre>
+<p id="block-57ec9c42b721aaf4" data-anchor="">Now the loop that traverses the data structure exists only in the <code dir="ltr">Feature</code> class. If any changes were made to that data structure, the odds are that only that class would need to be changed. The specific features, like <code dir="ltr">SpaceFeature</code> and <code dir="ltr">AreaFeature</code>, would likely remain unaffected by such changes.</p>
+<p id="block-94dc5b53f1944829" data-anchor="">Another technique would have been to use the TemplateMethod pattern.</p>
+<pre class="pre1" dir="ltr" id="block-03a4e1608b3359db" data-anchor=""><code dir="ltr">class Feature
+  def score(building)
+    value = 0
+    building.floors.each do |floor|
+      floor.spaces.each do |space|
+        value = score_space(value, floor, space)
+      end
+    end
+    value
+  end
+
+  def score_space(value, floor, space)
+    raise "Not Implemented"
+  end
+end
+
+class SpaceFeature &lt; Feature
+  def score_space(value, floor, space)
+    value+1
+  end
+end
+
+class AreaFeature &lt; Feature
+  def score_space(value, floor, space)
+    value + (space.width * space.length)
+  end
+end</code></pre>
+<p id="block-3bb4278694d780db" data-anchor="">I actually like this better than the lambda solution—and it’s the one we used way back in the ’90s in C++. Back then we called it “Write a Loop Once” because the <em>Design Patterns</em> book had not yet been published.</p>
+<p id="block-e1308140637dc514" data-anchor="">I’ll leave you to check out the Strategy and Command patterns for yourself.</p>
+<h4 id="ch08lev2sec15" class="h4" data-anchor="">Accidental versus Essential Duplication</h4>
+<p id="block-728aae79704b8c15" data-anchor="">So far we have been talking about essential duplication. But sometimes two stretches of code appear to be duplicates, when in fact they are not. Those are accidental duplicates.</p>
+<p id="block-5de3379233fc5360" data-anchor="">Essential duplicates change together. When one changes, they all change. They evolve together.</p>
+<p id="block-b39db7cc2257ab3c" data-anchor="">Accidental duplicates do not change together. They evolve apart from each other. So it is very important not to combine them into a common function.</p>
+<p id="block-b431c34d79eb67ca" data-anchor="">You can tell an accidental duplication from an essential duplication by considering the Single Responsibility Principle (SRP).<sup><a id="fn8_8" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_8a" data-fragment="fn8_8a" data-anchor="">8</a></sup> If two similar stretches of code are in two modules that are responsible to different actors, then they are likely to evolve separately as those actors ask for different changes. If you extract them into a common function, then you are likely to break the system for one actor while you try to satisfy the other.</p>
+<p class="footnote" id="block-7266c8c0eaaf9c0f" data-anchor=""><sup><a id="fn8_8a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_8" data-fragment="fn8_8" data-anchor="">8</a></sup> See <a data-chapter="ch19" href="#/read/clean-code/ch19/ch19" data-fragment="ch19">Chapter 19</a>, “<a data-chapter="ch19" href="#/read/clean-code/ch19/ch19" data-fragment="ch19">The SOLID Principles</a>.”</p>
+<p id="block-1268dbac0ed4122f" data-anchor="">On the other hand, if two similar stretches of code are in modules responsible to the same actor, then they are likely to evolve together. If you forget to change one of those stretches, then you will break the system for that actor.</p>
+<h4 id="ch08lev2sec16" class="h4" data-anchor="">Side Effects</h4>
+<p id="block-bf24fd33df0e2042" data-anchor="">In the years since the first edition of this book was written, and with the rise of functional programming, the definition of the term <em>side effect</em> has gone through a transition. Twenty years ago most programmers thought that a function with a side effect had a primary purpose but then also did something else on the side. The example I used in the first edition was a function that checked the validity of a login password but then also initialized the current session if the password was found to be valid.</p>
+<p id="block-cbeddc883e196c1c" data-anchor="">Since then, the definition has been generalized. Nowadays, we define a side effect to be any state change that outlives the function, even if that state change is the primary intent of the function. In other words, a function with a side effect is impure.</p>
+<p id="block-c25dae883bd0179a" data-anchor="">So, for example, if <code dir="ltr">stack.pop()</code> removes the first item on the top of the <code dir="ltr">stack</code>, then it leaves that <code dir="ltr">stack</code> in an altered state; the alteration of that state is a side effect.</p>
+<p id="block-198e1565956c1521" data-anchor="">Side effects create complications for software systems because they introduce an insidious form of coupling called <em>temporal coupling</em>—coupling in time. A statement with a side effect separates the code above it from the code below it with a change of state. That change of state means that the order of those lines of code must be preserved.</p>
+<p id="block-70d4bdcc29aaf011" data-anchor="">So you can’t close a file until you’ve opened it, and you can’t open it if it’s already open. You can’t release a semaphore until you’ve seized it. You can’t free a block before you’ve allocated it. You can’t release a graphics context until you’ve taken possession of it. Et cetera.</p>
+<p id="block-9e12e09b826e1533" data-anchor="">Side effect functions often come in pairs, like <code dir="ltr">open/close</code>, <code dir="ltr">seize/release</code>, or <code dir="ltr">malloc/free</code>. One creates the side effect and the other undoes it. So side effects are like The Sith: “always two there are.”</p>
+<h4 id="ch08lev2sec17" class="h4" data-anchor="">We Are Bad at This</h4>
+<p id="block-c94335e1e9ac6882" data-anchor="">The proof that we are bad at managing side effects is the fact that almost all of our major languages now feature <em>garbage collection</em>. Garbage collection has been added to our languages to cure the fact that we are just so bloody awful at balancing <code dir="ltr">malloc</code> with <code dir="ltr">free</code>. We’ve screwed this up so often, and relegated so many systems to be rebooted every midnight, that we finally created this horrible hack of a feature as a desperate measure to relieve us from the burden of cleaning up memory side effects.</p>
+<p id="block-1193ab3e5e1a912e" data-anchor="">How many languages do you know that have gone to great lengths to help programmers manage the ownership of memory blocks? How many have used reference counting, or RAII,<sup><a id="fn8_9" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_9a" data-fragment="fn8_9a" data-anchor="">9</a></sup> or God knows what? And why? Because we poor, feeble programmers cannot seem to figure out how to return the books we’ve borrowed from the library.</p>
+<p class="footnote" id="block-d4001bbfa800786c" data-anchor=""><sup><a id="fn8_9a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_9" data-fragment="fn8_9" data-anchor="">9</a></sup> Resource Acquisition Is Initialization—the key insight behind the old <code dir="ltr">auto_ptr</code> (now <code dir="ltr">unique_ptr</code> and <code dir="ltr">shared_ptr</code>) facilities in C++.</p>
+<p id="block-eba7443cf0e5c5e4" data-anchor="">The problem is that facilities like garbage collection only address one of the many Sith-like creatures that we must deal with. We don’t have garbage collection for file descriptors, or graphics contexts, or semaphores, or. . . Well, I think you get the point. We are bad at this.</p>
+<p id="block-02cfa61b5490c2d5" data-anchor="">When order matters, temporal couplings can leak out into other parts of the code, creating situations that are as difficult to debug as a memory leak. I’m sure you’ve had the experience of debugging a misbehaving system only to find that if you swap the order of two adjacent function calls, the system suddenly works—and you have no idea why.</p>
+<p id="block-0d50b2463e6c1631" data-anchor="">Temporal couplings created by side effects are at the root of all concurrent update problems, all reentrancy problems, all race conditions, and nearly all initialization and finalization problems. Temporal couplings are big trouble. So how do we avoid them?</p>
+<h4 id="ch08lev2sec18" class="h4" data-anchor="">Functional Languages</h4>
+<p id="block-de400d70d6bf28ce" data-anchor="">You can avoid a lot of side effects by using a functional language. This is not a cure-all. It is still possible to create temporal couplings with functional languages—but most functional languages have facilities that make it very obvious when you are creating them.</p>
+<p id="block-ad67768d50920834" data-anchor="">The primary mechanism of functional languages that suppresses side effects is the lack of an assignment statement. In a functional language, you are not allowed to change the state of a variable. In fact, there are no variables in functional languages. Named values cannot be varied.</p>
+<p id="block-37f355c4170c3bb4" data-anchor="">Some of you may have used a functional language before, and may now be ripping this page into little pieces out of frustration. Please relax. Let me explain.</p>
+<p id="block-e138849b52dab924" data-anchor="">Functional languages allow names to be assigned to values. The source code may look a lot like an assignment statement. However, in a strictly functional language, while you may be able to reassign the name, you cannot overwrite the value.</p>
+<p id="block-104074675bb98124" data-anchor="">For example, I found the following in a Clojure program I wrote a while ago.</p>
+<pre class="pre1" dir="ltr" id="block-67cc021be40dacf3" data-anchor=""><code dir="ltr">(defn update-clouds-age [ms world]
+  (let [clouds (:clouds world)
+        decay (Math/pow glc/cloud-decay-rate ms)
+        clouds (map #(update % :concentration * decay) clouds)
+        clouds (filter #(&gt; (:concentration %) 1) clouds)
+        clouds (doall clouds)]
+    (assoc world :clouds clouds)))</code></pre>
+<p id="block-c5a7488588aa9a6b" data-anchor="">The <em>name</em> <code dir="ltr">clouds</code> has been assigned and reassigned several times. However, the previous values have not been overwritten—they still exist. The name <code dir="ltr">clouds</code> does not represent a slot in memory that has been overwritten by the reassignments. Rather, the four versions of <code dir="ltr">clouds</code> refer to four different blocks of memory that retain their values. The name <code dir="ltr">clouds</code> does not represent a variable, because nothing has varied.</p>
+<p id="block-b342e23aacdd7dba" data-anchor="">Now, go get some tape and repair this page.</p>
+<p id="block-dbbb97835fd734a5" data-anchor="">Why would functional languages prevent overwriting values? Because overwriting is a side effect. It separates the lines above it and the lines below it by a change of state. It creates a temporal coupling. The order matters.</p>
+<p id="block-d8f0b35996e5ed60" data-anchor="">Of course, you can still create code with side effects when using functional languages. Most of the time this is because the language has special facilities for doing so. For example, Clojure has a special data type called an <code dir="ltr">atom</code> that represents a <em>variable</em> who’s value can be changed using a set of special functions.</p>
+<p id="block-1417aba4be5f58ce" data-anchor="">And, of course, there are still operating system facilities that have side effects. Files still need to be opened and closed, for example.</p>
+<p id="block-22c636a776d6d6eb" data-anchor="">More generally, it is possible to simulate any system with a functional language—including a system that supports side effects. For example, I could write a Lua execution environment in even the strictest functional language, and then write programs in Lua that had blatant side effects.</p>
+<p id="block-d2315128749bfcea" data-anchor="">Now, this is not a book about functional programming, and so I’m not going to continue this at any length. Suffice it to say that using a functional language can help you manage side effects; but it cannot, and will not, eliminate them.</p>
+<p id="block-d514e1af91fe2ba9" data-anchor="">If you want a much more in-depth discussion of these matters, I suggest you read my book <em>Functional Design</em>.<sup><a id="fn8_10" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_10a" data-fragment="fn8_10a" data-anchor="">10</a></sup></p>
+<p class="footnote" id="block-7dbea59fd2565136" data-anchor=""><sup><a id="fn8_10a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_10" data-fragment="fn8_10" data-anchor="">10</a></sup> [Functional Design].</p>
+<h4 id="ch08lev2sec19" class="h4" data-anchor="">Object-Oriented Languages</h4>
+<p id="block-1cc2ef1a9a221b3d" data-anchor="">One of the big complaints that has lately been levied against object-oriented programming languages (OOPLs) is that they promote side effects. It’s easy to see why this complaint has gotten traction. Objects are containers of state, and the methods of objects often change their state, leading to side effects and temporal couplings.</p>
+<p id="block-988710228a20befa" data-anchor="">However, what is not often argued is the fact that OOPLs have very good facilities to suppress and hide side effects. For instance, consider this simplistic and contrived example in C++.</p>
+<pre class="pre1" dir="ltr" id="block-8bc585709c60682d" data-anchor=""><code dir="ltr">#include &lt;iostream&gt;
+#include &lt;fstream&gt;
+#include &lt;string&gt;
+using namespace std;
+
+class LineCounter {
+  public:
+   static int count(const char* fileName); 
+  private:
+   static int nLines;
+   static ifstream file;
+  
+   static void initialize(const char* fileName);
+   static void countTheLines();
+   static int finalize();
+};
+
+int LineCounter::nLines;
+ifstream LineCounter::file;
+
+void LineCounter::initialize(const char* fileName) {
+  nLines = 0;
+  file.open(fileName);
+}
+
+void LineCounter::countTheLines() {
+  string line;
+  while (getline (file, line))
+    nLines++;
+}
+
+int LineCounter::finalize() {
+  file.close();
+  return nLines; 
+}
+
+int LineCounter::count(const char* fileName) {
+  initialize(fileName);
+  countTheLines();
+  return finalize();
+}</code></pre>
+<p id="block-8a0e44c62faac50d" data-anchor="">What I want you to notice in this example is that every one of the private methods in the <code dir="ltr">LineCounter</code> class has a side effect; however, the sole public method, which calls them, does not. This means that none of the users of <code dir="ltr">LineCounter</code> are exposed to a temporal coupling. Assuming this is a single-threaded application, the side effects are entirely hidden.</p>
+<p id="block-1d5a10684143070d" data-anchor="">In this example, we have used the <code dir="ltr">LineCounter</code> as a protected namespace. There is no <code dir="ltr">LineCounter</code> object. The class is just a place that allows us to hide the variables and functions that might cause temporal couplings.</p>
+<p id="block-47b0b2a25687e945" data-anchor="">Notice that I added the single-threaded constraint. In a multithreaded environment, those static variables could be exposed to concurrent update issues. We could solve this by surrounding the <code dir="ltr">count</code> function with a semaphore. Or we could solve it by turning the <code dir="ltr">LineCounter</code> class into a real object by getting rid of the static variables and functions and forcing users to create an instance before calling <code dir="ltr">count</code>.</p>
+<p id="block-8bbca54086da4b24" data-anchor="">The point is that the facilities of most OOPLs provide a handy way to hide side effects behind encapsulation boundaries, thus preventing temporal couplings from leaking out into the application at large.</p>
+<h3 id="ch08lev1sec4" class="h3" data-anchor="">Structured Programming</h3>
+<p id="block-836f396eadc3d1f0" data-anchor="">In 1968, Edsger Dijkstra wrote a paper that stirred up the programming community for the better part of a decade. Back in those days the ideas he expressed in that paper were deeply controversial and hotly debated. Some felt that Dijkstra was a fool. Others thought him a god.</p>
+<p id="block-0c85a725bc9b869b" data-anchor="">But by the time the ’80s rolled around, Dijkstra’s simple idea of Structured Programming was well accepted. By the ’90s, it was hard to find a language that allowed any other style.</p>
+<p id="block-971cd40296d20738" data-anchor="">The paper, of course, was “Go To Statement Considered Harmful.” It was published as a letter to the editor in the March 1968 issue of the <em>Communications of the ACM</em>. The title was given to it by the editor at the time: Niklaus Wirth.<sup><a id="fn8_11" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_11a" data-fragment="fn8_11a" data-anchor="">11</a></sup> And that paper changed the world—of programming.</p>
+<p class="footnote" id="block-7608b15b4b89307f" data-anchor=""><sup><a id="fn8_11a" data-chapter="ch08" href="#/read/clean-code/ch08/fn8_11" data-fragment="fn8_11" data-anchor="">11</a></sup> The inventor of the Pascal language.</p>
+<p id="block-a1d40aa2c5b3e8af" data-anchor="">The idea behind the paper is very simple. All programs should be written using only three control structures: sequence, selection, and iteration.</p>
+<p id="block-73ee610a8a5a970b" data-anchor="">This was revolutionary at the time because most programming languages used jumps (<code dir="ltr">GOTO</code>) as the primary, or even the sole, control structure, and programmers were used to jumping hither and yon within their programs. Such programs often became rats’ nests of control flow.</p>
+<p id="block-c87843db4ed71c5e" data-anchor="">Dijkstra said that all programs should be ordered as recursively applied units with a single entry and a single exit. The units came in three varieties.</p>
+<h4 id="ch08lev2sec20" class="h4" data-anchor="">Sequence</h4>
+<div class="image" id="block-afd1af45652556db" data-anchor=""><img data-resource="assets/f0151-01-d851125fae52.jpg" alt="Images" width="353" height="159" id="block-bee88514dd024d1e" data-anchor=""></div>
+<p id="block-f1149b6822402416" data-anchor="">A sequence is two (or more) units that are executed one after the other. Each such unit has a single entry at the top and a single exit at the bottom. A unit might be as simple as a single statement, like <code dir="ltr">i=0;</code>, or it might be a function call, or its own sequence of units.</p>
+<h4 id="ch08lev2sec21" class="h4" data-anchor="">Selection</h4>
+<div class="image" id="block-9707d6d058e38507" data-anchor=""><img data-resource="assets/f0151-02-4ffe49b58dd2.jpg" alt="Images" width="333" height="103" id="block-917b7edfa5752c9e" data-anchor=""></div>
+<p id="block-8d056daf57c60c0e" data-anchor="">A selection is a boolean predicate that selects one of two units below it. The predicate is any boolean expression, such as <code dir="ltr">i&lt;0</code>.</p>
+<h4 id="ch08lev2sec22" class="h4" data-anchor="">Iteration</h4>
+<div class="image" id="block-342781dcae4987bc" data-anchor=""><img data-resource="assets/f0152-01-7d685bd18b19.jpg" alt="Images" width="326" height="139" id="block-c54ac518954cf35b" data-anchor=""></div>
+<p id="block-569591ac24cc671b" data-anchor="">An iteration is a predicate that executes the unit below it until the predicate is false.</p>
+<p id="block-d596e1f4118706ab" data-anchor="">These units can be recursively applied into a program as follows.</p>
+<div class="image" id="block-57b93008c30dfc94" data-anchor=""><img data-resource="assets/f0152-02-819afc3151dc.jpg" alt="Images" width="572" height="357" id="block-decfd012f998d695" data-anchor=""></div>
+<p id="block-9378465272416587" data-anchor="">This style of diagram is called a <em>Nassi–Schneiderman flowchart</em>. The diagram itself depicts the flow of control through a quadratic equation solver.</p>
+<p id="block-17ebf40188c00651" data-anchor="">Dijkstra’s rationale for restricting control flow to these structures was based on the argument that such structures are relatively easy to reason about. You can follow each path and evaluate the outcomes. However, if <code dir="ltr">goto</code> statements are allowed to transfer control from any point in the program to any other point in the program, then following the paths, and therefore reasoning about the problem, becomes impractical.</p>
+<p id="block-11b91ef1551d3dca" data-anchor="">Nowadays, our languages restrict control flow for us. Most of us don’t use languages that have a <code dir="ltr">goto</code> statement. Those of us who do, tend not to use it.</p>
+<p id="block-516ebc605307b5ac" data-anchor="">When writing clean functions, it is helpful to keep this recursive application of the three structures in mind.</p>
+<h4 id="ch08lev2sec23" class="h4" data-anchor="">This Is Too Much to Constantly Keep in Mind</h4>
+<p id="block-3f01447093fbf362" data-anchor="">Writing software is like any other kind of writing. When you write a paper or an article, you get your thoughts down first, and then you massage it until it reads well. The first draft might be clumsy and disorganized, so you wordsmith it and restructure it and refine it until it reads the way you want it to read.</p>
+<p id="block-04eccd9aa3e87feb" data-anchor="">When I write functions, they come out long and complicated. They have lots of indenting and nested loops. They have long argument lists. The names are arbitrary, and there is duplicated code, and temporal couplings. But I also have a suite of unit tests that cover every one of those clumsy lines of code.</p>
+<p id="block-d9e01b9aa74f76c9" data-anchor="">So then I massage and refine that code, splitting out functions, changing names, eliminating duplication, and making my functions purer. I shrink the methods and reorder them. Sometimes I break out whole classes, all the while keeping the tests passing.</p>
+<p id="block-a64758413103baf6" data-anchor="">In the end, I wind up with functions that follow the attributes and heuristics I’ve laid down in the last two chapters. I don’t write them that way to start. I don’t think anyone could.</p>
+<p id="block-15fc51a7c839a64d" data-anchor="">First, make it work. Then, make it right.</p>
+<h3 id="ch08lev1sec5" class="h3" data-anchor="">Conclusion</h3>
+<p id="block-13764a96091d47cf" data-anchor="">Every system is built from a domain-specific language designed by the programmers to describe that system. Functions are the verbs of that language, and contexts are the nouns. It is a very old truth that the art of programming is, and has always been, the art of language design.</p>
+<p id="block-efba8ec1498ec9e7" data-anchor="">Master programmers think of systems as stories to be told rather than programs to be written. They use the facilities of their chosen programming language to construct a much richer and more expressive language that can be used to tell that story. Part of that domain-specific language is the hierarchy of functions that describe all the actions that take place within that system. In an artful act of recursion, those actions are written to use the very domain-specific language they define to tell their own small part of the story.</p>
+<p id="block-3ce9ab30dcb14c16" data-anchor="">The last two chapters have been about the mechanics of writing functions well. If you follow the ideas herein, your functions will be short, well named, and nicely organized. But never forget that your real goal is to tell the story of the system, and that the functions you write need to fit cleanly together into a clear and precise language to help you with that telling.</p>
+</div></div></article>

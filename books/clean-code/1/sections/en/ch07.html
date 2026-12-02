@@ -1,0 +1,465 @@
+<article><div id="book-content" data-anchor=""><div id="sbo-rt-content" data-anchor=""><h2 id="ch07" class="h2" data-anchor=""><span class="ash">Chapter 7</span>. Clean Functions</h2>
+<div class="image" id="block-4f26e2097961831f" data-anchor=""><img data-resource="assets/f0117-01-9256393f9a54.jpg" alt="Images" width="486" height="571" id="block-8642f902b8a1ce89" data-anchor=""></div>
+<p id="block-9c208219ec61929d" data-anchor="">In the earliest days of computing, programmers composed their systems of a sequence of routines that performed individual tasks. They quickly discovered that some of those routines were generally useful, and they wrote them in their notebooks and called them <em>subroutines</em>. When needed, they would transcribe those subroutines from their notebooks directly into the program they were creating. There were no calls—those subroutines were simply encoded inline within the program.</p>
+<p id="block-1eba0bfb7dee7278" data-anchor="">Later, in the early ’50s, instructions were added to the machines that would allow subroutines to be called. At first, programmers were reluctant to use such call instructions because they were expensive in time. But as machines grew in capability, the call instructions became less expensive, and programmers began to use them more and more frequently.</p>
+<p id="block-e7eb2a48e4a4e91a" data-anchor="">Then, in the era of Fortran and PL/1, we started composing our systems primarily of subroutines, and we introduced the special case of <em>functions</em> that take arguments and return values. Nowadays, only the function survives. Functions are the first line of organization in any modern program. Writing them well is the topic of this chapter.</p>
+<h3 id="ch07lev1sec1" class="h3" data-anchor="">Small!</h3>
+<p id="block-5adf2c8e4465aaf3" data-anchor="">Over the last six decades, I have written functions of all different sizes. In my early years, I wrote several nasty 3,000-line abominations. Later I wrote scads of functions in the 100-to-300-line range. As I matured, I wrote functions that were 20 to 30 lines long. And in the last two decades, I’ve shortened that to a dozen lines or less. What those decades have taught me, through long trial and error, is that functions should be very small.</p>
+<p id="block-7ada5b2f00e746e5" data-anchor="">Of course I am not the first person to say this. The idea of keeping functions small is an old one. In the eighties, it was common to hear that a function should be no bigger than a screenful. Of course, this was said at a time when VT100 screens were 24 lines by 80 columns, and our editors used 4 lines for administrative purposes. This effectively put the limit at around twenty lines.</p>
+<p id="block-6057d9d3773f8a38" data-anchor="">In 1999, I went to visit Kent Beck at his home in Oregon. We sat down and did some programming together so that he could show me the TDD<sup><a id="fn7_1" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_1a" data-fragment="fn7_1a" data-anchor="">1</a></sup> discipline. I was a skeptic about TDD and wanted to see it firsthand.</p>
+<p class="footnote" id="block-351dab799b69b1c9" data-anchor=""><sup><a id="fn7_1a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_1" data-fragment="fn7_1" data-anchor="">1</a></sup> Back in those days, it was called <em>test-first programming</em>.</p>
+<p id="block-3dc45ccb860f36cc" data-anchor="">One failing test at a time, we cobbled together a cute little Java/Swing program that he called <em>Sparkle</em>. It produced a visual effect on the screen very similar to the magic wand of the fairy godmother in the movie <em>Cinderella</em>. As you moved the mouse, the sparkles would drip from the cursor with a satisfying scintillation, falling to the bottom of the window through a simulated gravitational field. As we wrote the code together, making one test pass after another, I was struck by how small the functions were. I was accustomed to functions in Swing programs that took up miles of vertical space. Every function in <em>this</em> program was just two, or three, or four lines long. Each had a descriptive name. Each was transparently obvious. Each told a story. And each led you to the next in a compelling order. It was that experience that drove home to me the importance of keeping my functions very small.</p>
+<h4 id="ch07lev2sec1" class="h4" data-anchor="">Well-Written Prose</h4>
+<p id="block-a857e21126017103" data-anchor="">Keeping functions very small implies that the blocks within <code dir="ltr">if</code> statements, <code dir="ltr">else</code> statements, <code dir="ltr">while</code> statements, and so on will be only one or two lines long. Often that block will contain a call to another function. Not only does this keep the enclosing function small, but it also adds documentary value because the functions called within the block will have nicely descriptive names. Such <code dir="ltr">if</code>/<code dir="ltr">else</code>/<code dir="ltr">while</code> statements read nicely because the function names flow well with the keyword. They will read like well-written prose.</p>
+<pre class="pre1" dir="ltr" id="block-fc253fd9314387d1" data-anchor=""><code dir="ltr">if(employee.shouldBePaidToday())
+
+  employee.pay();</code></pre>
+<p id="block-d74963da55867641" data-anchor="">This also implies that small functions will not be large enough to hold deeply nested structures. The indent level of a function will seldom be greater than one or two. This, of course, makes the functions easier to read and understand.</p>
+<p id="block-fef3ed1490c3b761" data-anchor="">This is not a hard-and-fast rule, and it can be overdone. There are certain functions that read better if they are not decomposed into smaller four-line functions. But these are exceptional cases. In general, keeping functions small is the best strategy.</p>
+<h4 id="ch07lev2sec2" class="h4" data-anchor="">One Level of Abstraction per Function</h4>
+<p id="block-c735832e5c8360b9" data-anchor="">In order to make sure our functions are doing “one thing,” we need to make sure that the statements within our functions are all at the same level of abstraction. Look at the following bit of Golang code.<sup><a id="fn7_2" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_2a" data-fragment="fn7_2a" data-anchor="">2</a></sup></p>
+<p class="footnote" id="block-2244c3a2d224127b" data-anchor=""><sup><a id="fn7_2a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_2" data-fragment="fn7_2" data-anchor="">2</a></sup> This is from the Video Store example that we’ll be studying much more thoroughly in <a data-chapter="ch10" href="#/read/clean-code/ch10/ch10" data-fragment="ch10">Chapter 10</a>, “<a data-chapter="ch10" href="#/read/clean-code/ch10/ch10" data-fragment="ch10">One Thing</a>.”</p>
+<pre class="pre1" dir="ltr" id="block-8ac73b261d7b2b64" data-anchor=""><code dir="ltr">func (customer *Customer)
+statement() string {
+  totalAmount := 0.0
+  frequentRenterPoints := 0
+  result := "Rental Record for " + customer.name + "\n"
+  for _, rental := range customer.rentals {
+    thisAmount := 0.0
+    switch rental.movie.movieType {
+    case NewRelease:
+      thisAmount += float64(rental.daysRented * 3)
+    case Regular:
+      thisAmount += 2
+      if rental.daysRented &gt; 2 {
+        thisAmount += float64(rental.daysRented-2) * 1.5
+      }
+    case Childrens:
+      thisAmount += 1.5
+      if rental.daysRented &gt; 3 {
+        thisAmount += float64(rental.daysRented-3) * 1.5
+      }
+    }
+    frequentRenterPoints++
+    if rental.movie.movieType == NewRelease &amp;&amp; rental.daysRented &gt; 1 {
+      frequentRenterPoints++
+    }
+    result += fmt.Sprintf("\t%s\t%.1f\n", rental.movie.title, thisAmount)
+    totalAmount += thisAmount
+  }
+  return result + fmt.Sprintf("Amount owed is %.1f\n" +
+                              "You earned %d frequent renter points",
+                              totalAmount, frequentRenterPoints)
+}</code></pre>
+<p id="block-f19324b1330b645c" data-anchor="">It is easy to see how this violates the rule. There are concepts in there that are at a very high level of abstraction, such as looping over <code dir="ltr">customer.rentals</code>. There are other concepts that are at an intermediate level of abstraction, such as the <code dir="ltr">switch</code> statement that selects the movie type. And there are still other concepts that are remarkably low level, such as <code dir="ltr">frequentRenterPoints++</code> and the code that calculates prices for each movie type.</p>
+<p id="block-185347924985d361" data-anchor="">Mixing levels of abstraction within a function is usually confusing. Readers may not be able to tell whether a particular expression is an essential concept or a detail. Worse, like broken windows, once details are mixed with essential concepts, more and more details tend to accrete within the function.</p>
+<h3 id="ch07lev1sec2" class="h3" data-anchor="">Reading Code from Top to Bottom: The Stepdown Rule</h3>
+<p id="block-7e93fb5cf7b497ce" data-anchor="">We want the code to read like a top-down narrative.<sup><a id="fn7_3" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_3a" data-fragment="fn7_3a" data-anchor="">3</a></sup> We want every function to be followed by those at the next level of abstraction so that we can read the program from top to bottom, descending one level of abstraction at a time. I call this <em>The Stepdown Rule</em>. We can see this in the following refactoring of the previous example.</p>
+<p class="footnote" id="block-4cf9a8aedb66a52b" data-anchor=""><sup><a id="fn7_3a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_3" data-fragment="fn7_3" data-anchor="">3</a></sup> [KP78], p. 37.</p>
+<pre class="pre1" dir="ltr" id="block-1cd40ccbc6370eb2" data-anchor=""><code dir="ltr">func (statement *RentalStatement)
+makeStatement() string {
+  statement.clearTotals()
+  return statement.makeHeader() +
+         statement.makeDetails() +
+         statement.makeFooter()
+}
+
+func (statement *RentalStatement)
+clearTotals() {
+  statement.totalAmount = 0.0
+  statement.frequentRenterPoints = 0
+}
+
+func (statement *RentalStatement)
+makeHeader() string {
+  return "Rental Record for " + statement.name + "\n"
+}
+
+func (statement *RentalStatement)
+makeDetails() string {
+  rentalDetails := ""
+  for _, rental := range statement.rentals {
+    rentalDetails += statement.makeDetail(rental)
+  }
+  return rentalDetails
+}
+
+func (statement *RentalStatement)
+makeDetail(rental *Rental) string {
+  amount := rental.determineAmount()
+  statement.frequentRenterPoints += rental.determinePoints()
+  statement.totalAmount += amount
+  return statement.formatDetail(rental, amount)
+}
+
+func (statement *RentalStatement)
+formatDetail(rental *Rental, amount float64) string {
+  return fmt.Sprintf("\t%s\t%.1f\n", rental.getTitle(), amount)
+}
+
+func (statement *RentalStatement)
+makeFooter() string {
+  return fmt.Sprintf("Amount owed is %.1f\n"+
+    "You earned %d frequent renter points",
+    statement.totalAmount, statement.frequentRenterPoints)
+}</code></pre>
+<p id="block-a3857fdaca3da02b" data-anchor="">To read this we start at the top with the <code dir="ltr">makeStatement</code> function. To make a statement we first clear the totals, then make the header, the details, and the footer, and concatenate them all together. All those statements are at the same level of abstraction, one level below the name of the function.</p>
+<p id="block-7015c7f63687df68" data-anchor="">To clear the totals we set <code dir="ltr">totalAmount</code> and <code dir="ltr">frequentRenterPoints</code> to zero. Again, each line is at the same level of abstraction, one level below the name of the function.</p>
+<p id="block-773138b06a6f1b84" data-anchor="">To make the header we format the name from the rental statement with header text. The single line in that function is one level of abstraction below the name of the function.</p>
+<p id="block-a02d30c627bca444" data-anchor="">In the ’70s and ’80s, we called this <em>functional decomposition</em>. It was an important part of the <em>structured programming</em> discipline. High-level functions are decomposed into lower-level functions, creating a hierarchy of function calls.</p>
+<p id="block-bd1d9214b0665c78" data-anchor="">When you follow this discipline, your functions will generally be very small because each function contains just one level of abstraction and defers to the next level down through another nicely named function call.</p>
+<p id="block-a09ff647653450c4" data-anchor="">The discipline of refactoring is a critical element of this approach. When we initially write the code for a function, we tend to do a depth-first search through the levels of abstraction. The code that results from that depth-first search looks like the first version above. But once we get the function working, it is very easy to refactor it by extracting out the different levels of abstraction into nicely named functions.</p>
+<p id="block-d6f8b2b317edf593" data-anchor="">So, first, make it work. Then, make it right.</p>
+<h4 id="ch07lev2sec3" class="h4" data-anchor="">Entanglement</h4>
+<p id="block-7584d49ac58dd76b" data-anchor="">One objection to this approach, offered by John Ousterhout, is that when you decompose larger functions into smaller ones, you can sometimes create small functions that are tangled together. Two functions are entangled when, in order to understand one, you have to understand the other.</p>
+<p id="block-048f9e28f8f85225" data-anchor="">John is right about this, but he and I differ on the relative cost. I can tolerate a bit of entanglement so long as the functions step down one level of abstraction, and the lower-level functions are positioned after the higher-level functions. John is much more averse to entanglement and would rather two entangled functions be merged into a single function.</p>
+<h3 id="ch07lev1sec3" class="h3" data-anchor="">Switch Statements</h3>
+<p id="block-55a27917b27389ea" data-anchor="">It’s hard to make a small <code dir="ltr">switch</code> statement.<sup><a id="fn7_4" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_4a" data-fragment="fn7_4a" data-anchor="">4</a></sup> It’s also hard to make a <code dir="ltr">switch</code> statement that does one thing. By their nature, <code dir="ltr">switch</code> statements always do <em>N</em> things. Unfortunately, we can’t always avoid <code dir="ltr">switch</code> statements, but we can make sure that each <code dir="ltr">switch</code> statement is buried in a low-level module and is never repeated. We do this, of course, with polymorphism.</p>
+<p class="footnote" id="block-4cb181e74393c7bc" data-anchor=""><sup><a id="fn7_4a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_4" data-fragment="fn7_4" data-anchor="">4</a></sup> And, of course, I include <code dir="ltr">if</code>/<code dir="ltr">else</code> chains in this.</p>
+<p id="block-91add29a6d4cfb09" data-anchor="">Consider, for example, this <code dir="ltr">switch</code> statement extracted from the example above.</p>
+<pre class="pre1" dir="ltr" id="block-d9de2f5c25258812" data-anchor=""><code dir="ltr">func (rental Rental) determineAmount() float64 {
+  amount := 0.0
+  switch rental.movie.movieType {
+  case NewRelease:
+    amount += float64(rental.daysRented * 3)
+  case Regular:
+    amount += 2
+    if rental.daysRented &gt; 2 {
+      amount += float64(rental.daysRented-2) * 1.5
+  }
+  case Childrens:
+    amount += 1.5
+    if rental.daysRented &gt; 3 {
+      amount += float64(rental.daysRented-3) * 1.5
+    }
+  }
+  return amount
+}</code></pre>
+<p id="block-bcf9deca9e03f76d" data-anchor="">There are several problems with this function.</p>
+<p class="number" id="block-97308ee7c2510a23" data-anchor="">1. It’s larger than I’d like, and it will grow when new movie types are added.</p>
+<p class="number" id="block-14abdfa24ac32eea" data-anchor="">2. It very clearly does more than one thing.</p>
+<p class="number" id="block-f8484d035f0c1052" data-anchor="">3. It violates the Single Responsibility Principle<sup><a id="fn7_5" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_5a" data-fragment="fn7_5a" data-anchor="">5</a></sup> (SRP) because there is more than one reason for it to change.</p>
+<p class="footnote" id="block-64bf512ebe7e0bd2" data-anchor=""><sup><a id="fn7_5a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_5" data-fragment="fn7_5" data-anchor="">5</a></sup> See <a data-chapter="ch19" href="#/read/clean-code/ch19/ch19" data-fragment="ch19">Chapter 19</a>, “<a data-chapter="ch19" href="#/read/clean-code/ch19/ch19" data-fragment="ch19">The SOLID Principles</a>.”</p>
+<p class="number" id="block-7dbbd2f55bb9f910" data-anchor="">4. It violates the Open–Closed Principle<sup><a id="fn7_6" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_6a" data-fragment="fn7_6a" data-anchor="">6</a></sup> (OCP) because it must change whenever new types are added.</p>
+<p class="footnote" id="block-c27ad019f670ac3b" data-anchor=""><sup><a id="fn7_6a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_6" data-fragment="fn7_6" data-anchor="">6</a></sup> Ibid.</p>
+<p id="block-02a4250e40470d07" data-anchor="">But possibly the worst problem with this function is that there are an unlimited number of other functions that will have the same structure. For example, we already have <code dir="ltr">determinePoints</code>, and we might later have <code dir="ltr">applyCoupon</code> or <code dir="ltr">getAgeRestriction</code>. It’s not hard to think of many others. All of which would contain a related <code dir="ltr">switch</code> statement.</p>
+<p id="block-746012688948c780" data-anchor="">One good solution to this problem is to bury the <code dir="ltr">switch</code> statement in the basement of an Abstract Factory,<sup><a id="fn7_7" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_7a" data-fragment="fn7_7a" data-anchor="">7</a></sup> and never let anyone see it. The factory uses the <code dir="ltr">switch</code> statement to create appropriate instances of the derivatives of <code dir="ltr">RentalType</code>.</p>
+<p class="footnote" id="block-7fbff4360830453b" data-anchor=""><sup><a id="fn7_7a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_7" data-fragment="fn7_7" data-anchor="">7</a></sup> [GOF95].</p>
+<pre class="pre1" dir="ltr" id="block-a8dca9439f1443c0" data-anchor=""><code dir="ltr">type RentalTypeFactory interface {
+  make(typeName string) RentalType
+}
+
+type RentalTypeFactoryImpl struct{}
+
+func (r RentalTypeFactoryImpl) make(typeName string) RentalType {
+  switch typeName {
+  case "childrens":
+    return ChildrensRental{}
+  case "new release":
+    return NewReleaseRental{}
+  case "regular":
+    return RegularRental{}
+  }
+  return nil
+}</code></pre>
+<p id="block-293d7bf744ccb606" data-anchor="">My general rule for <code dir="ltr">switch</code> statements is that they can be tolerated if they appear only once, are positioned in a concrete module like <code dir="ltr">main</code>, are used to create polymorphic objects, and are hidden behind an interface so that the rest of the system can’t see them.</p>
+<h3 id="ch07lev1sec4" class="h3" data-anchor="">Clean Functions: A Deeper Look</h3>
+<p id="block-a75b0959cc15d104" data-anchor="">A clean function should have five attributes. It should be nameable, insulated, homogenous, contextual, and pure. If you reorder that, it spells PINCH—but that’s the wrong order in which to present them.</p>
+<h4 id="ch07lev2sec4" class="h4" data-anchor="">Contextual</h4>
+<p id="block-c3ea626bb590a37c" data-anchor="">The concept and discipline of modularity was not immediately obvious to the earliest of programmers. It slowly grew out of sheer necessity. In the late 1940s, Grace Hopper wrote down common sequences of code in her notebooks to help her program the Harvard Mark 1. She called these sequences <em>subroutines</em>. They were transcribed into programs, which were then painstakingly punched onto the long paper tapes that drove the execution of the machine.</p>
+<p id="block-9e66a436c08de808" data-anchor="">Those subroutines were the first modules. From there, the concept of modularity grew into callable subroutines, and finally functions.</p>
+<p id="block-3bb73424602432fb" data-anchor="">By the 1960s, programmers were adopting a discipline called <em>modular programming</em>, which stated that the best programs were decomposed into many different modules. By the late ’60s, Dahl and Nygaard advanced the concept of modularity by inventing object-oriented programming.<sup><a id="fn7_8" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_8a" data-fragment="fn7_8a" data-anchor="">8</a></sup> In the early ’70s, David Parnas continued the advancement by promoting the benefits of information hiding.</p>
+<p class="footnote" id="block-1755e6a3e64bd7b5" data-anchor=""><sup><a id="fn7_8a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_8" data-fragment="fn7_8" data-anchor="">8</a></sup> Though they did not give it that name. <em>Object-oriented</em> was coined by Alan Kay a few years later.</p>
+<p id="block-20bbe30ce05a4b2d" data-anchor="">Nowadays, we understand that every function lives within a context. A context is a cooperative grouping of functions and data structures. Every context has an external interface and an internal implementation.</p>
+<p id="block-0c1083db0d547bfb" data-anchor="">In OO languages, contexts are most commonly defined with classes. In Java, for example, the public methods of a class represent the external interface, while the private data and methods comprise the internal implementation.</p>
+<p id="block-2fa140465d77c252" data-anchor="">In C, we use <em>.h</em> header files for the external interface and <em>.c</em> files for the internal implementation.</p>
+<p id="block-ca45bac3ddb59091" data-anchor="">Some languages provide a rich syntax for defining a context. In other languages, the programmer must define a context by informal conventions such as filenames, directories, and comments.</p>
+<p id="block-90e7c48aafb7065a" data-anchor="">But irrespective of the language and the syntax, every function lives within a context—and it is the programmer’s job to identify, create, and manage those contexts.</p>
+<p id="block-6d1970abe5e33a19" data-anchor="">Some of the functions within a context will be public, meaning that they are known and used outside of that context. They are part of the external interface of the context. Other functions within the context will be private, meaning that they are known and used only within the context and are not used outside of it.</p>
+<p id="block-b71a2457ba69eb52" data-anchor="">Many OO languages provide a syntax to declare functions either public or private. Some have other categories, like <code dir="ltr">protected</code> or <code dir="ltr">package</code>, as ways to create partial restrictions. Other languages depend on the discipline of the programmers and various programmer conventions to achieve the same result.</p>
+<p id="block-c35eb5d7383a7a56" data-anchor="">A context creates a boundary between the things that are known external to the context and those things that remain private within the context. This boundary, specified by the programmer, describes the programmer’s intent regarding the things that are higher level and likely won’t change very often and those things that are lower level and likely will experience frequent change.</p>
+<h4 id="ch07lev2sec5" class="h4" data-anchor="">Nameable</h4>
+<p id="block-c58070db60cc23ad" data-anchor="">There are at least two things to consider when naming a function. The name must be appropriately descriptive within its context, and it must be appropriately convenient.</p>
+<h4 id="ch07lev2sec6" class="h4" data-anchor="">Descriptive</h4>
+<p id="block-51738bc502152e3d" data-anchor="">Every clean function should have a name that describes what that function does. Since the name describes behavior, the name should be a verb, a verb phrase, or an implicit verb, like <code dir="ltr">Math.sign(x)</code>.</p>
+<p id="block-698aa21793959c3d" data-anchor="">The description should be slightly more abstract than the code within the function. In other words, the name should hide the implementation.</p>
+<p id="block-b13ef6b0e6ff9aa1" data-anchor="">So, as an absurd counter-example:</p>
+<pre class="pre1" dir="ltr" id="block-34a2bc48f7dfb6ce" data-anchor=""><code dir="ltr">  public static double addAtoBandDivideBy2(double a, double b) {
+    return (a+b)/2.0;
+  }</code></pre>
+<p id="block-43faaded18335202" data-anchor="">That name certainly tells us what the code does; but it is much too concrete. Not only does it tell us what the function does, but it tells us how it does it. It exposes the implementation. We should abstract it just a bit.</p>
+<pre class="pre1" dir="ltr" id="block-0fda94c293d564c1" data-anchor=""><code dir="ltr">  public static double average(double a, double b) {
+    return (a+b)/2.0;
+  }</code></pre>
+<p id="block-cb8060676cf40199" data-anchor="">That’s nice. The name is an implicit verb (to average) that hides the implementation. That’s good because any programmer who sees the name will know what to expect; but any programmer who wants to change the implementation will not have to change the name. For example, expanding the function to use a variable number of arguments would not affect the name of the function at all.</p>
+<pre class="pre1" dir="ltr" id="block-49556dcab6a69396" data-anchor=""><code dir="ltr">public static double average(double... ns ) {
+  return Arrays.stream(ns).sum()/ns.length;
+}</code></pre>
+<p id="block-602143eb06ddfeef" data-anchor="">A one-word name, like <code dir="ltr">average</code>, may work for some functions, but others will need more words in order to be appropriately descriptive. For example:</p>
+<pre class="pre1" dir="ltr" id="block-582cfbd87f88a944" data-anchor=""><code dir="ltr">  public void addSalesReceipt(SalesReceipt salesReceipt) {
+    salesReceipts.add(salesReceipt);
+  }</code></pre>
+<p id="block-e17599ec6025b8ea" data-anchor="">The function appears simple enough, but the name is three words long. Why? Perhaps we should look at the context.</p>
+<pre class="pre1" dir="ltr" id="block-8614e6101761cbf4" data-anchor=""><code dir="ltr">public class CommissionedEmployee extends Employee {
+  private List&lt;SalesReceipt&gt; salesReceipts = new ArrayList&lt;&gt;();
+  //…
+  public void addSalesReceipt(SalesReceipt salesReceipt) {
+    salesReceipts.add(salesReceipt);
+  }
+}</code></pre>
+<p id="block-3e59badc5c98c6e1" data-anchor="">This function is a method of a derived class. Derived classes are more detailed than their base classes. Thus, the <code dir="ltr">addSalesReceipt</code> function lives in a detailed context. Detailed contexts require more words to describe. Thus, you should expect that, in more detailed contexts, longer names will be necessary in order to be appropriately descriptive.</p>
+<p id="block-56827dd30ffe3035" data-anchor="">It is hard to overestimate the value of good names. Remember Ward Cunningham’s principle: “You know you are working on clean code when each routine turns out to be pretty much what you expected.” Half the battle to achieving that principle is choosing good names for small functions that do one thing.</p>
+<p id="block-5eccfca60ad0e234" data-anchor="">Don’t be afraid to make a name long. A long descriptive name is better than a short enigmatic name. A long descriptive name is often better than a long descriptive comment. Use a naming convention like <code dir="ltr">CamelCase</code>, or <code dir="ltr">snake_case</code>, or <code dir="ltr">kebob-case</code>. This allows multiple words in a function’s name to be easily read. Those words should describe what the function does.</p>
+<p id="block-1c6384d3038430d3" data-anchor="">Don’t be afraid to spend time choosing a name. Indeed, you should try several different names and read the code with each in place. Modern IDEs make it trivial to change names, so experiment with different names until you find one that is as descriptive as you can make it.</p>
+<p id="block-7193193890a3d6a3" data-anchor="">Choosing descriptive names will clarify the design of the module in your mind and help you improve it. It is not at all uncommon that hunting for a good name results in a favorable restructuring of the code.</p>
+<h4 id="ch07lev2sec7" class="h4" data-anchor="">Convenient</h4>
+<p id="block-4627c2420b0a9e0a" data-anchor="">In order to be convenient, the name of a function must be short and memorable. But short and memorable names are not always very descriptive. So there is a trade-off to make. The value of convenience depends on how frequently the function is called. A function that is called a lot should have a short and memorable name. A function that is called just once can afford a longer and much more descriptive name.</p>
+<p id="block-86e49646f655f8ba" data-anchor="">The two conflicting priorities of descriptiveness and convenience conspire to create the simple heuristic we discussed in <a data-chapter="ch04" href="#/read/clean-code/ch04/ch04" data-fragment="ch04">Chapter 4</a>.</p>
+<p id="block-91ebf53b5b44616a" data-anchor=""><em>The length of the name of a function should be inversely proportional to the size of the containing scope.</em></p>
+<p id="block-9dbc2cc06cc4ec7d" data-anchor="">A scope is the span of code in which a name is known and used. For example, the scope of the <strong>average</strong> function is effectively global. Whereas the scope of <code dir="ltr">addSalesReceipt</code> is restricted to the users of the <code dir="ltr">CommissionedEmployee</code> class. Thus, the more detailed the context, the smaller the scope. The more general the context, the larger the scope.</p>
+<p id="block-88bb8e46e44dc1d2" data-anchor="">Functions in a small scope do not require much convenience. So their names can be longer. This is good because functions in a detailed context usually require longer names to be descriptive. Functions in a large scope require more convenience. This is good because those contexts are usually more general and so do not usually require longer names.</p>
+<p id="block-2eb217667c498e9b" data-anchor="">For example, the function <code dir="ltr">File.open(String filename)</code> is short and memorable because it lives at the global scope and is very general. We would find it inconvenient if this function were named <code dir="ltr">openFileAndThrowExceptionIfNotFound</code>. By the same token, we would find it somewhat disconcerting if the <code dir="ltr">addSalesReceipt</code> function were named simply <code dir="ltr">add</code>.</p>
+<p id="block-7e64d4b21688333f" data-anchor="">So, the bigger the scope, the more general the function and the smaller the name. The smaller the scope, the more detailed the function and the longer the name.</p>
+<p id="block-f367507aa33c5f8d" data-anchor="">From this, we would predict that global functions will usually have short, one-word names. Public functions within a context will have slightly longer names. Private functions called by the public functions will have even longer names. And private functions called by other private functions may have very long names. The deeper down you go in the function hierarchy, the longer the names will likely be. This is true of Java, C, Clojure, Python, Ruby, or any other language that allows long names.</p>
+<h4 id="ch07lev2sec8" class="h4" data-anchor="">Insulated</h4>
+<p id="block-200a4810b20c0401" data-anchor="">In days long past, we called the notion of insulation <em>low coupling</em> or sometimes <em>encapsulation</em>. But neither of these terms seem to me to be quite sufficient.</p>
+<p id="block-3de33b09e06dae4f" data-anchor="">The word <em>complex</em> means more than one strand. One of the factors that make functions complex is the number of inputs and outputs they must deal with. Each of those inputs and outputs is a coupling, and each coupling is another strand weaving its way through that function. Therefore, to manage the complexity of our functions, we seek to limit the number of such couplings.</p>
+<p id="block-49cbac30e032b481" data-anchor="">The more arguments a function has, the more it is coupled to its callers. A function with five arguments is likely more coupled than a function with two. Thus, we strive to limit the number of function arguments to some manageable limit. I prefer a limit of three where feasible. I’ll talk more about that in the next chapter.</p>
+<p id="block-fd5dca6de259d7cc" data-anchor="">The fewer the arguments, the less coupled the function is and the simpler that function is to call. A function with no arguments is very easy to call. However, such functions aren’t particularly useful unless they live within a context that has been prepared for them by other functions.</p>
+<p id="block-1db67ca7332cf63c" data-anchor="">For example, you might have a context that represents a finite state machine. That context will contain variables that represent the current state of the machine, as well as the network of state transitions.</p>
+<p id="block-5d3bba4044198772" data-anchor="">Let’s use the following state machine. It represents a simple subway turnstile. There are two states: <code dir="ltr">Locked</code> and <code dir="ltr">Unlocked</code>. There are two events: <code dir="ltr">Coin</code> and <code dir="ltr">Pass</code>, which represent the user dropping a coin in the slot, and passing through the gate, respectively. Finally, there are five actions: <code dir="ltr">alarmOff</code>, <code dir="ltr">alarmOn</code>, <code dir="ltr">lock</code>, <code dir="ltr">unlock</code>, and <code dir="ltr">thankyou</code>. The state transition table looks like this.</p>
+<pre class="pre1" dir="ltr" id="block-810bc655d863fbc5" data-anchor=""><code dir="ltr">  Locked    Coin Unlocked {alarmOff unlock}
+  Locked   Pass Locked   alarmOn
+  Unlocked Coin Unlocked thankyou
+  Unlocked Pass Locked   lock</code></pre>
+<p id="block-b8ccec945719b2d8" data-anchor="">The logic is very simple.</p>
+<p class="bullet" id="block-8ba65c726784a1ca" data-anchor="">▪ When the machine is in the <code dir="ltr">Locked</code> state and it gets a <code dir="ltr">Coin</code> event, it will transition to the <code dir="ltr">Unlocked</code> state and invoke the <code dir="ltr">alarmOff</code> and <code dir="ltr">unlock</code> actions.</p>
+<p class="bullet" id="block-dfde21dd6b303600" data-anchor="">▪ When the machine is in the <code dir="ltr">Locked</code> state and it gets a <code dir="ltr">Pass</code> event, it will remain in the <code dir="ltr">Locked</code> state and invoke the <code dir="ltr">alarmOn</code> action.</p>
+<p class="bullet" id="block-e77825ffd967e995" data-anchor="">▪ When the machine is in the <code dir="ltr">Unlocked</code> state and it gets a <code dir="ltr">Coin</code> event, it will remain in the <code dir="ltr">Unlocked</code> state and invoke the <code dir="ltr">thankyou</code><sup><a id="fn7_9" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_9a" data-fragment="fn7_9a" data-anchor="">9</a></sup> action.</p>
+<p class="footnote" id="block-843958524d60bfd4" data-anchor=""><sup><a id="fn7_9a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_9" data-fragment="fn7_9" data-anchor="">9</a></sup> Perhaps it lights up a little “Thank You” light, or emits the words “Thank you” from a speaker.</p>
+<p class="bullet" id="block-077102a4436ebf33" data-anchor="">▪ When the machine is in the <code dir="ltr">Unlocked</code> state and it gets a <code dir="ltr">Pass</code> event, it will transition to the <code dir="ltr">Locked</code> state and invoke the <code dir="ltr">lock</code> action.</p>
+<p id="block-f0b60d304ff1769a" data-anchor="">From this, it should be obvious that when the system is running, the external software will need to send the <code dir="ltr">Coin</code> and <code dir="ltr">Pass</code> events. This can be accomplished by calling functions that take no arguments named <code dir="ltr">coin()</code> and <code dir="ltr">pass()</code>. We can capture this in an interface named <code dir="ltr">TurnstileEvents</code>.</p>
+<pre class="pre1" dir="ltr" id="block-9258cbee0abb330e" data-anchor=""><code dir="ltr">public interface TurnstileEvents {
+  void coin();
+  void pass();
+}</code></pre>
+<p id="block-0011531ef5e0103f" data-anchor="">The five actions, which also take no arguments, can be captured in an interface named <code dir="ltr">TurnstileActions</code>.</p>
+<pre class="pre1" dir="ltr" id="block-eab9f270daf4c893" data-anchor=""><code dir="ltr">public interface TurnstileActions {
+  void lock();
+  void thankyou();
+  void alarmOn();
+  void unlock();
+  void alarmOff();
+}</code></pre>
+<p id="block-ddd93d1b96211375" data-anchor="">Then, the logic of the state machine can be captured in an abstract class named <code dir="ltr">TurnstileFSM</code>.</p>
+<pre class="pre1" dir="ltr" id="block-c923618ed630d294" data-anchor=""><code dir="ltr">public abstract
+class TurnstileFSM implements TurnstileActions, TurnstileEvents {
+  private enum State {Locked, Unlocked}
+  private enum Event {Coin, Pass}
+
+  private State state = State.Locked;
+
+  private void setState(State s) {
+    state = s;
+  }
+
+  public void coin() {
+    handleEvent(Event.Coin);
+  }
+  public void pass() {
+    handleEvent(Event.Pass);
+  }
+
+  private void handleEvent(Event event) {
+    switch (state) {
+      case Locked -&gt; {
+        switch (event) {
+          case Coin -&gt; {
+            setState(State.Unlocked);
+            alarmOff();
+            unlock();
+          }
+          case Pass -&gt; {
+            setState(State.Locked);
+            alarmOn();
+          }
+        }
+      }
+      case Unlocked -&gt; {
+        switch (event) {
+          case Coin -&gt; {
+            setState(State.Unlocked);
+            thankyou();
+          }
+          case Pass -&gt; {
+            setState(State.Locked);
+            lock();
+          }
+        }
+      }
+    }
+  }
+}</code></pre>
+<p id="block-ae5d8a0342f7f4d9" data-anchor="">The running system that detects and sends events need know only about <code dir="ltr">TurnstileEvents</code>. It is completely decoupled from the logic and the actions. The logic of the state machine lives behind a very strong insulation barrier. Nothing outside of <code dir="ltr">TurnstileFSM</code> knows about the states or the logic.</p>
+<p id="block-7fd91dcb57c96e2f" data-anchor="">Finally, the <code dir="ltr">TurnstileFSM</code> class is abstract in order to allow the action functions to be implemented in a derived class, thereby decoupling the logic of the machine from the implementations of the actions.</p>
+<p id="block-66564596d202f2ed" data-anchor="">From this example, you can see the contexts that encapsulate the state machine logic, the events, and the actions. You can see how limiting the number of arguments in the functions that cross the boundaries between the contexts helps keep the coupling very low.</p>
+<p id="block-93e99a6eb148558f" data-anchor="">Of course, there will be many times when you will need functions that take one, two, or even three or more arguments. But once you pass more than three, you have to ask yourself why you aren’t passing in an object or data structure that encapsulates them. If you truly need that many arguments passed into a function, it’s worth considering whether the data could be separated into separate contexts, and whether the behavior of the function could be split up to live within those contexts.</p>
+<h4 id="ch07lev2sec9" class="h4" data-anchor="">Homogenous</h4>
+<p id="block-f282b15454927ef6" data-anchor="">The lines of a function should all be at the same level of abstraction, which is one level below the name. In the previous section, I called this <em>The Stepdown Rule</em>.</p>
+<p id="block-b3e7d0647541e761" data-anchor="">The operation of a function takes place at one particular level of abstraction described by the name of that function. The name of the function represents the abstraction that the lines within the function implement.</p>
+<p id="block-73d8a8a0ed7d52ca" data-anchor="">But what if the lines of a function exist at more than one level of abstraction? For example, consider the following function:</p>
+<pre class="pre1" dir="ltr" id="block-72b21da154a552b0" data-anchor=""><code dir="ltr">  public static int orientation(Point a, Point b, Point c) {
+    double val = (b.x() - a.x()) * (c.y() - a.y()) -
+                 (b.y() - a.y()) * (c.x() - a.x());
+    if (val == 0) {
+      return 0;
+    }
+    return (val &gt; 0) ? +1 : -1;
+  }</code></pre>
+<p id="block-2f329823d4945dc8" data-anchor="">Given three points (a, b, c) on a plane, this function determines whether traveling from a to b to c is a turn to the right (−1), a turn to the left (1), or no turn at all (0).</p>
+<p id="block-2735b929b2ef083a" data-anchor="">The first part determines the cross product of the two vectors a→b and b→c. The sign of this product determines the answer.</p>
+<p id="block-d2398f66942c91bf" data-anchor="">The determination of the cross product is appropriately one level of abstraction below the name. But the other four lines are lower level than the first. So let’s put those four lines into a function of their own.</p>
+<pre class="pre1" dir="ltr" id="block-415905c63746fdb8" data-anchor=""><code dir="ltr">public static int orientation(Point a, Point b, Point c) {
+  double val = (b.x() - a.x()) * (c.y() - a.y()) -
+               (b.y() - a.y()) * (c.x() - a.x());
+  return sign(val);
+}
+
+private static int sign(double n) {
+  if (n == 0) {
+    return 0;
+  }
+  return (n &gt; 0) ? +1 : -1;
+}</code></pre>
+<p id="block-1d8300485ce4ae34" data-anchor="">Now both lines of the original function are at the same level of abstraction. This makes the implementation of the <code dir="ltr">orientation</code> function homogenous.</p>
+<p id="block-e8e4e0bf38f92e50" data-anchor="">But we can do better, because the names are not particularly communicative, and the return values are unnamed and easy to get wrong.</p>
+<pre class="pre1" dir="ltr" id="block-eca5f72667a28ad1" data-anchor=""><code dir="ltr">public enum Chirality {left, right, none};
+
+public static Chirality getChirality(Point a, Point b, Point c) {
+  return chirality(crossProduct(a, b, c));
+}
+
+private static double crossProduct(Point a, Point b, Point c) {
+  double abx = b.x() - a.x();
+  double aby = b.y() - a.y();
+  double acx = c.x() - a.x();
+  double acy = c.y() - a.y();
+  return abx * acy - aby * acx;
+}
+
+private static Chirality chirality(double n) {
+  if (n == 0) {
+    return none;
+  }
+  return (n &gt; 0) ? left : right;
+}</code></pre>
+<p id="block-f0f10350b08116a3" data-anchor="">You might be bothered that this is twice as long as the original; but it seems to me to be much more readable—especially for someone seeing it for the first time. You might also be bothered that this takes a few more CPU cycles than the original. If you have some desperate need to save 50ns, then by all means trim those cycles back. Just keep in mind that someone else is going to have to maintain this after you, and their time has value—possibly a lot more than 50ns will cost you.</p>
+<h4 id="ch07lev2sec10" class="h4" data-anchor="">Pure</h4>
+<p id="block-a12ffaa4337a775e" data-anchor="">The behavior of a pure function is dependent upon nothing other than its arguments; and its execution does not cause the behavior of any other function to change. Following are some of the advantages of pure functions.</p>
+<p class="bullet" id="block-a5ce9cb14372c407" data-anchor="">▪ A pure function is a true mapping of arguments to return values—and can be replaced with such a mapping in order to trade execution speed for memory.</p>
+<p class="bullet" id="block-d6ceb33b24f15a9d" data-anchor="">▪ Pure functions are much less susceptible<sup><a id="fn7_10" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_10a" data-fragment="fn7_10a" data-anchor="">10</a></sup> to race conditions and problems of concurrent update because they do not change the state of the underlying system.</p>
+<p class="footnote" id="block-8e051abeee82e740" data-anchor=""><sup><a id="fn7_10a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_10" data-fragment="fn7_10" data-anchor="">10</a></sup> They are not perfectly immune, because any stateful system can be simulated with pure functions. See [Functional Design].</p>
+<p class="bullet" id="block-a5dd74d5fca42b62" data-anchor="">▪ Pure functions are easy to combine into networks of functionality. This is because they have no external dependencies and so are free to be called at any time by any other function.</p>
+<p class="bullet" id="block-255bac806cf68adb" data-anchor="">▪ Pure functions are easy to test. This is because the test setup does not require the coercion of the underlying system into any special state and the test does not need to assert that the underlying state of the system has been changed.</p>
+<p class="bullet" id="block-d78b8acbd6b00a22" data-anchor="">▪ Pure functions are easy to distribute between multiple processors. Since the output of a pure function depends only on its arguments, it doesn’t matter where, or in which processor, the function executes.</p>
+<p id="block-f10372a94e68083c" data-anchor="">OK, so they’re great. How do you create a pure function? Simple. Don’t change the value of any variables; or to paraphrase the famous line from <em>Mommy Dearest</em>: “No Assignment Statements Ever!” Or to say that in yet another way: Pure functions are immutable.<sup><a id="fn7_11" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_11a" data-fragment="fn7_11a" data-anchor="">11</a></sup></p>
+<p class="footnote" id="block-b3709281d719f9e9" data-anchor=""><sup><a id="fn7_11a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_11" data-fragment="fn7_11" data-anchor="">11</a></sup> [Functional Design], <a data-chapter="ch01" href="#/read/clean-code/ch01/ch01" data-fragment="ch01">Chapter 1</a>.</p>
+<p id="block-0ae1c47cd7eed24a" data-anchor="">But how realistic is a rule like that? That depends upon your point of view. For example:</p>
+<pre class="pre1" dir="ltr" id="block-0769ac4cfd45b6a6" data-anchor=""><code dir="ltr">public static double sigma(double... ns) {
+  var mu = mean(ns);
+  var deviations =
+    Arrays.stream(ns).map(x-&gt;(x-mu)*(x-mu)).boxed().mapToDouble(x-&gt;x);
+  double variance = deviations.sum() / ns.length;
+  return Math.sqrt(variance);
+}</code></pre>
+<p id="block-34b50aaeb917efda" data-anchor="">The <code dir="ltr">sigma</code> function is pure. The assignment statements within it are initializations, not assignments. They do not alter the state of any existing variable.</p>
+<p id="block-898e05d72038cf16" data-anchor="">But what if we turn them into true assignments by splitting the initializations into declarations and assignments?</p>
+<pre class="pre1" dir="ltr" id="block-22ed11793f47ab0e" data-anchor=""><code dir="ltr">public static double sigma(double... ns) {
+  double mu;
+  mu = mean(ns);
+  DoubleStream deviations;
+  deviations =
+    Arrays.stream(ns).map(x-&gt;(x-mu)*(x-mu)).boxed().mapToDouble(x-&gt;x);
+  double variance;
+  variance = deviations.sum() / ns.length;
+  return Math.sqrt(variance);
+}</code></pre>
+<p id="block-9826b1c2d0095cde" data-anchor="">This version of <code dir="ltr">sigma</code> is still pure because even though the values of the variables change, those changes are not seen outside of the function. How far can we push this? Let’s use a much more traditional<sup><a id="fn7_12" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_12a" data-fragment="fn7_12a" data-anchor="">12</a></sup> implementation:</p>
+<p class="footnote" id="block-cf0ee366d75f43a6" data-anchor=""><sup><a id="fn7_12a" data-chapter="ch07" href="#/read/clean-code/ch07/fn7_12" data-fragment="fn7_12" data-anchor="">12</a></sup> Of all the <code dir="ltr">sigma</code> implementations shown in this chapter, this is my favorite. No goofy syntax; no strange concatenation of dots, parentheses, and arrows; no annoying conversion functions. Just nice, straightforward code.</p>
+<pre class="pre1" dir="ltr" id="block-1555b43e3fa23d7d" data-anchor=""><code dir="ltr">public static double sigma(double... ns) {
+  double mu = mean(ns);
+  double variance = 0;
+  for (double n : ns) {
+    var deviation = n - mu;
+    variance += deviation * deviation;
+  }
+  variance /= ns.length;
+  return Math.sqrt(variance);
+}</code></pre>
+<p id="block-b438701bb8d9dc71" data-anchor="">This version of <code dir="ltr">sigma</code> is modifying variables all over the place but it is still pure because all those modifications are hidden from any outside observer. The internals are not pure at all, but to the outside observer, the illusion of purity has been preserved.</p>
+<p id="block-e7d60a28a2202807" data-anchor="">We can even go so far as to create a mutable object and still keep the <code dir="ltr">sigma</code> function pure.</p>
+<pre class="pre1" dir="ltr" id="block-a96598bed289991d" data-anchor=""><code dir="ltr">public static double sigma(double... ns) {
+  return new SigmaCalculator(ns).invoke();
+}
+
+private static class SigmaCalculator {
+  private double[] ns;
+  private double mu;
+  private double variance = 0;
+  private double deviation;
+
+  public SigmaCalculator(double... ns) {
+    this.ns = ns;
+  }
+
+  public double invoke() {
+    mu = mean(ns);
+    for (double n : ns) {
+      deviation = n - mu;
+      variance += deviation * deviation;
+    }
+    variance /= ns.length;
+    return Math.sqrt(variance);
+  }
+}</code></pre>
+<p id="block-9392d790f6f38799" data-anchor="">Now we’ve got instance variables and all manner of variable manipulations. And yet, the <code dir="ltr">sigma</code> function is pure. None of those impure operations are visible outside the <code dir="ltr">sigma</code> function.</p>
+<p id="block-2f09bff1b3498fe0" data-anchor="">The bottom line is that purity is an external characteristic of a function, not an internal characteristic. It does not matter how impure the internals of a function are—that function will be pure so long as all the impurity is hidden from all external observers (including other threads).</p>
+<p id="block-a1a1351f67d5a79c" data-anchor="">And, by the way, that is how all functional programming languages claim purity. They just hide the impurity of the underlying implementation.</p>
+<h4 id="ch07lev2sec11" class="h4" data-anchor="">Partial Purity</h4>
+<p id="block-be83022caad680a3" data-anchor="">As we just saw, purity is an observed quality, not an intrinsic quality. Therefore, whether a function is pure or not depends upon what is being observed.</p>
+<p id="block-eef388d87f835806" data-anchor="">Consider the C library function <code dir="ltr">fopen(char* name, char* mode)</code>. This function has the side effect of leaving the named file open. This means that <code dir="ltr">fopen</code> is not pure, because there are functions, such as <code dir="ltr">fgetc</code> and <code dir="ltr">fputc</code>, that will not behave properly unless <code dir="ltr">fopen</code> is called first. Indeed, if you call <code dir="ltr">fopen</code> with the same arguments twice in a row without an intervening call to <code dir="ltr">fclose</code>, the second invocation will likely fail because the file is already open. So <code dir="ltr">fopen</code> is not pure, because of the side effect that leaves the system in an altered state.</p>
+<p id="block-88dd8803522b7584" data-anchor="">However, we can make the <code dir="ltr">fopen</code> function appear to be pure, at least to certain observers, by ensconcing it in another function that hides the side effect.</p>
+<pre class="pre1" dir="ltr" id="block-4656bffe57fb9380" data-anchor=""><code dir="ltr">void openAndDo(char* fileName, void (*doTo)(FILE*)) {
+  FILE* f = fopen(fileName, "r+");
+  doTo(f);
+  fclose(f);
+}</code></pre>
+<p id="block-4311a5b25a0b0452" data-anchor="">This function opens the file, executes the function pointed at by <code dir="ltr">doTo</code>, and then closes the file. This puts the system back into the original state, hiding the impurity of <code dir="ltr">fopen</code>. For all intents and purposes, this use of <code dir="ltr">openAndDo</code> is pure. We might use it as follows:</p>
+<pre class="pre1" dir="ltr" id="block-fc640ff199147c84" data-anchor=""><code dir="ltr">void show(FILE* f) {
+  int c;
+  while ((c=fgetc(f)) != EOF)
+    putchar(c);
+}
+
+int main(int ac, char** av) {
+  openAndDo("x.x", show);
+}</code></pre>
+<p id="block-b65a16eeba401e73" data-anchor="">This program prints the <code dir="ltr">"x.x"</code> file on standard out. Let’s make this a bit more interesting by modifying the contents of the file. We’ll add a line end, if the file does not end in one already.</p>
+<pre class="pre1" dir="ltr" id="block-69a407e71965963c" data-anchor=""><code dir="ltr">void appendLineEnd(FILE* f) {
+  int c;
+  int lastC;
+  while ((c = fgetc(f)) != EOF) {
+    lastC = c;
+  }
+  if (lastC != '\n')
+    fputc('\n', f);
+  }
+
+int main(int ac, char** av) {
+  openAndDo("x.x", appendLineEnd);
+  openAndDo("x.x", show);
+}</code></pre>
+<p id="block-22651e4938fd6928" data-anchor="">Now the program adds the line end and then displays the file. This program does leave the system in an altered state, because the contents of the <code dir="ltr">"x.x"</code> file have been changed. However, if we do not care to observe the contents of the <code dir="ltr">"x.x"</code> file, then the <code dir="ltr">openAndDo</code> function is pure as far as we are concerned.</p>
+<h3 id="ch07lev1sec5" class="h3" data-anchor="">Conclusion</h3>
+<p id="block-6ffa1764c2af8b6b" data-anchor="">Clean functions are small, do one thing, and read like well-written prose. Each fits into its place in a hierarchy of functions that lead, one step at a time, from high-level abstractions to low-level details. Clean functions exist within a well-defined context, are isolated from each other, are well and conveniently named, and are pure to all external observers.</p>
+</div></div></article>

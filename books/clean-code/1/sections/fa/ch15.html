@@ -1,0 +1,204 @@
+<article><div id="book-content" data-anchor=""><div id="sbo-rt-content" data-anchor=""><h2 id="ch15" class="h2" data-anchor=""><span class="ash">فصل <bdi dir="ltr">15</bdi></span>. تست‌های تمیز</h2>
+<div class="image" id="block-bae5936c918c49a7" data-anchor=""><img data-resource="assets/f0260-01-c735895bca90.jpg" alt="تصویر" width="590" height="529" id="block-f41577c98d7db323" data-anchor=""></div>
+<p id="block-5be075908bb57742" data-anchor="">تست‌های تمیز خوانا، سریع، مستقل، تکرارپذیر، دارای بررسی خودکار، به‌موقع و طراحی‌شده‌اند. شاید خوانایی در unit test از خود کد production هم مهم‌تر باشد. چه چیزی تست‌ها را خوانا می‌کند؟ همان چیزهایی که هر کدی را خوانا می‌کنند: وضوح، سادگی و بیان موجز. در تست می‌خواهید با کمترین تعداد معقول از عبارت‌ها، چیز زیادی بگویید.</p>
+<p id="block-a8e437defd0297e9" data-anchor="">این کد را از FitNesse در نظر بگیرید. فهم این سه تست دشوار است و قطعاً می‌شود بهترشان کرد. اول اینکه از فراخوانی‌های مکرر <code dir="ltr">addPage</code> و <code dir="ltr">assertSubString</code> مقدار وحشتناکی کد تکراری داریم. مهم‌تر اینکه کد پر از جزئیاتی است که مانع بیان روشن تست می‌شوند.</p>
+<pre class="pre1" dir="ltr" id="block-a76cdd192a3d260e" data-anchor=""><code dir="ltr"><code dir="ltr">   public void testGetPageHierarchyAsXml() throws Exception</code> {
+     crawler.addPage(root, PathParser.parse("PageOne"));
+     crawler.addPage(root, PathParser.parse("PageOne.ChildOne"));
+     crawler.addPage(root, PathParser.parse("PageTwo"));
+
+     request.setResource("root");
+     request.addInput("type", "pages");
+     Responder responder = new SerializedPageResponder();
+     SimpleResponse response =
+       (SimpleResponse) responder.makeResponse(
+          new FitNesseContext(root), request);
+     String xml = response.getContent();
+
+     assertEquals("text/xml", response.getContentType());
+     assertSubString("&lt;name&gt;PageOne&lt;/name&gt;", xml);
+     assertSubString("&lt;name&gt;PageTwo&lt;/name&gt;", xml);
+     assertSubString("&lt;name&gt;ChildOne&lt;/name&gt;", xml);
+   }
+
+   public void testGetPageHierarchyAsXmlDoesntContainSymbolicLinks()
+   throws Exception {
+     WikiPage pageOne =
+       crawler.addPage(root, PathParser.parse("PageOne"));
+     crawler.addPage(root, PathParser.parse("PageOne.ChildOne"));
+     crawler.addPage(root, PathParser.parse("PageTwo"));
+
+     PageData data = pageOne.getData();
+     WikiPageProperties properties = data.getProperties();
+     WikiPageProperty symLinks =
+       properties.set(SymbolicPage.PROPERTY_NAME);
+     symLinks.set("SymPage", "PageTwo");
+     pageOne.commit(data);
+
+     request.setResource("root");
+     request.addInput("type", "pages");
+     Responder responder = new SerializedPageResponder();
+     SimpleResponse response =
+       (SimpleResponse) responder.makeResponse(
+          new FitNesseContext(root), request);
+     String xml = response.getContent();
+
+     assertEquals("text/xml", response.getContentType());
+     assertSubString("&lt;name&gt;PageOne&lt;/name&gt;", xml);
+     assertSubString("&lt;name&gt;PageTwo&lt;/name&gt;", xml);
+     assertSubString("&lt;name&gt;ChildOne&lt;/name&gt;", xml);
+     assertNotSubString("SymPage", xml);
+   }
+
+   public void testGetDataAsHtml() throws Exception {
+     crawler.addPage(root, PathParser.parse("TestPageOne"), "test page");
+
+     request.setResource("TestPageOne");
+     request.addInput("type", "data");
+     Responder responder = new SerializedPageResponder();
+     SimpleResponse response =
+       (SimpleResponse) responder.makeResponse(
+          new FitNesseContext(root), request);
+     String xml = response.getContent();
+
+     assertEquals("text/xml", response.getContentType());
+     assertSubString("test page", xml);
+     assertSubString("&lt;Test", xml);
+   }</code></pre>
+<p id="block-104f9b844712c4d8" data-anchor="">مثلاً به فراخوانی‌های <code dir="ltr">PathParser</code> نگاه کنید. رشته‌ها را به instanceهای <code dir="ltr">PagePath</code> تبدیل می‌کنند که crawlerها استفاده می‌کنند. این تبدیل هیچ ربطی به تست موردبحث ندارد و فقط مقصود را مبهم می‌کند. جزئیات مربوط به ساخت responder و جمع‌آوری response و cast کردن آن هم فقط شلوغی است. بعد هم شیوهٔ ناشیانه‌ای است که URL درخواست را از resource و یک آرگومان می‌سازد. (من <bdi dir="ltr">20</bdi> سال پیش در نوشتن این کد دست داشتم، پس به خودم اجازه می‌دهم بی‌رحمانه از آن انتقاد کنم.)</p>
+<p id="block-b45fbb6f3e454fe1" data-anchor="">در نهایت، این کد برای خوانده شدن طراحی نشده است. سیلی از جزئیات بر سر خوانندهٔ بیچاره می‌ریزد که باید همه را بفهمد تا تست‌ها واقعاً معنی پیدا کنند.</p>
+<p id="block-e6bae1d5c85e8aaa" data-anchor="">حالا تست‌های بهبودیافتهٔ زیر را در نظر بگیرید. این تست‌ها دقیقاً همان کار را می‌کنند، اما با refactoring به شکلی بسیار تمیزتر و گویاتر درآمده‌اند.</p>
+<pre class="pre1" dir="ltr" id="block-70222e0a1d910ead" data-anchor=""><code dir="ltr">  public void testGetPageHierarchyAsXml() throws Exception {
+    makePages("PageOne", "PageOne.ChildOne", "PageTwo");
+
+    submitRequest("root", "type:pages");
+
+    assertResponseIsXML();
+    assertResponseContains(
+      "&lt;name&gt;PageOne&lt;/name&gt;",
+      "&lt;name&gt;PageTwo&lt;/name&gt;",
+      "&lt;name&gt;ChildOne&lt;/name&gt;");
+  }
+
+  public void
+  testSymbolicLinksAreNotInXmlPageHierarchy() throws Exception {
+    WikiPage page = makePage("PageOne");
+    makePages("PageOne.ChildOne", "PageTwo");
+
+    addLinkTo(page, "PageTwo", "SymPage");
+
+    submitRequest("root", "type:pages");
+
+    assertResponseIsXML();
+    assertResponseContains(
+      "&lt;name&gt;PageOne&lt;/name&gt;",
+      "&lt;name&gt;PageTwo&lt;/name&gt;",
+      "&lt;name&gt;ChildOne&lt;/name&gt;"
+    );
+    assertResponseDoesNotContain("SymPage");
+  }
+
+  public void testGetDataAsXml() throws Exception {
+    makePageWithContent("TestPageOne", "test page");
+
+    submitRequest("TestPageOne", "type:data");
+
+    assertResponseIsXML();
+    assertResponseContains("test page", "&lt;Test");
+  }</code></pre>
+<p id="block-46276cb009f9b941" data-anchor="">ساختار این تست‌ها الگوی Arrange/Act/Assert (AAA)<sup><a id="fn15_1" data-chapter="ch15" href="#/read/clean-code/ch15/fn15_1a" data-fragment="fn15_1a" data-anchor="">1</a></sup> را کاملاً روشن می‌کند. هر تست به‌روشنی سه بخش دارد. بخش اول (<em>Arrange</em>) دادهٔ تست را می‌سازد. بخش دوم (Act) عملیاتی روی دادهٔ تست انجام می‌دهد. بخش سوم (<em>Assert</em>) بررسی می‌کند که عملیات نتیجهٔ موردانتظار را داده است.</p>
+<p class="footnote" id="block-b0b4301f622aa4da" data-anchor=""><sup><a id="fn15_1a" data-chapter="ch15" href="#/read/clean-code/ch15/fn15_1" data-fragment="fn15_1" data-anchor="">1</a></sup> <a href="https://automationpanda.com/2020/07/07/arrange-act-assert-a-pattern-for-writing-good-tests/">https://automationpanda.com/2020/07/07/arrange-act-assert-a-pattern-for-writing-good-tests/</a></p>
+<p id="block-1278df53cadd6a6f" data-anchor="">دقت کنید که تقریباً تمام جزئیات آزاردهنده حذف شده‌اند. تست‌ها مستقیم سر اصل مطلب می‌روند و فقط از data typeها و تابع‌هایی که واقعاً لازم دارند استفاده می‌کنند. هرکس این تست‌ها را بخواند، باید بتواند بدون اینکه جزئیات گمراه یا سردرگمش کنند، خیلی سریع بفهمد چه کار می‌کنند.</p>
+<h3 id="ch15lev1sec1" class="h3" data-anchor="">زبان اختصاصی domain برای Testing</h3>
+<p id="block-c88708470d8af6af" data-anchor="">تست‌های بالا تکنیک ساختن domain-specific language برای تست‌ها را نشان می‌دهند. به‌جای آنکه مستقیماً از <bdi dir="ltr" lang="en">API</bdi>هایی استفاده کنیم که برنامه‌نویسان برای دستکاری سیستم به کار می‌برند، مجموعه‌ای از تابع‌ها و ابزارها می‌سازیم که از آن <bdi dir="ltr" lang="en">API</bdi>ها استفاده می‌کنند و نوشتن تست‌ها را راحت‌تر و خواندنشان را آسان‌تر می‌کنند. این تابع‌ها و ابزارها به <bdi dir="ltr" lang="en">API</bdi> تخصصی تست‌ها تبدیل می‌شوند. زبان testingی هستند که به برنامه‌نویسان در نوشتن تست‌ها و به کسانی که بعداً باید تست‌ها را بخوانند کمک می‌کنند.</p>
+<h4 id="ch15lev2sec1" class="h4" data-anchor="">Composed Assertionها</h4>
+<p id="block-07070c78401969af" data-anchor="">تابع‌های <code dir="ltr">assertResponseIsXML</code> و <code dir="ltr">assertResponseContains</code> بخشی از آن زبان اختصاصی domain برای testing هستند. به این نوع assertionها <em>composed assertion</em> می‌گویند.</p>
+<p id="block-1f7deee460a1afa8" data-anchor=""><bdi dir="ltr" lang="en">API</bdi>های testing مانند این از ابتدا طراحی نمی‌شوند. از refactoring پیوستهٔ کد تستی به وجود می‌آیند که جزئیات مبهم‌کننده بیش از حد در آن راه پیدا کرده‌اند. همان‌طور که دیدید تست‌های اصلی را refactor کردم، توسعه‌دهندگان منضبط هم کد تستشان را refactor می‌کنند تا موجزتر و گویاتر شود.</p>
+<h4 id="ch15lev2sec2" class="h4" data-anchor="">نتایج ترکیبی تست</h4>
+<p id="block-457167ff215d9e7a" data-anchor="">تکنیک دیگر برای ساخت <bdi dir="ltr" lang="en">API</bdi> اختصاصی domain برای testing، ساختن نتایج ترکیبی تست است. وقتی نتیجه‌های تست بی‌دلیل پیچیده‌اند و می‌توان آن‌ها را در قالبی کوچک‌تر و قابل فهم فشرده کرد، از این روش استفاده می‌کنیم.</p>
+<p id="block-8f5f0eba16ce992d" data-anchor="">تست‌هایی را که برای نمونهٔ اولیهٔ یک سیستم کنترل محیط نوشتم در نظر بگیرید. بی‌آنکه وارد جزئیات شویم، می‌توانید تشخیص دهید این تست بررسی می‌کند وقتی دما «بیش از حد سرد» است، هشدار دمای پایین، گرم‌کن و دمنده هر سه روشن باشند.</p>
+<pre class="pre1" dir="ltr" id="block-a1b732ec81d5ccfe" data-anchor=""><code dir="ltr">  @Test
+  public void turnOnLoTempAlarmAtThreshold() throws Exception {
+    hw.setTemp(WAY_TOO_COLD);
+    controller.tic();
+    assertTrue(hw.heaterState());
+    assertTrue(hw.blowerState());
+    assertFalse(hw.coolerState());
+    assertFalse(hw.hiTempAlarm());
+    assertTrue(hw.loTempAlarm());
+  }</code></pre>
+<p id="block-2d504e9a050a4110" data-anchor="">البته اینجا جزئیات زیادی هست. مثلاً آن تابع <code dir="ltr">tic</code> اصلاً چیست؟ در واقع ترجیح می‌دهم هنگام خواندن این تست نگران آن نباشید. ترجیح می‌دهم فقط ببینید آیا قبول دارید state نهایی سیستم با «بیش از حد سرد» بودن دما سازگار است یا نه.</p>
+<p id="block-86f929cda8ef35c3" data-anchor="">توجه کنید که وقتی تست را می‌خوانید، نگاهتان باید مدام میان نام state مورد بررسی و <em>مقدار مورد انتظار</em> آن رفت‌وبرگشت کند. <code dir="ltr">heaterState</code> را می‌بینید و بعد چشمتان به چپ و به <code dir="ltr">assertTrue</code> می‌رود. <code dir="ltr">coolerState,</code> را می‌بینید و نگاهتان باید به چپ و به <code dir="ltr">assertFalse</code> برود. این کار خسته‌کننده و مستعد اشتباه است. خواندن تست را سخت می‌کند.</p>
+<p id="block-67d5f8ac78b3abe9" data-anchor="">بدتر اینکه این فقط یکی از <bdi dir="ltr">14</bdi> تست بسیار شبیه هم است. تصور کنید موقع خواندن همه‌شان چقدر گیج می‌شوید.</p>
+<p id="block-b4cdee1fe32dec91" data-anchor="">خواندن تست‌ها را با تبدیلشان به شکل زیر بسیار آسان‌تر کردم.</p>
+<pre class="pre1" dir="ltr" id="block-c290f978aacf2ab7" data-anchor=""><code dir="ltr">  @Test
+  public void turnOnLoTempAlarmAtThreshold() throws Exception {
+    wayTooCold();
+    assertEquals("HBchL", hw.getState());
+  }</code></pre>
+<p id="block-3235a64102bdcda0" data-anchor="">البته جزئیات تابع <code dir="ltr">tic</code> را با ساخت تابع <code dir="ltr">wayTooCold</code> پنهان کردم. اما نکتهٔ قابل توجه، رشتهٔ عجیب داخل <code dir="ltr">assertEquals</code> است. حروف بزرگ به معنی «روشن» و حروف کوچک به معنی «خاموش» است و حروف همیشه این ترتیب را دارند: {heater, blower, cooler, hi-temp-alarm, lo-temp-alarm}.</p>
+<p id="block-a8179761028db70f" data-anchor="">وقتی معنایش را بدانید، نگاهتان روی رشته روان حرکت می‌کند و سریع می‌توانید نتیجه‌ها را تفسیر کنید. خواندن تست تقریباً لذت‌بخش می‌شود. فقط به چند تا از این تست‌ها نگاه کنید و ببینید فهمشان چقدر آسان است.</p>
+<pre class="pre1" dir="ltr" id="block-92f320abe760e997" data-anchor=""><code dir="ltr">  @Test
+  public void turnOnCoolerAndBlowerIfTooHot() throws Exception {
+    tooHot();
+    assertEquals("hBChl", hw.getState());
+  }
+  @Test
+  public void turnOnHeaterAndBlowerIfTooCold() throws Exception {
+    tooCold();
+    assertEquals("HBchl", hw.getState());
+  }
+  @Test
+  public void turnOnHiTempAlarmAtThreshold() throws Exception {
+    wayTooHot();
+    assertEquals("hBCHl", hw.getState());
+  }
+  @Test
+  public void turnOnLoTempAlarmAtThreshold() throws Exception {
+    wayTooCold();
+    assertEquals("HBchL", hw.getState());
+  }</code></pre>
+<p id="block-f16eb1d6a978b678" data-anchor="">تابع <code dir="ltr">getState</code> که نتیجهٔ ترکیبی تست را می‌سازد در پایین آمده است.</p>
+<pre class="pre1" dir="ltr" id="block-df79f40dc08eb2de" data-anchor=""><code dir="ltr">  public String getState() {
+    String state = "";
+    state += heater ? "H" : "h";
+    state += blower ? "B" : "b";
+    state += cooler ? "C" : "c";
+    state += hiTempAlarm ? "H" : "h";
+    state += loTempAlarm ? "L" : "l";
+    return state;
+  }</code></pre>
+<h4 id="ch15lev2sec3" class="h4" data-anchor="">استاندارد دوگانه</h4>
+<p id="block-e006fbbf6a027d5d" data-anchor="">شاید اعتراض کنید که ساختن نتیجهٔ تست به این شکل منابع محاسباتی را هدر می‌دهد. بالاخره برای اتصال رشته‌ها حتی از <code dir="ltr">StringBuffer</code> یا <code dir="ltr">StringBuilder</code> استفاده نکردم.</p>
+<p id="block-5d421f04b1fbdfcf" data-anchor="">این برنامه به‌وضوح یک سیستم embedded real-time است و احتمالاً منابع پردازشی و حافظه بسیار محدودند. اما محیط تست روی لپ‌تاپ من اجرا می‌شود و اصلاً چنین محدودیتی ندارد.</p>
+<p id="block-d192a8ba67f20e41" data-anchor="">ماهیت استاندارد دوگانه میان تست و production همین است. کارهایی هست که شاید هرگز در محیط production انجام ندهید، اما در محیط تست کاملاً پذیرفتنی‌اند. معمولاً به کارایی حافظه یا CPU مربوط‌اند. هیچ‌وقت به تمیزی کد مربوط نمی‌شوند.</p>
+<h4 id="ch15lev2sec4" class="h4" data-anchor="">Single Assert Rule</h4>
+<p id="block-1fe12b69924d41a1" data-anchor="">این قاعده می‌گوید تست خوب یک چیز و فقط یک چیز را assert می‌کند. اغلب به‌اشتباه از آن نتیجه می‌گیرند که تست باید تنها یک دستور assertion داشته باشد. در عمل یک تست می‌تواند دستورهای assertion زیادی داشته باشد و همچنان یک واقعیت منطقی را assert کند.</p>
+<p id="block-04e5cf62e4ef2ceb" data-anchor="">برای مثال، اول به مجموعهٔ <span class="size">تست‌های بالای</span> کنترل‌کنندهٔ محیط نگاه کنید. شاید با این همه assertion خواندنشان دشوار باشد، اما دارند یک واقعیت منطقی را assert می‌کنند. در واقع به همین دلیل توانستیم آن‌ها را با نتایج ترکیبی تست refactor کنیم. یا assertionهای refactorشده در مثال <code dir="ltr">pageHierarchy</code> بالا را در نظر بگیرید. یک واقعیت منطقی را assert می‌کنند: response یک سند XML با محتوای مشخص است.</p>
+<p id="block-c6d1fe54cc78654b" data-anchor="">شاید این گیج‌کننده یا دست‌کم سلیقه‌ای به نظر برسد. آخر، محتوای سند و نوع سند دو واقعیت جدا هستند، مگر نه؟</p>
+<p id="block-8116544c26c75199" data-anchor="">سردرگمی از این می‌آید که نام Single Assert Rule خوب انتخاب نشده است.</p>
+<h4 id="ch15lev2sec5" class="h4" data-anchor="">Single Act Rule</h4>
+<p id="block-7c5d4302746e932a" data-anchor="">نام درست‌تر این قاعده Single Act Rule است. الگوی Arrange-Act-Assert می‌گوید هر تست باید سه جزء داشته باشد: آماده‌سازی، اقدام و assertion. اولی دادهٔ مورد تست را آماده می‌کند. دومی کاری است که می‌خواهیم روی آن داده تست کنیم. سومی assert می‌کند که آن کار داده را درست تغییر داده است.</p>
+<p id="block-8fd7eff983d69e54" data-anchor="">هدف Single Assert Rule این است که مطمئن شویم هر تست یک اقدام، و فقط یک اقدام، را تست می‌کند. از تست‌هایی که به ترتیب arrange، act، assert، act و assert می‌کنند دوری می‌کنیم. از تست‌هایی که ترتیب arrange، act، act، assert و assert دارند هم دوری می‌کنیم. می‌خواهیم هر اقدام جداگانه تست شود، چون نمی‌خواهیم assertionهای بعدی با اقدام‌های قبلی مخدوش شوند. می‌خواهیم هر تست مستقل باشد.</p>
+<h3 id="ch15lev1sec2" class="h3" data-anchor="">F.I.R.S.T.</h3>
+<p id="block-bc8bccd015c57e5c" data-anchor="">این روش ساده‌ای برای به خاطر سپردن ویژگی‌های مطلوب تست‌هاست.</p>
+<h4 id="ch15lev2sec6" class="h4" data-anchor="">سریع (Fast)</h4>
+<p id="block-d6970e2d1ff7fb23" data-anchor="">تست‌ها باید سریع باشند. باید زود اجرا شوند. وقتی اجرای تست‌ها کند باشد، دل‌تان نمی‌خواهد زیاد اجراشان کنید. اگر زیاد اجراشان نکنید، مشکلات را آن‌قدر زود پیدا نمی‌کنید که رفعشان آسان باشد. برای تمیز کردن کد احساس آزادی کمتری دارید. سرانجام کد شروع به پوسیدن می‌کند. پس سرعت تست‌ها را الزام طراحی بدانید. تست‌ها را طوری طراحی کنید که سریع باشند. خیلی سریع.</p>
+<h4 id="ch15lev2sec7" class="h4" data-anchor="">مستقل (Isolated)</h4>
+<p id="block-f94459aff8637e60" data-anchor="">این بیان دوبارهٔ Single Act Rule است<em>.</em> تست‌ها نباید به هم وابسته باشند. یک تست نباید شرایط تست بعدی را آماده کند. باید بتوانید هر تست را مستقل اجرا کنید و تست‌ها را به هر ترتیبی که می‌خواهید اجرا کنید. وقتی تست‌ها به هم وابسته‌اند، اولین تست failشده سلسله‌ای از failهای بعدی ایجاد می‌کند، تشخیص را سخت می‌کند و defectهای بعدی را پنهان می‌کند.</p>
+<h4 id="ch15lev2sec8" class="h4" data-anchor="">تکرارپذیر (Repeatable)</h4>
+<p id="block-ac0bb5be53f7d3f3" data-anchor="">تست‌ها باید در هر محیطی تکرارپذیر باشند. باید بتوانید آن‌ها را در محیط production، در محیط QA و روی لپ‌تاپتان در قطارِ برگشت به خانه بدون اتصال شبکه اجرا کنید. اگر تست‌ها در هر محیطی تکرارپذیر نباشند، همیشه بهانه‌ای برای fail شدنشان دارید. همچنین وقتی محیط در دسترس نباشد، نمی‌توانید تست‌ها را اجرا کنید.</p>
+<h4 id="ch15lev2sec9" class="h4" data-anchor="">دارای بررسی خودکار (Self-Validating)</h4>
+<p id="block-852b8245e1192ae2" data-anchor="">تست‌ها باید خروجی boolean داشته باشند. یا پاس می‌شوند یا fail. نباید برای فهمیدن اینکه پاس شده‌اند فایل <bdi dir="ltr" lang="en">log</bdi> را بخوانید. نباید مجبور شوید دو فایل متنی متفاوت را دستی مقایسه کنید تا بفهمید تست‌ها پاس شده‌اند یا نه. اگر تست‌ها نتیجه را خودکار بررسی نکنند، fail شدن می‌تواند سلیقه‌ای شود و اجرای تست‌ها به ارزیابی دستی طولانی نیاز پیدا کند.</p>
+<h4 id="ch15lev2sec10" class="h4" data-anchor="">به‌موقع (Timely)</h4>
+<p id="block-1cff2e242166e1ee" data-anchor="">تست‌ها را باید به‌موقع نوشت. unit test باید همراه کد productionی نوشته شود که آن را پاس می‌کند. اگر تست‌ها را مدت‌ها بعد از کد production بنویسید، ممکن است ببینید کد production برای تست کردن خیلی سخت است. تست به‌موقع باعث می‌شود طراحی کد production از ابتدا testable باشد.</p>
+<h3 id="ch15lev1sec3" class="h3" data-anchor="">طراحی تست</h3>
+<p id="block-dcec7502cec3a480" data-anchor="">همان‌طور که در <a data-chapter="ch09" href="#/read/clean-code/ch09/ch09" data-fragment="ch09">فصل <bdi dir="ltr">9</bdi></a>، «<a data-chapter="ch09" href="#/read/clean-code/ch09/ch09" data-fragment="ch09">روش تمیز</a>»، دیدیم، تست‌ها به طراحی نیاز دارند تا coupling آن‌ها با کد production کم شود. این تضمین می‌کند تغییر نیازمندی‌ها روی کمترین تعداد ممکن تست اثر بگذارد.</p>
+<p id="block-b490a7d13a3618c5" data-anchor="">فرض کنید روی سیستم بزرگی کار می‌کنید که از صدها module تشکیل شده است. فرض کنید یک تغییر در آن سیستم مجبور می‌کند بیشتر moduleها را عوض کنید. چنین سیستمی بنا به تعریف طراحی ضعیفی دارد.</p>
+<p id="block-596938a1777dabb4" data-anchor="">اصول و قواعد طراحی نرم‌افزار، اگر با دقت رعایت شوند، جلوی آن کابوس را می‌گیرند یا دست‌کم اثر آن را کم می‌کنند.</p>
+<p id="block-6aea2936a812220f" data-anchor="">حالا تصور کنید سیستمی خوب‌طراحی‌شده با صدها module و test suiteی با هزاران unit test دارید. فرض کنید یک تغییر در سیستم صدها تست را خراب کند. چنین test suiteی طراحی بسیار ضعیفی دارد.</p>
+<p id="block-734b84c9f37988a4" data-anchor="">اصول و قواعد طراحی نرم‌افزار همان‌قدر که برای کد production صدق می‌کنند، برای تست‌ها هم صدق می‌کنند. coupling باید کمینه شود. یک تغییر در signature تابعی در کد production نباید صدها تست را مجبور به تغییر کند، همان‌طور که نباید صدها module دیگر را به تغییر وادارد.</p>
+<h3 id="ch15lev1sec4" class="h3" data-anchor="">نتیجه‌گیری</h3>
+<p id="block-dbc72e89f4984a50" data-anchor="">تنها نگاهی گذرا به این موضوع انداختیم. کتابم <em>Clean Craftsmanship</em> عمیقاً به تست‌های تمیز و خوب‌طراحی‌شده می‌پردازد. تست‌ها برای سلامت پروژه به‌اندازهٔ کد production مهم‌اند. شاید حتی مهم‌تر باشند، چون انعطاف‌پذیری، maintainability و reusability کد production را حفظ و تقویت می‌کنند. پس تست‌هایتان را پیوسته تمیز و خوب‌طراحی‌شده نگه دارید. بکوشید گویا و موجز باشند. <bdi dir="ltr" lang="en">API</bdi>های testing بسازید که نقش domain-specific language را برای آسان‌تر کردن نوشتن تست‌ها ایفا کنند.</p>
+<p id="block-66839ad1b1d84408" data-anchor="">اگر بگذارید تست‌ها بپوسند، کدتان هم می‌پوسد. انضباط کارتان را حفظ کنید و تست‌ها را تمیز نگه دارید.</p>
+</div></div></article>

@@ -1,0 +1,743 @@
+<article><div id="book-content" data-anchor=""><div id="sbo-rt-content" data-anchor=""><h2 id="ch02" class="h2" data-anchor=""><span class="ash">Chapter 2</span>. Clean That Code!</h2>
+<div class="image" id="block-9e74eb2b1faea4bf" data-anchor=""><img data-resource="assets/f0017-01-9b20a849d691.jpg" alt="Images" width="444" height="610" id="block-87b9c006424d3eba" data-anchor=""></div>
+<p id="block-ea454538aa5fb6ca" data-anchor="">Clean code! Is that a noun? Or is it a command? Is the word <em>clean</em> an adjective or a verb? In this chapter, and in the book overall, we take the latter view. This is a chapter and a book about cleaning code.</p>
+<p id="block-ab59183759676a3e" data-anchor="">One does not simply write clean code. To create code that is clean one must clean it. Code does not pour from your mind and out through your fingers in a clean state. That’s not the way our brains work. This is because cleanliness and functionality are competing orthogonal concerns that we, mere humans, are not particularly good at balancing. Instead, our limited minds first focus upon the concern of functionality as we strive to produce code that <em>works</em>. It is only when that goal has been achieved that we can change our focus toward cleaning the mess we just made.</p>
+<p id="block-cb748c0c6f6d2a51" data-anchor="">Or again, as Kent Beck so succinctly put it:</p>
+<p class="bq" id="block-be757c0ab505b661" data-anchor=""><em>First, make it work. Then, make it right.</em></p>
+<p id="block-2d27b2893df9e6cb" data-anchor="">When we do the first part—make it work—we also usually make a mess. This is because making it work takes all of our cognitive energy, and there is none left over to think about anything else.</p>
+<p id="block-b349918478762b87" data-anchor="">Once we have something that works, then we can pull back, look it over, and think of ways to improve it.</p>
+<p id="block-505ee1859b33944a" data-anchor="">You’ve all had the experience of looking over code that you wrote in the past—perhaps only a few days or hours in the past—and then realized that it could be improved by this or that change.</p>
+<p id="block-edc9fac1b09ef462" data-anchor="">You’ve also, very likely, had the same experience with just about anything you’ve ever done. If you’ve ever written a paper, or a story, or an article, you likely created rough drafts and then passed over them once, or twice, or thrice, to improve them. If you’ve ever drawn a picture, you’ve likely spent a lot of time using your eraser. Indeed, I have reread the last few paragraphs several times and have made small improvements each time.</p>
+<p id="block-3fb44d6015a0529b" data-anchor="">This is how we humans work. We produce something fairly ugly at first, and then we massage and manipulate it until it is better.</p>
+<p id="block-cfe9e1502dcaad44" data-anchor="">Perhaps an example will help. I wrote a simple<sup><a id="fn2_1" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_1a" data-fragment="fn2_1a" data-anchor="">1</a></sup> converter from Roman numerals to integers. I did this, with the help of GitHub Copilot, by simply throwing code into a function and fumbling around until I thought it worked. I had some unit tests that Copilot and I likewise threw together, but I was frankly not sure they covered all the cases. Here’s the code. I expect that it will make your eyes cross, and cause the blood to drain from your face as you stare in horror.</p>
+<p class="footnote" id="block-c8553f422bdb10ec" data-anchor=""><sup><a id="fn2_1a" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_1" data-fragment="fn2_1" data-anchor="">1</a></sup> By some definition of that word.</p>
+<p id="list2_1" class="ex-caption" data-anchor=""><strong><em>Listing 2-1</em></strong></p>
+<pre class="pre" dir="ltr" id="block-64e6114711e5a7c8" data-anchor=""><code dir="ltr">package fromRoman;
+
+import java.util.Arrays;
+
+public class FromRoman {
+  public static int convert(String roman) {
+    if (roman.contains("VIV") ||
+      roman.contains("IVI") ||
+      roman.contains("IXI") ||
+      roman.contains("LXL") ||
+      roman.contains("XLX") ||
+      roman.contains("XCX") ||
+      roman.contains("DCD") ||
+      roman.contains("CDC") ||
+      roman.contains("MCM")) {
+      throw new InvalidRomanNumeralException(roman);
+    }
+    roman = roman.replace("IV", "4");
+    roman = roman.replace("IX", "9");
+    roman = roman.replace("XL", "F");
+    roman = roman.replace("XC", "N");
+    roman = roman.replace("CD", "G");
+    roman = roman.replace("CM", "O");
+    if (roman.contains("IIII") ||
+      roman.contains("VV") ||
+      roman.contains("XXXX") ||
+      roman.contains("LL") ||
+      roman.contains("CCCC") ||
+      roman.contains("DD") ||
+      roman.contains("MMMM")) {
+      throw new InvalidRomanNumeralException(roman);
+    }
+
+    int[] numbers = new int[roman.length()];
+    int i = 0;
+    for (char digit : roman.toCharArray()) {
+      switch (digit) {
+        case 'I' -&gt; numbers[i] = 1;
+        case 'V' -&gt; numbers[i] = 5;
+        case 'X' -&gt; numbers[i] = 10;
+        case 'L' -&gt; numbers[i] = 50;
+        case 'C' -&gt; numbers[i] = 100;
+        case 'D' -&gt; numbers[i] = 500;
+        case 'M' -&gt; numbers[i] = 1000;
+        case '4' -&gt; numbers[i] = 4;
+        case '9' -&gt; numbers[i] = 9;
+        case 'F' -&gt; numbers[i] = 40;
+        case 'N' -&gt; numbers[i] = 90;
+        case 'G' -&gt; numbers[i] = 400;
+        case 'O' -&gt; numbers[i] = 900;
+        default -&gt; throw new InvalidRomanNumeralException(roman);
+      }
+      i++;
+    }
+    int lastDigit = 1000;
+    for (int number : numbers) {
+      if (number &gt; lastDigit) {
+        throw new InvalidRomanNumeralException(roman);
+      }
+      lastDigit = number;
+    }
+    return Arrays.stream(numbers).sum();
+  }
+
+  public static
+  class InvalidRomanNumeralException extends RuntimeException {
+    public InvalidRomanNumeralException(String roman) {
+    }
+  }
+}</code></pre>
+<p class="blockquote" id="block-96005c5b24788210" data-anchor=""><strong><em>Future Bob:</em></strong> <em>I’m reading this code two months later, and I’m laughing hysterically at just how awful some of it is (like</em> <code dir="ltr">49FNGO</code><em>). . . . And yet how insightful parts of it are.</em></p>
+<p id="block-c374205b0cea5b71" data-anchor="">Here are the tests I used. I had my doubts about whether they were complete.</p>
+<pre class="pre1" dir="ltr" id="block-4abe54e37aea499c" data-anchor=""><code dir="ltr">package fromRoman;
+
+import fromRoman.FromRoman.InvalidRomanNumeralException;
+import org.junit.jupiter.api.Test;
+
+import static fromRoman.FromRoman.convert;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class FromRomanTest {
+  @Test
+  public void valid() throws Exception {
+    assertThat(convert(""), is(0));
+    assertThat(convert("I"), is(1));
+    assertThat(convert("II"), is(2));
+    assertThat(convert("III"), is(3));
+    assertThat(convert("IV"), is(4));
+    assertThat(convert("V"), is(5));
+    assertThat(convert("VI"), is(6));
+    assertThat(convert("VII"), is(7));
+    assertThat(convert("VIII"), is(8));
+    assertThat(convert("IX"), is(9));
+    assertThat(convert("X"), is(10));
+    assertThat(convert("XI"), is(11));
+    assertThat(convert("XII"), is(12));
+    assertThat(convert("CXC"), is(190));
+  }
+
+  @Test
+  public void invalid() throws Exception {
+    assertInvalid("IIII");
+    assertInvalid("VV");
+    assertInvalid("XXXX");
+    assertInvalid("LL");
+    assertInvalid("CCCC");
+    assertInvalid("DD");
+    assertInvalid("MMMM");
+    assertInvalid("IIV");
+    assertInvalid("IVI");
+    assertInvalid("IXI");
+    assertInvalid("VIV");
+    assertInvalid("XVX");
+    assertInvalid("XIIII");
+    assertInvalid("XVV");
+    assertInvalid("XIVI");
+    assertInvalid("XIXI");
+    assertInvalid("XVIV");
+    assertInvalid("LXL");
+    assertInvalid("XLX");
+    assertInvalid("XCX");
+    assertInvalid("CDC");
+    assertInvalid("DCD");
+    assertInvalid("MCMC");
+    assertInvalid("MCDM");
+  }
+
+  private void assertInvalid(String r) {
+    assertThrows(InvalidRomanNumeralException.class, () -&gt; convert(r));
+  }
+}</code></pre>
+<p id="block-283f596badca0571" data-anchor="">I hope you agree with me that this needs some cleanup. It feels ragged and jumbled. Later in this chapter, and in the chapters to follow, I’ll walk through the cleaning procedure. But for now, I just want to show you the result.</p>
+<p id="block-45a79a9229f0b46a" data-anchor="">Before I present the result, I want to say that the time it took to clean the code was roughly equal to the time it took to write the code in the first place. Copilot was moderately helpful during the initial writing but significantly less helpful during the cleaning process.</p>
+<p id="block-119ec3a6358ecaea" data-anchor="">During the cleaning process, I found one or two small bugs simply through the effort of organizing my thoughts and the structure of the code and tests. It’s remarkable what a second look can find<sup><a id="fn2_2" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_2a" data-fragment="fn2_2a" data-anchor="">2</a></sup>—and cleaning is the ultimate second look.</p>
+<p class="footnote" id="block-1c578354ae707351" data-anchor=""><sup><a id="fn2_2a" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_2" data-fragment="fn2_2" data-anchor="">2</a></sup> After I conduct the close-up preflight inspection on my airplane, I stand back, walk around the plane, and take a second look from a farther perspective. It’s remarkable what I’ve found with that approach. There are things that are obvious from a distance that are nearly invisible during closer inspection.</p>
+<pre class="pre1" dir="ltr" id="block-6f15cdbbc9389791" data-anchor=""><code dir="ltr">package fromRoman;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+public class FromRoman {
+  private String roman;
+  private List&lt;Integer&gt; numbers = new ArrayList&lt;&gt;();
+  private int charIx;
+  private char nextChar;
+  private Integer nextValue;
+  private Integer value;
+  private int nchars;
+  Map&lt;Character, Integer&gt; values = Map.of(
+    'I', 1,
+    'V', 5,
+    'X', 10,
+    'L', 50,
+    'C', 100,
+    'D', 500,
+    'M', 1000);
+
+  public FromRoman(String roman) {
+    this.roman = roman;
+  }
+
+  public static int convert(String roman) {
+    return new FromRoman(roman).doConversion();
+  }
+
+  private int doConversion() {
+    checkInitialSyntax();
+    convertLettersToNumbers();
+    checkNumbersInDecreasingOrder();
+    return numbers.stream().reduce(0, Integer::sum);
+  }
+
+  private void checkInitialSyntax() {
+    checkForIllegalPrefixCombinations();
+    checkForImproperRepetitions();
+  }
+
+  private void checkForIllegalPrefixCombinations() {
+    checkForIllegalPatterns(
+      new String[]{"VIV", "IVI", "IXI", "IXV", "LXL", "XLX",
+                   "XCX", "XCL", "DCD", "CDC", "CMC", "CMD"});
+  }
+
+  private void checkForImproperRepetitions() {
+    checkForIllegalPatterns(
+      new String[]{"IIII", "VV", "XXXX", "LL", "CCCC", "DD", "MMMM"});
+  }
+
+  private void checkForIllegalPatterns(String[] patterns) {
+    for (String badString : patterns)
+      if (roman.contains(badString))
+        throw new InvalidRomanNumeralException(roman);
+  }
+
+  private void convertLettersToNumbers() {
+    char[] chars = roman.toCharArray();
+    nchars = chars.length;
+    for (charIx = 0; charIx &lt; nchars; charIx++) {
+      nextChar = isLastChar() ? 0 : chars[charIx + 1];
+      nextValue = values.get(nextChar);
+      char thisChar = chars[charIx];
+      value = values.get(thisChar);
+      switch (thisChar) {
+        case 'I' -&gt; addValueConsideringPrefix('V', 'X');
+        case 'X' -&gt; addValueConsideringPrefix('L', 'C');
+        case 'C' -&gt; addValueConsideringPrefix('D', 'M');
+        case 'V', 'L', 'D', 'M' -&gt; numbers.add(value);
+        default -&gt; throw new InvalidRomanNumeralException(roman);
+      }
+    }
+  }
+
+  private boolean isLastChar() {
+    return charIx + 1 == nchars;
+  }
+
+  private void addValueConsideringPrefix(char p1, char p2) {
+    if (nextChar == p1 || nextChar == p2) {
+      numbers.add(nextValue - value);
+      charIx++;
+    } else numbers.add(value);
+  }
+
+  private void checkNumbersInDecreasingOrder() {
+    for (int i = 0; i &lt; numbers.size() - 1; i++)
+      if (numbers.get(i) &lt; numbers.get(i + 1))
+        throw new InvalidRomanNumeralException(roman);
+  }
+
+  public static
+  class InvalidRomanNumeralException extends RuntimeException {
+    public InvalidRomanNumeralException(String roman) {
+      super("Invalid Roman numeral: " + roman);
+    }
+  }
+}</code></pre>
+<p id="block-c721415394858d85" data-anchor="">I think this is much cleaner. What makes it cleaner, in my opinion, are the short, well-named functions, the well-named instance variables, and the fact that the functions are listed in the order that they are called. You can read the code from the top to the bottom and it reads rather like a story.</p>
+<p class="blockquote1" id="block-ecaa001d41e34a48" data-anchor=""><span class="bg-gray">Future Bob<strong><em>:</em></strong> Two months later I’m torn. The first version, ugly as it was, was not as chopped up as this one. It’s true that the names and the ordering of the extracted functions read like a story and are a big help in understanding the intent; but there were several times that I had to scroll back up to the top to assure myself about the types of instance variables. I found the choppiness, and the scrolling, to be annoying. However, and this is critical, I am reading this cleaned code after having first read the ugly version and having gone through the work of understanding it. So now, as I read this version, I am annoyed because I already understand it and find the chopped-up functions and the instance variables redundant.</span></p>
+<p class="blockquote1i" id="block-7e36ae20c89b5dfc" data-anchor=""><span class="bg-gray">Don’t get me wrong, I still think the cleaner version is better. I just wasn’t expecting the annoyance. When I first cleaned it, I thought it was going to be annoyance free.</span></p>
+<p class="blockquote1i" id="block-aaf49b6299512a38" data-anchor=""><span class="bg-gray">I suppose the question you should ask yourself is which of these two pieces of code you would rather have read first. Which tells you more about the intent? Which obscures the intent? Certainly the latter is better in that regard.</span></p>
+<p class="blockquote1i" id="block-6d24c816462c87d6" data-anchor=""><span class="bg-gray">This annoyance is an issue that John Ousterhout<sup><a id="fn2_3" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_3a" data-fragment="fn2_3a" data-anchor="">3</a></sup> and I have debated.<sup><a id="fn2_4" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_4a" data-fragment="fn2_4a" data-anchor="">4</a></sup> When you understand an algorithm, the artifacts intended to help you understand it become annoying. Worse, if you understand an algorithm, the names or comments you write to help others will be biased by that understanding and may not help the reader as much as you think they will. A good example of that, in this code, is the <code dir="ltr">addValueConsideringPrefix</code> function. That name made perfect sense to me when I understood the algorithm. But it was a bit jarring two months later. Perhaps not as jarring as <span class="black"><code dir="ltr">49FNGO</code></span>, but still not quite as obvious as I had hoped when I wrote it. It might have been better written as <code dir="ltr">numbers.add(decrementValueIfThisCharIsaPrefix);</code>, since that would be symmetrical with the <code dir="ltr">numbers.add(value);</code> in the nonprefixed case.</span></p>
+<p class="footnote" id="block-2f23c73e268708c6" data-anchor=""><sup><a id="fn2_3a" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_3" data-fragment="fn2_3" data-anchor="">3</a></sup> [APOD].</p>
+<p class="footnote" id="block-5ac9e85bb55353c4" data-anchor=""><sup><a id="fn2_4a" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_4" data-fragment="fn2_4" data-anchor="">4</a></sup> See the appendix to read that debate.</p>
+<p class="blockquote1i" id="block-f50f6319af34fbd9" data-anchor=""><span class="bg-gray">The bottom line is that your own understanding of what you are cleaning will work against your ability to communicate with the next person to come along. And this will be true whether you are extracting well-named methods, or adding descriptive comments. Therefore, take special care when choosing names and writing comments; and don’t be surprised if others are annoyed by your choices. Lastly, a look after a few months can be both humbling and profitable.</span></p>
+<p id="block-cf1d529f60af2cd3" data-anchor="">The <code dir="ltr">convertLettersToNumbers</code> function is a bit longer than I like; but it hangs together pretty well, and I think that decomposing it into smaller functions would be more obscuring than helpful.</p>
+<p id="block-5190cb7c32a260ac" data-anchor="">Some of you may be looking at this “cleaner” code with a more skeptical eye. Perhaps you have some questions or complaints.</p>
+<p id="block-3388d207197fad44" data-anchor="">You might complain that it’s longer. That’s true; but most of that extra length is due to the nicely named functions that explain what’s going on.</p>
+<p id="block-34cb6b20c500376c" data-anchor="">You might complain that the creation of an object is overkill and expensive. It’s true that allocating memory, and then garbage-collecting it later, takes extra time. There is also time spent in the calling of all those small methods. If you are writing embedded real-time code with very tight timing constraints, or if you are writing code for a high-performance flight simulator or first-person shooter game, then this decision could seem insane, not to mention unclean. But for my purposes, the extra time is the least of my concerns. I don’t need the speed. For my situation, I think trading speed for clarity, within reason, is a good trade to make.</p>
+<p id="block-d2c3d4a4fc6b8a9b" data-anchor="">You might be a functional programmer horrified that the functions are not “pure.” But, in fact, the static <code dir="ltr">convert</code> function is as pure as a function can be. The others are just little helpers that operate within a single invocation of that overarching pure function. Those instance variables are very convenient for allowing the individual methods to communicate without having to resort to passing arguments. This shows that one good use for an object is to allow the helper functions that operate within the execution of a pure function to easily communicate through the instance variables of the object.</p>
+<p id="block-790992dbe0df97c7" data-anchor="">So I think this is pretty clean. Am I right? I think I am; but you may disagree. That’s OK. We are allowed to disagree. There is no single standard for what cleanliness is. This is mine, and mine may not be yours. All I’ll ask of you is that you consider mine and develop your own standard. The most important thing is to have a standard that you apply with discipline.</p>
+<p id="block-da5baefaed457d48" data-anchor="">If you are a member of a team, then the team should have a single standard<sup><a id="fn2_5" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_5a" data-fragment="fn2_5a" data-anchor="">5</a></sup> of cleanliness that is negotiated, and then followed and supported, by all members of that team.</p>
+<p class="footnote" id="block-984855961c27057b" data-anchor=""><sup><a id="fn2_5a" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_5" data-fragment="fn2_5" data-anchor="">5</a></sup> This might tempt you to create a standards document. I recommend otherwise. The document that represents the standard should be the code itself. The only reason to have a standards document outside of the code is if the code does not currently represent the standard.</p>
+<p id="block-f12a4f4245cd3096" data-anchor="">By the way, the tests I initially wrote <em>were</em> inadequate. As I worked through the cleaning process, I found a number of situations that needed further testing. For the sake of completeness, I’ve included the final tests below.</p>
+<pre class="pre1" dir="ltr" id="block-caf1a0de2f22b30a" data-anchor=""><code dir="ltr">package fromRoman;
+
+import fromRoman.FromRoman.InvalidRomanNumeralException;
+import org.junit.jupiter.api.Test;
+
+import static fromRoman.FromRoman.convert;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class FromRomanTest {
+  @Test
+  public void valid() throws Exception {
+    assertThat(convert(""), is(0));
+    assertThat(convert("I"), is(1));
+    assertThat(convert("II"), is(2));
+    assertThat(convert("III"), is(3));
+    assertThat(convert("IV"), is(4));
+    assertThat(convert("V"), is(5));
+    assertThat(convert("VI"), is(6));
+    assertThat(convert("VII"), is(7));
+    assertThat(convert("VIII"), is(8));
+    assertThat(convert("IX"), is(9));
+    assertThat(convert("X"), is(10));
+    assertThat(convert("XI"), is(11));
+    assertThat(convert("XII"), is(12));
+    assertThat(convert("XIII"), is(13));
+    assertThat(convert("XIV"), is(14));
+    assertThat(convert("XV"), is(15));
+    assertThat(convert("XVI"), is(16));
+    assertThat(convert("XIX"), is(19));
+    assertThat(convert("XX"), is(20));
+    assertThat(convert("XXX"), is(30));
+    assertThat(convert("XL"), is(40));
+    assertThat(convert("L"), is(50));
+    assertThat(convert("LX"), is(60));
+    assertThat(convert("LXXIV"), is(74));
+    assertThat(convert("XC"), is(90));
+    assertThat(convert("C"), is(100));
+    assertThat(convert("CXIV"), is(114));
+    assertThat(convert("CXC"), is(190));
+    assertThat(convert("CD"), is(400));
+    assertThat(convert("D"), is(500));
+    assertThat(convert("CDXLIV"), is(444));
+    assertThat(convert("DCXCIV"), is(694));
+    assertThat(convert("CM"), is(900));
+    assertThat(convert("M"), is(1000));
+    assertThat(convert("MCM"), is(1900));
+    assertThat(convert("MCMXCIX"), is(1999));
+    assertThat(convert("MMXXIV"), is(2024));
+  }
+
+  @Test
+  public void invalid() throws Exception {
+    assertInvalid("IIII");
+    assertInvalid("VV");
+    assertInvalid("XXXX");
+    assertInvalid("LL");
+    assertInvalid("CCCC");
+    assertInvalid("DD");
+    assertInvalid("MMMM");
+    assertInvalid("XIIII");
+    assertInvalid("LXXXX");
+    assertInvalid("DCCCC");
+    assertInvalid("VIIII");
+    assertInvalid("MCCCC");
+    assertInvalid("VX");
+    assertInvalid("IIV");
+    assertInvalid("IVI");
+    assertInvalid("IXI");
+    assertInvalid("IXV");
+    assertInvalid("VIV");
+    assertInvalid("XVX");
+    assertInvalid("XVV");
+    assertInvalid("XIVI");
+    assertInvalid("XIXI");
+    assertInvalid("XVIV");
+    assertInvalid("LXL");
+    assertInvalid("XLX");
+    assertInvalid("XCX");
+    assertInvalid("XCL");
+    assertInvalid("CDC");
+    assertInvalid("DCD");
+    assertInvalid("CMC");
+    assertInvalid("CMD");
+    assertInvalid("MCMC");
+    assertInvalid("MCDM");
+  }
+
+  private void assertInvalid(String r) {
+    assertThrows(InvalidRomanNumeralException.class,
+                 () -&gt; convert(r));
+  }
+}</code></pre>
+<p id="block-cf0b4f1eb7354f38" data-anchor="">The sheer number of tests is a bit daunting. There is probably some redundancy in the <code dir="ltr">valid</code> tests. I’m reasonably sure that there is no redundancy in the <code dir="ltr">invalid</code> tests.</p>
+<p class="blockquote1" id="block-dbe3b6513e227632" data-anchor=""><span class="bg-gray">Future Bob: I am slightly annoyed that I did not find a more abstract method of determining and testing invalid conditions. I’m sure one exists.</span></p>
+<h3 id="ch02lev1sec1" class="h3" data-anchor="">The Cleaning Process</h3>
+<p id="block-e61dd797e6481edf" data-anchor="">The process I used to first write and then clean that code was relatively simple. I’m going to walk you through each “major” decision; but overall it was just a matter of making smallish improvements while keeping all the tests passing.</p>
+<p id="block-1a4d0c439d951571" data-anchor="">The ugly code in <a data-chapter="ch02" href="#/read/clean-code/ch02/list2_1" data-fragment="list2_1">Listing 2-1</a> was not my first attempt. Instead, I fumbled around with a few bad ideas.<sup><a id="fn2_6" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_6a" data-fragment="fn2_6a" data-anchor="">6</a></sup> One was based on a state machine strategy that I cooked up in the shower. I actually wrote the following code and then threw it away before it got too far.</p>
+<p class="footnote" id="block-17202e7251b30df7" data-anchor=""><sup><a id="fn2_6a" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_6" data-fragment="fn2_6" data-anchor="">6</a></sup> Linus Pauling was once asked how he had so many good ideas. His reply was something to the effect of he had lots of ideas and threw away the bad ones.</p>
+<pre class="pre1" dir="ltr" id="block-fecfbd75bef663a7" data-anchor=""><code dir="ltr">package fromRoman;
+
+public class FromRoman {
+  enum state {
+    I, V, X, L, C, D, M
+  }
+
+  public static int convert(String roman) {
+    int currentSum = 0;
+    for (char c : roman.toCharArray()) {
+      switch (c) {
+        case 'I' -&gt; {
+          if (currentSum == 3) {
+            throw new InvalidRomanNumeralException(roman);
+          }
+          currentSum += 1;
+        }
+        case 'V' -&gt; currentSum += 5;
+        case 'X' -&gt; currentSum += 10;
+        case 'L' -&gt; currentSum += 50;
+        case 'C' -&gt; currentSum += 100;
+        case 'D' -&gt; currentSum += 500;
+        case 'M' -&gt; currentSum += 1000;
+      }
+    }
+    return currentSum;
+  }
+
+  public static
+  class InvalidRomanNumeralException extends RuntimeException {
+    public InvalidRomanNumeralException(String roman) {
+    }
+  }
+}</code></pre>
+<p id="block-2b7a435463e402a5" data-anchor="">I finally settled on the strategy in <a data-chapter="ch02" href="#/read/clean-code/ch02/list2_1" data-fragment="list2_1">Listing 2-1</a>, and then I massaged it into working, with all the tests passing.</p>
+<p id="block-44178ee665981f68" data-anchor="">To clean this I looked for some low-hanging fruit. The first I found was the ugly code that checked for illegal prefix combinations. So I extracted that code out into the <code dir="ltr">checkForIllegalPrefixCombinations</code> function. Then, I noticed that there was a similar stretch of code, further down, that checked for improper repetitions of letters. So I extracted that code out as the <code dir="ltr">checkForImproperRepetitions</code> functions.</p>
+<p id="block-aaff44df0e807a84" data-anchor="">In a similar fashion, I extracted out the replacement of the digraphs, the conversions of the letters to numbers, and the check for the numbers being in descending order.</p>
+<p id="block-216683274018410a" data-anchor="">This left me with the following code.</p>
+<pre class="pre1" dir="ltr" id="block-fdff154709a6ce05" data-anchor=""><code dir="ltr">package fromRoman;
+
+import java.util.Arrays;
+
+public class FromRoman {
+  public static int convert(String roman) {
+    checkForIllegalPrefixCombinations(roman);
+    checkForImproperRepetitions(roman);
+    roman = replaceDigraphs(roman);
+    int[] numbers = convertLettersToNumbers(roman);
+    checkNumbersAreInOrder(numbers, roman);
+    return Arrays.stream(numbers).sum();
+  }
+
+  private static
+  void checkNumbersAreInOrder(int[] numbers, String roman) {
+    int lastDigit = 1000;
+    for (int number : numbers) {
+      if (number &gt; lastDigit) {
+        throw new InvalidRomanNumeralException(roman);
+      }
+      lastDigit = number;
+    }
+  }
+
+  private static int[] convertLettersToNumbers(String roman) {
+    int[] numbers = new int[roman.length()];
+    int i = 0;
+    for (char digit : roman.toCharArray()) {
+      switch (digit) {
+        case 'I' -&gt; numbers[i] = 1;
+        case 'V' -&gt; numbers[i] = 5;
+        case 'X' -&gt; numbers[i] = 10;
+        case 'L' -&gt; numbers[i] = 50;
+        case 'C' -&gt; numbers[i] = 100;
+        case 'D' -&gt; numbers[i] = 500;
+        case 'M' -&gt; numbers[i] = 1000;
+        case '4' -&gt; numbers[i] = 4;
+        case '9' -&gt; numbers[i] = 9;
+        case 'F' -&gt; numbers[i] = 40;
+        case 'N' -&gt; numbers[i] = 90;
+        case 'G' -&gt; numbers[i] = 400;
+        case 'O' -&gt; numbers[i] = 900;
+        default -&gt; throw new InvalidRomanNumeralException(roman);
+      }
+      i++;
+    }
+    return numbers;
+  }
+
+  private static String replaceDigraphs(String roman) {
+    roman = roman.replace("IV", "4");
+    roman = roman.replace("IX", "9");
+    roman = roman.replace("XL", "F");
+    roman = roman.replace("XC", "N");
+    roman = roman.replace("CD", "G");
+    roman = roman.replace("CM", "O");
+    return roman;
+  }
+
+  private static void checkForImproperRepetitions(String roman) {
+    if (roman.contains("IIII") ||
+      roman.contains("VV") ||
+      roman.contains("XXXX") ||
+      roman.contains("LL") ||
+      roman.contains("CCCC") ||
+      roman.contains("DD") ||
+      roman.contains("MMMM")) {
+      throw new InvalidRomanNumeralException(roman);
+    }
+  }
+
+  private static void checkForIllegalPrefixCombinations(String roman) {
+    if (roman.contains("VIV") ||
+      roman.contains("IVI") ||
+      roman.contains("IXI") ||
+      roman.contains("LXL") ||
+      roman.contains("XLX") ||
+      roman.contains("XCX") ||
+      roman.contains("DCD") ||
+      roman.contains("CDC") ||
+      roman.contains("MCM")) {
+      throw new InvalidRomanNumeralException(roman);
+    }
+  }
+
+  public static
+  class InvalidRomanNumeralException extends RuntimeException {
+    public InvalidRomanNumeralException(String roman) {
+    }
+  }
+}</code></pre>
+<p id="block-d14fe83f449a2b1c" data-anchor="">I liked the way this made the <code dir="ltr">convert</code> function read. However, I didn’t like passing all those arguments around to the helper functions. So I created the internal object with instance variables so that those helper functions could communicate without the overhead of passing arguments.</p>
+<p id="block-597ab5ef4d10c5ff" data-anchor="">I really didn’t like the ad hoc “49FNGO” character replacement for the digraphs. That was just too clever.<sup><a id="fn2_7" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_7a" data-fragment="fn2_7a" data-anchor="">7</a></sup> So I decided to merge the digraph processing and the conversions of letters to numbers into the same function. I did this one digraph at a time, keeping all the tests passing. This left things as follows.</p>
+<p class="footnote" id="block-dbe4734a35fe3328" data-anchor=""><sup><a id="fn2_7a" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_7" data-fragment="fn2_7" data-anchor="">7</a></sup> “Rule of thumb: if you think something is clever and sophisticated, beware—it is probably self-indulgence.” [DOET].</p>
+<pre class="pre1" dir="ltr" id="block-bf418de7f0c3f16d" data-anchor=""><code dir="ltr">package fromRoman;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+public class FromRoman {
+  private String roman;
+  List&lt;Integer&gt; numbers = new ArrayList&lt;&gt;();
+  Map&lt;Character, Integer&gt; values = Map.of(
+    'I', 1,
+    'V', 5,
+    'X', 10,
+    'L', 50,
+    'C', 100,
+    'D', 500,
+    'M', 1000);
+
+  public FromRoman(String roman) {
+    this.roman = roman;
+  }
+
+  public static int convert(String roman) {
+    return new FromRoman(roman).doConversion();
+  }
+
+  private int doConversion() {
+    checkForIllegalPrefixCombinations();
+    checkForImproperRepetitions();
+    convertToNumbers();
+    checkNumbersAreInOrder();
+    return numbers.stream().mapToInt(Integer::intValue).sum();
+  }
+
+  private void checkForIllegalPrefixCombinations() {
+    if (roman.contains("VIV") ||
+      roman.contains("IVI") ||
+      roman.contains("IXI") ||
+      roman.contains("LXL") ||
+      roman.contains("XLX") ||
+      roman.contains("XCX") ||
+      roman.contains("DCD") ||
+      roman.contains("CDC") ||
+      roman.contains("MCM")) {
+      throw new InvalidRomanNumeralException(roman);
+    }
+  }
+
+  private void checkForImproperRepetitions() {
+    for (String badRep : new String[]
+
+                         {"IIII", "VV", "XXXX", "LL",
+                          "CCCC", "DD", "MMMM"}) {
+      if (roman.contains(badRep)) {
+        throw new InvalidRomanNumeralException(roman);
+      }
+    }
+  }
+
+  private void convertToNumbers() {
+    char[] chars = roman.toCharArray();
+    int l = chars.length;
+    for (int i = 0; i &lt; l; i++) {
+      char nextChar = i + 1 &lt; l ? chars[i + 1] : 0;
+      int nextValue = values.get(nextChar);
+      switch (chars[i]) {
+        case 'I' -&gt; {
+          if (nextChar == 'V' || nextChar == 'X') {
+            numbers.add(nextValue - 1);
+            i++;
+          } else numbers.add(1);
+        }
+        case 'V' -&gt; numbers.add(5);
+        case 'X' -&gt; {
+          if (nextChar == 'L' || nextChar == 'C') {
+            numbers.add(nextValue - 10);
+            i++;
+          } else numbers.add(10);
+        }
+        case 'L' -&gt; numbers.add(50);
+        case 'C' -&gt; {
+          if (nextChar == 'D' || nextChar == 'M') {
+            numbers.add(nextValue - 100);
+            i++;
+          } else numbers.add(100);
+        }
+        case 'D' -&gt; numbers.add(500);
+        case 'M' -&gt; numbers.add(100);
+        default -&gt; throw new InvalidRomanNumeralException(roman);
+      }
+    }
+  }
+
+  private void checkNumbersAreInOrder() {
+    int lastDigit = 1000;
+    for (int number : numbers) {
+      if (number &gt; lastDigit) {
+        throw new InvalidRomanNumeralException(roman);
+      }
+      lastDigit = number;
+    }
+  }
+
+  public static
+  class InvalidRomanNumeralException extends RuntimeException {
+    public InvalidRomanNumeralException(String roman) {
+      super("Invalid Roman numeral: " + roman);
+    }
+  }
+}</code></pre>
+<p id="block-53b1d7546046e40d" data-anchor="">After that, it was just a matter of reducing all the duplication in the cases and removing as many of the magic numbers as possible.</p>
+<p id="block-1cbe888afe828417" data-anchor="">Then, I turned to the tests. They were pretty ad hoc. So I looked for patterns in the test data and reorganized them. As part of this process, I found some missing invalid combinations and added them.</p>
+<p id="block-b2bfd0ec19a806b7" data-anchor="">That’s pretty much the whole story. I just made one simple change after the next, while keeping all the tests passing. This is pretty much the procedure that Martin Fowler recommends in his wonderful book, <em>Refactoring</em>.<sup><a id="fn2_8" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_8a" data-fragment="fn2_8a" data-anchor="">8</a></sup></p>
+<p class="footnote" id="block-b08891ffa86b2080" data-anchor=""><sup><a id="fn2_8a" data-chapter="ch02" href="#/read/clean-code/ch02/fn2_8" data-fragment="fn2_8" data-anchor="">8</a></sup> [Refactoring].</p>
+<h3 id="ch02lev1sec2" class="h3" data-anchor="">Conclusion</h3>
+<p id="block-c8fbad2f394486dc" data-anchor="">First, I made it work. Then, I made it right—or at least better.</p>
+<p id="block-d9ecaec80a934e3a" data-anchor="">The following chapters in this part of the book are going to expand upon the iterative and incremental techniques I just described. We’ll see many other examples, in several other languages. We’ll look at the details of low-level coding; details like good naming, comments, and formatting. We’ll study higher-level techniques like TDD, Collaborative Programming, and Extract Till You Drop. Finally, we’ll look at slightly higher-level concepts such as module structure, objects, data structures, classes, and error handling.</p>
+<h3 id="ch02lev1sec3" class="h3" data-anchor="">Postscript: Future Bob Playing with Grok3</h3>
+<p id="block-309f608caf6a3e12" data-anchor="">All the reviews have come back, and I am now preparing the final manuscript for publication. It is February of 2025, and Grok3 just came out. So I fed my “clean” version of the above code into Grok3 and asked it to make improvements. After a bit of thought, it returned the following code, which compiled and which passed all my tests.</p>
+<pre class="pre1" dir="ltr" id="block-27e4dd0bb6cd3d24" data-anchor=""><code dir="ltr">package fromRoman;
+
+import java.util.Map;
+
+public class FromRoman {
+    private String roman;
+    private static final String REGEX =
+      "^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$";
+    private static final Map&lt;Character, Integer&gt; VALUES = Map.of(
+        'I', 1,
+        'V', 5,
+        'X', 10,
+        'L', 50,
+        'C', 100,
+        'D', 500,
+        'M', 1000
+    );
+
+<em>    /** Constructs a FromRoman instance,</em>
+<em>        validating the input Roman numeral. */</em>
+    public FromRoman(String roman) {
+        if (!roman.matches(REGEX)) {
+            throw new InvalidRomanNumeralException(roman);
+        }
+        this.roman = roman;
+    }
+
+    <em>/** Converts the Roman numeral to an integer. */</em>
+    public int toInt() {
+        int sum = 0;
+        for (int i = 0; i &lt; roman.length(); i++) {
+            int currentValue = VALUES.get(roman.charAt(i));
+            if (i &lt; roman.length() - 1) {
+                int nextValue = VALUES.get(roman.charAt(i + 1));
+                if (currentValue &lt; nextValue) {
+                    sum -= currentValue;
+                } else {
+                    sum += currentValue;
+                }
+            } else {
+                sum += currentValue;
+            }
+        }
+        return sum;
+    }
+
+    <em>/** Static method to convert a Roman numeral string to an integer. */</em>
+    public static int convert(String roman) {
+        return new FromRoman(roman).toInt();
+    }
+
+    public static
+    class InvalidRomanNumeralException extends RuntimeException {
+        public InvalidRomanNumeralException(String roman) {
+            super("Invalid Roman numeral: " + roman);
+        }
+    }
+}</code></pre>
+<p id="block-071e209be3a0704d" data-anchor="">I’m quite pleased with the improvement to the algorithm. It really reduces things to the bare essence. I’m not a big fan of using regular expressions, but this one is not too hard to understand. I don’t find any of the comments helpful, so I’d likely delete them.</p>
+<p id="block-d2312b8f085cc681" data-anchor="">Then, I asked it to improve my tests. Here’s what it came up with:</p>
+<pre class="pre1" dir="ltr" id="block-8cdde00896924531" data-anchor=""><code dir="ltr">package fromRoman;
+
+import org.junit.jupiter.api.Test;
+
+import static fromRoman.FromRoman.convert;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+public class FromRomanTest {
+    @Test
+    public void valid() {
+        // Edge case
+        assertThat(convert(""), is(0));
+        // Single characters
+        assertThat(convert("I"), is(1));
+        assertThat(convert("V"), is(5));
+        assertThat(convert("X"), is(10));
+        assertThat(convert("L"), is(50));
+        assertThat(convert("C"), is(100));
+        assertThat(convert("D"), is(500));
+        assertThat(convert("M"), is(1000));
+        // Subtractive notation
+        assertThat(convert("IV"), is(4));
+        assertThat(convert("IX"), is(9));
+        assertThat(convert("XL"), is(40));
+        assertThat(convert("XC"), is(90));
+        assertThat(convert("CD"), is(400));
+        assertThat(convert("CM"), is(900));
+        // Complex cases
+        assertThat(convert("XIV"), is(14));
+        assertThat(convert("CDXLIV"), is(444));
+        assertThat(convert("MCMXCIX"), is(1999));
+    }
+
+    @Test
+    public void invalid() {
+        // Too many repeats
+        assertInvalid("IIII");
+        assertInvalid("VV");
+        assertInvalid("MMMM");
+        // Invalid subtractive notation
+        assertInvalid("VX");  // V can’t precede X
+        assertInvalid("IIV"); // Incorrect order
+        assertInvalid("IXI"); // Invalid sequence
+        // Improper structure
+        assertInvalid("CMC"); // Multiple subtractive errors
+        assertInvalid("XCL"); // Incorrect order
+    }
+
+    private void assertInvalid(String r) {
+        assertThrows(FromRoman.InvalidRomanNumeralException.class,
+                     () -&gt; convert(r));
+    }
+}</code></pre>
+<p id="block-499684e83618c4c1" data-anchor="">I like that it organized them so nicely. I remember struggling to find that organization and eventually just deciding to flood the zone. So, kudos to Grok3 for that. On the other hand, the tests are strongly relying on the regular expression and so does, what I consider to be, an inadequate job of testing invalid inputs. For example, it does not check that <code dir="ltr">"IM"</code> is invalid. So I’d likely add a few more tests for things like that.</p>
+<h3 id="ch02lev1sec4" class="h3" data-anchor="">Postscript Conclusion</h3>
+<p id="block-fcc41e10b8b8eeb4" data-anchor="">Grok3 did a nice job. One might therefore question whether my effort of cleaning and testing was worth it. On the other hand, I, and not Grok3, am the final arbiter of the code that gets produced. The buck stops with me. I’m pleased that Grok3 was able to help, and I will be happy of that help when I ask for it. But in order to know that Grok3, or any LLM/AI, is giving me good code, it remains incumbent upon me to do the work to ensure that I can evaluate what it produces. Doing that work will usually involve writing and cleaning the code that I ask it to improve so that I can properly judge the outcome.</p>
+<p id="block-e556f374c5ba57ac" data-anchor="">The trade-off is very similar to using an autopilot in an airplane. The autopilot can vastly reduce the workload. But under no circumstances should it be implicitly trusted. Rather, the pilot must continuously oversee its operation. By the same token, no pilot should ever fly without possessing the necessary flying skills that they continuously maintain and refine.</p>
+<p id="block-d02e6e9ca48424b3" data-anchor="">So it is with us. We must stay in practice, and keep our skills high, because we must be able to competently oversee the automation that reduces our workload.</p>
+</div></div></article>

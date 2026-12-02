@@ -1,0 +1,555 @@
+<article><section data-type="chapter" id="block-29cfe7143e6c16d6" data-anchor=""><div id="continuous_integration" class="chapter" data-anchor="">
+<h1 id="block-479d129da1654e68" data-anchor=""><span class="label">فصل <bdi dir="ltr">23</bdi>. </span>Continuous Integration</h1>
+
+<p class="byline" id="block-7c264cfe90c5e273" data-anchor="">نوشتهٔ Rachel Tannenbaum</p>
+
+<p class="byline" id="block-da0836c566149bf9" data-anchor="">ویراستهٔ Lisa Carey</p>
+
+<p id="block-8f1f88839d2888f0" data-anchor=""><em>Continuous Integration</em> یا CI را عموماً <span id="ix_CI" data-type="indexterm" data-anchor=""></span>این‌طور تعریف می‌کنند. «شیوه‌ای در توسعهٔ نرم‌افزار که اعضای تیم در آن کارهایشان را مرتب با هم ادغام می‌کنند [...] هر بار ادغام با یک build خودکار، همراه با test، بررسی می‌شود تا خطاهای integration در سریع‌ترین زمان ممکن پیدا شوند.»<sup><a id="ch01fn236-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn236" data-fragment="ch01fn236" role="doc-noteref" data-anchor="">1</a></sup> هدف اصلی CI این است که تغییر مشکل‌ساز را تا جای ممکن زود و خودکار کشف کند.</p>
+
+<p id="block-c302a4e0d8758e92" data-anchor="">در عمل «ادغام مکرر کار» برای برنامهٔ توزیع‌شدهٔ امروزی چه معنایی دارد؟ سیستم‌های امروزی اجزای متغیر زیادی فراتر از آخرین نسخهٔ کد در repository دارند. با گرایش اخیر به microservices، تغییرهایی که برنامه را خراب می‌کنند کمتر احتمال دارد در codebase مستقیم پروژه باشند. احتمال بیشتری دارد در microserviceهایی با coupling کم در آن سوی یک فراخوانی شبکه قرار داشته باشند. continuous build سنتی تغییر binary خودتان را test می‌کند و شکل گسترش‌یافته‌اش شاید تغییر microserviceهای upstream را هم بیازماید. dependency فقط از function call stack به درخواست HTTP یا Remote Procedure Call یعنی RPC منتقل شده است.</p>
+
+<p id="block-7578610971364077" data-anchor="">بیرون از dependencyهای کد، برنامه ممکن است دوره‌ای داده ingest یا مدل machine learning را به‌روز کند. ممکن است روی operating system، runtime، سرویس میزبانی cloud و دستگاه‌هایی اجرا شود که پیوسته تغییر می‌کنند. شاید قابلیتی روی پلتفرم رو به رشد باشد یا خود پلتفرمی که باید قابلیت‌های بیشتری را جا دهد. باید همهٔ این‌ها را dependency بدانیم و برای «continuous integration» تغییرهایشان تلاش کنیم. موضوع پیچیده‌تر هم می‌شود چون این componentهای متغیر اغلب مالکانی بیرون از تیم، سازمان یا شرکت ما دارند و طبق برنامهٔ خودشان deploy می‌شوند.</p>
+
+<p id="block-fad2b5764bd8f4a6" data-anchor="">پس شاید تعریف بهتر CI برای امروز، به‌ویژه در توسعه در مقیاس بالا، چنین باشد.</p>
+
+<blockquote id="block-cda7a20a77693558" data-anchor="">
+<p id="block-7ff75944e2a381a3" data-anchor=""><em>Continuous Integration (<bdi dir="ltr">2</bdi>)</em> یعنی ترکیب و testing مداوم کل اکوسیستم پیچیدهٔ ما که با سرعت تغییر می‌کند.</p>
+</blockquote>
+
+<p id="block-d196b1f9c779ac41" data-anchor="">طبیعی است CI را از دریچهٔ testing ببینیم چون پیوند نزدیکی دارند. در تمام این فصل همین کار را می‌کنیم. فصل‌های پیش طیف گستردهٔ test را از unit و integration تا سیستم‌هایی در دامنهٔ بزرگ‌تر بررسی کردند.</p>
+
+<p id="block-5e93c6e1fa4210fd" data-anchor="">از دید testing، CI الگویی است<span id="idm46445087379848" data-type="indexterm" data-anchor=""></span> برای پاسخ به این پرسش‌ها.</p>
+
+<ul id="block-a9edd5b77ef2cdf3" data-anchor="">
+	<li id="block-8594a028d60471f1" data-anchor="">
+	<p id="block-b2a6579ac209e214" data-anchor=""><em>کدام</em> testها را <em>چه وقت</em> در <bdi dir="ltr" lang="en">workflow</bdi>ِ توسعه و release اجرا کنیم، درحالی‌که تغییرهای کد و دیگر اجزا پیوسته وارد آن می‌شوند؟</p>
+	</li>
+	<li id="block-076e2b5a8226530e" data-anchor="">
+	<p id="block-4a025371a7ecf958" data-anchor="">در هر مرحله <em>چطور</em> system under test یا SUT را بسازیم و بین نیازهایی مثل fidelity و هزینهٔ راه‌اندازی توازن برقرار کنیم؟</p>
+	</li>
+</ul>
+
+<p id="block-91cb30736acbd929" data-anchor="">مثلاً کدام testها را هنگام presubmit اجرا می‌کنیم، کدام را برای post-submit می‌گذاریم و کدام را دیرتر تا deploy روی staging نگه می‌داریم؟ در هر مرحله SUT را چطور بازنمایی کنیم؟ requirementهای SUT در presubmit ممکن است با محیط staging تحت test بسیار متفاوت باشند. برای نمونه اگر برنامه‌ای که از کد منتظر review در presubmit ساخته شده با backend واقعی production ارتباط بگیرد، ممکن است از نظر امنیت و quota خطرناک باشد. در محیط staging این ارتباط اغلب پذیرفتنی است.</p>
+
+<p id="block-ae569c4ee628248f" data-anchor=""><em>چرا</em> باید با CI برای بهتر کردن توازن اغلب ظریفِ testing «چیز درست» در «زمان درست» تلاش کنیم؟ کارهای قبلی فواید CI را هم برای سازمان مهندسی و هم کل کسب‌وکار نشان داده‌اند.<sup><a id="ch01fn237-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn237" data-fragment="ch01fn237" role="doc-noteref" data-anchor="">2</a></sup> این نتیجه‌ها از تضمین مهمی می‌آیند، گواه معتبر و به‌موقع اینکه برنامه آمادهٔ رفتن به مرحلهٔ بعد است. لازم نیست فقط امیدوار باشیم همهٔ مشارکت‌کنندگان دقیق، مسئولیت‌پذیر و کامل کار می‌کنند. می‌توانیم سالم بودن برنامه را در مراحل مختلف از build تا release تضمین کنیم و در نتیجه اعتماد به محصول و کیفیت آن و بهره‌وری تیم‌ها را بالا ببریم.</p>
+
+<p id="block-d98bb8d524d94f85" data-anchor="">در ادامهٔ فصل با چند مفهوم کلیدی CI، best practiceها و چالش‌ها آشنا می‌شویم. بعد با معرفی ابزار continuous build خود یعنی TAP و مطالعهٔ مفصل <span class="keep-together">تحول CI یک برنامه</span> می‌بینیم در Google چطور CI را مدیریت می‌کنیم.</p>
+
+<section data-type="sect1" id="block-254d8f926bd3e4fa" data-anchor=""><div id="ci_concepts" class="sect1" data-anchor="">
+<h1 id="block-1f91e39f516de486" data-anchor="">مفاهیم CI</h1>
+
+<p id="block-03339ea8abfa791e" data-anchor="">ابتدا <span id="ix_CIcpt" data-type="indexterm" data-anchor=""></span>به چند مفهوم اصلی CI نگاه کنیم.</p>
+
+<section data-type="sect2" id="block-2e67fd985856cec8" data-anchor=""><div id="fast_feedback_loops" class="sect2" data-anchor="">
+<h2 id="block-3cea7a47ca708b96" data-anchor="">feedback loopهای سریع</h2>
+
+<p id="block-51102a89ba2a726a" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">فصل <bdi dir="ltr">11</bdi></a> گفتیم، هرچه bug <span id="ix_CIcptfdbk" data-type="indexterm" data-anchor=""></span>دیرتر پیدا شود، هزینه‌اش تقریباً <span id="ix_fdbkCI" data-type="indexterm" data-anchor=""></span>نمایی رشد می‌کند. <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/life_of_a_code_change" data-fragment="life_of_a_code_change">شکل <bdi dir="ltr">23-1</bdi></a> همهٔ جاهایی را که تغییر کدِ مشکل‌دار ممکن است در طول عمرش پیدا شود نشان می‌دهد.</p>
+
+<figure id="life_of_a_code_change" class="figure" data-anchor=""><img data-resource="assets/seag-2301-933db8ff1e5f.png" alt="چرخهٔ عمر یک تغییر کد" width="1341" height="284" id="block-c70ab1104b77b60d" data-anchor="">
+<figcaption id="block-16865702bb6b7d1c" data-anchor=""><span class="label">شکل <bdi dir="ltr">23-1</bdi>. </span>چرخهٔ عمر یک تغییر کد</figcaption>
+</figure>
+
+<p id="block-31d7b2ff5e0d4327" data-anchor="">در حالت کلی هرچه مشکل در نمودار بیشتر به سمت «راست» می‌رود، به چند دلیل پرهزینه‌تر می‌شود.</p>
+
+<ul id="block-46c24f2e7f801806" data-anchor="">
+	<li id="block-01201f374af1632e" data-anchor="">
+	<p id="block-a5257acbd34123dd" data-anchor="">باید مهندسی آن را triage کند که احتمالاً با تغییر کدِ مشکل‌ساز آشنا نیست.</p>
+	</li>
+	<li id="block-61f53ed5aa3b432f" data-anchor="">
+	<p id="block-f6f293abeb21db56" data-anchor="">نویسندهٔ تغییر باید برای به یاد آوردن و بررسی تغییر زحمت بیشتری بکشد.</p>
+	</li>
+	<li id="block-2702459aea933935" data-anchor="">
+	<p id="block-ebb12e580f1fcad4" data-anchor="">دیگران اثر منفی آن را می‌بینند، چه مهندسان در کارشان و چه در نهایت کاربر نهایی.</p>
+	</li>
+</ul>
+
+<p id="block-33968b3352147f61" data-anchor="">برای کم کردن هزینهٔ bug، CI ما را به استفاده از <em>feedback loop سریع</em> ترغیب می‌کند.<sup><a id="ch01fn238-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn238" data-fragment="ch01fn238" role="doc-noteref" data-anchor="">3</a></sup> هر بار تغییر کد یا جزء دیگری را وارد سناریوی testing می‌کنیم و نتیجه را می‌بینیم، <em>feedback loop</em> تازه‌ای داریم. بازخورد می‌تواند به شکل‌های مختلف باشد. چند نمونهٔ رایج از سریع‌ترین تا کندترین به این ترتیب‌اند.</p>
+
+<ul id="block-6aca7cb1a0300398" data-anchor="">
+	<li id="block-0bc71d56983d675f" data-anchor="">
+	<p id="block-c448c2b972c6430a" data-anchor="">چرخهٔ edit، compile و debug در توسعهٔ محلی</p>
+	</li>
+	<li id="block-4baf4cf7c566ea31" data-anchor="">
+	<p id="block-9f29932d922c7c14" data-anchor="">نتایج test خودکار برای نویسندهٔ تغییر در presubmit</p>
+	</li>
+	<li id="block-6320fe0c69402334" data-anchor="">
+	<p id="block-ab8e1410faf6eee7" data-anchor="">خطای integration بین تغییرهای دو پروژه، وقتی هر دو submit شده‌اند و با هم test می‌شوند، یعنی در post-submit</p>
+	</li>
+	<li id="block-aeb7b4d02b42e980" data-anchor="">
+	<p id="block-57dc45de7ccc6a6d" data-anchor="">ناسازگاری بین پروژه و dependency از نوع microserviceِ upstream که QA tester در staging هنگام deploy آخرین تغییرهای سرویس upstream کشف می‌کند</p>
+	</li>
+	<li id="block-281b99e178ca0765" data-anchor="">
+	<p id="block-cdd9a8240857b12e" data-anchor="">گزارش bug به دست کاربرهای داخلی که پیش از کاربرهای بیرونی برای استفاده از قابلیت ثبت شده‌اند</p>
+	</li>
+	<li id="block-c44429bef1e924cf" data-anchor="">
+	<p id="block-c0f09a504c678b97" data-anchor="">گزارش bug یا قطعی از کاربرهای بیرونی یا مطبوعات</p>
+	</li>
+</ul>
+
+<p id="block-c1442e3e1dac2176" data-anchor=""><em>Canarying</em> یعنی rollout اولیه روی درصد کمی<span id="idm46445087343000" data-type="indexterm" data-anchor=""></span> از production. برای مشکلی که به production رسیده، می‌تواند با ایجاد feedback loop روی subsetی از production قبل از گسترش به کل محیط، اثرش را کم کند. خود canarying هم می‌تواند مشکل‌ساز باشد، به‌خصوص از نظر سازگاری میان deployها وقتی چند نسخه هم‌زمان در محیط‌اند. گاهی به این وضعیت <em>version skew</em> می‌گویند. یعنی سیستم توزیع‌شده چند نسخهٔ ناسازگار از کد، داده یا پیکربندی را کنار هم دارد. version skew مثل بسیاری از بحث‌های کتاب نمونه‌ای از چالش توسعه و مدیریت نرم‌افزار در طول زمان است.</p>
+
+<p id="block-ab482cc94fef9a93" data-anchor=""><em>experimentها</em> و <em>feature flagها</em> feedback loopهای بسیار قدرتمندی‌اند.<span id="idm46445087339544" data-type="indexterm" data-anchor=""></span> با جدا کردن تغییرها در componentهای modular که می‌توان پویا در production روشن و خاموش کرد، ریسک deploy را کم می‌کنند.<span id="idm46445087338152" data-type="indexterm" data-anchor=""></span> استفادهٔ گسترده از feature flag برای کنترل دسترسی به قابلیت‌ها الگویی رایج در Continuous Delivery است که در <a data-type="xref" data-chapter="ch24" href="#/read/software-engineering-at-google/ch24/continuous_delivery-id00035" data-fragment="continuous_delivery-id00035">فصل <bdi dir="ltr">24</bdi></a> بیشتر بررسی می‌کنیم.</p>
+
+<section data-type="sect3" id="block-9340b36cbe55da3a" data-anchor=""><div id="accessible_and_actionable_feedback" class="sect3" data-anchor="">
+<h3 id="block-7ae0695c8fa5265c" data-anchor="">بازخورد در دسترس و قابل اقدام</h3>
+
+<p id="block-8992cad15d7f1beb" data-anchor="">مهم است بازخورد CI به‌شکل گسترده قابل دسترسی باشد. همان فرهنگ باز دربارهٔ دیدن کد را برای گزارش‌های test هم داریم. در سیستم یکپارچهٔ گزارش test، هرکس می‌تواند build یا اجرای test را به‌راحتی پیدا کند و همهٔ <bdi dir="ltr" lang="en">log</bdi>ها را به‌جز اطلاعات شناسایی فردی کاربران یعنی Personally Identifiable Information یا PII ببیند. فرقی ندارد اجرای محلی یک مهندس باشد یا build خودکار development یا staging.</p>
+
+<p id="block-c04dbbda6dd6864d" data-anchor="">سیستم گزارش test علاوه بر <bdi dir="ltr" lang="en">log</bdi>ها، تاریخچهٔ دقیقی از زمان شروع شکست targetهای build یا test می‌دهد. همچنین می‌شود بررسی کرد build در هر اجرا از کدام نقطه گرفته شده، کجا اجرا شده و به دست چه کسی. سیستم دسته‌بندی flake هم داریم که با آمار flakeها را در سطح Google دسته‌بندی می‌کند تا مهندس مجبور نباشد خودش کشف کند آیا تغییرش test پروژهٔ دیگری را خراب کرده است. اگر test flaky باشد، احتمالاً نه.</p>
+
+<p id="block-3d20b2e255e32089" data-anchor="">دیدن تاریخچهٔ test به مهندسان امکان اشتراک و همکاری بر سر بازخورد را می‌دهد. این پیش‌شرط لازم است تا تیم‌های جداگانه عیب integration میان سیستم‌هایشان را تشخیص دهند و از آن یاد بگیرند. به همین ترتیب، bugها مانند ticket یا issue در Google بازند و همه می‌توانند تاریخچهٔ کامل commentها را ببینند و یاد بگیرند. PII مشتری باز هم استثناست.</p>
+
+<p id="block-b9bdb906a6105f5a" data-anchor="">در نهایت بازخورد testهای CI باید هم در دسترس و هم قابل اقدام باشد. باید به‌آسانی بتوان با آن مشکل را پیدا و رفع کرد. جلوتر در مطالعهٔ موردی به نمونه‌ای از بهتر کردن بازخورد نامأنوس برای کاربر می‌پردازیم. خواناتر کردن خروجی test باعث می‌شود خواننده سریع بفهمد چه رخ داده و برای درک بازخورد به بررسی دستی کمتری نیاز داشته باشد.<span id="idm46445087330984" data-type="indexterm" data-anchor=""></span><span id="idm46445087329272" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-382fede8e6db3736" data-anchor=""><div id="automation" class="sect2" data-anchor="">
+<h2 id="block-81fe6074f5169f04" data-anchor="">Automation</h2>
+
+<p id="block-ee62bfab85c0cee4" data-anchor="">روشن است که <a href="https://oreil.ly/UafCh">خودکارسازی کارهای مرتبط با توسعه در درازمدت منابع مهندسی را حفظ می‌کند</a>.<span id="ix_CIcptauto" data-type="indexterm" data-anchor=""></span><span id="ix_autoCI" data-type="indexterm" data-anchor=""></span> چون فرایندهای خودکار را به‌شکل کد تعریف می‌کنیم، review همکار هنگام check-in تغییر، به‌طور طبیعی احتمال خطا را پایین می‌آورد. فرایندهای خودکار مانند هر نرم‌افزار دیگری bug دارند. اگر درست پیاده شوند، از اجرای دستی مهندسان سریع‌تر، آسان‌تر و قابل‌اعتمادترند.</p>
+
+<p id="block-9ffe1609325f4b79" data-anchor="">CI به‌طور مشخص فرایندهای <em>build</em> و <em>release</em> را با Continuous Build و Continuous Delivery خودکار می‌کند. در تمام مراحل continuous testing اعمال می‌شود که در بخش بعد بررسی می‌کنیم.</p>
+
+<section data-type="sect3" id="block-82e1ccad98fdf7bf" data-anchor=""><div id="continuous_build" class="sect3" data-anchor="">
+<h3 id="block-879b66bfbda9ab71" data-anchor="">Continuous Build</h3>
+
+<p id="block-2180c6ea563a8869" data-anchor=""><em>Continuous Build</em> یا CB آخرین تغییرهای کد در head<sup><a id="ch01fn239-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn239" data-fragment="ch01fn239" role="doc-noteref" data-anchor="">4</a></sup> را ادغام و خودکار build و test می‌کند. <span id="idm46445087313768" data-type="indexterm" data-anchor=""></span>چون CB علاوه بر build کد، testها را هم اجرا می‌کند، «شکستن build» یا «ناموفق شدن build» هم شکست test و هم شکست <span class="keep-together">compilation را شامل می‌شود.</span></p>
+
+<p id="block-3937cb51b1e17033" data-anchor="">پس از submit تغییر، CB باید همهٔ testهای مرتبط را اجرا کند. اگر تغییر همه را بگذراند، CB آن را موفق یا «سبز» علامت می‌زند، همان‌طور که اغلب در UI نشان داده می‌شود. در عمل دو نسخهٔ متفاوت از head در repository به وجود می‌آید. <em>true head</em> یعنی آخرین تغییر commitشده و <em>green head</em> یعنی آخرین تغییری که CB تأیید کرده است. مهندسان می‌توانند برای توسعهٔ محلی با هرکدام sync کنند. معمول است هنگام نوشتن تغییر با green head، یعنی محیط پایدارِ تأییدشدهٔ CB، sync شوند و فرایند از آن‌ها بخواهد قبل از submit با true head همگام شوند.</p>
+</div></section>
+
+<section data-type="sect3" id="block-335184fa0c6cc27b" data-anchor=""><div id="continuous_delivery" class="sect3" data-anchor="">
+<h3 id="block-f7698b022ea048f4" data-anchor="">Continuous Delivery</h3>
+
+<p id="block-60887be098f5ba7f" data-anchor="">قدم اول Continuous Delivery یا CD که در <a data-type="xref" data-chapter="ch24" href="#/read/software-engineering-at-google/ch24/continuous_delivery-id00035" data-fragment="continuous_delivery-id00035">فصل <bdi dir="ltr">24</bdi></a> مفصل‌تر می‌آید، <em>release automation</em> است. آخرین کد و پیکربندی را پیوسته از head می‌گیرد و به‌شکل release candidate جمع می‌کند. <span id="idm46445087306056" data-type="indexterm" data-anchor=""></span>در Google بیشتر تیم‌ها release candidate را از green head می‌گیرند.</p>
+
+<blockquote id="block-4fed70ee3e9a0616" data-anchor="">
+<p id="block-20bddbfe3b3c599d" data-anchor=""><em>Release candidate</em> یا RC یک واحد منسجم و deployشدنی است که فرایند خودکار ساخته است.<sup><a id="ch01fn240-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn240" data-fragment="ch01fn240" role="doc-noteref" data-anchor="">5</a></sup> این واحد شامل کد، پیکربندی و dependencyهای دیگری است که continuous build را گذرانده‌اند.</p>
+</blockquote>
+
+<p id="block-83a77fd68267f00a" data-anchor="">توجه کنید پیکربندی را در release candidate می‌گذاریم. این کار بسیار مهم است، حتی اگر هنگام رفتن candidate به محیط بعد، پیکربندی کمی فرق کند. لازم نیست همیشه پیکربندی را داخل binaryها compile کنید. برای بسیاری از سناریوها، پیکربندی dynamic مثل experiment و feature flag را پیشنهاد می‌کنیم.<sup><a id="ch01fn241-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn241" data-fragment="ch01fn241" role="doc-noteref" data-anchor="">6</a></sup></p>
+
+<p id="block-53d329e3862db699" data-anchor="">هر پیکربندی static که <em>دارید</em> باید به‌عنوان بخشی از release candidate به مرحلهٔ بعد برود تا همراه کد مرتبط test شود. درصد زیادی از bugهای production به‌علت اشکال‌های «سادهٔ» پیکربندی رخ می‌دهند. test پیکربندی به‌اندازهٔ test کد اهمیت دارد و باید <em>همراه</em> همان کدی انجام شود که از آن استفاده می‌کند. version skew اغلب در همین فرایند انتقال release candidate میان محیط‌ها پیدا می‌شود. البته فرض می‌کنیم پیکربندی static در version control است. در Google پیکربندی static کنار کد در version control است و همان فرایند code review را می‌گذراند.</p>
+
+<p id="block-6b21e5ba117225c1" data-anchor="">حالا می‌توانیم CD را تعریف کنیم.</p>
+
+<blockquote id="block-589a238442c7e305" data-anchor="">
+<p id="block-84f2cc162aae405c" data-anchor=""><em>Continuous Delivery</em> یا CD یعنی سرهم کردن پیوستهٔ release candidateها و سپس انتقال و test آن‌ها در زنجیره‌ای از محیط‌ها. بعضی به production می‌رسند و بعضی نمی‌رسند.</p>
+</blockquote>
+
+<p id="block-b96c1a1a6e7d384b" data-anchor="">فرایند انتقال و deploy اغلب به تیم بستگی دارد. می‌بینیم تیم مطالعهٔ موردی ما این فرایند را چطور پیش برد.</p>
+
+<p id="block-e817a7be29a42d6c" data-anchor="">برای تیم‌هایی در Google که می‌خواهند از تغییرهای تازه در production بازخورد پیوسته بگیرند، مثلاً با Continuous Deployment، push پیوستهٔ binaryهای کامل و اغلب بزرگ به‌محض سبز شدن معمولاً شدنی نیست. برای همین Continuous Deployment <em>گزینشی</em> به کمک experiment یا feature flag راهبردی رایج است.<sup><a id="ch01fn242-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn242" data-fragment="ch01fn242" role="doc-noteref" data-anchor="">7</a></sup></p>
+
+<p id="block-0b26e8b8e58ee022" data-anchor="">وقتی RC میان محیط‌ها پیش می‌رود، بهتر است artifactهایی مانند binary و container دوباره compile یا build نشوند. استفاده از containerهایی مثل Docker به یکسان بودن RC از توسعهٔ محلی به بعد در محیط‌ها کمک می‌کند. ابزارهای orchestration مانند Kubernetes یا در مورد ما معمولاً <a href="https://oreil.ly/89yPv">Borg</a> هم به همسانی میان deployها کمک می‌کنند. با یکدست نگه‌داشتن release و deploy در محیط‌های مختلف، testing زودهنگام با fidelity بالاتر و غافلگیری کمتر در production به دست می‌آوریم.<span id="idm46445087289848" data-type="indexterm" data-anchor=""></span><span id="idm46445087288136" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-2a9fa176b5067f7c" data-anchor=""><div id="continuous_testing" class="sect2" data-anchor="">
+<h2 id="block-dd380d2395342c8c" data-anchor="">Continuous Testing</h2>
+
+<p id="block-93e894b39346dc48" data-anchor="">ببینیم<span id="ix_tstCI" data-type="indexterm" data-anchor=""></span> CB و CD هنگام اعمال <span id="ix_CIcptCT" data-type="indexterm" data-anchor=""></span>Continuous Testing یا CT در کل عمر یک تغییر کد چه نقشی دارند. <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/life_of_a_code_change_with_cb_and_cd" data-fragment="life_of_a_code_change_with_cb_and_cd">شکل <bdi dir="ltr">23-2</bdi></a> آن را نشان می‌دهد.</p>
+
+<figure id="life_of_a_code_change_with_cb_and_cd" class="figure" data-anchor=""><img data-resource="assets/seag-2302-33c9126c9fdd.png" alt="چرخهٔ عمر تغییر کد با CB و CD" width="1341" height="397" id="block-ed1324c9267591e2" data-anchor="">
+<figcaption id="block-806ebf08bec54d8a" data-anchor=""><span class="label">شکل <bdi dir="ltr">23-2</bdi>. </span>چرخهٔ عمر تغییر کد با CB و CD</figcaption>
+</figure>
+
+<p id="block-da3216946803dfc7" data-anchor="">فلش رو به راست پیشروی یک تغییر کد از توسعهٔ محلی تا production را نشان می‌دهد. یکی از اهداف اصلی CI این است که در این مسیر بفهمیم <em>چه چیز</em> را <em>چه وقت</em> test کنیم. جلوتر مراحل مختلف testing را معرفی می‌کنیم و می‌گوییم برای انتخاب testهای مناسب presubmit در برابر post-submit، و همین‌طور در RC و پس از آن، چه نکاتی را در نظر بگیریم. می‌بینیم هرچه به سمت راست می‌رویم، تغییر کد با testهای خودکار در دامنهٔ بزرگ‌تری سنجیده می‌شود.</p>
+
+<section data-type="sect3" id="block-c0f1ce462826f1b5" data-anchor=""><div id="why_presubmit_isnapostrophet_enough" class="sect3" data-anchor="">
+<h3 id="block-4eaddf9ed8abcaca" data-anchor="">چرا presubmit کافی نیست؟</h3>
+
+<p id="block-085ea9654577f49f" data-anchor="">با هدف کشف تغییرهای مشکل‌دار در سریع‌ترین زمان و امکان اجرای test خودکار در presubmit، شاید <span id="idm46445087273848" data-type="indexterm" data-anchor=""></span>بپرسید چرا همهٔ testها را همان‌جا اجرا نکنیم.</p>
+
+<p id="block-56f96135065a5082" data-anchor="">دلیل اصلی هزینهٔ زیاد است. بهره‌وری مهندسان بسیار ارزشمند است و انتظار طولانی اجرای هر test هنگام submit کد می‌تواند اختلال جدی ایجاد کند. علاوه بر آن، اگر لازم نباشد presubmit همه‌چیز را پوشش دهد، در وضعی که بیشتر testها اغلب موفق‌اند، می‌شود کارایی زیادی به دست آورد. مثلاً می‌توان testها را به دامنهٔ مشخصی محدود کرد یا بر اساس مدلی که احتمال کشف شکست را پیش‌بینی می‌کند، آن‌ها را برگزید.</p>
+
+<p id="block-9c9990af1cec6982" data-anchor="">همچنین وقتی مهندس در presubmit به‌علت شکست ناشی از ناپایداری یا flakiness بی‌ربط به تغییرش متوقف شود، هزینهٔ زیادی دارد.</p>
+
+<p id="block-fae058da1e07ce99" data-anchor="">دلیل دیگر این است که در حین اجرای presubmit test برای تأیید امن بودن تغییر، خود repository ممکن است به‌شکلی ناسازگار با تغییرِ در حال test عوض شده باشد. حتی امکان دارد دو تغییر که فایل‌هایی کاملاً متفاوت را عوض می‌کنند با هم باعث شکست test شوند. به این حالت mid-air collision می‌گوییم. با اینکه عموماً نادر است، در مقیاس ما بیشتر روزها رخ می‌دهد. سیستم CI برای repository یا پروژهٔ کوچک‌تر می‌تواند با سری کردن submitها از این مشکل جلوگیری کند تا میان آنچه در آستانهٔ ورود است و آنچه تازه وارد شده فاصله‌ای نیفتد.</p>
+</div></section>
+
+<section data-type="sect3" id="block-41fbd65232d23427" data-anchor=""><div id="presubmit_versus_postsubmit" class="sect3" data-anchor="">
+<h3 id="block-2ea4e7027b7c9df5" data-anchor="">presubmit در برابر post-submit</h3>
+
+<p id="block-d9084123d3cf0009" data-anchor="">پس کدام testها را <em>باید</em> در presubmit اجرا کرد؟ <span id="idm46445087267416" data-type="indexterm" data-anchor=""></span>قاعدهٔ سرانگشتی ما اجرای فقط testهای سریع و قابل‌اعتماد است. می‌توانید کم شدن مقداری coverage را در presubmit بپذیرید، اما باید مشکل‌های عبورکرده را در post-submit بگیرید و تعدادی <bdi dir="ltr" lang="en">rollback</bdi> را بپذیرید. در post-submit می‌شود زمان طولانی‌تر و مقداری ناپایداری را پذیرفت، به شرط اینکه سازوکار مدیریت آن را داشته باشید.</p>
+
+<div data-type="note" id="block-ba4a341022531a0f" data-anchor=""><h6 id="block-d6a2979128583d0b" data-anchor="">یادداشت</h6>
+<p id="block-2a2029fb7bf02f56" data-anchor="">در بخش <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ci_at_google" data-fragment="ci_at_google">«CI در Google»</a> نشان می‌دهیم TAP و مطالعهٔ موردی ما چطور شکست را مدیریت می‌کنند.</p>
+</div>
+
+<p id="block-13c3e442000f60ee" data-anchor="">نمی‌خواهیم بهره‌وری ارزشمند مهندس به‌خاطر انتظار زیاد برای testهای کند یا پرشمار هدر برود. معمولاً presubmit test را به testهای پروژهٔ محل تغییر محدود می‌کنیم. testها را هم‌زمان هم اجرا می‌کنیم که روی مصرف منابع اثر دارد. در نهایت نمی‌خواهیم در presubmit test غیرقابل‌اعتماد اجرا کنیم، چون هزینهٔ درگیر شدن مهندسان زیاد برای debug کردن مشکلی که ربطی به تغییرشان ندارد، بیش از حد بالاست.</p>
+
+<p id="block-1e3ded48ea01b111" data-anchor="">بیشتر تیم‌های Google testهای کوچک، مانند unit test، را در presubmit اجرا می‌کنند.<sup><a id="ch01fn243-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn243" data-fragment="ch01fn243" role="doc-noteref" data-anchor="">8</a></sup> انتخاب این testها روشن است چون معمولاً سریع‌تر و قابل‌اعتمادترند. تصمیم جالب‌تر این است که آیا testهای با دامنهٔ بزرگ‌تر را در presubmit اجرا کنیم و چطور. پاسخ هر تیم متفاوت است. برای تیم‌هایی که می‌خواهند این testها را اجرا کنند، hermetic testing راه اثبات‌شده‌ای برای کاهش ناپایداری ذاتی آن‌هاست. گزینهٔ دیگر این است که غیرقابل‌اعتماد بودن testهای بزرگ را در presubmit بپذیریم و به‌محض شروع شکست، سریع غیرفعالشان کنیم.</p>
+</div></section>
+
+<section data-type="sect3" id="block-d2890c266dfb5471" data-anchor=""><div id="release_candidate_testing" class="sect3" data-anchor="">
+<h3 id="block-23edfd44cf601610" data-anchor="">testing در release candidate</h3>
+
+<p id="block-29c6934c914fd157" data-anchor="">وقتی تغییر کد CB را گذراند که اگر شکستی بوده ممکن است <span id="idm46445087258312" data-type="indexterm" data-anchor=""></span>چند چرخه طول بکشد، به‌زودی به CD می‌رسد و در یک release candidate آماده قرار می‌گیرد.</p>
+
+<p id="block-e0d6cfb169b94a86" data-anchor="">با ساختن RCها از سوی CD، testهای بزرگ‌تری روی کل candidate اجرا می‌شوند. release candidate را با انتقال میان زنجیره‌ای از محیط‌های test و آزمودن در هر deploy بررسی می‌کنیم. این کار می‌تواند شامل ترکیبی از محیط‌های sandboxed و <span class="keep-together">موقت</span> و محیط مشترک test مثل dev یا staging باشد. گنجاندن مقداری QA دستی روی RC در محیط‌های مشترک هم رایج است.</p>
+
+<p id="block-b6287cea5125cbdd" data-anchor="">اجرای test suite خودکار و جامع روی RC به چند دلیل مهم است. حتی اگر با فرض build شدن CD از green head، همان مجموعه‌ای باشد که CB تازه روی کد در post-submit اجرا کرده است.</p>
+
+<dl id="block-75bce2a1bd999aa3" data-anchor="">
+	<dt id="block-bfd692acfea97b6c" data-anchor="">به‌عنوان بررسی اولیه</dt>
+	<dd id="block-fbcedb4f2b345959" data-anchor="">دوباره بررسی می‌کنیم که هنگام انتخاب نسخهٔ کد و compile مجدد آن برای RC اتفاق غیرعادی نیفتاده باشد.</dd>
+	<dt id="block-3c47922500d5d740" data-anchor="">برای auditability</dt>
+	<dd id="block-a1d36e1914714692" data-anchor="">اگر مهندسی بخواهد نتایج test یک RC را بررسی کند، نتایج آماده و به RC مرتبط‌اند. نیازی نیست میان <bdi dir="ltr" lang="en">log</bdi>های CB دنبالش بگردد.</dd>
+	<dt id="block-ab3087fa67957595" data-anchor="">برای پشتیبانی از cherry-pick</dt>
+	<dd id="block-f4fe2191d4575cd8" data-anchor="">اگر اصلاحی را با cherry-pick به RC اضافه کنید، source code با آخرین نسخهٔ گرفته‌شده که CB آزموده فرق می‌کند.</dd>
+	<dt id="block-4c2fb11e926a836e" data-anchor="">برای push اضطراری</dt>
+	<dd id="block-a4fad4363ab23322" data-anchor="">در این حالت CD می‌تواند از true head کد را بگیرد و حداقل test لازم برای اطمینان از push اضطراری را اجرا کند، بدون اینکه منتظر موفق شدن CB کامل بماند.</dd>
+</dl>
+</div></section>
+
+<section data-type="sect3" id="block-5d94a242b43f2eda" data-anchor=""><div id="production_testing" class="sect3" data-anchor="">
+<h3 id="block-e068e6e3dcaa4f74" data-anchor="">testing در production</h3>
+
+<p id="block-f40c56640e4b9291" data-anchor="">فرایند پیوسته و خودکار testing ما تا آخرین محیط deploy، یعنی production، ادامه دارد.<span id="idm46445087248120" data-type="indexterm" data-anchor=""></span> باید همان مجموعهٔ test، که گاهی <em>prober</em> نام دارد، روی production هم اجرا شود که پیش‌تر روی release candidate اجرا کردیم. با آن <bdi dir="ltr">1</bdi>) وضعیت سالم production را به‌گواه testها و <bdi dir="ltr">2</bdi>) مرتبط بودن testها را به‌گواه production بررسی می‌کنیم.</p>
+
+<p id="block-b6e37001e74d4f78" data-anchor="">continuous testing در هر مرحلهٔ پیشروی برنامه، با trade-offهای مخصوص هر مرحله، ارزش رویکرد «defense in depth» را برای گرفتن bugها یادآوری می‌کند. کیفیت و پایداری به مجموعه‌ای از روش‌های testing با هم وابسته‌اند.<span id="idm46445087245144" data-type="indexterm" data-anchor=""></span><span id="idm46445087243256" data-type="indexterm" data-anchor=""></span><span id="idm46445087241640" data-type="indexterm" data-anchor=""></span></p>
+
+<aside data-type="sidebar" id="block-32e80b5320027e59" data-anchor=""><div id="ci_is_alerting" class="sidebar" data-anchor="">
+<h5 id="block-1148f2a9b86c8b01" data-anchor="">CI شکلی از alerting است</h5>
+
+<p class="byline" id="block-0ef440e790631f14" data-anchor=""><bdi dir="ltr">Titus Winters</bdi></p>
+
+<p id="block-edb5b2b7b4b14bf4" data-anchor="">همان‌طور که اجرای مسئولانهٔ سیستم production<span id="ix_CIalrt" data-type="indexterm" data-anchor=""></span> به پایش خودکار پیوسته نیاز دارد، نگه‌داری پایدار سیستم نرم‌افزاری هم همین‌طور است. همان‌طور که از سیستم monitoring و alerting برای فهمیدن واکنش production به تغییر استفاده می‌کنیم، CI نشان می‌دهد نرم‌افزار به تغییرهای محیط چه واکنشی دارد. monitoring در production بر alert غیرفعال و prober فعالِ سیستم در حال اجرا تکیه می‌کند. CI از unit test و integration test برای کشف اثر تغییرها پیش از deploy استفاده می‌کند. مقایسهٔ این دو حوزه اجازه می‌دهد از شناخت هرکدام در دیگری استفاده کنیم.</p>
+
+<p id="block-6ca9dc5e64858547" data-anchor="">CI و alerting در <bdi dir="ltr" lang="en">workflow</bdi> توسعه‌دهنده هدف کلی یکسانی دارند، پیدا کردن مشکل در سریع‌ترین زمانی که معقول است. CI بیشتر بر آغاز <bdi dir="ltr" lang="en">workflow</bdi> تمرکز می‌کند و با نشان دادن شکست test مشکل را می‌گیرد. alerting بیشتر بر پایان همین <bdi dir="ltr" lang="en">workflow</bdi> متمرکز است و با پایش metric و گزارش عبور از آستانه مشکل را کشف می‌کند. هر دو شیوه‌ای برای «تشخیص خودکار مشکل در سریع‌ترین زمان ممکن» هستند.</p>
+
+<p id="block-f64381e1737cb125" data-anchor="">مدیریت خوب alerting کمک می‌کند مطمئن شوید Service-Level Objectiveها یا SLOها برآورده می‌شوند. سیستم CI خوب کمک می‌کند build سالم بماند. کد compile می‌شود، testها موفق می‌شوند و اگر لازم باشد می‌توانید release تازه deploy کنید. best practiceها در هر دو حوزه بر fidelity و alert قابل اقدام تأکید دارند. test باید وقتی شکست بخورد که <bdi dir="ltr" lang="en">invariant</bdi> مهم زیرین نقض شده، بدون اینکه شکنندگی یا flaky بودن آن باعث شکست شود. flaky test که هر چند اجرای CI یک بار شکست می‌خورد به همان اندازه مشکل‌ساز است که alert بی‌مورد هر چند دقیقه به فرد on-call پیام بدهد. اگر قابل اقدام نیست نباید alert بدهد. اگر واقعاً <bdi dir="ltr" lang="en">invariant</bdi>های SUT نقض نشده‌اند، نباید شکست test حساب شود.</p>
+
+<p id="block-6cceda4db8f3932c" data-anchor="">CI و alerting چارچوب مفهومی مشترکی دارند. مثلاً رابطهٔ سیگنال محلی، مانند unit test یا monitoring آمار جدا و alerting مبتنی بر علت، با سیگنال میان dependencyها، مانند integration test و release test یا black-box probing، در هر دو مشابه است. دقیق‌ترین نشانه‌های سالم بودن کل سیستم سیگنال‌های end-to-end هستند. بهای این fidelity را با flakiness، مصرف بیشتر منابع و دشواری debug علت اصلی می‌پردازیم.</p>
+
+<p id="block-4b940f251385df6e" data-anchor="">در حالت‌های شکست هر دو حوزه هم پیوندی می‌بینیم. alert شکنندهٔ مبتنی بر علت با عبور از آستانه‌ای دلخواه، مثلاً شمار retry در ساعت گذشته، فعال می‌شود. لزوماً رابطهٔ اساسی میان آن آستانه و سلامت سیستم از دید کاربر نهایی نیست. test شکننده هم وقتی requirement یا <bdi dir="ltr" lang="en">invariant</bdi> دلخواه آن نقض شود شکست می‌خورد، بدون اینکه لزوماً رابطه‌ای اساسی بین <bdi dir="ltr" lang="en">invariant</bdi> و درستی نرم‌افزار تحت test باشد. بیشتر وقت‌ها نوشتنشان آسان است و شاید در debug مشکل بزرگ‌تر کمک کنند. هر دو تقریب‌هایی از سلامت یا درستی‌اند و رفتار کل را نمی‌گیرند. اگر probe آسان end-to-end در دسترس نیست اما گردآوری چند آمار تجمیعی آسان است، تیم‌ها بر اساس آمار دلخواه alert آستانه‌ای می‌نویسند. اگر راه سطح بالایی برای گفتن «اگر تصویر <bdi dir="ltr" lang="en">decode</bdi>شده تقریباً همان تصویر نمونه نیست، test را ناموفق کن» ندارید، تیم‌ها testی می‌نویسند که یکسان بودن byte streamها را assert کند.</p>
+
+<p id="block-b1831c63c7b74a60" data-anchor="">alert مبتنی بر علت و test شکننده می‌توانند ارزش داشته باشند، هرچند برای شناسایی مشکل احتمالی در سناریوی alerting ایدئال نیستند. هنگام شکست واقعی، دسترسی به جزئیات debug بیشتر مفید است. وقتی SREها یک قطعی را debug می‌کنند، شاید این اطلاعات به درد بخورد. «یک ساعت پیش، درخواست‌های کاربران بیشتر شکست خوردند. تقریباً همان زمان شمار retryها بالا رفت. از همان‌جا بررسی را شروع کنیم.» test شکننده هم می‌تواند جزئیات debug اضافه بدهد. «<bdi dir="ltr" lang="en">pipeline</bdi> رندر تصویر خروجی خراب تولید کرد. یکی از unit testها نشان می‌دهد byteهای متفاوتی از JPEG compressor می‌گیریم. از همان‌جا بررسی را شروع کنیم.»</p>
+
+<p id="block-fe8aaebc5e60d8aa" data-anchor="">monitoring و alerting بخشی از حوزهٔ SRE و مدیریت production محسوب می‌شوند که مفهوم «Error Budget» در آن جا افتاده است.<sup><a id="ch01fn244-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn244" data-fragment="ch01fn244" role="doc-noteref" data-anchor="">9</a></sup> CI هنوز بیشتر از دیدگاه حکم‌های مطلق دیده می‌شود. دیدن CI به‌عنوان انتقال alerting به سمت چپ فرایند، راه‌هایی برای فکر کردن دربارهٔ سیاست‌ها و پیشنهاد best practice بهتر پیش رو می‌گذارد.</p>
+
+<ul id="block-12d4f0d9ee88eb4d" data-anchor="">
+	<li id="block-58d58899eca2665e" data-anchor="">
+	<p id="block-e0a6aecd7dd5ccb6" data-anchor="">نرخ موفقیت <bdi dir="ltr">100%</bdi> در CI مانند uptime برابر <bdi dir="ltr">100%</bdi> برای سرویس production بسیار پرهزینه است. اگر <em>واقعاً</em> هدف همین است، یکی از بزرگ‌ترین موانع race condition میان testing و submit خواهد بود.</p>
+	</li>
+	<li id="block-67ac3c294e86c0ea" data-anchor="">
+	<p id="block-87544376e2704e1f" data-anchor="">معمولاً نباید هر alert را به یک اندازه جدی گرفت. اگر در production alert فعال شود اما سرویس اثری نبیند، خاموش کردن آن انتخاب درستی است. شکست test هم همین‌طور است. تا وقتی CI یاد بگیرد بگوید «می‌دانیم این test به دلایل نامرتبط شکست می‌خورد»، احتمالاً باید تغییرهایی را که test ناموفق را غیرفعال می‌کنند راحت‌تر بپذیریم. هر شکست test نشانهٔ مشکل آیندهٔ production نیست.</p>
+	</li>
+	<li id="block-3864989e0e82938f" data-anchor="">
+	<p id="block-cdd588cde83221d4" data-anchor="">سیاست «وقتی آخرین نتیجهٔ CI سبز نیست هیچ‌کس حق commit ندارد» احتمالاً درست نیست. اگر CI مشکلی گزارش دهد، شکست‌ها باید حتماً پیش از commit دیگران یا تشدید مشکل <em>بررسی شوند</em>. ولی اگر علت اصلی کاملاً فهمیده شده و روشن است بر production اثر نمی‌گذارد، بستن راه commit نامعقول است.</p>
+	</li>
+</ul>
+
+<p id="block-a406344ebd3d6afd" data-anchor="">این دیدگاه که «CI شکلی از alerting است» تازه است و هنوز داریم شیوهٔ مقایسهٔ کامل آن‌ها را پیدا می‌کنیم. با توجه به پیامدهای مهم‌تر، طبیعی است SRE روی best practiceهای monitoring و alerting زیاد فکر کرده باشد و CI بیشتر قابلیتی تجملی شمرده شده باشد.<sup><a id="ch01fn245-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn245" data-fragment="ch01fn245" role="doc-noteref" data-anchor="">10</a></sup> کار مهندسی نرم‌افزار در چند سال آینده یافتن جاهایی است که می‌توان روش‌های موجود SRE را در زمینهٔ CI دوباره صورت‌بندی کرد تا testing و CI را بهتر تعریف کنیم. شاید best practiceهای testing هم به روشن کردن هدف‌ها و سیاست‌های monitoring و alerting کمک کنند.</p>
+</div></aside>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-190fd6432a967e9d" data-anchor=""><div id="ci_challenges" class="sect2" data-anchor="">
+<h2 id="block-c6045ddbd431691d" data-anchor="">چالش‌های CI</h2>
+
+<p id="block-be3a670e1c9c8bc3" data-anchor="">چند best <span id="idm46445087217944" data-type="indexterm" data-anchor=""></span>practice جاافتادهٔ CI و بعضی چالش‌هایش را گفتیم، از جمله اختلال احتمالی در بهره‌وری مهندس به‌خاطر testهای ناپایدار، کند، متعارض یا صرفاً بیش از حد زیاد در presubmit. پیاده‌سازی CI چالش‌های رایج دیگری هم دارد.</p>
+
+<ul id="block-8fbbadece21ba340" data-anchor="">
+	<li id="block-3dd0072039287993" data-anchor="">
+	<p id="block-e2944a5defac379a" data-anchor=""><em>بهینه‌سازی presubmit</em>، از جمله اینکه با توجه به مشکل‌هایی که گفتیم <em>کدام</em> testها را هنگام presubmit اجرا کنیم و <em>چطور</em> اجرا کنیم.<span id="idm46445087213448" data-type="indexterm" data-anchor=""></span></p>
+	</li>
+	<li id="block-2b7c9cce915d248c" data-anchor="">
+	<p id="block-cc2b2087a3756869" data-anchor=""><em>پیدا کردن تغییر مقصر</em> و <em>failure <bdi dir="ltr" lang="en">isolation</bdi></em>. کدام <span id="idm46445087210440" data-type="indexterm" data-anchor=""></span>تغییر در کد یا<span id="idm46445087209160" data-type="indexterm" data-anchor=""></span> اجزای دیگر باعث مشکل شد و مشکل در کدام سیستم رخ داد؟ «ادغام microserviceهای upstream» یک روش failure <bdi dir="ltr" lang="en">isolation</bdi> در معماری توزیع‌شده است، وقتی می‌خواهید بفهمید مشکل از سرور خودتان آمده یا از backend. در این روش ترکیب‌هایی از سرورهای پایدار خود و سرورهای تازهٔ microserviceهای upstream را در staging قرار می‌دهید. به این ترتیب تازه‌ترین تغییرهای microservice را وارد testing می‌کنید. این روش به‌علت version skew می‌تواند دشوار باشد. محیط‌ها اغلب ناسازگارند و احتمال برخورد با false positive هم هست، یعنی مشکلی که در ترکیب خاص staging پیش می‌آید اما در production دیده نمی‌شود.</p>
+	</li>
+	<li id="block-6785391ff5986216" data-anchor="">
+	<p id="block-c604a75520b2d25e" data-anchor=""><em>محدودیت منابع</em>. اجرای test منابع می‌خواهد و test بزرگ می‌تواند خیلی گران باشد.<span id="idm46445087205688" data-type="indexterm" data-anchor=""></span> هزینهٔ زیرساخت لازم برای گنجاندن testing خودکار در کل فرایند هم می‌تواند قابل توجه باشد.</p>
+	</li>
+</ul>
+
+<p id="block-0f5b48e0586e1cc4" data-anchor="">چالش <em>مدیریت شکست</em> هم هست. وقتی test شکست می‌خورد چه کنیم؟ مشکل کوچک‌تر معمولاً زود رفع می‌شود، اما بسیاری از تیم‌های ما حفظ test suite همیشه سبز را در حضور testهای end-to-end بزرگ بسیار دشوار می‌دانند. این testها ذاتاً خراب یا flaky می‌شوند و debug آن‌ها سخت است. باید راهی برای غیرفعال کردن موقت و پیگیریشان وجود داشته باشد تا release جلو برود. روش رایج در Google استفاده از «hotlist» برای bug است که مهندس on-call یا release ثبت می‌کند و برای triage به تیم مربوط می‌فرستد. بهتر است bugها خودکار ساخته و ثبت شوند. چند محصول بزرگ مثل Google Web Server یا GWS و Google Assistant همین کار را می‌کنند. باید این hotlistها را رسیدگی کنیم تا bugهای مانع release فوری رفع شوند. مواردی که جلوی release را نمی‌گیرند هم باید رفع شوند. فوریت کمتری دارند اما باید اولویت‌بندی شوند تا test suite مفید بماند و فقط انباری رو به رشد از testهای قدیمی و غیرفعال نباشد. اغلب شکست end-to-end test مسئله‌ای را در خود test نشان می‌دهد.</p>
+
+<p id="block-d052e41066af90ff" data-anchor="">flaky test برای فرایند مشکل دیگری ایجاد می‌کند.<span id="idm46445087201656" data-type="indexterm" data-anchor=""></span> مثل test خراب اعتماد را کم می‌کند، اما پیدا کردن تغییری برای <bdi dir="ltr" lang="en">rollback</bdi> سخت‌تر است چون شکست هر بار رخ نمی‌دهد. بعضی تیم‌ها به ابزاری تکیه می‌کنند که flaky test را موقتاً از presubmit خارج کند تا flakiness بررسی و رفع شود. این کار اعتماد را حفظ می‌کند و برای رفع مشکل وقت بیشتری می‌دهد.</p>
+
+<p id="block-f736003089fd82dd" data-anchor=""><em>ناپایداری test</em> چالش مهم دیگری است که در زمینهٔ presubmit دیدیم.<span id="idm46445087199320" data-type="indexterm" data-anchor=""></span> یک روش مقابله این است که اجازه دهیم test چند بار تلاش کند. تیم‌ها زیاد از این گزینه در پیکربندی test استفاده می‌کنند. داخل کد test هم می‌شود retry را در نقطه‌هایی با دانه‌بندی مختلف اضافه کرد.</p>
+
+<p id="block-06ba99adee274c6a" data-anchor="">رویکرد دیگری که به ناپایداری test و چالش‌های دیگر CI کمک می‌کند، hermetic testing است که در بخش بعد می‌بینیم.</p>
+</div></section>
+
+<section data-type="sect2" id="block-4093575001517409" data-anchor=""><div id="hermetic_testing" class="sect2" data-anchor="">
+<h2 id="block-123ed27d314ff597" data-anchor="">Hermetic Testing</h2>
+
+<p id="block-4174f3d92f08c797" data-anchor="">چون ارتباط با backend زنده غیرقابل‌اعتماد است، <span id="idm46445087195144" data-type="indexterm" data-anchor=""></span>برای testهای با دامنهٔ بزرگ‌تر اغلب از <a href="https://oreil.ly/-PbRM">hermetic backend</a> استفاده می‌کنیم.<span id="idm46445087193192" data-type="indexterm" data-anchor=""></span><span id="idm46445087191816" data-type="indexterm" data-anchor=""></span> این به‌ویژه وقتی مفید است که بخواهیم testها را در presubmit اجرا کنیم و پایداری بیشترین اهمیت را دارد. در <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">فصل <bdi dir="ltr">11</bdi></a> مفهوم hermetic test را معرفی کردیم.</p>
+
+<blockquote id="block-f3666699fe5facd5" data-anchor="">
+<p id="block-6585bfe6081772eb" data-anchor=""><em>Hermetic test</em> به testی می‌گویند که روی محیطی کاملاً خودبسنده با سرورها و منابع برنامه اجرا می‌شود و dependency خارجی مانند <span class="keep-together">backendهای production</span> ندارد.</p>
+</blockquote>
+
+<p id="block-1a4b292649120f94" data-anchor="">hermetic test دو ویژگی مهم دارد. determinism یا پایداری بیشتر و <bdi dir="ltr" lang="en">isolation</bdi>. سرور hermetic هنوز در معرض بعضی منابع nondeterminism مانند ساعت سیستم، تولید اعداد تصادفی و race condition است. اما ورودی test بر اساس dependency خارجی تغییر نمی‌کند، پس اگر دو بار آن را با همان برنامه و کد test اجرا کنید، باید نتیجهٔ یکسان بگیرید. اگر hermetic test شکست بخورد، می‌دانید از تغییر در کد برنامه یا testهاست. یک استثنای کوچک این است که تغییر ساختار خود محیط hermetic هم می‌تواند باعث شکست شود، اما نباید زیاد عوض شود. بنابراین وقتی CI ساعت‌ها یا روزها بعد test را برای به‌دست آوردن سیگنال بیشتر دوباره اجرا می‌کند، hermeticity یافتن منشأ شکست را آسان‌تر می‌کند.</p>
+
+<p id="block-e043aa66b363a6d5" data-anchor="">ویژگی مهم دیگر، <bdi dir="ltr" lang="en">isolation</bdi>، یعنی مشکل production نباید بر این testها اثر بگذارد. معمولاً همه را روی یک ماشین اجرا می‌کنیم تا نگرانی دربارهٔ اتصال شبکه نداشته باشیم. عکس آن هم برقرار است. مشکل ناشی از اجرای hermetic test نباید به production برسد.</p>
+
+<p id="block-8052357a20c0e7b6" data-anchor="">موفقیت hermetic test نباید به کاربری که آن را اجرا می‌کند بستگی داشته باشد. به این ترتیب می‌توان testهای اجراشده توسط CI را بازتولید کرد و افرادی مثل توسعه‌دهندگان کتابخانه هم می‌توانند testهای تحت مالکیت تیم‌های دیگر را اجرا کنند.</p>
+
+<p id="block-5e759896944142b6" data-anchor="">یکی از انواع hermetic backend، fake است.<span id="idm46445087183736" data-type="indexterm" data-anchor=""></span> همان‌طور که در <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/test_doubles" data-fragment="test_doubles">فصل <bdi dir="ltr">13</bdi></a> گفتیم، اجرای آن می‌تواند از backend واقعی ارزان‌تر باشد، اما نگه‌داری می‌خواهد و fidelity محدودی دارد.</p>
+
+<p id="block-9045e1d13685a042" data-anchor="">سرراست‌ترین راه برای integration test مناسب presubmit یک محیط کاملاً hermetic است، یعنی راه‌اندازی کل stack داخل sandbox.<sup><a id="ch01fn246-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn246" data-fragment="ch01fn246" role="doc-noteref" data-anchor="">11</a></sup> Google برای ساده کردن کار، پیکربندی sandbox آماده برای اجزای رایج مثل پایگاه‌داده ارائه می‌دهد.<span id="idm46445087178840" data-type="indexterm" data-anchor=""></span> در برنامه‌های کوچک‌تر با اجزای کم این کار عملی‌تر است، اما در Google استثنا هم داریم. مثلاً DisplayAds در هر presubmit و به‌طور پیوسته در post-submit حدود چهارصد سرور را از صفر راه می‌اندازد. البته بعد از ایجاد آن سیستم، record/replay در سیستم‌های بزرگ محبوب‌تر شده و معمولاً از راه‌اندازی stack بزرگ در sandbox ارزان‌تر است.</p>
+
+<p id="block-50f3e0230dea9640" data-anchor="">سیستم‌های record/replay (<a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/larger_testing" data-fragment="larger_testing">فصل <bdi dir="ltr">14</bdi></a>) <span id="idm46445087175512" data-type="indexterm" data-anchor=""></span>پاسخ backend زنده را ثبت و cache می‌کنند و در محیط hermetic test دوباره پخش می‌کنند. record/replay ابزار قدرتمندی برای کم کردن ناپایداری test است، اما یکی<span id="idm46445087174072" data-type="indexterm" data-anchor=""></span> از عیب‌هایش شکننده شدن test است. برقرار کردن توازن میان موارد زیر دشوار است.</p>
+
+<dl id="block-1173140f121cfb2c" data-anchor="">
+	<dt id="block-c1ef22fbd68a585e" data-anchor="">False positive</dt>
+	<dd id="block-3e0925c439a954a7" data-anchor="">test احتمالاً نباید موفق می‌شد، اما چون بیش از حد به cache مراجعه می‌کنیم، مشکلی را که هنگام ثبت پاسخ تازه آشکار می‌شود از دست می‌دهیم.</dd>
+	<dt id="block-e4bc1fbffc522ecd" data-anchor="">False negative</dt>
+	<dd id="block-f3492e609a6aaba2" data-anchor="">test احتمالاً نباید شکست می‌خورد، اما آن‌قدر که باید از cache استفاده نمی‌کنیم. سپس لازم است پاسخ‌ها به‌روز شوند که شاید زمان زیادی ببرد و شکست‌های testی ایجاد کند که باید رفع شوند. بسیاری از آن‌ها شاید مشکل واقعی نباشند. فرایند اغلب جلوی submit را می‌گیرد و این مطلوب نیست.</dd>
+</dl>
+
+<p id="block-9b7c97b664589329" data-anchor="">در حالت ایدئال سیستم record/replay فقط تغییر مشکل‌ساز را تشخیص می‌دهد و فقط وقتی خود درخواست تغییر معناداری کرده به cache miss می‌خورد. اگر آن تغییر مشکلی ایجاد کند، نویسنده test را با پاسخ به‌روز دوباره اجرا می‌کند، می‌بیند هنوز شکست می‌خورد و از مشکل خبردار می‌شود. در عمل فهمیدن اینکه درخواست در سیستمی بزرگ و پیوسته در حال تغییر، به‌شکل معنادار عوض شده است، می‌تواند بسیار دشوار باشد.</p>
+
+<aside data-type="sidebar" id="block-fea0619e455f6fa6" data-anchor=""><div id="the_hermetic_google_assistant" class="sidebar" data-anchor="">
+<h5 id="block-05be4c588be1e41a" data-anchor="">Google Assistant به‌شکل hermetic</h5>
+
+<p id="block-e27c7f08d41bae22" data-anchor="">Google Assistant<span id="idm46445087166920" data-type="indexterm" data-anchor=""></span> به مهندسان frameworkی برای اجرای end-to-end test می‌دهد. شامل <span id="idm46445087165656" data-type="indexterm" data-anchor=""></span>test fixtureی است که امکان آماده کردن query، تعیین شبیه‌سازی روی گوشی یا دستگاه خانهٔ هوشمند و اعتبارسنجی پاسخ‌ها در سراسر گفت‌وگو با Google Assistant را فراهم می‌کند.</p>
+
+<p id="block-64e4931c6b435221" data-anchor="">یکی از موفقیت‌های بزرگ تیم، کاملاً hermetic کردن test suite در presubmit بود. قبلاً وقتی test غیرhermetic در presubmit اجرا می‌شد، مرتب شکست می‌خورد. بعضی روزها تیم می‌دید بیش از <bdi dir="ltr">50</bdi> تغییرِ کد از نتایج test عبور می‌کنند و آن‌ها را در نظر نمی‌گیرند. با hermetic کردن presubmit، زمان اجرا <bdi dir="ltr">14</bdi> برابر کمتر شد و flakiness تقریباً به صفر رسید. هنوز شکست پیش می‌آید اما معمولاً پیدا کردن و <bdi dir="ltr" lang="en">rollback</bdi> کردن تغییر مربوط نسبتاً آسان است.</p>
+
+<p id="block-99b90178846994c3" data-anchor="">حالا که test غیرhermetic به post-submit منتقل شده، شکست‌ها همان‌جا انباشته می‌شوند. debug کردن end-to-end test ناموفق هنوز سخت است و بعضی تیم‌ها حتی برای تلاش وقت ندارند، پس غیرفعالش می‌کنند. از توقف همهٔ توسعه بهتر است، اما ممکن است به شکست در production منجر شود.</p>
+
+<p id="block-3f80df7c7cc3d356" data-anchor="">یکی از چالش‌های فعلی تیم این است که سازوکار cache را دقیق‌تر تنظیم کند تا presubmit بدون ایجاد شکنندگی زیاد، نوع‌های بیشتری از مشکل را بگیرد که قبلاً فقط در post-submit کشف می‌شدند.</p>
+
+<p id="block-644423bde1465326" data-anchor="">مسئلهٔ دیگر این است که برای Assistant غیرمتمرکز چطور presubmit testing انجام دهیم، وقتی اجزا به microserviceهای مستقل منتقل می‌شوند. چون stack آن بزرگ و پیچیده است، اجرای hermetic stack در presubmit از نظر کار مهندسی، هماهنگی و منابع خیلی گران تمام می‌شود.</p>
+
+<p id="block-2cfe7314783b4328" data-anchor="">در نهایت تیم با راهبرد تازه‌ای برای failure <bdi dir="ltr" lang="en">isolation</bdi> در post-submit، از این تمرکززدایی استفاده می‌کند. برای هرکدام از <em>N</em> microservice در Assistant، تیم محیطی برای post-submit اجرا می‌کند که شامل microservice ساخته‌شده از head و نسخهٔ production یا نزدیک به آن برای <em>N</em> − <bdi dir="ltr">1</bdi> سرویس دیگر است. به این ترتیب مشکل به سرور تازه‌ساخته محدود می‌شود. هزینهٔ فراهم کردن این چیدمان معمولاً در حد <em>O</em>(<em>N</em><sup><bdi dir="ltr">2</bdi></sup>) است، اما تیم با قابلیتی به‌نام <em>hotswapping</em> هزینه را به <em>O</em>(<em>N</em>) می‌رساند. hotswapping اجازه می‌دهد درخواست به سرور بگوید آدرس backend همیشگی را با آدرسی دیگر برای فراخوانی جایگزین کند. پس فقط <em>N</em> سرور باید اجرا شوند، یکی برای هر microservice که از head گرفته شده است. می‌توان مجموعهٔ یکسانی از backendهای production را در هر یک از این <em>N</em> «محیط» به کار گرفت.</p>
+</div></aside>
+
+<p id="block-2c9dff8887221826" data-anchor="">دیدیم hermetic testing هم ناپایداری test بزرگ‌تر را کاهش می‌دهد و هم به failure <bdi dir="ltr" lang="en">isolation</bdi> کمک می‌کند. به این ترتیب دو چالش مهم CI را که در بخش قبل گفتیم پوشش می‌دهد. البته hermetic backend می‌تواند گران‌تر باشد چون منابع بیشتری می‌خواهد و دیرتر راه می‌افتد. بسیاری از تیم‌ها در محیط test ترکیبی از hermetic backend و live backend دارند.<span id="idm46445087154504" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-68df7398b80e6f41" data-anchor=""><div id="ci_at_google" class="sect1" data-anchor="">
+<h1 id="block-66d13f0f997168a9" data-anchor="">CI در Google</h1>
+
+<p id="block-000d21a679635490" data-anchor="">حالا دقیق‌تر ببینیم CI در Google چگونه پیاده شده است.<span id="ix_CIGoo" data-type="indexterm" data-anchor=""></span> اول continuous build سراسری خودمان یعنی TAP را می‌بینیم که اکثریت تیم‌های Google به کار می‌برند. بررسی می‌کنیم چگونه بعضی روش‌ها را ممکن می‌کند و به بعضی چالش‌های بخش قبل می‌پردازد. سپس سراغ یک برنامه یعنی Google Takeout می‌رویم و می‌بینیم تحول CI چطور به رشد آن در نقش پلتفرم و سرویس کمک کرد.</p>
+
+<aside data-type="sidebar" id="block-f82c4cf9e18aa893" data-anchor=""><div id="tap_googleapostrophes_global_continuous" class="sidebar" data-anchor="">
+<h5 id="block-68080bb32f40f5ed" data-anchor="">TAP، Continuous Build سراسری Google</h5>
+
+<p class="byline" id="block-b3d0776bcb7e626d" data-anchor="">Adam Bender</p>
+
+<p id="block-54ab1ddcf4d3aafa" data-anchor="">روی تمام codebase یک continuous build عظیم به‌نام Test Automation Platform یا TAP اجرا می‌کنیم.<span id="ix_CIGooTAP" data-type="indexterm" data-anchor=""></span><span id="ix_TAP" data-type="indexterm" data-anchor=""></span> بیشتر testهای خودکار را اجرا می‌کند. چون monorepo داریم، TAP مستقیماً دروازهٔ تقریباً همهٔ تغییرهای Google است. روزانه بیش از <bdi dir="ltr">50,000</bdi> تغییر یکتا را مدیریت می‌کند <em>و</em> بیش از چهار میلیارد test case منفرد اجرا می‌کند.</p>
+
+<p id="block-fd3e525598469949" data-anchor="">TAP قلب زیرساخت توسعهٔ Google است. از نظر مفهومی فرایند ساده است. وقتی مهندسی می‌خواهد کد را submit کند، TAP testهای مربوط را اجرا و موفقیت یا شکست را گزارش می‌کند. اگر testها موفق شوند، تغییر اجازهٔ ورود به codebase را می‌گیرد.</p>
+
+<h3 id="block-712ea45abc60a7df" data-anchor="">بهینه‌سازی presubmit</h3>
+
+<p id="block-230c710fcd4093ae" data-anchor="">برای گرفتن سریع<span id="idm46445087139912" data-type="indexterm" data-anchor=""></span> و مداوم مشکل‌ها، باید مطمئن شویم test روی هر تغییر اجرا می‌شود. <span id="idm46445087138360" data-type="indexterm" data-anchor=""></span>بدون CB، اجرای testها اغلب به تشخیص مهندس واگذار می‌شود و در نتیجه چند مهندس باانگیزه سعی می‌کنند همه را اجرا کنند و به شکست‌ها برسند.</p>
+
+<p id="block-24dddf76deb1f76c" data-anchor="">همان‌طور که گفتیم، انتظار طولانی اجرای همهٔ testها در presubmit می‌تواند اختلال جدی ایجاد کند و گاهی ساعت‌ها طول بکشد. برای کم کردن انتظار، رویکرد CB گوگل اجازه می‌دهد تغییر بالقوه ناسازگار وارد repository شود. به یاد داشته باشید که فوراً برای بقیهٔ شرکت قابل مشاهده می‌شود. فقط از هر تیم می‌خواهیم مجموعهٔ کوچکی از testهای سریع، اغلب unit testهای پروژه، بسازد که می‌توان قبل از submit تغییر و معمولاً پیش از فرستادن برای code review اجرا کرد. این همان presubmit است. به‌تجربه، تغییری که presubmit را می‌گذراند با احتمال بسیار بالا، بیش از <bdi dir="ltr">95%</bdi>، بقیهٔ testها را هم می‌گذراند. خوش‌بینانه اجازه می‌دهیم integrate شود تا دیگر مهندسان استفاده از آن را شروع کنند.</p>
+
+<p id="block-f4b1966ecc82e818" data-anchor="">پس از submit تغییر، TAP را برای اجرای async همهٔ testهای بالقوه متأثر به کار می‌بریم، از جمله testهای بزرگ‌تر و کندتر.</p>
+
+<p id="block-7de384e0b5356edf" data-anchor="">وقتی تغییری در TAP باعث شکست test می‌شود، باید سریع اصلاح شود تا جلوی کار بقیهٔ مهندسان را نگیرد. هنجاری فرهنگی داریم که مهندسان را به‌شدت از commit کردن کار تازه روی testهای شناخته‌شدهٔ ناموفق بازمی‌دارد، هرچند flaky test این کار را سخت می‌کند. بنابراین تغییری که build تیمی را در TAP می‌شکند ممکن است پیشروی تیم یا build کردن release تازه را متوقف کند. به همین دلیل رسیدگی سریع به خرابی ضروری است.</p>
+
+<p id="block-46b24b300c5cca1f" data-anchor="">برای رسیدگی به چنین خرابی‌هایی، هر تیم «Build Cop» دارد. Build Cop مسئول این است که تمام testهای پروژهٔ مشخصش موفق بمانند، فرقی ندارد چه کسی خرابشان کرده. وقتی از شکست test در پروژه خبردار می‌شود، کارهایش را کنار می‌گذارد و build را درست می‌کند. معمولاً تغییر مقصر را پیدا می‌کند و تصمیم می‌گیرد <bdi dir="ltr" lang="en">rollback</bdi> لازم است که راه ترجیحی است، یا می‌توان با تغییری تازه رو به جلو اصلاحش کرد که پرریسک‌تر است.</p>
+
+<p id="block-10f7a95a9a92ac6a" data-anchor="">در عمل، پذیرفتن trade-offِ commit قبل از بررسی همهٔ testها ارزش داشته است. میانگین انتظار برای submit تغییر حدود <bdi dir="ltr">11</bdi> دقیقه است و اغلب کار در پس‌زمینه پیش می‌رود. در کنار نظم Build Cop، می‌توانیم خرابی کشف‌شده با testهای طولانی‌تر را با کمترین اختلال به‌خوبی شناسایی و رفع کنیم.</p>
+
+<h3 id="block-41bdc2044e610e0b" data-anchor="">پیدا کردن تغییر مقصر</h3>
+
+<p id="block-a1e56ee7445e8461" data-anchor="">یکی از مشکلات test suite بزرگ در Google پیدا کردن تغییر مشخصی است که test را خراب کرده.<span id="idm46445087131176" data-type="indexterm" data-anchor=""></span><span id="idm46445087129784" data-type="indexterm" data-anchor=""></span> روی کاغذ ساده به نظر می‌رسد. یک تغییر را بگیرید، testها را اجرا کنید و اگر حتی یک test شکست خورد، تغییر را مشکل‌دار علامت بزنید. متأسفانه به علت flake فراوان و مشکل گهگاه زیرساخت testing، تشخیص شکست واقعی آسان نیست. علاوه بر آن TAP باید روزانه تغییرهای آن‌قدر زیادی، بیش از یکی در ثانیه، بررسی کند که دیگر نمی‌تواند هر test را روی هر تغییر اجرا کند. در عوض تغییرهای مرتبط را در batch جمع می‌کند تا تعداد testهای یکتایی که لازم است اجرا شوند کم شود. این روش اجرای test را سریع‌تر می‌کند اما ممکن است معلوم نباشد چه تغییری در batch یک test را شکسته است.</p>
+
+<p id="block-fd4f47bee5f2aab4" data-anchor="">برای سریع‌تر پیدا کردن شکست دو روش داریم. اول TAP خودش batch ناموفق را به تغییرهای منفرد تقسیم می‌کند و testها را جداگانه روی هر تغییر دوباره اجرا می‌کند. گاهی یافتن شکست با این روش زمان می‌برد. علاوه بر آن ابزار یافتن تغییر مقصر داریم که هر توسعه‌دهنده می‌تواند با آن در batch تغییرها binary search کند و مورد مشکوک را پیدا کند.</p>
+
+<h3 id="block-9d1376f7e2e04de2" data-anchor="">مدیریت شکست</h3>
+
+<p id="block-bf0e8ba37195c2df" data-anchor="">پس از جدا کردن تغییر ناسازگار باید در سریع‌ترین زمان آن را رفع کرد.<span id="idm46445087125720" data-type="indexterm" data-anchor=""></span><span id="idm46445087124328" data-type="indexterm" data-anchor=""></span> وجود test ناموفق می‌تواند خیلی زود اعتماد به test suite را کاهش دهد. همان‌طور که گفتیم، اصلاح build خراب مسئولیت Build Cop است و مؤثرترین ابزارش <em><bdi dir="ltr" lang="en">rollback</bdi></em> است.</p>
+
+<p id="block-719f5d63e7a280f9" data-anchor=""><bdi dir="ltr" lang="en">rollback</bdi> اغلب سریع‌ترین و امن‌ترین راه رفع خرابی build است، چون سیستم را سریع به وضعیت سالم شناخته‌شده برمی‌گرداند.<sup><a id="ch01fn248-marker" data-type="noteref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn248" data-fragment="ch01fn248" role="doc-noteref" data-anchor="">12</a></sup> در واقع TAP به‌تازگی ارتقا یافته تا وقتی اطمینان بالایی دارد تغییری مقصر است، خودکار آن را <bdi dir="ltr" lang="en">rollback</bdi> کند.</p>
+
+<p id="block-8aff602d69309e42" data-anchor=""><bdi dir="ltr" lang="en">rollback</bdi> سریع در کنار test suite بهره‌وری را حفظ می‌کند. test به ما اطمینان می‌دهد تغییر کنیم و <bdi dir="ltr" lang="en">rollback</bdi> به ما اطمینان می‌دهد تغییر را برگردانیم. بدون test، <bdi dir="ltr" lang="en">rollback</bdi> امن نیست. بدون <bdi dir="ltr" lang="en">rollback</bdi>، test خراب زود رفع نمی‌شود و اطمینان به سیستم پایین می‌آید.</p>
+
+<h3 id="block-2a59c4dd7549a2e5" data-anchor="">محدودیت منابع</h3>
+
+<p id="block-42e2a74e7033dd93" data-anchor="">مهندسان می‌توانند test را محلی اجرا کنند، اما بیشتر testها <span id="idm46445087118792" data-type="indexterm" data-anchor=""></span>روی یک سیستم توزیع‌شدهٔ build و test به‌نام <em>Forge</em> اجرا می‌شوند. <span id="idm46445087116696" data-type="indexterm" data-anchor=""></span>Forge به مهندسان اجازه می‌دهد build و test را در دیتاسنترهای ما اجرا کنند و بیشترین parallelism را به دست آورند. در مقیاس ما، منابع لازم برای همهٔ testهای درخواستی مهندسان و همهٔ testهای فرایند CB بسیار زیاد است. حتی با این حجم منابع پردازشی، سیستم‌هایی مثل Forge و TAP محدودیت منابع دارند. برای کنار آمدن با محدودیت، مهندسان TAP راه‌های هوشمندانه‌ای پیدا کرده‌اند تا تعیین کنند کدام test چه وقت اجرا شود و برای اعتبارسنجی هر تغییر کمترین منابع مصرف شود.</p>
+
+<p id="block-3b0d325e2f2810c9" data-anchor="">راه اصلی تشخیص testهای لازم، تحلیل گراف dependencyهای downstream برای هر تغییر است. ابزارهای build توزیع‌شدهٔ Google، یعنی Forge و Blaze، <span id="idm46445087114200" data-type="indexterm" data-anchor=""></span>نسخه‌ای نزدیک به real-time از گراف dependency سراسری را نگه می‌دارند و به TAP می‌دهند. TAP سریع می‌فهمد کدام test در downstream هر تغییر است و حداقل مجموعه را اجرا می‌کند تا از امن بودن تغییر مطمئن شود.</p>
+
+<p id="block-820f64051679c887" data-anchor="">عامل دیگری که بر استفاده از TAP اثر دارد سرعت testهاست. TAP اغلب می‌تواند تغییر با testهای کمتر را زودتر از تغییر با test بیشتر اجرا کند. این ترجیح مهندسان را به نوشتن تغییر کوچک و متمرکز ترغیب می‌کند. فرق انتظار بین تغییری که <bdi dir="ltr">100</bdi> test راه می‌اندازد و تغییری که <bdi dir="ltr">1,000</bdi> test راه می‌اندازد در یک روز شلوغ می‌تواند ده‌ها دقیقه باشد. مهندسانی که می‌خواهند کمتر منتظر بمانند، در نهایت تغییرهای کوچک‌تر و هدفمندتر می‌سازند و همه سود می‌برند.<span id="idm46445087111544" data-type="indexterm" data-anchor=""></span><span id="idm46445087109576" data-type="indexterm" data-anchor=""></span></p>
+</div></aside>
+
+<section data-type="sect2" id="block-4bfdeb2e1f469608" data-anchor=""><div id="ci_case_study_google_takeout" class="sect2" data-anchor="">
+<h2 id="block-af0c1f870d66ff34" data-anchor="">مطالعهٔ موردی CI در Google Takeout</h2>
+
+<p id="block-8b258a9f5ee09e57" data-anchor="">Google Takeout در <bdi dir="ltr">2011</bdi> به‌عنوان محصول backup و دانلود داده شروع شد. بنیان‌گذارانش<span id="ix_GooTkcs" data-type="indexterm" data-anchor=""></span> پیش‌گام ایدهٔ <span id="ix_CIGoocs" data-type="indexterm" data-anchor=""></span>«آزادی داده» بودند، یعنی کاربر باید بتواند به‌آسانی داده‌اش را در قالب قابل استفاده هر جا می‌رود همراه ببرد. خودشان Takeout را با چند محصول Google یکپارچه کردند تا در صورت درخواست، آرشیو عکس‌ها، فهرست مخاطبان و مانند آن برای دانلود تولید شود. Takeout مدت زیادی کوچک نماند و هم به‌عنوان پلتفرم و هم سرویس برای انواع محصولات Google رشد کرد. CI مؤثر برای سالم ماندن هر پروژهٔ بزرگ اهمیت مرکزی دارد و وقتی برنامه سریع رشد می‌کند به‌ویژه حیاتی است.</p>
+
+<section data-type="sect3" id="block-96d815bf82195c39" data-anchor=""><div id="scenario_hashone_continuously_broken_de" class="sect3" data-anchor="">
+<h3 id="block-501d1e34a56e3bfb" data-anchor="">سناریوی <bdi dir="ltr">1</bdi> ـ خرابی مداوم deploy در dev</h3>
+
+<p id="block-2f54420cb2658f82" data-anchor=""><strong>مسئله.</strong> Takeout به‌عنوان ابزار قدرتمند دریافت، آرشیو و دانلود داده در سراسر Google اسم در کرد و تیم‌های دیگر برای <bdi dir="ltr" lang="en">API</bdi> به آن رو آوردند تا برنامهٔ خودشان قابلیت backup و دانلود بدهد. از جمله Google Drive که دانلود پوشه‌هایش با Takeout انجام می‌شود و Gmail برای پیش‌نمایش ZIP. در مجموع Takeout از backend تنها محصول اولیهٔ Google Takeout به ارائه‌دهندهٔ <bdi dir="ltr" lang="en">API</bdi> برای دست‌کم <bdi dir="ltr">10</bdi> محصول دیگر Google با دامنهٔ وسیعی از قابلیت‌ها تبدیل شد.</p>
+
+<p id="block-7de95c2c67c050f5" data-anchor="">تیم تصمیم گرفت هر <bdi dir="ltr" lang="en">API</bdi> تازه را به‌شکل instance سفارشی deploy کند. از همان binaryهای اصلی Takeout استفاده کرد اما پیکربندی هرکدام را کمی عوض کرد. مثلاً محیط دانلود دسته‌ای Drive بزرگ‌ترین مجموعهٔ ماشین‌ها، بیشترین quota برای دریافت فایل از Drive <bdi dir="ltr" lang="en">API</bdi> و منطق authentication اختصاصی دارد تا کاربرانی که وارد حساب نشده‌اند هم بتوانند پوشه‌های عمومی را دانلود کنند.</p>
+
+<p id="block-3f85160e541db0ef" data-anchor="">به‌زودی Takeout با «مشکل flag» روبه‌رو شد. flag افزوده‌شده برای یک instance بقیه را می‌شکست و سرورها به‌علت ناسازگاری پیکربندی بالا نمی‌آمدند و deploy خراب می‌شد. کنار پیکربندی قابلیت‌ها، پیکربندی امنیت و ACL هم بود. مثلاً سرویس دانلود مصرف‌کنندهٔ Drive نباید به کلیدهایی دسترسی می‌داشت که خروجی‌های سازمانی Gmail را رمزگذاری می‌کنند. پیکربندی به‌سرعت پیچیده شد و تقریباً هر شب خرابی داشتیم.</p>
+
+<p id="block-32ca4ed89679c408" data-anchor="">چند تلاش برای باز کردن گره‌های پیکربندی و modular کردن آن شد، اما مسئلهٔ بزرگ‌تر این بود که مهندس Takeout هنگام تغییر کد عملاً نمی‌توانست دستی test کند که هر سرور در هر پیکربندی بالا می‌آید. تا deploy روز بعد از شکست پیکربندی باخبر نمی‌شدند. TAP در presubmit و post-submit، unit test اجرا می‌کرد، اما برای این مسئله‌ها کافی نبود.</p>
+
+<section data-type="sect4" id="block-2b77ffbd627f0bd9" data-anchor=""><div id="what_the_team_did" class="sect4" data-anchor="">
+<h4 id="block-f6011b31e5b0d8e6" data-anchor="">تیم چه کرد؟</h4>
+
+<p id="block-94116d1acd1db48e" data-anchor="">تیم برای هر instance محیط‌های کوچک، موقت و sandboxed ساخت که در presubmit اجرا می‌شدند و سلامت همهٔ سرورها هنگام شروع را می‌آزمودند. اجرای محیط‌های موقت در presubmit جلوی <bdi dir="ltr">95%</bdi> از خرابی‌های سرور بر اثر پیکربندی بد را گرفت و شکست deploy شبانه را <bdi dir="ltr">50%</bdi> کاهش داد.</p>
+
+<p id="block-471a8277ec45e84e" data-anchor="">این presubmit testهای sandboxed شکست deploy را به‌شدت کم کردند، اما کامل از میان نبردند. به‌خصوص end-to-end testهای Takeout هنوز زیاد deploy را خراب می‌کردند و اجرای آن‌ها در presubmit سخت بود. چون از حساب test استفاده می‌کردند که در بعضی جنبه‌ها مانند حساب واقعی رفتار می‌کند و مشمول همان قیدهای امنیتی و حریم خصوصی است. طراحی دوبارهٔ آن‌ها برای سازگاری با presubmit کار بیش از حد بزرگی بود.</p>
+
+<p id="block-80721994a50d3c67" data-anchor="">اگر تیم نمی‌توانست در presubmit، end-to-end test اجرا کند، چه وقت می‌توانست؟ تیم می‌خواست نتایج سریع‌تر از deploy محیط dev در روز بعد برسند و اجرای هر دو ساعت را نقطهٔ شروع مناسبی دید. تیم نمی‌خواست به این فراوانی deploy کامل dev انجام دهد، چون سربار داشت و فرایندهای طولانی را که مهندسان در dev می‌آزمودند مختل می‌کرد. ساخت محیط مشترک test تازه هم برای تأمین منابع سربار زیادی به نظر می‌رسید. به‌علاوه پیدا کردن تغییر مقصر، یعنی deployی که باعث شکست شده، شاید کار دستی نامطلوبی می‌خواست.</p>
+
+<p id="block-e7b04745133d6d5c" data-anchor="">تیم محیط‌های sandboxed را از presubmit دوباره به کار گرفت و به‌آسانی به محیط تازهٔ post-submit گسترش داد. برخلاف presubmit، post-submit از نظر حفاظت‌های امنیتی اجازهٔ استفاده از حساب‌های test را داشت، از جمله به این علت که کد تأیید شده بود. پس می‌شد end-to-end testها را آنجا اجرا کرد. CI در post-submit هر دو ساعت اجرا می‌شود. تازه‌ترین کد و پیکربندی را از green head می‌گیرد، یک RC می‌سازد و همان end-to-end test suiteِ dev را روی آن اجرا می‌کند.</p>
+</div></section>
+
+<section data-type="sect4" id="block-73b6e7b06ce2ed88" data-anchor=""><div id="lesson_learne" class="sect4" data-anchor="">
+<h4 id="block-999271950bf63812" data-anchor="">درس آموخته‌شده</h4>
+
+<p id="block-4a3db0a679b40659" data-anchor="">feedback loopهای سریع‌تر از مشکل deployهای dev جلوگیری می‌کنند.</p>
+
+<ul id="block-9505a071dbe7fd95" data-anchor="">
+	<li id="block-6c7fd71d6770a8e2" data-anchor="">
+	<p id="block-131243e1f3ed58e8" data-anchor="">انتقال test محصولات مختلف Takeout از «بعد از deploy شبانه» به presubmit، جلوی <bdi dir="ltr">95%</bdi> از خرابی سرورها بر اثر پیکربندی بد را گرفت و شکست deploy شبانه را <bdi dir="ltr">50%</bdi> کاهش داد.</p>
+	</li>
+	<li id="block-786cd16640ad5935" data-anchor="">
+	<p id="block-6d88d445d1ead332" data-anchor="">هرچند نتوانستیم end-to-end test را تا presubmit جلو بیاوریم، از «بعد از deploy شبانه» به «post-submit در دو ساعت» منتقل شد. در عمل تعداد تغییرهای مظنون <bdi dir="ltr">12</bdi> برابر کمتر شد.</p>
+	</li>
+</ul>
+</div></section>
+</div></section>
+
+<section data-type="sect3" id="block-bfe115413ee989fb" data-anchor=""><div id="scenario_hashtwo_indecipherable_test_lo" class="sect3" data-anchor="">
+<h3 id="block-e60e480c66031f8b" data-anchor="">سناریوی <bdi dir="ltr">2</bdi> ـ <bdi dir="ltr" lang="en">log</bdi>های test که به‌سختی خوانده می‌شوند</h3>
+
+<p id="block-7bb9c8180b4ca90e" data-anchor=""><strong>مسئله.</strong> با افزودن محصولات بیشتر Google، Takeout به پلتفرمی بالغ تبدیل شد. تیم‌های محصول می‌توانستند plug-in دارای کد دریافت دادهٔ محصول را مستقیم وارد binaryِ Takeout کنند. مثلاً plug-inِ Google Photos بلد است عکس، metadata آلبوم و مانند آن را بگیرد. Takeout از «چند» محصول اولیه گذشته و اکنون با بیش از <em><bdi dir="ltr">90</bdi></em> محصول یکپارچه است.</p>
+
+<p id="block-cdfc1d9692cbe8bc" data-anchor="">end-to-end testهای Takeout شکست‌ها را در <bdi dir="ltr" lang="en">log</bdi> می‌ریختند و این روش برای <bdi dir="ltr">90</bdi> plug-in محصول مقیاس نمی‌گرفت. هرچه محصولات بیشتری وصل شدند، شکست‌های بیشتری هم وارد شدند. با اینکه پس از افزودن CI در post-submit، تیم test را زودتر و بیشتر اجرا می‌کرد، باز چند شکست در <bdi dir="ltr" lang="en">log</bdi> انباشته می‌شدند و به‌سادگی از چشم می‌افتادند. مرور <bdi dir="ltr" lang="en">log</bdi>ها وقت‌گیر و کلافه‌کننده شد و testها تقریباً همیشه شکست می‌خوردند.</p>
+
+<section data-type="sect4" id="block-28499bb6d6b1baa9" data-anchor=""><div id="what_the_team_di" class="sect4" data-anchor="">
+<h4 id="block-00a104948a2c1832" data-anchor="">تیم چه کرد؟</h4>
+
+<p id="block-d4acfb5e93ca3059" data-anchor="">تیم testها را به suite پویا و مبتنی بر پیکربندی refactor کرد و از <a href="https://oreil.ly/UxkHk">parameterized test runner</a> استفاده کرد. نتیجه در UI خواناتری گزارش می‌شد که وضعیت هر test را سبز یا قرمز نشان می‌داد و دیگر نیازی به کندوکاو <bdi dir="ltr" lang="en">log</bdi> نبود. debug شکست‌ها را هم آسان‌تر کردند، به‌خصوص با نمایش اطلاعات شکست و لینک <bdi dir="ltr" lang="en">log</bdi> مستقیم در پیام خطا. مثلاً اگر Takeout نتواند فایل را از Gmail بگیرد، test به‌طور پویا لینکی می‌سازد که ID فایل را در <bdi dir="ltr" lang="en">log</bdi>های Takeout جست‌وجو می‌کند و آن را در پیام شکست می‌گذارد. این کار بیشتر مراحل debug را برای مهندسان plug-in محصول خودکار کرد و کمتر لازم شد تیم Takeout به آن‌ها <bdi dir="ltr" lang="en">log</bdi> بفرستد. <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/the_teamapostrophes_involvement_in_debu" data-fragment="the_teamapostrophes_involvement_in_debu">شکل <bdi dir="ltr">23-3</bdi></a> این اثر را نشان می‌دهد.</p>
+
+<figure id="the_teamapostrophes_involvement_in_debu" class="figure" data-anchor=""><img data-resource="assets/seag-2303-602779bff542.png" alt="میزان درگیری تیم در debug قابلیت‌های client" width="1430" height="766" id="block-998457e11c4b992f" data-anchor="">
+<figcaption id="block-e8030984f23d3a6e" data-anchor=""><span class="label">شکل <bdi dir="ltr">23-3</bdi>. </span>میزان درگیری تیم در debug شکست‌های <bdi dir="ltr" lang="en">client</bdi></figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect4" id="block-6acf4f592336d9aa" data-anchor=""><div id="lesson_learned" class="sect4" data-anchor="">
+<h4 id="block-6831d11fea654152" data-anchor="">درس آموخته‌شده</h4>
+
+<p id="block-fa00472fab43a466" data-anchor="">بازخورد CI که در دسترس و قابل اقدام باشد، شکست test را کاهش می‌دهد و بهره‌وری را بالا می‌برد. این کارها مشارکت تیم Takeout را در debug کردن شکست testهای <bdi dir="ltr" lang="en">client</bdi>، یعنی plug-in محصولات، <bdi dir="ltr">35%</bdi> کم کرد.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect3" id="block-f946ead6ecf3dbbb" data-anchor=""><div id="scenario_hashthree_debugging_quotation" class="sect3" data-anchor="">
+<h3 id="block-61738f1807d8dd59" data-anchor="">سناریوی <bdi dir="ltr">3</bdi> ـ debug کردن «تمام Google»</h3>
+
+<p id="block-8008f29a42bfd366" data-anchor=""><strong>مسئله.</strong> یکی از اثرهای جالب CIِ Takeout که تیم پیش‌بینی نکرده بود این است که با بررسی خروجی حدود <bdi dir="ltr">90</bdi> محصول کاربرمحور در قالب آرشیو، عملاً «تمام Google» را می‌آزمودند و مشکل‌هایی را پیدا می‌کردند که ربطی به Takeout نداشتند. این اتفاق خوب بود و Takeout می‌توانست به کیفیت محصولات Google در مجموع کمک کند، اما برای CI خود تیم مسئله‌ای ایجاد کرد. به failure <bdi dir="ltr" lang="en">isolation</bdi> بهتر نیاز داشتند تا بفهمند کدام مشکلات از build خودشان، که اقلیت بودند، و کدام از microserviceهای با coupling کم پشت <bdi dir="ltr" lang="en">API</bdi>های محصولی می‌آیند که فراخوانی می‌کنند.</p>
+
+<section data-type="sect4" id="block-b682be9a637e59bb" data-anchor=""><div id="what_the_team_did-id00141" class="sect4" data-anchor="">
+<h4 id="block-2e13a0e4f706a434" data-anchor="">تیم چه کرد؟</h4>
+
+<p id="block-ba2deac5dfd9d8e5" data-anchor="">راه تیم اجرای مداوم دقیقاً همان test suiteِ post-submit CI در برابر production بود. پیاده کردنش ارزان بود و معلوم می‌کرد کدام شکست در build خودشان تازه است و کدام در production رخ می‌دهد. مثلاً در نتیجهٔ release یک microservice در جای دیگری «در Google».</p>
+</div></section>
+
+<section data-type="sect4" id="block-3ca7c886f05a454e" data-anchor=""><div id="lesson_learned-id00056" class="sect4" data-anchor="">
+<h4 id="block-e79265f71bdb2dbe" data-anchor="">درس آموخته‌شده</h4>
+
+<p id="block-2db77f85b2359a14" data-anchor="">اجرای یک test suite روی production و CI در post-submit، با binary تازه اما همان live backend، راه ارزانی برای failure <bdi dir="ltr" lang="en">isolation</bdi> است.</p>
+</div></section>
+
+<section data-type="sect4" id="block-03f8a3fe73034010" data-anchor=""><div id="remaining_challenge" class="sect4" data-anchor="">
+<h4 id="block-687c9bb269c7b70a" data-anchor="">چالش باقی‌مانده</h4>
+
+<p id="block-7c3cb51406cf3044" data-anchor="">با یکپارچه شدن Takeout با محصولات بیشتر و پیچیده‌تر شدن آن محصولات، بار testing «تمام Google» بیشتر می‌شود. البته این تعبیر اغراق‌آمیز است، چون بیشتر مشکل‌های محصول را همان تیم محصول می‌گیرد. مقایسهٔ دستی CI و production وقت ارزشمند Build Cop را مصرف می‌کند.</p>
+</div></section>
+
+<section data-type="sect4" id="block-6910bcb976e62ed4" data-anchor=""><div id="future_improvement-id00045" class="sect4" data-anchor="">
+<h4 id="block-20e72982aec54583" data-anchor="">بهبود آینده</h4>
+
+<p id="block-ac4890bf65dab281" data-anchor="">این وضعیت فرصتی برای امتحان کردن hermetic testing با record/replay در CI مرحلهٔ post-submitِ Takeout است. در نظریه، دیگر شکست <bdi dir="ltr" lang="en">API</bdi> محصول در backend وارد CIِ Takeout نمی‌شود. به این ترتیب suite پایدارتر و در کشف شکست‌های ناشی از دو ساعت اخیر تغییرهای Takeout کارآمدتر خواهد شد، یعنی همان هدف اصلی آن.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect3" id="block-ebcf6b153095e68e" data-anchor=""><div id="scenario_hashfour_keeping_it_green" class="sect3" data-anchor="">
+<h3 id="block-cbb50f2fd22b88d9" data-anchor="">سناریوی <bdi dir="ltr">4</bdi> ـ سبز نگه‌داشتن testها</h3>
+
+<p id="block-7321aced1db2d8cb" data-anchor=""><strong>مسئله.</strong> با پشتیبانی پلتفرم از plug-inهای محصول بیشتر که هرکدام end-to-end test داشتند، این testها شکست می‌خوردند و test suiteهای end-to-end تقریباً همیشه خراب بودند. نمی‌شد همهٔ شکست‌ها را فوراً رفع کرد. بسیاری از آن‌ها از bug در binaryِ plug-in محصول می‌آمدند که تیم Takeout بر آن کنترلی نداشت. اهمیت بعضی شکست‌ها بیشتر بود. bug کم‌اولویت یا bug در کد test نیازی نبود release را متوقف کند، ولی bug مهم‌تر چرا. تیم به‌آسانی می‌توانست testها را با comment out کردن غیرفعال کند، اما آن‌وقت شکست‌ها خیلی راحت فراموش می‌شدند.</p>
+
+<p id="block-a255f8d85966dd13" data-anchor="">یکی از منابع رایج شکست، rollout یک قابلیت در plug-in محصول بود. مثلاً قابلیت گرفتن playlist در plug-inِ YouTube می‌توانست چند ماه برای testing در dev فعال باشد تا بالاخره در production روشن شود. Takeout test فقط یکی از نتایج ممکن را می‌شناخت. بنابراین اغلب لازم بود test را در محیط خاصی غیرفعال کنند و در طول rollout وضعیتش را دستی مدیریت کنند.</p>
+
+<section data-type="sect4" id="block-d701ef7e100d27f9" data-anchor=""><div id="what_the_team_did-id00142" class="sect4" data-anchor="">
+<h4 id="block-923134992a23ca4b" data-anchor="">تیم چه کرد؟</h4>
+
+<p id="block-461ae8225c01dfeb" data-anchor="">تیم راهی برای غیرفعال کردن هدفمند testهای ناموفق پیدا کرد. test را با bug مربوط tag می‌کردند و bug را برای تیم مسئول که معمولاً تیم plug-in محصول بود ثبت می‌کردند. اگر test ناموفق tag یک bug را داشت، framework تیم شکست آن را پنهان می‌کرد. به این ترتیب test suite سبز می‌ماند و اطمینان می‌داد همه‌چیز به‌جز مشکل‌های شناخته‌شده موفق است. <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/achieving_greenness_through_left_parent" data-fragment="achieving_greenness_through_left_parent">شکل <bdi dir="ltr">23-4</bdi></a> این روش را نشان می‌دهد.</p>
+
+<figure id="achieving_greenness_through_left_parent" class="figure" data-anchor=""><img data-resource="assets/seag-2304-beed7cc77137.png" alt="سبز نگه‌داشتن suite با غیرفعال کردن مسئولانهٔ testها" width="1124" height="595" id="block-08a88a56fd9d1bd3" data-anchor="">
+<figcaption id="block-7c20839f1d73d6da" data-anchor=""><span class="label">شکل <bdi dir="ltr">23-4</bdi>. </span>سبز نگه‌داشتن suite با غیرفعال کردن مسئولانهٔ testها</figcaption>
+</figure>
+
+<p id="block-5ca3c6726cc2c388" data-anchor="">برای مشکل rollout، تیم به مهندسان plug-in امکان داد نام feature flag یا ID تغییری را مشخص کنند که قابلیت را روشن می‌کند و خروجی مورد انتظار را در هر دو حالت فعال و غیرفعال بدهند. testها می‌توانستند از محیط test بپرسند آیا قابلیت فعال است و خروجی متناظر را اعتبارسنجی کنند.</p>
+
+<p id="block-f95f0a9a43e3b997" data-anchor="">وقتی tagهای bug مربوط به test غیرفعال انباشته شدند و به‌روز نمی‌شدند، تیم پاک‌سازی را خودکار کرد. testها حالا از <bdi dir="ltr" lang="en">API</bdi> سامانهٔ bug می‌پرسیدند که آیا bug بسته شده است. اگر test دارای tagِ شکست عملاً موفق می‌شد و بیش از مدت تعیین‌شده موفق می‌ماند، سیستم درخواست حذف tag می‌داد و اگر bug هنوز باز بود، آن را به‌عنوان رفع‌شده علامت می‌زد. flaky test استثنا بود. تیم اجازه می‌داد test برچسب flaky بگیرد و اگر چنین testی موفق شد سیستم درخواست پاک‌سازی tag نمی‌داد.</p>
+
+<p id="block-12203d13458526c8" data-anchor="">با این تغییرها test suite تا حد زیادی خودش را نگه‌داری می‌کرد، همان‌طور که در <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/mean_time_to_close_bugcomma_after_fix_s" data-fragment="mean_time_to_close_bugcomma_after_fix_s">شکل <bdi dir="ltr">23-5</bdi></a> دیده می‌شود.</p>
+
+<figure id="mean_time_to_close_bugcomma_after_fix_s" class="figure" data-anchor=""><img data-resource="assets/seag-2305-1522deba5f19.png" alt="میانگین زمان بستن bug پس از submit اصلاح" width="1119" height="600" id="block-839ff9c06c057549" data-anchor="">
+<figcaption id="block-3eb878dadbe4b404" data-anchor=""><span class="label">شکل <bdi dir="ltr">23-5</bdi>. </span>میانگین زمان بستن bug پس از submit اصلاح</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect4" id="block-92ead88f82f4e590" data-anchor=""><div id="lessons_learned" class="sect4" data-anchor="">
+<h4 id="block-51dd1d80a187f06c" data-anchor="">درس‌های آموخته‌شده</h4>
+
+<p id="block-f79d2b99b83adfd2" data-anchor="">غیرفعال کردن testهای ناموفقی که بلافاصله نمی‌توان رفعشان کرد، روشی عملی برای سبز نگه‌داشتن suite است و اطمینان می‌دهد از همهٔ شکست‌ها خبر دارید. خودکار کردن نگه‌داری suite، از جمله مدیریت rollout و به‌روزرسانی bugهای پیگیری testهای رفع‌شده، آن را مرتب نگه می‌دارد و جلوی technical debt را می‌گیرد. در اصطلاح DevOps می‌توان metricِ <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/mean_time_to_close_bugcomma_after_fix_s" data-fragment="mean_time_to_close_bugcomma_after_fix_s">شکل <bdi dir="ltr">23-5</bdi></a> را MTTCU یا mean time to clean up نامید.</p>
+</div></section>
+
+<section data-type="sect4" id="block-44ef71dae02e6359" data-anchor=""><div id="future_improvement" class="sect4" data-anchor="">
+<h4 id="block-72cb6c7ab284db49" data-anchor="">بهبود آینده</h4>
+
+<p id="block-ae3fe8ae0e9df0d5" data-anchor="">قدم بعدی مفید می‌تواند خودکار کردن ثبت و tag کردن bug باشد. این کار هنوز دستی و پرزحمت است. همان‌طور که پیش‌تر گفتیم، بعضی تیم‌های بزرگ‌تر ما از قبل خودکارش کرده‌اند.</p>
+</div></section>
+
+<section data-type="sect4" id="block-7133d4d604078ae9" data-anchor=""><div id="further_challenges" class="sect4" data-anchor="">
+<h4 id="block-449c3dbaa5a197e7" data-anchor="">چالش‌های دیگر</h4>
+
+<p id="block-240a37f280bd6e72" data-anchor="">سناریوهای گفته‌شده فقط بخشی از چالش‌های CI در Takeout هستند و مسئله‌های بیشتری مانده‌اند. مثلاً در <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ci_challenges" data-fragment="ci_challenges">«چالش‌های CI»</a> از دشواری جدا کردن شکست سرویس‌های upstream گفتیم. Takeout هنوز هنگام خرابی نادر با منشأ upstream این مسئله را دارد. مثلاً یک به‌روزرسانی امنیتی در زیرساخت streaming مورد استفادهٔ <bdi dir="ltr" lang="en">API</bdi> «دانلود پوشهٔ Drive» پس از deploy در production، رمزگشایی آرشیو را خراب کرد. سرویس‌های upstream خودشان staging و testing دارند، اما بعد از انتشارشان در production راه ساده‌ای نیست که CI خودکار سازگاری‌شان را با Takeout بسنجد. راه‌حل اولیه ساخت محیط CI به‌نام «upstream staging» بود تا binaryهای productionِ Takeout در برابر نسخه‌های stagingِ dependencyهای upstream آزموده شوند. نگه‌داری این روش سخت از آب درآمد و مسئله‌های سازگاری بیشتری میان <span class="keep-together">نسخه‌های staging و production پیش آمد.</span><span id="idm46445087039416" data-type="indexterm" data-anchor=""></span><span id="idm46445087038024" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-103dd4eecb3d9f41" data-anchor=""><div id="but_i_canapostrophet_afford_ci" class="sect2" data-anchor="">
+<h2 id="block-31f4d51c50a9e791" data-anchor="">اگر بودجهٔ CI را ندارم چه؟</h2>
+
+<p id="block-4054ddbc740f3033" data-anchor="">شاید فکر کنید همهٔ این‌ها خوب است ولی وقت و بودجه‌ای برای ساختش ندارید. می‌پذیریم Google ممکن است برای پیاده‌سازی CI منابع بیشتری از startup معمولی داشته باشد. بااین‌حال بسیاری از محصولات خودمان هم آن‌قدر سریع رشد کردند که فرصتی برای توسعهٔ سیستم CI، دست‌کم یک سیستم کافی، نداشتند.</p>
+
+<p id="block-68203fddf3f73112" data-anchor="">در محصول و سازمان خودتان به هزینه‌ای فکر کنید که همین حالا برای مشکل‌هایی می‌پردازید که در production کشف و رفع می‌شوند. این مشکل‌ها هم به کاربر نهایی یا <bdi dir="ltr" lang="en">client</bdi> آسیب می‌زنند و هم به تیم. رسیدگی مداوم به بحران production پراسترس و دلسردکننده است. ساختن سیستم CI هزینه دارد، اما اغلب بخشی از همان هزینه را به مرحله‌ای زودتر و مناسب‌تر منتقل می‌کند. در نتیجه شمار و هزینهٔ مشکل‌هایی که خیلی دیر پیدا می‌شوند پایین می‌آید. CI محصول را پایدارتر می‌کند و فرهنگ توسعهٔ رضایت‌بخش‌تری می‌سازد. مهندسان به اینکه «سیستم» مشکل‌ها را می‌گیرد مطمئن‌ترند و وقت بیشتری برای قابلیت و وقت کمتری برای رفع خرابی دارند.<span id="idm46445087032760" data-type="indexterm" data-anchor=""></span> </p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-9fd9a04a8d9ea84a" data-anchor=""><div id="conclusion-id00027" class="sect1" data-anchor="">
+<h1 id="block-bbfee9de85067a46" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-4112d0d5017be5f9" data-anchor="">فرایندهای CI و بخشی از خودکارسازی آن‌ها را گفتیم و هنوز فاصله تا سیستم CI بی‌نقص داریم. خود سیستم CI هم نرم‌افزار است. هیچ‌وقت کامل نمی‌شود و باید با نیازهای رو به تغییر برنامه و مهندسانی که از آن استفاده می‌کنند تنظیم شود. با تکامل CI در Takeout و زمینه‌های بهبود آینده‌ای که گفتیم، سعی کردیم این موضوع را نشان دهیم.</p>
+</div></section>
+
+<section data-type="sect1" id="block-bf4b485c39cdc0ec" data-anchor=""><div id="tlsemicolondrs-id00129" class="sect1" data-anchor="">
+<h1 id="block-db0cd344c4b44af2" data-anchor="">نکته‌های کلیدی</h1>
+
+<ul id="block-c0fe70ac7802aa96" data-anchor="">
+	<li id="block-568d405a9c42cd3a" data-anchor="">
+	<p id="block-e68553c118d4f596" data-anchor="">سیستم CI تعیین می‌کند چه testهایی چه زمانی اجرا شوند.</p>
+	</li>
+	<li id="block-89c0032712bc46a4" data-anchor="">
+	<p id="block-1384a6bd541d46b9" data-anchor="">با عمر و مقیاس بیشتر codebase، نیاز به CI پررنگ‌تر می‌شود.</p>
+	</li>
+	<li id="block-8133f2644f7bcebe" data-anchor="">
+	<p id="block-d6d3ea2bd5f4a1a0" data-anchor="">CI باید test سریع‌تر و قابل‌اعتمادتر را برای presubmit و test کندتر و کم‌تر deterministic را برای post-submit بهینه کند.</p>
+	</li>
+	<li id="block-ce1e08a19d874045" data-anchor="">
+	<p id="block-644dbdea1c616c49" data-anchor="">بازخورد در دسترس و قابل اقدام کمک می‌کند CI <span id="idm46445087023112" data-type="indexterm" data-anchor=""></span>کارآمدتر شود.</p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-537c4ea823c98e3a" data-anchor=""><p id="ch01fn236" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn236-marker" data-fragment="ch01fn236-marker">1</a></sup> <a href="https://www.martinfowler.com/articles/continuousIntegration.html"><em class="hyperlink">https://www.martinfowler.com/articles/continuousIntegration.html</em></a></p><p id="ch01fn237" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn237-marker" data-fragment="ch01fn237-marker">2</a></sup> Nicole Forsgren و همکاران (<bdi dir="ltr">2018</bdi>). Accelerate: The Science of Lean Software and DevOps: Building and Scaling High Performing Technology Organizations. IT Revolution.</p><p id="ch01fn238" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn238-marker" data-fragment="ch01fn238-marker">3</a></sup> گاهی به این کار «shift left در testing» هم می‌گویند.</p><p id="ch01fn239" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn239-marker" data-fragment="ch01fn239-marker">4</a></sup> <em>Head</em> تازه‌ترین نسخهٔ کد در monorepo ماست. در <bdi dir="ltr" lang="en">workflow</bdi>های دیگر به آن <em>master</em>، <em>mainline</em> یا <em>trunk</em> هم می‌گویند. به همین ترتیب ادغام در head با نام <em>trunk-based development</em> هم شناخته می‌شود.</p><p id="ch01fn240" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn240-marker" data-fragment="ch01fn240-marker">5</a></sup> در Google، release automation را سیستمی جدا از TAP مدیریت می‌کند. اینجا وارد <em>شیوهٔ</em> سرهم کردن RC در release automation نمی‌شویم. در <a href="https://landing.google.com/sre/books"><em>Site Reliability Engineering</em></a> از O’Reilly، فناوری release automation ما یعنی سامانهٔ Rapid با جزئیات آمده است.</p><p id="ch01fn241" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn241-marker" data-fragment="ch01fn241-marker">6</a></sup> CD با experiment و feature flag در <a data-type="xref" data-chapter="ch24" href="#/read/software-engineering-at-google/ch24/continuous_delivery-id00035" data-fragment="continuous_delivery-id00035">فصل <bdi dir="ltr">24</bdi></a> مفصل‌تر بررسی می‌شود.</p><p id="ch01fn242" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn242-marker" data-fragment="ch01fn242-marker">7</a></sup> به این‌ها «mid-air collision» می‌گوییم چون احتمال رخ دادنشان خیلی پایین است. اگر رخ دهند، نتیجه می‌تواند کاملاً غیرمنتظره باشد.</p><p id="ch01fn243" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn243-marker" data-fragment="ch01fn243-marker">8</a></sup> هر تیم در Google زیرمجموعه‌ای از testهای پروژه‌اش را برای presubmit به‌جای post-submit پیکربندی می‌کند. در عمل continuous build در پشت صحنه بعضی presubmit testها را برای post-submit نگه می‌دارد. جلوتر این موضوع را بیشتر بررسی می‌کنیم.</p><p id="ch01fn244" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn244-marker" data-fragment="ch01fn244-marker">9</a></sup> uptime برابر <bdi dir="ltr">100%</bdi> هدف درستی نیست. با توجه به trade-off کسب‌وکار یا محصول چیزی مثل <bdi dir="ltr">99.9%</bdi> یا <bdi dir="ltr">99.999%</bdi> را برگزینید، uptime واقعی را تعریف و پایش کنید و از «بودجهٔ» حاصل برای تصمیم دربارهٔ سرعت انتشار releaseهای پرریسک استفاده کنید.</p><p id="ch01fn245" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn245-marker" data-fragment="ch01fn245-marker">10</a></sup> به نظر ما CI برای اکوسیستم مهندسی نرم‌افزار ضروری است، هرچند اهمیتش هنوز همه‌جا درک نشده است.</p><p id="ch01fn246" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn246-marker" data-fragment="ch01fn246-marker">11</a></sup> در عمل ساخت محیط test <em>کاملاً</em> sandboxed اغلب سخت است، اما با کم کردن dependency بیرونی می‌شود به پایداری مطلوب رسید.</p><p id="ch01fn248" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/ch01fn248-marker" data-fragment="ch01fn248-marker">12</a></sup> هر تغییر در codebase گوگل را می‌شود با دو کلیک <bdi dir="ltr" lang="en">rollback</bdi> کرد.</p></div></div></section></article>

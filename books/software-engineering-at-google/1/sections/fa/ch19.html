@@ -1,0 +1,375 @@
+<article><section data-type="chapter" id="block-e997fc331cbf0727" data-anchor=""><div id="critique_googleapostrophes_code_review" class="chapter" data-anchor="">
+<h1 id="block-b67622ab9df4b1b5" data-anchor=""><span class="label">فصل <bdi dir="ltr">19</bdi>. </span>Critique، ابزار code review گوگل</h1>
+
+<p class="byline" id="block-a9e3b5fc938e06af" data-anchor="">نوشتهٔ Caitlin Sadowski</p>
+
+<p class="byline" id="block-3fe564b3950bd83a" data-anchor="">ویراستهٔ Lisa Carey</p>
+
+<p id="block-ec9223470a13d6bf" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">فصل <bdi dir="ltr">9</bdi></a> دیدید، code review بخش حیاتی توسعهٔ نرم‌افزار است، به‌ویژه در مقیاس بزرگ.<span id="ix_Crit" data-type="indexterm" data-anchor=""></span> هدف اصلی code review بهبود خوانایی و نگه‌داشت‌پذیری codebase است و خود فرایند review در رسیدن به این هدف نقش اساسی دارد. تعریف روشن فرایند review بخشی از کار است. ابزارهای پشتیبان آن هم در موفقیتش نقش مهمی دارند.</p>
+
+<p id="block-16e689d168166231" data-anchor="">در این فصل، با تکیه بر سیستم داخلی محبوب گوگل، <em>Critique</em>، می‌بینیم چه چیزهایی یک ابزار code review را موفق می‌کنند. Critique برای هدف‌های اصلی code review امکانات مشخصی دارد. reviewer و نویسنده می‌توانند review را ببینند و روی تغییر comment بگذارند. Critique امکان کنترل ورود کد به codebase را هم دارد که در بخش «امتیازدهی» به تغییرها درباره‌اش می‌گوییم. اطلاعات code review در Critique در code archaeology هم می‌تواند مفید باشد. مثلاً وقتی commentهای داخل کد کافی نیست، می‌شود منطق بعضی تصمیم‌های فنی را در گفت‌وگوهای review پیدا کرد. در Google ابزارهای دیگری هم برای code review هست، اما Critique با فاصله محبوب‌ترین آن‌هاست.</p>
+
+<section data-type="sect1" id="block-b9fd34922abceeda" data-anchor=""><div id="code_review_tooling_principles" class="sect1" data-anchor="">
+<h1 id="block-e798bdd41a8ff1ac" data-anchor="">اصول ابزارهای code review</h1>
+
+<p id="block-fb7ac645850a3bce" data-anchor="">گفتیم Critique قابلیت‌هایی برای پشتیبانی از اهداف code review دارد و جلوتر آن‌ها را مفصل‌تر می‌بینیم. چه چیزی باعث این موفقیت شده است؟<span id="idm46445088540072" data-type="indexterm" data-anchor=""></span> Critique از فرهنگ توسعهٔ Google شکل گرفته که code review را جزء اصلی <bdi dir="ltr" lang="en">workflow</bdi> می‌داند. این تأثیر فرهنگی در مجموعه‌ای از اصول دیده می‌شود که طراحی Critique بر آن‌ها تأکید دارد:</p>
+
+<dl id="block-780ed3a4b58de88b" data-anchor="">
+	<dt id="block-83fc9170effee9c7" data-anchor="">سادگی</dt>
+	<dd id="block-d16f8ee51d0ed9cf" data-anchor="">رابط کاربری (UI) Critique با هدف آسان کردن code review طراحی شده است. گزینه‌های غیرضروری کمی دارد و روان کار می‌کند. رابط سریع بار می‌شود، جابه‌جایی در آن آسان است و از کلیدهای میان‌بر پشتیبانی می‌کند. نشانه‌های دیداری روشن هم وضعیت کلی review شدن یک تغییر را نشان می‌دهند.</dd>
+	<dt id="block-d70ca04656eeb8a7" data-anchor="">اعتماد به‌عنوان پایهٔ کار</dt>
+	<dd id="block-ec687d44a4c2ba6a" data-anchor="">code review برای توانمند کردن دیگران است تا بتوانند کارشان را مؤثر پیش ببرند. اعتماد به همکاران تا حد ممکن به این کار کمک می‌کند.<span id="idm46445088535496" data-type="indexterm" data-anchor=""></span> مثلاً می‌توانیم به نویسنده اعتماد کنیم که اصلاحات را اعمال کند و برای اطمینان از رسیدگی به commentهای جزئی، مرحلهٔ review دیگری لازم نباشد. اعتماد در دسترسی آزاد به تغییرها برای دیدن و review کردن در سراسر Google هم نمود دارد.</dd>
+	<dt id="block-9d759098d19592e7" data-anchor="">روش‌های همه‌منظوره برای ارتباط</dt>
+	<dd id="block-b8920b3574e149f1" data-anchor="">مشکلات ارتباطی به‌ندرت با ابزار رفع می‌شوند. Critique به‌جای پروتکل‌های پیچیده، راه‌های عمومی comment گذاشتن روی تغییرهای کد را در اولویت قرار می‌دهد. کاربران را تشویق می‌کند خواسته‌شان را در comment روشن بنویسند و حتی پیشنهادهایی برای ویرایش بدهند، تا نیازی به پیچیده‌تر کردن <bdi dir="ltr" lang="en">data model</bdi> و فرایند نباشد. چون کاربران انسان‌اند، حتی با بهترین ابزار code review هم ممکن است ارتباط دچار مشکل شود.</dd>
+	<dt id="block-b78d061a55d8bfd4" data-anchor="">یکپارچگی با <bdi dir="ltr" lang="en">workflow</bdi></dt>
+	<dd id="block-028e4b0dcd2fd409" data-anchor="">Critique از چند نقطه با ابزارهای اصلی دیگر توسعهٔ نرم‌افزار یکپارچه است. توسعه‌دهندگان به‌آسانی می‌توانند کد در حال review را در ابزار جست‌وجو و مرور کد ببینند، کد را در ویرایشگر وب‌محورمان تغییر دهند یا نتایج test مربوط به یک تغییر را بررسی کنند.</dd>
+</dl>
+
+<p id="block-7fb964ba9f121bc7" data-anchor="">از میان این اصول، احتمالاً سادگی بیشترین اثر را بر ابزار گذاشته است. قابلیت‌های جالب زیادی را برای افزودن بررسی کردیم، اما تصمیم گرفتیم برای پشتیبانی از گروه کوچکی از کاربران مدل را پیچیده‌تر نکنیم.</p>
+
+<p id="block-fd9940f95a90e541" data-anchor="">میان سادگی و یکپارچگی با <bdi dir="ltr" lang="en">workflow</bdi> هم کشمکش جالبی هست. ساخت ابزاری به‌نام «Code Central» را که ویرایش، review و جست‌وجوی کد را یک‌جا انجام دهد بررسی کردیم و در نهایت کنار گذاشتیم. با وجود نقاط اتصال فراوان Critique به ابزارهای دیگر، آگاهانه تمرکز اصلی آن را روی code review نگه داشتیم. از Critique به قابلیت‌های دیگر لینک می‌دهیم و آن‌ها در subsystemهای جداگانه پیاده‌سازی می‌شوند.</p>
+</div></section>
+
+<section data-type="sect1" id="block-028b74019af16652" data-anchor=""><div id="code_review_flow" class="sect1" data-anchor="">
+<h1 id="block-963d350e2a97b865" data-anchor="">روند code review</h1>
+
+<p id="block-70ba1d2c19f6a27e" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/the_code-review_flow" data-fragment="the_code-review_flow">شکل <bdi dir="ltr">19-1</bdi></a> می‌بینید، code review را می‌توان در مراحل مختلف <span id="idm46445088527544" data-type="indexterm" data-anchor=""></span>توسعهٔ نرم‌افزار <span id="idm46445088526072" data-type="indexterm" data-anchor=""></span>انجام داد. در Critique، review معمولاً پیش از commit تغییر در codebase انجام می‌شود و به آن <span id="idm46445088523464" data-type="indexterm" data-anchor=""></span><em>precommit review</em> می‌گویند. در <a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">فصل <bdi dir="ltr">9</bdi></a> شرح کوتاهی از روند code review آمده است. اینجا آن را بسط می‌دهیم و جنبه‌های مهم Critique را که به هر مرحله کمک می‌کنند می‌گوییم. بخش‌های بعد هر مرحله را دقیق‌تر بررسی می‌کنند.</p>
+
+<figure id="the_code-review_flow" class="figure" data-anchor=""><img data-resource="assets/seag-1901-89d98394dece.png" alt="روند code review" width="898" height="301" id="block-2d9330636956a70f" data-anchor="">
+<figcaption id="block-87cc60ce735b57e8" data-anchor=""><span class="label">شکل <bdi dir="ltr">19-1</bdi>. </span>روند code review</figcaption>
+</figure>
+
+<p id="block-526c5bfa851da151" data-anchor="">مراحل معمول review به این ترتیب‌اند.</p>
+
+<ol id="block-695df0b8e8b6a743" data-anchor="">
+	<li id="block-bf21d0d2d71e5337" data-anchor="">
+	<p id="block-fc5cc37fd8c63022" data-anchor=""><strong>ایجاد تغییر.</strong> کاربر در workspace خودش تغییری در codebase ایجاد می‌کند. سپس این <em>نویسنده</em> یک <em><bdi dir="ltr" lang="en">snapshot</bdi></em> از patch در لحظه‌ای مشخص به Critique می‌فرستد و اجرای code analyzerهای خودکار آغاز می‌شود. <span class="keep-together"><a data-type="xref" data-chapter="ch20" href="#/read/software-engineering-at-google/ch20/static_analysis-id00082" data-fragment="static_analysis-id00082">فصل <bdi dir="ltr">20</bdi></a></span> را ببینید.</p>
+	</li>
+	<li id="block-8ae35a191ed5f21a" data-anchor="">
+	<p id="block-4bffd2c3767c2e42" data-anchor=""><strong>درخواست review.</strong> وقتی نویسنده از diff تغییر و نتیجهٔ analyzerهایی که در Critique دیده راضی است، تغییر را برای review به یک یا چند reviewer ایمیل می‌کند.</p>
+	</li>
+	<li id="block-5f30504015c99ab6" data-anchor="">
+	<p id="block-16861fde1fd80d2f" data-anchor=""><strong>گذاشتن comment.</strong> <em>reviewerها</em> تغییر را در Critique باز می‌کنند و روی diff پیش‌نویس comment می‌نویسند. commentها به‌طور پیش‌فرض <em>unresolved</em> هستند، یعنی نویسنده حتماً باید به آن‌ها رسیدگی کند. reviewerها می‌توانند commentهای <em>resolved</em> هم اضافه کنند که اختیاری یا صرفاً اطلاع‌رسان‌اند. نتایج code analyzerهای خودکار هم اگر موجود باشند برای reviewerها قابل مشاهده‌اند. وقتی reviewer پیش‌نویس مجموعه‌ای از commentها را آماده کرد، باید آن‌ها را <em>منتشر</em> کند تا نویسنده بتواند ببیند. به این ترتیب reviewer پس از دیدن کل تغییر، می‌تواند نظر کاملش را یک‌جا ارائه دهد. هرکس می‌تواند روی تغییری comment بگذارد و اگر لازم دید یک «drive-by review» انجام دهد.</p>
+	</li>
+	<li id="block-f18f7ba76c0634f9" data-anchor="">
+	<p id="block-5234183b7732383d" data-anchor=""><strong>اصلاح تغییر و پاسخ به commentها.</strong> نویسنده بر اساس بازخورد تغییر را اصلاح می‌کند، <bdi dir="ltr" lang="en">snapshot</bdi>های جدیدی می‌فرستد و به reviewerها پاسخ می‌دهد. نویسنده دست‌کم به همهٔ commentهای unresolved رسیدگی می‌کند. یا کد را عوض می‌کند یا به comment پاسخ می‌دهد و نوعش را <em>resolved</em> می‌کند. نویسنده و reviewerها می‌توانند diff هر دو <bdi dir="ltr" lang="en">snapshot</bdi> را ببینند تا بفهمند چه چیزی عوض شده است. مراحل <bdi dir="ltr">3</bdi> و <bdi dir="ltr">4</bdi> ممکن است چند بار تکرار شوند.</p>
+	</li>
+	<li id="block-c36e07cf98d9a372" data-anchor="">
+	<p id="block-e6a80c0f516a9474" data-anchor=""><strong>تأیید تغییر.</strong> وقتی reviewerها از آخرین وضعیت تغییر راضی باشند، آن را تأیید می‌کنند و برچسب «looks good to me» یا LGTM می‌زنند.<span id="idm46445088506392" data-type="indexterm" data-anchor=""></span> می‌توانند commentهایی هم برای رسیدگی اضافه کنند. وقتی تغییر آمادهٔ ارسال تشخیص داده شود، در UI به‌وضوح با رنگ سبز دیده می‌شود.</p>
+	</li>
+	<li id="block-96e10e48981b04d0" data-anchor="">
+	<p id="block-902314d2c489a951" data-anchor=""><strong>commit کردن تغییر.</strong> به شرط تأیید تغییر که کمی جلوتر به آن می‌پردازیم، نویسنده می‌تواند فرایند commit را آغاز کند. اگر analyzerهای خودکار و سایر precommit hookها که «presubmit» نام دارند مشکلی پیدا نکنند، تغییر در codebase ثبت می‌شود.</p>
+	</li>
+</ol>
+
+<p id="block-304bb29db728aace" data-anchor="">حتی پس از آغاز review، سیستم برای فاصله گرفتن از روند معمول انعطاف زیادی دارد. مثلاً reviewer می‌تواند خودش را از فهرست افراد مسئول این تغییر بردارد یا صریحاً آن را به فرد دیگری بسپارد و نویسنده هم می‌تواند review را به تعویق بیندازد. در وضعیت اضطراری، نویسنده می‌تواند تغییر را به‌اجبار commit کند و review را پس از commit انجام دهد.</p>
+
+<section data-type="sect2" id="block-f0da587e4fd5f258" data-anchor=""><div id="notifications" class="sect2" data-anchor="">
+<h2 id="block-d1abb913252a9cf1" data-anchor="">اعلان‌ها</h2>
+
+<p id="block-b281b5e78faf0943" data-anchor="">وقتی تغییر از مراحل قبلی می‌گذرد، Critique اعلان eventهایی را منتشر می‌کند که ابزارهای پشتیبان دیگر می‌توانند از آن‌ها استفاده کنند. <span id="idm46445088500168" data-type="indexterm" data-anchor=""></span>این روش باعث می‌شود Critique همچنان با <bdi dir="ltr" lang="en">workflow</bdi> توسعه‌دهنده یکپارچه باشد و روی وظیفهٔ اصلی‌اش، یعنی code review، تمرکز کند. اعلان‌ها به separation of concerns کمک می‌کنند. Critique فقط event می‌فرستد و سیستم‌های دیگر قابلیت‌هایشان را بر اساس آن eventها می‌سازند.</p>
+
+<p id="block-f98618cf61040867" data-anchor="">مثلاً کاربران می‌توانند افزونه‌ای برای Chrome نصب کنند که این eventها را دریافت می‌کند. وقتی تغییری به توجه کاربر نیاز دارد، مثلاً نوبت review اوست یا presubmit شکست خورده، افزونه یک اعلان Chrome با دکمه‌ای برای رفتن مستقیم به تغییر یا خاموش کردن اعلان نشان می‌دهد. دیده‌ایم بعضی توسعه‌دهندگان دوست دارند فوراً از به‌روزرسانی تغییر خبردار شوند. بعضی دیگر هم این افزونه را به کار نمی‌گیرند چون تمرکزشان را بیش از حد به هم می‌زند.</p>
+
+<p id="block-c059234df77ac6fb" data-anchor="">Critique ایمیل‌های مربوط به تغییر را هم مدیریت می‌کند و رخدادهای مهم آن یک اعلان ایمیلی به دنبال دارند. بعضی یافته‌های analyzerها علاوه بر نمایش در UI، طوری پیکربندی شده‌اند که نتیجه را ایمیل هم کنند. Critique به پاسخ‌های ایمیلی رسیدگی می‌کند و آن‌ها را به comment تبدیل می‌کند تا کاربرانی که <bdi dir="ltr" lang="en">workflow</bdi> ایمیلی را ترجیح می‌دهند بتوانند همان‌طور کار کنند. برای بسیاری از کاربران ایمیل جزء اصلی code review نیست و reviewها را در نمای dashboardِ Critique که جلوتر می‌گوییم مدیریت می‌کنند.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-c18306488636342a" data-anchor=""><div id="stage_one_creating_a_change" class="sect1" data-anchor="">
+<h1 id="block-8244023b4d1ff227" data-anchor="">مرحلهٔ <bdi dir="ltr">1</bdi> ـ ایجاد تغییر</h1>
+
+<p id="block-344c83085ea75252" data-anchor="">ابزار code review باید از تمام مراحل review پشتیبانی کند و نباید گلوگاه commit تغییرها شود.<span id="ix_chgcr" data-type="indexterm" data-anchor=""></span><span id="ix_Critcrch" data-type="indexterm" data-anchor=""></span> پیش از review، اگر نویسنده بتواند تغییر را راحت‌تر پیش از فرستادن مرتب کند، reviewer زمان کمتری برای بررسی آن می‌گذارد. Critique، diff تغییر را همراه با گزینه‌هایی برای نادیده گرفتن تغییر whitespace و برجسته کردن تغییرهای صرفاً جابه‌جایی نشان می‌دهد. همان‌طور که در <a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">فصل <bdi dir="ltr">9</bdi></a> گفته شد، Critique نتایج build، test و static analyzer از جمله بررسی‌های code style را هم نمایش می‌دهد.</p>
+
+<p id="block-31571a9555bc7b6d" data-anchor="">نمایش diff به نویسنده فرصت می‌دهد که از دید کسی دیگر، یعنی code reviewer، به تغییر نگاه کند. نویسنده می‌تواند diff تغییرش را همان‌طور که reviewer می‌بیند و همراه با نتایج تحلیل خودکار مشاهده کند. Critique اجازه می‌دهد از همان ابزار review اصلاح‌های کوچک انجام شود و reviewer مناسب هم پیشنهاد می‌دهد. نویسنده هنگام ارسال درخواست می‌تواند چند comment اولیه روی تغییر بگذارد تا سؤال‌های باز را مستقیم از reviewerها بپرسد. دیدن تغییر از نگاه reviewer به جلوگیری از سوءتفاهم کمک می‌کند.</p>
+
+<p id="block-2d5a0750aa4e433a" data-anchor="">برای اینکه reviewerها زمینهٔ بیشتری داشته باشند، نویسنده می‌تواند تغییر را به یک bug مشخص لینک کند. Critique از سرویس autocomplete استفاده می‌کند تا bugهای مرتبط را نشان دهد و bugهایی را که به نویسنده سپرده شده‌اند در اولویت می‌گذارد.</p>
+
+<section data-type="sect2" id="block-902f6cd08f67ab37" data-anchor=""><div id="diffing" class="sect2" data-anchor="">
+<h2 id="block-c0896110aa5d7add" data-anchor="">مقایسهٔ تغییرها با diff</h2>
+
+<p id="block-11d685927aa3db5e" data-anchor="">اصلِ code review فهمیدن خود تغییر کد است.<span id="idm46445088486152" data-type="indexterm" data-anchor=""></span> معمولاً فهم تغییرهای بزرگ از تغییرهای کوچک سخت‌تر است. <span id="idm46445088484360" data-type="indexterm" data-anchor=""></span>پس بهینه کردن نمایش diff یکی از الزامات پایهٔ ابزار خوب code review است.</p>
+
+<p id="block-ea052b8a2137d880" data-anchor="">در Critique این اصل در چند سطح پیاده می‌شود (<a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/intraline_diffing_showing_character-lev" data-fragment="intraline_diffing_showing_character-lev">شکل <bdi dir="ltr">19-2</bdi></a>). جزء diff از الگوریتم بهینه‌شدهٔ longest common subsequence شروع می‌کند و قابلیت‌های زیر را هم دارد.</p>
+
+<ul id="block-89f6c4c3e873eff6" data-anchor="">
+	<li id="block-2fc485a81b93dd07" data-anchor="">
+	<p id="block-4f30e0437c010071" data-anchor="">syntax highlighting</p>
+	</li>
+	<li id="block-15ba3d40c0e86b93" data-anchor="">
+	<p id="block-baeb5e719020849e" data-anchor="">cross-reference به‌کمک Kythe. <a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">فصل <bdi dir="ltr">17</bdi></a> را ببینید.</p>
+	</li>
+	<li id="block-b1cd39667b249dcf" data-anchor="">
+	<p id="block-35b2e4e2ab19b7e2" data-anchor="">intraline diff که با در نظر گرفتن مرز واژه‌ها، تفاوت در سطح کاراکتر<span id="idm46445088477144" data-type="indexterm" data-anchor=""></span> را نشان می‌دهد (<a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/intraline_diffing_showing_character-lev" data-fragment="intraline_diffing_showing_character-lev">شکل <bdi dir="ltr">19-2</bdi></a>).</p>
+	</li>
+	<li id="block-2c032a596c0e6cd2" data-anchor="">
+	<p id="block-07978ff0912ad59f" data-anchor="">گزینه‌ای برای نادیده گرفتن تفاوت‌های whitespace در سطح‌های مختلف</p>
+	</li>
+	<li id="block-6e54a7b50c5aeba1" data-anchor="">
+	<p id="block-5eb45c7b9c091aad" data-anchor="">تشخیص جابه‌جایی. <span id="idm46445088472936" data-type="indexterm" data-anchor=""></span>تکه‌های کد که از جایی به جای دیگر منتقل می‌شوند، به‌عنوان جابه‌جایی مشخص می‌شوند. الگوریتم سادهٔ diff آن‌ها را در یک جا حذف‌شده و در جای دیگر افزوده‌شده علامت می‌زند.</p>
+	</li>
+</ul>
+
+<figure id="intraline_diffing_showing_character-lev" class="figure" data-anchor=""><img data-resource="assets/seag-1902-3474a8b95633.png" alt="intraline diff با نمایش تفاوت‌های سطح کاراکتر" width="1221" height="321" id="block-4659b5edf91472a6" data-anchor="">
+<figcaption id="block-4225109ba73bb9a3" data-anchor=""><span class="label">شکل <bdi dir="ltr">19-2</bdi>. </span>intraline diff با نمایش تفاوت‌های سطح کاراکتر</figcaption>
+</figure>
+
+<p id="block-5f244c8fafd2a973" data-anchor="">کاربران می‌توانند diff را در نماهای مختلفی از جمله overlay یا کنار هم ببینند. هنگام توسعهٔ Critique تصمیم گرفتیم داشتن نمای کنار هم مهم است، چون review را آسان‌تر می‌کند. این نما فضای زیادی می‌خواهد. برای ممکن شدنش، ساختار نمایش diff را ساده کردیم. نه حاشیه‌ای دارد و نه padding، فقط diff و شمارهٔ خط‌ها. با فونت‌ها و اندازه‌های مختلف هم آزمایش کردیم تا نمایی به دست آید که حتی محدودیت <bdi dir="ltr">100</bdi> کاراکتری طول خط Java را در عرض معمول صفحه‌نمایش هنگام عرضهٔ Critique، یعنی <bdi dir="ltr">1,440</bdi> پیکسل، جا بدهد.</p>
+
+<p id="block-d2d888836076b593" data-anchor="">Critique از ابزارهای سفارشی مختلفی هم پشتیبانی می‌کند که diff مربوط به artifactهای تولیدشده بر اثر تغییر را نشان می‌دهند، مثلاً diff اسکرین‌شات UI یا فایل‌های پیکربندی‌ای که تغییر تولید کرده است.</p>
+
+<p id="block-12f0d53e856ed9b9" data-anchor="">برای جابه‌جایی روان در diffها، دقت کردیم فضا هدر نرود و برای بارگذاری سریع diff، حتی هنگام کار با تصویرها، فایل‌های بزرگ یا تغییرهای بزرگ، زحمت زیادی کشیدیم. میان‌برهای صفحه‌کلید هم داریم که اجازه می‌دهند سریع میان فایل‌ها حرکت کنید و فقط بخش‌های تغییریافته را ببینید.</p>
+
+<p id="block-a17e1eee1409a82c" data-anchor="">وقتی کاربر تا سطح یک فایل پیش می‌رود، Critique یک widget فشرده برای نمایش زنجیرهٔ <bdi dir="ltr" lang="en">snapshot</bdi>های فایل دارد. کاربر می‌تواند با drag and drop نسخه‌های مورد مقایسه را انتخاب کند. widget به‌طور خودکار <bdi dir="ltr" lang="en">snapshot</bdi>های مشابه را جمع می‌کند تا توجه روی <bdi dir="ltr" lang="en">snapshot</bdi>های مهم بماند. این نمایش به کاربر کمک می‌کند سیر تغییر فایل را بفهمد. مثلاً کدام <bdi dir="ltr" lang="en">snapshot</bdi>ها test coverage دارند، review شده‌اند یا comment دارند. برای جواب دادن در مقیاس بالا، Critique همه‌چیز را prefetch می‌کند تا بارگیری <bdi dir="ltr" lang="en">snapshot</bdi>های مختلف خیلی سریع باشد.</p>
+</div></section>
+
+<section data-type="sect2" id="block-08c6e5ebec63fc9e" data-anchor=""><div id="analysis_results-id00001" class="sect2" data-anchor="">
+<h2 id="block-2677f58318783853" data-anchor="">نتایج تحلیل</h2>
+
+<p id="block-4434b10e6c231044" data-anchor="">upload کردن یک <bdi dir="ltr" lang="en">snapshot</bdi> از تغییر <span id="idm46445088464072" data-type="indexterm" data-anchor=""></span>code analyzerها را اجرا می‌کند (<a data-type="xref" data-chapter="ch20" href="#/read/software-engineering-at-google/ch20/static_analysis-id00082" data-fragment="static_analysis-id00082">فصل <bdi dir="ltr">20</bdi></a> را ببینید). Critique<span id="idm46445088461256" data-type="indexterm" data-anchor=""></span> نتیجهٔ تحلیل را در <span id="idm46445088459960" data-type="indexterm" data-anchor=""></span>صفحهٔ تغییر نشان می‌دهد. خلاصهٔ آن به‌شکل chipهای وضعیت analyzer زیر توضیح تغییر می‌آید، چنان‌که در <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/change_summary_and_diff_view" data-fragment="change_summary_and_diff_view">شکل <bdi dir="ltr">19-3</bdi></a> می‌بینید. جزئیات هم در تب Analysis، مانند <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/analysis_results" data-fragment="analysis_results">شکل <bdi dir="ltr">19-4</bdi></a>، نمایش داده می‌شود.</p>
+
+<p id="block-0729f175722d45fc" data-anchor="">analyzerها می‌توانند یافته‌های مشخصی را قرمز علامت بزنند تا بیشتر به چشم بیایند. analyzerهایی که هنوز در حال کارند chip زرد دارند و در سایر موارد chip خاکستری نشان داده می‌شود. Critique برای سادگی گزینهٔ دیگری برای علامت یا برجسته کردن یافته‌ها ندارد. یافته یا نیازمند اقدام است یا نیست. اگر analyzer نتیجه‌ای تولید کرده باشد، کلیک روی chip همان «یافته‌ها» را باز می‌کند. یافته‌ها مانند commentها می‌توانند در دل diff نمایش داده شوند اما ظاهر متفاوتی دارند تا به‌آسانی از هم تشخیص داده شوند. گاهی یافته‌ها پیشنهاد اصلاح هم دارند که نویسنده می‌تواند در Critique پیش‌نمایش کند و در صورت تمایل اعمال کند.</p>
+
+<figure id="change_summary_and_diff_view" class="figure" data-anchor=""><img data-resource="assets/seag-1903-b23f4002c08b.png" alt="خلاصهٔ تغییر و نمای diff" width="1440" height="966" id="block-06dc08e55c08efac" data-anchor="">
+<figcaption id="block-2d5e7e0e28eedd00" data-anchor=""><span class="label">شکل <bdi dir="ltr">19-3</bdi>. </span>خلاصهٔ تغییر و نمای diff</figcaption>
+</figure>
+
+<figure id="analysis_results" class="figure" data-anchor=""><img data-resource="assets/seag-1904-c47bf6e03dbb.png" alt="نتایج تحلیل" width="1440" height="681" id="block-606b8066d8f85cb5" data-anchor="">
+<figcaption id="block-450750546db42986" data-anchor=""><span class="label">شکل <bdi dir="ltr">19-4</bdi>. </span>نتایج تحلیل</figcaption>
+</figure>
+
+<p id="block-5c057172e3e7706a" data-anchor="">برای مثال، فرض کنید linter فاصله‌های اضافی در انتهای خط پیدا می‌کند که با قواعد code style مغایرند. صفحهٔ تغییر chip آن linter را نشان می‌دهد. نویسنده از آنجا با دو کلیک به diff کد مورد نظر می‌رسد و می‌فهمد اشکال چیست. بیشتر ایرادهای linter پیشنهاد اصلاح هم دارند. نویسنده با یک کلیک پیشنهاد را پیش‌نمایش می‌کند، مثلاً حذف فاصله‌های اضافی، و با کلیک بعدی اصلاح را روی تغییر اعمال می‌کند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-cb8720ded5128f3b" data-anchor=""><div id="tight_tool_integration" class="sect2" data-anchor="">
+<h2 id="block-ed2d9f2439be7bab" data-anchor="">یکپارچگی نزدیک ابزارها</h2>
+
+<p id="block-955b01c3d567fa4c" data-anchor="">Google روی Piper، <span id="idm46445088448744" data-type="indexterm" data-anchor=""></span>source code repository یک‌تکهٔ خود<span id="idm46445088447240" data-type="indexterm" data-anchor=""></span> که در <a data-type="xref" data-chapter="ch16" href="#/read/software-engineering-at-google/ch16/version_control_and_branch_management" data-fragment="version_control_and_branch_management">فصل <bdi dir="ltr">16</bdi></a> دیدید، ابزارهایی از این دست ساخته است.</p>
+
+<ul id="block-a06edc4fd7dae706" data-anchor="">
+	<li id="block-e22c7a40f0156112" data-anchor="">
+	<p id="block-aca8668650539654" data-anchor="">Cider، یک IDE آنلاین برای ویرایش source code ذخیره‌شده در ابر</p>
+	</li>
+	<li id="block-9dd1757085406c40" data-anchor="">
+	<p id="block-3ef96c9997da42e8" data-anchor="">Code Search، ابزار جست‌وجوی کد در codebase</p>
+	</li>
+	<li id="block-b6da224ac6deefd6" data-anchor="">
+	<p id="block-5d761ee85e3852ad" data-anchor="">Tricorder، ابزار نمایش نتایج static analysis که پیش‌تر معرفی شد</p>
+	</li>
+	<li id="block-a36e583ac6a595b6" data-anchor="">
+	<p id="block-2a7d914c52effff0" data-anchor="">Rapid، ابزاری برای release که binaryهای شامل مجموعه‌ای از تغییرها را package و deploy می‌کند</p>
+	</li>
+	<li id="block-a49883587694edca" data-anchor="">
+	<p id="block-94e76ea44c178496" data-anchor="">Zapfhahn، ابزار محاسبهٔ test coverage</p>
+	</li>
+</ul>
+
+<p id="block-7963338ed07b7006" data-anchor="">سرویس‌هایی هم هستند که دربارهٔ metadata تغییر اطلاعات زمینه‌ای می‌دهند، مثلاً دربارهٔ کاربران درگیر یا bugهای لینک‌شده. Critique جای مناسبی برای دسترسی سریع با یک کلیک یا hover، یا حتی نمایش مستقیم UI این سرویس‌هاست. البته باید سادگی را حفظ کنیم. مثلاً نویسنده از صفحهٔ تغییر در Critique با یک کلیک ویرایش تغییر را در Cider ادامه می‌دهد.<span id="idm46445088438392" data-type="indexterm" data-anchor=""></span> می‌تواند با Kythe میان cross-referenceها حرکت کند یا وضعیت mainline کد را در Code Search ببیند (<a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">فصل <bdi dir="ltr">17</bdi></a>). Critique به ابزار release لینک می‌دهد تا کاربران بفهمند آیا تغییری که ثبت کرده‌اند در release مشخصی هست. برای آن ابزارها، Critique ترجیح می‌دهد لینک بگذارد تا تجربهٔ اصلی review تحت‌الشعاع قرار نگیرد. test coverage یک استثناست. در حاشیهٔ شمارهٔ خط‌ها در نمای diff فایل، رنگ‌های مختلف زمینه نشان می‌دهند کدام خط با test پوشش داده شده است. همهٔ پروژه‌ها از این ابزار coverage استفاده نمی‌کنند.</p>
+
+<p id="block-b64d29851fd0dbb9" data-anchor=""><span id="idm46445088434888" data-type="indexterm" data-anchor=""></span>یکپارچگی نزدیک Critique با workspace توسعه‌دهنده ممکن است چون workspaceها در filesystem مبتنی بر FUSE ذخیره می‌شوند و فقط روی رایانهٔ یک توسعه‌دهنده در دسترس نیستند. Source of Truth روی cloud میزبانی می‌شود و تمام این ابزارها به آن دسترسی دارند.<span id="idm46445088433032" data-type="indexterm" data-anchor=""></span><span id="idm46445088431384" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-783d16ed37854e06" data-anchor=""><div id="stage_two_request_review" class="sect1" data-anchor="">
+<h1 id="block-3dc21d916607c9c6" data-anchor="">مرحلهٔ <bdi dir="ltr">2</bdi> ـ درخواست review</h1>
+
+<p id="block-a4204b1a3e977b2e" data-anchor="">پس از آنکه نویسنده از وضعیت تغییر راضی شد، <span id="ix_Critreqrev" data-type="indexterm" data-anchor=""></span>می‌تواند همان‌طور که در <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/requesting_reviewers" data-fragment="requesting_reviewers">شکل <bdi dir="ltr">19-5</bdi></a> دیده می‌شود آن را برای review بفرستد. برای این کار باید reviewerها را انتخاب کند. در تیم کوچک پیدا کردن reviewer شاید ساده به نظر برسد، اما حتی در آنجا هم بهتر است reviewها بین اعضا متوازن تقسیم شوند و مثلاً مرخصی افراد در نظر گرفته شود. تیم‌ها می‌توانند برای درخواست‌های code review یک email alias بگذارند. ابزاری به‌نام <em>GwsQ</em>، که از نام نخستین تیم استفاده‌کننده یعنی Google Web Server گرفته شده، از alias استفاده می‌کند و بر اساس پیکربندی مرتبط با آن یک reviewer مشخص برمی‌گزیند. مثلاً نویسنده می‌تواند review را به some-team-list-alias بدهد و GwsQ یکی از اعضای some-team-list-alias را مأمور review می‌کند.</p>
+
+<figure id="requesting_reviewers" class="figure" data-anchor=""><img data-resource="assets/seag-1905-1ad283a60e16.png" alt="درخواست از reviewerها" width="1440" height="738" id="block-6093b848236df138" data-anchor="">
+<figcaption id="block-c90441f4f5dbbb54" data-anchor=""><span class="label">شکل <bdi dir="ltr">19-5</bdi>. </span>درخواست از reviewerها</figcaption>
+</figure>
+
+<p id="block-7db2047ff23d550b" data-anchor="">با توجه به اندازهٔ codebase گوگل و تعداد افرادی که آن را تغییر می‌دهند، پیدا کردن بهترین فرد برای review تغییری بیرون از پروژهٔ خودتان می‌تواند سخت باشد. از مقیاسی مشخص به بعد، پیدا کردن reviewer خودش مسئله‌ای است که Critique باید حل کند. Critique می‌تواند مجموعه‌هایی از reviewerها پیشنهاد کند که برای تأیید تغییر کافی‌اند. ابزار انتخاب reviewer این عوامل را در نظر می‌گیرد.</p>
+
+<ul id="block-b79adc385a6fd39d" data-anchor="">
+	<li id="block-d78b85252cfbbb71" data-anchor="">
+	<p id="block-ccc5bb49455b1154" data-anchor="">مالک کد در حال تغییر کیست. بخش بعد را ببینید.</p>
+	</li>
+	<li id="block-971b11ede5fe069e" data-anchor="">
+	<p id="block-f9ca6d046423104e" data-anchor="">چه کسی کد را از همه بهتر می‌شناسد، یعنی به‌تازگی آن را تغییر داده است.</p>
+	</li>
+	<li id="block-8ef067e6289270d6" data-anchor="">
+	<p id="block-0bf00066e7031c47" data-anchor="">چه کسی برای review در دسترس است، یعنی فعلاً خارج از محل کار نیست و ترجیحاً در همان منطقهٔ زمانی است.</p>
+	</li>
+	<li id="block-20c33bcf321e1c8d" data-anchor="">
+	<p id="block-672b039da144560a" data-anchor="">پیکربندی alias تیم در GwsQ</p>
+	</li>
+</ul>
+
+<p class="pagebreak-before" id="block-3d84f6be8fe6071e" data-anchor="">اختصاص یک reviewer به تغییر باعث ارسال درخواست review می‌شود. این درخواست «presubmit»ها یا precommit hookهای مربوط به تغییر را اجرا می‌کند. تیم‌ها می‌توانند presubmitهای مربوط به پروژه‌شان را به روش‌های مختلف پیکربندی کنند. hookهای رایج شامل موارد زیرند.</p>
+
+<ul id="block-c988e3909a9e3d46" data-anchor="">
+	<li id="block-1c048a13ed67412f" data-anchor="">
+	<p id="block-a433c3296c850239" data-anchor="">افزودن خودکار فهرست‌های ایمیل به تغییر برای آگاهی بیشتر و شفافیت</p>
+	</li>
+	<li id="block-31449a9e90959458" data-anchor="">
+	<p id="block-a3a262fe362eae7e" data-anchor="">اجرای test suiteهای خودکار پروژه</p>
+	</li>
+	<li id="block-12357d8454e40eb0" data-anchor="">
+	<p id="block-e7178201e65c105f" data-anchor="">اعمال <bdi dir="ltr" lang="en">invariant</bdi>های خاص پروژه روی کد، برای اجرای قواعد محلی code style، و روی توضیح تغییر، برای تولید release note یا شیوه‌های دیگر پیگیری</p>
+	</li>
+</ul>
+
+<p id="block-189626731e0d697c" data-anchor="">چون اجرای testها منابع زیادی می‌خواهد، در Google آن‌ها جزء presubmit هستند و هنگام درخواست review و commit اجرا می‌شوند. بررسی‌های Tricorder در مقابل برای هر <bdi dir="ltr" lang="en">snapshot</bdi> اجرا می‌شوند. Critique نتیجهٔ اجرای hookها را شبیه نتایج analyzerها نشان می‌دهد و علاوه بر آن مشخص می‌کند که نتیجهٔ ناموفق جلوی ارسال تغییر برای review یا commit را می‌گیرد. Critique شکست presubmitها را با ایمیل به نویسنده اطلاع می‌دهد.<span id="idm46445088411608" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+
+<section data-type="sect1" id="block-7f54d470378c016a" data-anchor=""><div id="stage_three_and_four_understanding_and" class="sect1" data-anchor="">
+<h1 id="block-d51d7cb45a46a159" data-anchor="">مراحل <bdi dir="ltr">3</bdi> و <bdi dir="ltr">4</bdi> ـ فهمیدن تغییر و comment گذاشتن روی آن</h1>
+
+<p id="block-3d23c49c67b557b0" data-anchor="">پس از آغاز review، نویسنده و reviewerها با هم کار می‌کنند تا تغییرهای باکیفیت commit شوند.<span id="ix_Critundcomm" data-type="indexterm" data-anchor=""></span></p>
+
+<section data-type="sect2" id="block-fbcc54b1c80307b9" data-anchor=""><div id="commenting" class="sect2" data-anchor="">
+<h2 id="block-f3402ed0cc8a32c9" data-anchor="">گذاشتن comment</h2>
+
+<p id="block-fc12cd244ba0375f" data-anchor="">پس از مشاهدهٔ تغییرها، <span id="idm46445088404168" data-type="indexterm" data-anchor=""></span>comment گذاشتن دومین کار <span id="idm46445088402632" data-type="indexterm" data-anchor=""></span>رایج کاربران در Critique است (<a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/commenting_on_the_diff_view" data-fragment="commenting_on_the_diff_view">شکل <bdi dir="ltr">19-6</bdi></a>). همه می‌توانند در Critique روی تغییر comment بگذارند، حتی اگر نویسنده یا reviewer تعیین‌شدهٔ آن نباشند.</p>
+
+<p id="block-f14d13eed5c3a55b" data-anchor="">Critique امکان پیگیری پیشرفت review را به‌صورت جداگانه برای هرکس دارد. reviewerها می‌توانند با checkbox علامت بزنند که هر فایل را در آخرین <bdi dir="ltr" lang="en">snapshot</bdi> بررسی کرده‌اند تا بدانند کدام فایل‌ها را قبلاً دیده‌اند. وقتی نویسنده فایلی را تغییر می‌دهد، چون آخرین <bdi dir="ltr" lang="en">snapshot</bdi> به‌روز شده، تیک «reviewed» آن فایل برای همهٔ reviewerها برداشته می‌شود.</p>
+
+<figure id="commenting_on_the_diff_view" class="figure" data-anchor=""><img data-resource="assets/seag-1906-3fa13b031114.png" alt="گذاشتن comment در نمای diff" width="1440" height="775" id="block-dae6eaef5091f929" data-anchor="">
+<figcaption id="block-d628916e7a0e5403" data-anchor=""><span class="label">شکل <bdi dir="ltr">19-6</bdi>. </span>گذاشتن comment در نمای diff</figcaption>
+</figure>
+
+<p id="block-f676a98f7c9df8d8" data-anchor="">وقتی reviewer یافتهٔ مرتبطی از analyzer می‌بیند، می‌تواند روی دکمهٔ «Please fix» بزند تا comment از نوع unresolved ساخته شود و از نویسنده بخواهد به یافته رسیدگی کند. همچنین reviewer می‌تواند با ویرایش مستقیم آخرین نسخهٔ فایل، اصلاحی را پیشنهاد بدهد. Critique پیشنهاد را به commentی تبدیل می‌کند که اصلاح به آن پیوست شده و نویسنده می‌تواند آن را اعمال کند.</p>
+
+<p id="block-5a787a15bf342bfe" data-anchor="">Critique تعیین نمی‌کند کاربران چه commentی بنویسند، اما برای چند پاسخ رایج میان‌بُر دارد. نویسندهٔ تغییر می‌تواند روی «Done» در پنل comment بزند تا نشان دهد به comment یک reviewer رسیدگی شده است. دکمهٔ «Ack» اعلام می‌کند که comment خوانده شده و معمولاً برای commentهای اطلاع‌رسان یا اختیاری به کار می‌رود. هر دو در صورتی که thread هنوز unresolved باشد آن را resolved می‌کنند. این میان‌برها <bdi dir="ltr" lang="en">workflow</bdi> را ساده می‌کنند و زمان پاسخ به commentهای review را کاهش می‌دهند.</p>
+
+<p id="block-f5efa9de3f584836" data-anchor="">همان‌طور که گفتیم، commentها حین کار به‌شکل پیش‌نویس ثبت می‌شوند، اما همان‌طور که در <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/preparing_comments_to_the_author" data-fragment="preparing_comments_to_the_author">شکل <bdi dir="ltr">19-7</bdi></a> دیده می‌شود انتشارشان یک‌جا انجام می‌شود. بنابراین نویسنده و reviewerها پیش از ارسال می‌توانند مطمئن شوند از commentهایشان راضی‌اند.</p>
+
+<figure id="preparing_comments_to_the_author" class="figure" data-anchor=""><img data-resource="assets/seag-1907-66bd548a0029.png" alt="آماده‌سازی commentها برای نویسنده" width="1270" height="1094" id="block-0bb7f7511f3c79af" data-anchor="">
+<figcaption id="block-4c0fcf3e50a94dfd" data-anchor=""><span class="label">شکل <bdi dir="ltr">19-7</bdi>. </span>آماده‌سازی commentها برای نویسنده</figcaption>
+</figure>
+</div></section>
+
+<section data-type="sect2" id="block-f6b65273ccef33c4" data-anchor=""><div id="understanding_the_state_of_a_change" class="sect2" data-anchor="">
+<h2 id="block-ad5d80969d7f17bf" data-anchor="">فهمیدن وضعیت یک تغییر</h2>
+
+<p id="block-27794624ed2c7f81" data-anchor="">Critique <span id="ix_chgund" data-type="indexterm" data-anchor=""></span>چند سازوکار دارد که روشن می‌کند تغییر در کجای فرایند رفت‌وبرگشت commentها و اصلاح‌هاست. از جمله، قابلیتی برای تشخیص فردی که نوبت بعد باید اقدام کند و داشبوردی برای دیدن وضعیت نویسنده یا reviewer در تمام تغییرهایی که توسعه‌دهندهٔ مشخصی در آن‌ها درگیر است.</p>
+
+<section data-type="sect3" id="block-6f55780713c2e5b4" data-anchor=""><div id="quotation_marksemicolonwhose_turnquotat" class="sect3" data-anchor="">
+<h3 id="block-9505479f50bb6285" data-anchor="">قابلیت «نوبت کیست؟»</h3>
+
+<p id="block-12c156ddf50d6d07" data-anchor="">یکی از عوامل مهم در سریع‌تر شدن review این است که بدانید چه وقت نوبت شماست، مخصوصاً وقتی برای یک تغییر چند reviewer تعیین شده‌اند. مثلاً نویسنده شاید بخواهد مهندس نرم‌افزار و مسئول user experience آن قابلیت، یا SREی که در آن شیفت pager سرویس دست اوست، تغییر را review کنند. Critique برای هر تغییر یک <em>attention set</em> مدیریت می‌کند تا روشن شود چه کسانی باید در مرحلهٔ بعد آن را ببینند.</p>
+
+<p id="block-265b46c3ba8a8e72" data-anchor="">attention set فهرست کسانی است که پیش رفتن تغییر فعلاً به اقدام آن‌ها بستگی دارد. وقتی نویسنده یا reviewer در این فهرست باشد، انتظار می‌رود به‌موقع پاسخ دهد. Critique سعی می‌کند هنگامی که کاربری commentهایش را منتشر می‌کند، attention set را هوشمندانه به‌روزرسانی کند. خود کاربران هم می‌توانند آن را مدیریت کنند. فایده‌اش به‌ویژه در تغییرهای دارای reviewer بیشتر است. Critique این مجموعه را با نمایش نام کاربری افراد به‌شکل پررنگ نشان می‌دهد.</p>
+
+<p id="block-9331f8c39bf5669f" data-anchor="">بعد از پیاده‌سازی این قابلیت، تصور وضع قبل برای کاربرانمان سخت شد. نظر رایج این بود که چطور بدون آن کار می‌کردیم؟ قبل از آن، نویسنده‌ها و reviewerها برای فهمیدن اینکه چه کسی پیگیر یک تغییر است با یکدیگر چت می‌کردند. این قابلیت همچنین نشان می‌دهد code review ذاتاً نوبتی است و همیشه نوبت اقدام دست‌کم یک نفر است.</p>
+</div></section>
+
+<section data-type="sect3" id="block-40e05238c9b051c6" data-anchor=""><div id="dashboard_and_search_system" class="sect3" data-anchor="">
+<h3 id="block-b6b37675a261e972" data-anchor="">Dashboard و سیستم جست‌وجو</h3>
+
+<p id="block-99af7e5eca59a5db" data-anchor="">صفحهٔ ورودی Critique، dashboard<span id="idm46445088381592" data-type="indexterm" data-anchor=""></span> کاربر است که در <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/dashboard_view" data-fragment="dashboard_view">شکل <bdi dir="ltr">19-8</bdi></a> می‌بینید. صفحه بخش‌هایی دارد که کاربر می‌تواند سفارشی کند و هر بخش فهرستی از خلاصهٔ تغییرها را در بر می‌گیرد.</p>
+
+<figure id="dashboard_view" class="figure" data-anchor=""><img data-resource="assets/seag-1908-4d58de227f37.png" alt="نمای dashboard" width="1440" height="954" id="block-8855e3ad39ebd1e1" data-anchor="">
+<figcaption id="block-2977fc3b42e88c4a" data-anchor=""><span class="label">شکل <bdi dir="ltr">19-8</bdi>. </span>نمای dashboard</figcaption>
+</figure>
+
+<p id="block-8dbef71863a996a0" data-anchor="">پشت صفحهٔ dashboard، <span id="idm46445088376920" data-type="indexterm" data-anchor=""></span>سیستم جست‌وجویی به‌نام <em>Changelist Search</em> کار می‌کند. Changelist Search آخرین وضعیت همهٔ تغییرهای در دسترس همهٔ کاربران Google را، پیش و پس از submit، <bdi dir="ltr" lang="en">index</bdi> می‌کند. کاربران می‌توانند با queryهای مبتنی بر regular expression تغییرهای مرتبط را پیدا کنند. هر بخش dashboard با یک query به Changelist Search تعریف می‌شود. برای اطمینان از اینکه Changelist Search به‌اندازهٔ کافی برای استفادهٔ تعاملی سریع است، وقت گذاشته‌ایم. با وجود تعداد بسیار زیاد تغییرهای هم‌زمان در Google، همه‌چیز با سرعت <bdi dir="ltr" lang="en">index</bdi> می‌شود تا نویسنده و reviewer معطل نشوند.</p>
+
+<p id="block-ac959f0bff153881" data-anchor="">برای بهبود تجربهٔ کاربری (UX)، تنظیم پیش‌فرض dashboard در Critique تغییرهای نیازمند توجه کاربر را در بخش اول نشان می‌دهد. این تنظیم قابل تغییر است. برای جست‌وجوی سفارشی در همهٔ تغییرها و مرور نتایج هم نوار جست‌وجو هست. reviewer بیشتر اوقات فقط به attention set احتیاج دارد. نویسنده بیشتر اوقات کافی است تغییرهای منتظر review را نگاه کند تا ببیند نیاز هست موردی را پیگیری کند. در بخش‌های دیگری از UIِ Critique از سفارشی‌سازی پرهیز کردیم، اما دیدیم کاربران جای بخش‌های dashboard را به سلیقهٔ خود تنظیم می‌کنند و تجربهٔ اصلی هم آسیب نمی‌بیند. این تفاوت شبیه<span id="idm46445088373544" data-type="indexterm" data-anchor=""></span> تفاوت افراد در <span id="idm46445088371704" data-type="indexterm" data-anchor=""></span>سازمان‌دهی ایمیل‌هایشان است.<sup><a id="ch01fn191-marker" data-type="noteref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/ch01fn191" data-fragment="ch01fn191" role="doc-noteref" data-anchor="">1</a></sup></p>
+</div></section>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-af8e889f375ee889" data-anchor=""><div id="stage_five_change_approvals_left_parent" class="sect1" data-anchor="">
+<h1 id="block-2c53229f1b39f8c7" data-anchor="">مرحلهٔ <bdi dir="ltr">5</bdi> ـ تأیید تغییر (امتیازدهی)</h1>
+
+<p id="block-664c42c5ef483b3d" data-anchor="">نظر reviewer<span id="idm46445088365784" data-type="indexterm" data-anchor=""></span> دربارهٔ کیفیت یک تغییر <span id="idm46445088364264" data-type="indexterm" data-anchor=""></span>در نهایت در بیان نگرانی‌ها و پیشنهادها به‌شکل comment مشخص می‌شود. در کنار آن باید روشی هم برای اعلام موافقت کلی با تغییر وجود داشته باشد. امتیازدهی به تغییر در Google سه بخش دارد.</p>
+
+<ul id="block-064b27212809bce5" data-anchor="">
+	<li id="block-06d32f152b6a6e46" data-anchor="">
+	<p id="block-275938e878fe52af" data-anchor="">LGTM («looks good to me»)</p>
+	</li>
+	<li id="block-55201d6001a776b5" data-anchor="">
+	<p id="block-bf56628ba501af57" data-anchor="">Approval</p>
+	</li>
+	<li id="block-0e5151f2f5693130" data-anchor="">
+	<p id="block-fbe111779d0d7d2b" data-anchor="">تعداد commentهای unresolved</p>
+	</li>
+</ul>
+
+<p id="block-461c575c45002b52" data-anchor="">مهر LGTM <span id="idm46445088358936" data-type="indexterm" data-anchor=""></span>یک reviewer یعنی «این تغییر را بررسی کردم، به نظرم استانداردهای ما را رعایت می‌کند و فکر می‌کنم پس از رسیدگی به commentهای unresolved آمادهٔ commit است.» مهر Approval<span id="idm46445088357096" data-type="indexterm" data-anchor=""></span> یک reviewer یعنی «از طرف من به‌عنوان مسئول تأیید، اجازه دارید این تغییر را در codebase ثبت کنید.» reviewer می‌تواند comment را unresolved علامت بزند که یعنی نویسنده باید اقدام کند. وقتی تغییر دست‌کم یک LGTM، Approval کافی و صفر comment از نوع unresolved دارد، نویسنده می‌تواند آن را commit کند. هر تغییر مستقل از وضعیت Approval دست‌کم به یک LGTM نیاز دارد تا تغییر را دست‌کم دو نفر دیده باشند. این قانون ساده به Critique اجازه می‌دهد به نویسنده خبر دهد که تغییر آمادهٔ ثبت است و این را با سربرگ سبز و واضح صفحه نشان می‌دهد.</p>
+
+<p id="block-9558df690f36fbd7" data-anchor="">هنگام ساخت Critique آگاهانه طرح امتیازدهی را ساده کردیم. ابتدا رتبهٔ «Needs More Work» و همچنین <span class="keep-together">«LGTM++»</span> داشتیم. در مدل فعلی LGTM و Approval همیشه معنای مثبت دارند. اگر تغییر حتماً review دوم لازم داشته باشد، reviewer اصلی می‌تواند بدون LGTM یا Approval فقط comment بگذارد. وقتی تغییر تا حد زیادی خوب شده، reviewerها معمولاً به نویسنده اعتماد می‌کنند که اصلاح‌های کوچک را انجام دهد. ابزار با هر اندازهٔ تغییر، LGTM مجدد نمی‌خواهد.</p>
+
+<p id="block-1b6533fd0792034c" data-anchor="">این طرح روی فرهنگ code review هم اثر مثبتی داشته است. reviewer نمی‌تواند صرفاً بدون بازخورد مفید به یک تغییر رأی منفی بدهد. هر بازخورد منفی باید به نکتهٔ مشخصی قابل اصلاح مرتبط باشد، مثلاً با یک comment از نوع unresolved. تعبیر «unresolved comment» هم به این دلیل انتخاب شد که لحنی نسبتاً دوستانه داشته باشد.</p>
+
+<p id="block-e1a11f91633f6321" data-anchor="">Critique کنار chipهای تحلیل،<span id="idm46445088352328" data-type="indexterm" data-anchor=""></span> پنل امتیازدهی دارد که این <span class="keep-together">اطلاعات را نشان می‌دهد.</span></p>
+
+<ul id="block-ff0f7824e1721cad" data-anchor="">
+	<li id="block-5c54542111735e9d" data-anchor="">
+	<p id="block-d18d35c2b5316aad" data-anchor="">چه کسانی LGTM داده‌اند</p>
+	</li>
+	<li id="block-128e3ec2831b6408" data-anchor="">
+	<p id="block-eebf4cbbdefc0878" data-anchor="">چه Approvalهایی هنوز لازم‌اند و چرا</p>
+	</li>
+	<li id="block-1167d7b802c1dd86" data-anchor="">
+	<p id="block-70fec68d550c351a" data-anchor="">چند comment unresolved هنوز باز است</p>
+	</li>
+</ul>
+
+<p id="block-795ed671523ec67a" data-anchor="">نمایش اطلاعات امتیازدهی به این شکل به نویسنده کمک می‌کند سریع بفهمد برای commit تغییر چه کارهایی مانده است.</p>
+
+<p id="block-126bbe14cb549173" data-anchor="">LGTM و Approval الزام‌های <em>سخت</em> هستند و فقط reviewerها می‌توانند آن‌ها را بدهند. reviewer همچنین می‌تواند LGTM و Approval خودش را هر زمانی قبل از commit پس بگیرد. commentهای unresolved الزام‌های <em>نرم</em> هستند. نویسنده می‌تواند هنگام پاسخ دادن comment را «resolved» علامت بزند. این تمایز، اعتماد و ارتباط میان نویسنده و reviewer را تقویت می‌کند و بر آن تکیه دارد. مثلاً reviewer می‌تواند هم‌زمان با دادن LGTM چند comment unresolved بگذارد و بعداً بررسی نکند که همهٔ آن‌ها دقیقاً رسیدگی شده‌اند. این نشانهٔ اعتماد به نویسنده است. وقتی اختلاف منطقهٔ زمانی میان نویسنده و reviewer زیاد است، این اعتماد وقت زیادی را ذخیره می‌کند. نشان دادن اعتماد راه خوبی برای اعتمادسازی و تقویت تیم هم هست.</p>
+</div></section>
+
+<section data-type="sect1" id="block-58727d8bc68c76fa" data-anchor=""><div id="stage_six_commiting_a_change" class="sect1" data-anchor="">
+<h1 id="block-0bf58da3df7bfc1e" data-anchor="">مرحلهٔ <bdi dir="ltr">6</bdi> ـ commit کردن تغییر</h1>
+
+<p id="block-536d70ebb141ab65" data-anchor="">در نهایت، Critique دکمه‌ای برای commit تغییر پس از review دارد تا نیازی به تغییر زمینهٔ کار و رفتن به رابط خط فرمان نباشد.<span id="idm46445088342936" data-type="indexterm" data-anchor=""></span><span id="idm46445088341560" data-type="indexterm" data-anchor=""></span></p>
+
+<section class="pagebreak-before" data-type="sect2" id="block-c19a29d8f724c04c" data-anchor=""><div id="after_commit_tracking_history" class="sect2" data-anchor="">
+<h2 class="less_space" id="block-c2f3a655686f7d04" data-anchor="">پس از commit ـ پیگیری تاریخچه</h2>
+
+<p id="block-a7414ddbbdf4dc72" data-anchor="">Critique علاوه بر کاربرد اصلی‌اش برای review تغییرهای source code قبل از commit به repository، برای کندوکاو تاریخچهٔ تغییرها هم استفاده می‌شود. <span id="idm46445088337480" data-type="indexterm" data-anchor=""></span><span id="idm46445088336104" data-type="indexterm" data-anchor=""></span>برای بیشتر فایل‌ها توسعه‌دهنده می‌تواند در Code Search فهرست تغییرهای گذشتهٔ فایل را ببیند (<a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">فصل <bdi dir="ltr">17</bdi></a>) یا مستقیم به یک تغییر برود. همهٔ کارکنان Google می‌توانند تاریخچهٔ تغییرِ فایل‌های عموماً قابل مشاهده را مرور کنند، از جمله commentها و سیر تحول تغییر. این امکان audit آینده را فراهم می‌کند و کمک می‌کند بفهمیم چرا تغییر ایجاد شد یا bug چطور وارد شد. توسعه‌دهنده می‌تواند یاد بگیرد که تغییرها چطور مهندسی شده‌اند و از مجموعهٔ داده‌های code review برای تولید <span class="keep-together">مطالب آموزشی</span> هم استفاده می‌شود.</p>
+
+<p id="block-78ae22c9674a0727" data-anchor="">در Critique حتی پس از commit هم می‌شود روی تغییر comment گذاشت. مثلاً وقتی مشکل بعداً پیدا می‌شود یا توضیح دیگری ممکن است زمانی به درد کسی بخورد که تغییر را بررسی می‌کند. Critique همچنین امکان <bdi dir="ltr" lang="en">rollback</bdi> تغییر و دیدن اینکه آیا تغییر مشخصی قبلاً <bdi dir="ltr" lang="en">rollback</bdi> شده یا نه را فراهم می‌کند.</p>
+
+<aside data-type="sidebar" id="block-565af20251b47959" data-anchor=""><div id="gerrit" class="sidebar" data-anchor="">
+<h5 id="block-650e64749a14c436" data-anchor="">مطالعهٔ موردی Gerrit</h5>
+
+<p id="block-b5f9bb122a142e56" data-anchor="">Critique رایج‌ترین ابزار review در Google است و در کنارش ابزارهای دیگری هم داریم.<span id="idm46445088329864" data-type="indexterm" data-anchor=""></span> Critique به‌علت وابستگی متقابل نزدیک به repository یک‌تکه و عظیم ما و ابزارهای داخلی دیگر، خارج از Google در دسترس نیست. از این رو تیم‌هایی که روی پروژه‌های open source از جمله Chrome و Android، یا روی پروژه‌های داخلی‌ای کار می‌کنند که نمی‌توانند یا نمی‌خواهند در repository یک‌تکه میزبانی شوند، سراغ ابزار دیگری به‌نام Gerrit می‌روند.</p>
+
+<p id="block-08417ffc15453538" data-anchor="">Gerrit ابزاری مستقل و open source برای code review است که یکپارچگی نزدیکی با version control systemِ Git دارد. یک web UI برای بسیاری از قابلیت‌های Git، از جمله مرور کد، merge کردن branchها، cherry-pick کردن commitها و البته code review ارائه می‌دهد. Gerrit همچنین مدل مجوزدهی ریزدانه‌ای دارد که با آن می‌توانیم دسترسی به repository و branch را محدود کنیم.</p>
+
+<p id="block-6c0cdb1f295207f8" data-anchor="">Critique و Gerrit برای code review مدل یکسانی دارند و هر commit جداگانه review می‌شود. Gerrit اجازه می‌دهد commitها را روی هم مرتب کنیم و جداگانه برای review بفرستیم. همچنین پس از review می‌توان زنجیره را یک‌جا commit کرد.</p>
+
+<p id="block-d1204f51a15bc38a" data-anchor="">چون Gerrit از نوع open source است، گونه‌های بیشتری از پیکربندی و دامنهٔ گسترده‌تری از کاربردها را پوشش می‌دهد. سیستم plug-in غنی آن امکان یکپارچگی نزدیک با محیط‌های سفارشی را می‌دهد. برای پشتیبانی از این کاربردها، Gerrit نظام امتیازدهی پیشرفته‌تری هم دارد. reviewer می‌تواند با امتیاز منفی <bdi dir="ltr">2</bdi> یک تغییر را وتو کند و نظام امتیازدهی بسیار قابل‌پیکربندی است.</p>
+
+<div data-type="note" id="block-761ebe4e8057c684" data-anchor=""><h6 id="block-4db067dc2b054a6b" data-anchor="">یادداشت</h6>
+<p id="block-e7f5a4aa37446209" data-anchor="">می‌توانید در <a href="https://www.gerritcodereview.com"><em class="hyperlink">https://www.gerritcodereview.com</em></a> دربارهٔ Gerrit بیشتر بخوانید و کارش را ببینید.</p>
+</div>
+
+</div></aside>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-2e485bc24400e3ec" data-anchor=""><div id="conclusion-id00023" class="sect1" data-anchor="">
+<h1 id="block-819f0af5b5e96d44" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-716267ba5d489291" data-anchor="">استفاده از ابزار code review چند trade-off ضمنی دارد. Critique مجموعه‌ای از قابلیت‌ها را در خودش دارد و با ابزارهای دیگر یکپارچه است تا فرایند review برای کاربران روان‌تر باشد. زمانی که صرف code review می‌شود دیگر در اختیار نوشتن کد نیست. هر بهینه‌سازی فرایند review می‌تواند بهره‌وری شرکت را بالا ببرد. اینکه در بیشتر موارد موافقت فقط دو نفر، نویسنده و reviewer، برای commit کافی است سرعت کار را بالا نگه می‌دارد. Google برای جنبه‌های آموزشی code review هم ارزش زیادی قائل است، هرچند اندازه‌گیری آن‌ها دشوارتر است.</p>
+
+<p id="block-ef954b5fc8f0582a" data-anchor="">برای کم کردن زمان review، فرایند باید روان پیش برود. باید مختصر به کاربر خبر بدهد کدام تغییرها به توجهش نیاز دارند و مشکل‌های احتمالی را پیش از ورود reviewerهای انسانی پیدا کند. analyzerها و Continuous Integration این مشکل‌ها را می‌گیرند. هرجا ممکن باشد، نتیجهٔ تحلیل‌های سریع پیش از پایان تحلیل‌های طولانی‌تر نشان داده می‌شود.</p>
+
+<p id="block-a1e5e5595dba5bea" data-anchor="">Critique از چند جهت با مسئلهٔ مقیاس سروکار دارد. باید بتواند تعداد زیاد درخواست‌های review را بدون افت عملکرد مدیریت کند. چون Critique در مسیر حیاتی commit کردن تغییرها قرار دارد، باید سریع بار شود و در موقعیت‌های خاص، مثل تغییرهای غیرمعمول و بزرگ، قابل استفاده بماند.<sup><a id="ch01fn192-marker" data-type="noteref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/ch01fn192" data-fragment="ch01fn192" role="doc-noteref" data-anchor="">2</a></sup> رابط باید به کاربران کمک کند فعالیت‌های خود را در codebase بزرگ مدیریت کنند، مثلاً تغییرهای مرتبط را بیابند، و به نویسنده‌ها و reviewerها امکان حرکت در codebase را بدهد. برای نمونه Critique کمک می‌کند reviewer مناسبی برای تغییر پیدا شود، بی‌آنکه لازم باشد کاربر ساختار مالکیت و نگه‌داری کد را کشف کند. این امکان به‌خصوص برای تغییرهای بزرگ مانند مهاجرت <bdi dir="ltr" lang="en">API</bdi> که شاید روی فایل‌های زیادی اثر بگذارند، مهم است.</p>
+
+<p id="block-ec22cc6942a52dca" data-anchor="">Critique برای بهبود <bdi dir="ltr" lang="en">workflow</bdi> کلی review یک فرایند با پیش‌فرض‌های مشخص و رابطی ساده ترجیح می‌دهد. بااین‌حال تا حدی قابل سفارشی‌سازی است. analyzerها و presubmitهای سفارشی زمینهٔ خاص هر تغییر را فراهم می‌کنند و می‌شود بعضی سیاست‌های ویژهٔ تیم، مثل الزام LGTM از چند reviewer، را اعمال کرد.</p>
+
+<p id="block-2c8698769b77f06f" data-anchor="">اعتماد و ارتباط اساس code review هستند. ابزار می‌تواند تجربه را بهتر کند، اما جای آن‌ها را نمی‌گیرد. یکپارچگی نزدیک با ابزارهای دیگر هم یکی از عوامل اصلی موفقیت Critique بوده است.</p>
+</div></section>
+
+<section data-type="sect1" id="block-33248951aef148d4" data-anchor=""><div id="tlsemicolondrs-id00125" class="sect1" data-anchor="">
+<h1 id="block-d92a760be812ecba" data-anchor="">نکته‌های کلیدی</h1>
+
+<ul id="block-06cb6fbb229305e9" data-anchor="">
+	<li id="block-11fb5567aec7e549" data-anchor="">
+	<p id="block-52978d6617e6309c" data-anchor="">اعتماد و ارتباط اساس code review هستند. ابزار می‌تواند تجربه را بهتر کند، اما جای آن‌ها را نمی‌گیرد.</p>
+	</li>
+	<li id="block-02c10d3799422036" data-anchor="">
+	<p id="block-019c4959218bc41f" data-anchor="">یکپارچگی نزدیک با ابزارهای دیگر برای تجربهٔ خوب code review ضروری است.</p>
+	</li>
+	<li id="block-a9697516c4eead7f" data-anchor="">
+	<p id="block-978d1dcb8b30dd8f" data-anchor="">بهینه‌سازی‌های کوچک <bdi dir="ltr" lang="en">workflow</bdi> مانند افزودن یک «attention set» صریح، می‌توانند کار را بسیار روشن‌تر و روان‌تر کنند.<span id="idm46445088310824" data-type="indexterm" data-anchor=""></span></p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-3f9e43e3fdc16d40" data-anchor=""><p id="ch01fn191" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/ch01fn191-marker" data-fragment="ch01fn191-marker">1</a></sup> به‌خصوص reviewerهای مرکزی یا «سراسری» در تغییرهای بزرگ‌مقیاس (LSC) معمولاً dashboard را سفارشی می‌کنند تا در جریان LSC از درخواست‌ها پر نشود (<a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a>).</p><p id="ch01fn192" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/ch01fn192-marker" data-fragment="ch01fn192-marker">2</a></sup> هرچند بیشتر تغییرها کوچک‌اند و کمتر از <bdi dir="ltr">100</bdi> خط دارند، گاهی با Critique تغییرهای refactoring بزرگی را review می‌کنیم که صدها یا هزاران فایل را درگیر می‌کنند. این اتفاق به‌ویژه در LSCهایی می‌افتد که باید به‌طور یک‌جا اعمال شوند (<a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a>).</p></div></div></section></article>

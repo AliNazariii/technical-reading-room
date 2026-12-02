@@ -1,0 +1,2910 @@
+<article><section data-type="chapter" id="block-c2c3ea6548d93780" data-anchor=""><div id="ch14" class="chapter" data-anchor="">
+<h1 id="block-c5982d479faab388" data-anchor=""><span class="label">Chapter 14. </span>Testing</h1>
+
+
+<p class="byline" id="block-dfac9dbeffa5b5dd" data-anchor="">By Aman Shaikh, Elliot Williams, Forrest Seiwald, 
+<span class="keep-together">Joanna Wijntjes,</span> Joon Lee, Niall Richard Murphy, Nicholas Crespi, 
+<span class="keep-together">Thomas C. Hubschman,</span> 
+<span class="keep-together">and Yuri Grinshteyn</span><br>
+
+<span class="keep-together">with Alex Perry, Max Luebbe, and Carmela Quinito</span></p>
+
+<p id="block-b7b3cfd303b0ba41" data-anchor="">In 1882, Benjamin Brewster<span id="id2094" data-type="indexterm" data-anchor=""></span> wrote in a Yale student magazine: “In theory,
+theory and practice are the same; in practice, they are not.” This is
+as good a one-sentence summary of why testing exists as there is. It is
+also a clue about why testing is more important than ever in today’s era
+of massive distributed systems, complex production environments, and
+rapidly expanding deployment of AI-authored or AI-related software, none
+of which would be possible without it.</p>
+
+<p id="block-0e59952fcceab1ba" data-anchor="">You’ve probably mostly encountered testing in the context of the
+software development lifecycle (SDLC), where it’s the phase before
+deployment and, as a result, before the new software gets put in front
+of users. This traditional role of <span id="id2095" data-type="indexterm" data-anchor=""></span>testing is <em>probably</em> still the most
+common way it’s used today, though that’s changing fast. Conventionally,
+there’s some kind of procedure, sometimes manual, sometimes automatic,
+and often it’s a gating procedure: you have to pass the tests before
+software gets deployed. The tests are understood to provide some
+assurance that the software works, and there’s some evidence to
+suggest that the sooner you catch an error, the “cheaper” it is to fix, and
+the better for customers.<sup><a id="id2096-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2096" data-fragment="id2096" role="doc-noteref" data-anchor="">1</a></sup> Similarly, it’s understood that having fixed the error, the tests
+pass, the software is released (or escapes) into
+production, and everyone can relax. Well, needless to say, it’s more
+complicated than that.</p>
+
+<p id="block-c6fda170314717d7" data-anchor="">The reason we opened this chapter with Brewster’s quote is because one key idea underlying testing doesn’t really receive enough
+attention, and it provides a useful framework for understanding testing as a
+whole: <em>testing is a substitute for a fully accurate world
+model</em>. If we had a fully accurate simulation of the world where we just
+had to set it up and let it run to establish whether or
+not the software was safe, testing would be superfluous. As a result,
+testing can be thought of as the process by which you establish the degree to which
+your model of the world—primarily mental, but also systemic—is
+inaccurate. Obviously, whether or not the software has bugs is part of
+that world model, but for the larger software systems we’re working with
+today, the assumptions that your software makes are part of how your
+software breaks.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9cf320d4b34e2a33" data-anchor=""><div id="ch14_testing_basics" class="sect1" data-anchor="">
+<h1 id="block-f62dd6096acff2e9" data-anchor="">Testing Basics</h1>
+
+<p id="block-d8e2f613b95a0369" data-anchor="">Testing is obviously<span id="id2097" data-type="indexterm" data-anchor=""></span> a very broad field of activity, and we can’t treat
+it exhaustively here, for many reasons. There are, however, certain
+basics it makes sense to cover.</p>
+
+<p id="block-fb0d7694513d163b" data-anchor="">First, nomenclature. There are different types of testing; not all of
+them enjoy a firm definition, and they sometimes overlap, but it’s
+useful to be able to distinguish them regardless. <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_table_01" data-fragment="ch14_table_01">Table 14-1</a> outlines the
+types we will talk about. There are, of course, <em>many</em> others.</p>
+<table id="ch14_table_01" data-anchor="">
+<caption id="block-aef40125cd05c03e" data-anchor=""><span class="label">Table 14-1. </span>Basic test types</caption>
+<thead>
+<tr>
+<th id="block-2b2fa8fa094d2c4b" data-anchor="">Test type</th>
+<th id="block-2f1299d56558e7ec" data-anchor="">Domain</th>
+<th id="block-21082a2fe9556f0f" data-anchor="">Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-76f6462b6eaff4b8" data-anchor=""><p id="block-6a3a781f57cfc356" data-anchor="">Unit tests</p></td>
+<td id="block-f449a417462daa66" data-anchor=""><p id="block-9567c0838c5d59d3" data-anchor="">Functions in the same codebase</p></td>
+<td id="block-3a1237d0294055b0" data-anchor=""><p id="block-4b84443d07e70bb7" data-anchor="">Test your assumptions about how your own functions work, within function scope.</p></td>
+</tr>
+<tr>
+<td id="block-a736ae9b4f1f7763" data-anchor=""><p id="block-5fd7548b01dc3509" data-anchor="">Integration tests</p></td>
+<td id="block-e6910c980a48588d" data-anchor=""><p id="block-ba664a0ede98868f" data-anchor="">Across a codebase</p></td>
+<td id="block-41e08be51d934cdb" data-anchor=""><p id="block-2d82c4e4e24db193" data-anchor="">Test the mutual interactions between classes or long execution chains that might have been written by different organizations (with different models of the world).</p></td>
+</tr>
+<tr>
+<td id="block-64401bd96bfc279e" data-anchor=""><p id="block-65327f294e17975c" data-anchor="">System tests</p></td>
+<td id="block-27e53306b02992cd" data-anchor=""><p id="block-2948d2aaddeabecb" data-anchor="">Across other software systems</p></td>
+<td id="block-80fda969b3c65005" data-anchor=""><p id="block-a5f145a87fefe1fe" data-anchor="">Test the complexity of multiple interacting software systems.</p></td>
+</tr>
+<tr>
+<td id="block-4366e34b16bcc5b9" data-anchor=""><p id="block-0d574443dfc0444f" data-anchor="">Fault injection, resilience testing, and chaos engineering</p></td>
+<td id="block-303dcee319767749" data-anchor=""><p id="block-951956adc4834e16" data-anchor="">Across subcomponents or external dependencies</p></td>
+<td id="block-c7d0e7dae622800f" data-anchor=""><p id="block-6aba0c3f8b2203bc" data-anchor="">Test how a system responds to failure of a component, subcomponent, assumption, etc.</p></td>
+</tr>
+<tr>
+<td id="block-e8cad023b33fda68" data-anchor=""><p id="block-4a753b88b4d5a801" data-anchor="">Production tests</p></td>
+<td id="block-e081bd17939d1252" data-anchor=""><p id="block-d157bec403ace1f3" data-anchor="">Production (runtime tests)</p></td>
+<td id="block-b2bdde69946ec544" data-anchor=""><p id="block-6d2481a00cc97a10" data-anchor="">Test how a system responds to actual problems in production at runtime. A more general case of the previous table entry.</p></td>
+</tr>
+<tr>
+<td id="block-c45e769df011ed8c" data-anchor=""><p id="block-9eeabadad111b5dc" data-anchor="">Agentic testing</p></td>
+<td id="block-120b695c7c7d8d26" data-anchor=""><p id="block-fff291ca7ce1ea9d" data-anchor="">Software authoring agents</p></td>
+<td id="block-4ab44565d4115c3f" data-anchor=""><p id="block-b16b735919755e52" data-anchor="">Improve and guide agentic software development.</p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-6a8749c5070e4e92" data-anchor="">Some test types apply closer to the code level, and some
+apply at the system or environment level. While SRE encounters both
+ends of the spectrum, we usually concern ourselves with testing toward
+the system/environment end. Another dimension is how close to production
+the testing takes place. Many
+organizations today use a staging or <span id="tstng_env" data-type="indexterm" data-anchor=""></span><span id="env_tst" data-type="indexterm" data-anchor=""></span>quality assurance (QA) environment for testing, to
+prevent failures from affecting real users. All of the test
+types described in <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_table_01" data-fragment="ch14_table_01">Table 14-1</a> <em>can</em> take place in staging/QA environments or similar, though
+fault injection is more usefully done in production itself.</p>
+
+<p id="block-eebbdca00576f4a3" data-anchor="">That said, there is a hugely important movement that advocates for
+testing in production (TiP)<span id="id2098" data-type="indexterm" data-anchor=""></span><span id="id2099" data-type="indexterm" data-anchor=""></span> instead,
+acknowledging that if most of these testing approaches are, in some sense, proxies for the real world, and sometimes they are ineffective proxies, the best way to get closer to the real world is to test in production. According to this view, one just
+pushes to production directly, but in a specifically controlled way, so
+the damage to users is limited<span id="id2100" data-type="indexterm" data-anchor=""></span><span id="id2101" data-type="indexterm" data-anchor=""></span> and you get good feedback on what your
+push resulted in.</p>
+
+<p id="block-88ededab9073eb92" data-anchor="">We’ll cover all this in more detail later, but we wanted to note up front
+that testing is a phase of the SDLC that SRE, or production engineering
+more broadly, is deeply involved in. We might not be doing test-driven
+development (TDD) for feature development (though some of us are), but
+we’re often found writing tests, running tests,
+worrying about and fixing gaps in test coverage, thinking about how
+to run a staging environment effectively, and in general using testing
+as one of our most powerful techniques for protecting users. We also use
+tests to develop a broader understanding of the types of failure that a
+system can undergo, which provides a sense of the system’s
+resilience. By analogy with another TDD, this is test-driven deployment!</p>
+
+<p id="block-65cf3a992db7a79f" data-anchor="">The rest of this chapter describes how Google SRE thinks about testing
+and aims to help inform your own approach to testing.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-93ae729ffbdb5f63" data-anchor=""><div id="ch14_models_of_testing" data-anchor="">
+<h2 id="block-45f6c89ba9bc549c" data-anchor="">Models of Testing</h2>
+
+<p id="block-ab7bf93ac97ee060" data-anchor="">It can be useful to start your <span id="tst_mod_hiertst" data-type="indexterm" data-anchor=""></span><span id="hiertst" data-type="indexterm" data-anchor=""></span><span id="mods_hiertsts" data-type="indexterm" data-anchor=""></span>testing journey with a simplified mental
+model (<a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_fig01" data-fragment="ch14_fig01">Figure 14-1</a>). In this “testing pyramid” framework, traditional software testing
+begins with unit tests. Testing of more complex functionality is then
+layered on top in stages. In that sense, this model represents the
+spectrum of testing from function-local to system-wide, and we introduce
+complexity gradually.</p>
+
+<figure id="ch14_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1401-d236b934a577.jpg" alt="A hierarchical diagram representing the spectrum of software testing from unit tests at the base to fault injection at the top, illustrating the gradual introduction of complexity." id="block-e0dfd5259f267bd2" data-anchor="">
+<figcaption id="block-a2d9a47a7b9bf247" data-anchor=""><span class="label">Figure 14-1. </span>The hierarchy of tests</figcaption>
+</figure>
+
+<p id="block-5548bcaafbe50eef" data-anchor="">Though this model is a useful conceptual guide, it has important weaknesses.
+In particular, the hierarchy is a hierarchy of <em>dependency</em>, not of
+<em>value</em>, and is silent on TiP versus other methods. More modern models,
+such as the
+<a href="https://oreil.ly/5CMpq">“testing trophy”</a>, tend to place greater value on integration testing than unit testing and
+emphasize TiP, with canary testing being a particularly important practice. Additionally, resilience testing, though it has unique
+characteristics, could also be understood as a system test. Finally,
+although unit tests usually dominate in number, wall-clock
+time and general resource usage usually go further up the
+hierarchy. In that sense, surface area is<span id="id2102" data-type="indexterm" data-anchor=""></span><span id="id2103" data-type="indexterm" data-anchor=""></span><span id="id2104" data-type="indexterm" data-anchor=""></span> an inverse proxy for
+complexity.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7437086dd22eeac2" data-anchor=""><div id="ch14_test_types_defined" data-anchor="">
+<h2 id="block-88f9b02b1305dc7e" data-anchor="">Test Types Defined</h2>
+
+<p id="block-0586f152e428020a" data-anchor="">This section expands on <span id="tsts_typs" data-type="indexterm" data-anchor=""></span>some of the terms we’ve introduced, to ensure a common understanding for the discussions that follow. While every aspect of testing is important, in this chapter we will focus on those most
+particularly relevant to SRE. This means we’ll
+breeze past topics that could fill entire books in their own right; we
+hope the rationale for doing so is clear.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-06da988511f73888" data-anchor=""><div id="ch14_unit_tests" data-anchor="">
+<h3 id="block-3aa9b0b64781905e" data-anchor="">Unit tests</h3>
+
+<p id="block-56ac0f9c364f61d4" data-anchor="">The smallest <span id="id2105" data-type="indexterm" data-anchor=""></span>and simplest form of software testing is a unit test. It
+assesses a separable unit of software, such as a class or function,
+independent of anything larger that contains it. These tests are very simple,
+numerous, and ideally very fast to run, so you can run them quickly
+after every change made.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-5b51e728e12984f6" data-anchor=""><div id="ch14_integration_tests" data-anchor="">
+<h3 id="block-853b9ca4276350df" data-anchor="">Integration tests</h3>
+
+<p id="block-4bbacb28836ff7a2" data-anchor="">Software components <span id="id2106" data-type="indexterm" data-anchor=""></span>assembled into larger components are themselves
+tested for verification. This can cover a very wide range of behavior,
+from a class hierarchy, to multiple cooperating hierarchies, and even interactions with
+external dependencies. At this stage, tests often need to
+integrate with complex components such as stateful databases. Rather than
+bring in a full external system, it’s common to use <em>dependency
+injection</em>, performed with tools such as <a href="https://dagger.dev">Dagger</a>, and replace external calls with lightweight mocks with
+precisely specified (and limited) behavior.</p>
+
+<p id="block-2aafa0fc2c9b1050" data-anchor="">Integration tests provide a lot of value with less complexity than
+system-level tests, but they’re more complex than unit
+tests.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-6b5239e79b775f60" data-anchor=""><div id="ch14_system_tests" data-anchor="">
+<h3 id="block-d015780a6029711f" data-anchor="">System tests</h3>
+
+<p id="block-0e778d19d1518735" data-anchor="">A system test is a <span id="systst_typ" data-type="indexterm" data-anchor=""></span>large-scale test that brings together everything belonging
+to a specific component, such as a server that has already passed integration tests,
+and verifies its end-to-end functionality. Subtypes include:</p>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-7c63535dcd72eca6" data-anchor=""><div id="ch14_smoke_tests" data-anchor="">
+<h4 id="block-04425f2a9a4c9db8" data-anchor="">Smoke tests</h4>
+
+<p id="block-1231db69f83339ab" data-anchor="">Smoke tests <span id="id2107" data-type="indexterm" data-anchor=""></span>verify the simplest “happy path” end-to-end
+operation of a system. For example, can the user log in? Does the main
+page render? The name derives from hardware testing, where the simplest
+test is of course to turn it on and see if the
+<a href="https://oreil.ly/nP5Iv">magic smoke</a> escapes. A smoke test isn’t intended to be comprehensive, just a quick pass/fail. If it
+fails, it gives you a smaller set of call chains or systems to
+investigate. These tests are often used to test critical user journeys
+(CUJs), discussed in <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08" data-fragment="ch08">Chapter 8</a>.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-6cd0918cfb1ae988" data-anchor=""><div id="ch14_performance_tests" data-anchor="">
+<h4 id="block-ea964553e0e05516" data-anchor="">Performance tests</h4>
+
+<p id="block-27e589df0d3f4eb7" data-anchor="">Once basic correctness <span id="id2108" data-type="indexterm" data-anchor=""></span>is established, a common next step is to verify
+that the performance of the system stays within acceptable limits over
+its lifecycle. Software changes, software dependencies change, and
+resource requirements change, so a system needs to be tested to make
+sure incremental degradation has not been introduced. It’s very common
+to lose a few milliseconds here and there with every release, so something that took 50 ms to respond at the start of the year might take 250 ms by the end of the year.</p>
+
+<p id="block-9275c4b5e14323a4" data-anchor="">Performance testing (and, indeed, other types of testing) can also
+happen at the unit test level rather than the system test level, but
+we won’t go into that here.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-6b9a3b646055f963" data-anchor=""><div id="ch14_regression_tests" data-anchor="">
+<h4 id="block-6ddb39c2e5c807b8" data-anchor="">Regression tests</h4>
+
+<p id="block-53d7a018d2c0c787" data-anchor="">Regression tests<span id="id2109" data-type="indexterm" data-anchor=""></span> aim to prevent bugs from sneaking back
+into the codebase. This requires keeping a record of previously
+encountered bugs and writing tests for them. It’s often done
+in business domains, where the nature of the problem leads developers to fall into common traps—for example, the order in
+which discounts are applied in <span id="id2110" data-type="indexterm" data-anchor=""></span>ecommerce (10% versus $10).</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-20bcca54815cd4df" data-anchor=""><div id="ch14_fault_injection_tests" data-anchor="">
+<h3 id="block-a31ee86a75305b1e" data-anchor="">Resilience tests</h3>
+
+<p id="block-ffd9aa24a7208d28" data-anchor="">Resilience tests <span id="id2111" data-type="indexterm" data-anchor=""></span><span id="id2112" data-type="indexterm" data-anchor=""></span>directly simulate failures in infrastructure or
+code. These tests are designed to validate that a system can withstand
+losses of compute, network, storage, and other critical requirements
+like data dependencies. Sometimes described as chaos
+engineering, they test the holistic operation of the
+system, generally in a production environment. Fault injection tests are a type of resilience test.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-d77ef1e5141b77c4" data-anchor=""><div id="ch14_production_tests" data-anchor="">
+<h3 id="block-4692180c33a26022" data-anchor="">Production tests</h3>
+
+<p id="block-4a6276df99de8c1a" data-anchor="">“Production testing” doesn’t <span id="prodtst" data-type="indexterm" data-anchor=""></span>mean running your unit tests in production
+(though you might well be physically or logically able to). It means
+testing some aspect of your software in the production environment. In
+general, other forms of testing assume or benefit strongly from <a href="https://oreil.ly/0qst5">hermetic
+testing</a>, meaning they are deliberately sealed off from the
+actual runtime environment and customers. There are trade-offs to this approach, but the main advantage is that a completely reproducible testing
+environment produces deterministic outcomes, which helps with debugging.
+Production testing is deliberately the opposite. Rather than testing an idealized flow with carefully controlled inputs and outputs, you’re testing something much closer to—if not identical to—the full complexity of serving.</p>
+
+<p id="block-6d51d932210bca5f" data-anchor="">Production tests interact with a live production system, as opposed to a
+system in a hermetic testing environment. Many techniques could fall
+under this umbrella (notably, live chaos engineering), but the default is probably something closer to
+black-box monitoring (discussed in
+<a href="https://sre.google/sre-book/monitoring-distributed-systems">Chapter 6 of the first edition of this book</a>). Production tests are essential to running a
+reliable production service, and because they live and run in production  (unlike, say, unit tests), they
+are generally of special concern to SREs.</p>
+
+<p id="block-2644cff190ed369f" data-anchor="">Canary tests <span id="id2113" data-type="indexterm" data-anchor=""></span>are a very important type of production test and
+probably the most common. We discuss
+them in more detail in <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_advanced_testing" data-fragment="ch14_advanced_testing">“Advanced Testing”</a>.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-1dc53a9ba15f9edb" data-anchor=""><div id="ch14_other_kinds" data-anchor="">
+<h3 id="block-a42d89c23c32941f" data-anchor="">Other kinds of tests</h3>
+
+<p id="block-c109d17df45fc526" data-anchor="">We mentioned earlier that there are a large number of other test types that we
+won’t cover in detail. We’ll briefly introduce a few of them here
+so you’re familiar with the terms.</p>
+
+<p id="block-07413ecaf5d015cd" data-anchor=""><em>Fuzzing</em> involves supplying <span id="id2114" data-type="indexterm" data-anchor=""></span>deliberately malformed or random input to a system to check that the system handles input safely. This type of testing should generally not be performed
+in production for systems that process personal identifiable information,
+since mixing test data with PII complicates any situation immensely. Google
+makes its fuzz testing platform, <a href="https://oreil.ly/1IRCu">OSS-Fuzz</a>, publicly available, if
+you want to learn more.</p>
+
+<p id="block-539a0795c757008b" data-anchor=""><em>Property testing</em> is closely <span id="id2115" data-type="indexterm" data-anchor=""></span>related to the formal methods we talk about
+later (see <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_formal_methods" data-fragment="ch14_formal_methods">“Formal Methods”</a>). Instead of specifying expected outputs for individual inputs, you specify general properties that should hold for
+all inputs, and the testing framework generates lots of cases to verify them. For example, rather than a unit test checking that the list <code translate="no" dir="ltr">[3, 1, 2]</code> is sorted into <code translate="no" dir="ltr">[1, 2, 3]</code>, you might specify that the output is sorted and is a permutation of the input.</p>
+
+<p id="block-ab87d39f51531763" data-anchor=""><em>Mutation testing</em> deliberately <span id="id2116" data-type="indexterm" data-anchor=""></span>mutates small portions of the code (e.g., replacing <code translate="no" dir="ltr">==</code> with
+<code translate="no" dir="ltr">!=</code>) to check that the test cases detect the resulting faults.</p>
+
+<p id="block-e6167d22f8de4400" data-anchor="">Various approaches for testing the correctness of
+language-specific properties such as memory safety, concurrency, and runtime isolation
+also exist, including deadlock detection and static analysis. However, a growing set of developers are attempting to avoid these problems entirely by
+using languages with built-in features that make it impossible for
+errors to even happen, echoing Yaron Minsky’s mantra to
+<a href="https://oreil.ly/RF__u">“make
+illegal states unrepresentable”</a>. A systems-level example of the same
+trend is Peter Sperl’s
+<a href="https://oreil.ly/oPP4k">“Caching
+Entire Systems Without Invalidation”</a>, which divides
+components into stateful and stateless or read-only, reducing the size of the testing surface and making reasoning <span id="id2117" data-type="indexterm" data-anchor=""></span>about the overall system
+easier.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-fc9d085c9fed6798" data-anchor=""><div id="ch14_getting_started_with_testing" data-anchor="">
+<h2 id="block-8b8b17b711058903" data-anchor="">Getting Started with Testing</h2>
+
+<p id="block-4ac3c3557048488c" data-anchor="">If you’re trying to understand how to begin testing, or begin
+testing in a specific way you haven’t before, this section is for
+you. If you want to dig deeper, <a href="https://learning.oreilly.com/library/view/software-engineering-at/9781492082781/"><em>Software
+Engineering at Google</em></a> by <span id="id2118" data-type="indexterm" data-anchor=""></span>Hyrum Wright, <span id="id2119" data-type="indexterm" data-anchor=""></span>Titus Winters, and <span id="id2120" data-type="indexterm" data-anchor=""></span>Tom Manshreck (O’Reilly, 2020) provides a comprehensive discussion about
+how we do testing. You can also check out <a href="https://learning.oreilly.com/library/view/how-google-tests/9780132851572/"><em>How Google Tests Software</em></a> by <span id="id2121" data-type="indexterm" data-anchor=""></span>James A. Whittaker, <span id="id2122" data-type="indexterm" data-anchor=""></span>Jason Arbon, and <span id="id2123" data-type="indexterm" data-anchor=""></span>Jeff Carollo (Addison-Wesley Professional, 2012), although it’s substantially older.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-64a042d95f5ed61e" data-anchor=""><div id="ch14_test_infrastructure_and_best_practices" data-anchor="">
+<h3 id="block-a17e916681bdd213" data-anchor="">Test infrastructure and best practices</h3>
+
+<p id="block-730a7ba174c3eac8" data-anchor="">Testing infrastructure <span id="id2124" data-type="indexterm" data-anchor=""></span><span id="id2125" data-type="indexterm" data-anchor=""></span>is necessary for anything more complicated than
+pure unit tests, and of course requires versioned source code control.
+Once source control is in place, best practice suggests that a
+continuous build system is a good next step—you can build the software
+and run tests every time code is submitted.</p>
+
+<p id="block-292962e85bfd9df9" data-anchor="">There are many <span id="id2126" data-type="indexterm" data-anchor=""></span>advantages to doing this in a centralized—or at least
+easily reproducible—way. Among other things, it facilitates treating
+test failures as a first-order concern. At Google, our development
+practice of
+<a href="https://oreil.ly/DnZ-l">working
+at head with a monorepo</a> means it’s optimal to notify engineers when
+something is broken and make fixing it a priority; other environments
+probably have different constraints. We do strongly recommend taking
+failing tests seriously, for a large number of reasons (good software
+engineering discipline of course being one of them), but from a
+production point of view, a quick and clean rebuild is often required
+during a production incident, a security problem, or similar. Being able
+to build and ship to production quickly is a worthwhile capability.</p>
+
+<p id="block-215e8ce6ec11b408" data-anchor="">Another best practice is to run most tests in a hermetic
+environment to ensure that tests can be executed both
+with a stable set of dependencies and without risk of side effects.<sup><a id="id2127-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2127" data-fragment="id2127" role="doc-noteref" data-anchor="">2</a></sup> A
+truly hermetic environment would involve making no network calls, having
+fully deterministic inputs (and generally deterministic outputs, but
+that’s not always guaranteed), a controlled set of dependencies, and so
+on. Not every test can be run like this, or should be—for example, tests
+against actual production state—but it’s a useful technique for
+minimizing frustration and confusion when you are debugging and improving reproducibility.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-52a268574abbe874" data-anchor=""><div id="ch14_configuration_basics" data-anchor="">
+<h3 id="block-e32feaa223495a58" data-anchor="">Configuration basics</h3>
+
+<p id="block-1bef1a99cd3a0b28" data-anchor="">You may already be an experienced <span id="conf_tstcons" data-type="indexterm" data-anchor=""></span><span id="tst_configcons" data-type="indexterm" data-anchor=""></span>practitioner of
+<a href="https://oreil.ly/_MEjt">config as code</a>, the <span id="id2128" data-type="indexterm" data-anchor=""></span>approach that configuration warrants the same treatment as code—but
+it bears repeating that configuration is every bit as dangerous as code
+when it comes to contributing to outages, and in certain contexts, more so.
+One example is creating or altering production 
+<span class="keep-together">environments,</span> where a
+single misstep can wipe out an entire environment. Code
+often has <code translate="no" dir="ltr">if</code> statements gating dangerous or new code paths, whereas a
+quick <code translate="no" dir="ltr">terraform apply</code> can apply infrastructure changes immediately. Many configuration-related outages at Google
+have been described in public SRE-related materials, including
+the <a href="https://sre.google/workbook/postmortem-culture">satellite disk
+erasure</a> outage, the
+<a href="https://oreil.ly/Dy4Vm">entire
+web-as-malware</a> problem, and the
+<a href="https://oreil.ly/RxW8o">2020 OAuth outage</a>,
+the <a href="https://oreil.ly/qDnk6">2021
+networking outage</a>, to give just a few examples.</p>
+
+<p id="block-f21489d7ce21c83b" data-anchor="">Having established that configuration requires at least as much care as
+code, we introduce the four invariants of configuration, which we call
+the <span id="id2129" data-type="indexterm" data-anchor=""></span>VOIS framework:</p>
+<dl id="block-746c1a3d8fa5fa6c" data-anchor="">
+<dt id="block-d689677ddaa3b496" data-anchor="">Versioned</dt>
+<dd id="block-2a83232a9e5dd902" data-anchor="">
+<p id="block-606498ce0194b2e4" data-anchor="">Configuration must be <span id="id2130" data-type="indexterm" data-anchor=""></span>versioned and source-controlled. It
+should be possible to identify a particular version and move back and
+forth between versions fluidly.</p>
+</dd>
+<dt id="block-da88337e350bf982" data-anchor="">Observable</dt>
+<dd id="block-defb4e52771692e1" data-anchor="">
+<p id="block-6e50cf38c651640b" data-anchor="">Configuration must be <span id="id2131" data-type="indexterm" data-anchor=""></span>observable. It should be possible
+to know what version is running in a given environment or context,
+ideally without inspecting the text of the configuration.</p>
+</dd>
+<dt id="block-87b9bd7251fdf159" data-anchor="">Independent</dt>
+<dd id="block-59256a1a43fed6bb" data-anchor="">
+<p id="block-543086e0abedec3e" data-anchor="">Configuration must be capable of changing
+independently of code. Configuration and code should be separable, and
+different versions of each should be testable against each other.</p>
+</dd>
+<dt id="block-dd94bcc4064432cd" data-anchor="">Safe</dt>
+<dd id="block-0f0077f3dea2f905" data-anchor="">
+<p id="block-8df0d35fbdbdffe8" data-anchor="">Safe defaults must be explicit. The default version of the
+configuration should be known to be safe (though perhaps only with
+a particular binary version).</p>
+</dd>
+</dl>
+
+<p id="block-bc0dc991388b5fde" data-anchor="">Together, these principles both enable behaviors that any steward
+of a production system would want and prevent behaviors they wouldn’t. Specifically, if you <em>can’t</em> version configuration, you are going
+to be continually confused about what is running and why, and you will
+inevitably be forced to improvise a configuration at the worst possible
+time. If you can’t observe configuration, you can’t do the simplest step
+of establishing whether a specific trigger of a bad condition is
+in production, and can only update production as a whole. This is
+usually a recipe for further outages. If you can’t change configuration
+independently of binaries, you can’t test subsets of behavior, soft
+launch new features, and so on. And if you don’t have safe defaults, you
+can’t do a safe, cheap thing (à la
+<a href="https://oreil.ly/F334I">generic
+mitigations</a>) when you’re under serious cognitive or time pressure—and
+that is a really useful capability to have.</p>
+
+<p id="block-43e340cc337f3d2c" data-anchor="">Though it’s rare these days to be starting <em>completely</em> from nothing,
+even if you are, there are many widely available ways to get the benefits
+of a versioned, observable, independent, and safe system. Anything based
+on <a href="https://oreil.ly/YC3qr">GitOps</a> and minimally using
+CI/CD and version control will give you the first two attributes, though
+you will have to use an observability tool to make the configuration
+observable without textual inspection. The third and fourth attributes are more a
+matter of internal discipline. Your software needs to be written to
+treat configuration sensibly and react in a measured fashion if things
+ the code expects are not present—for example, if backends are unreachable
+due to an old version of the config inadvertently being used to launch the
+binary. Keeping the head (or some other nominated branch) safe in both
+binary and configuration also means<span id="id2132" data-type="indexterm" data-anchor=""></span><span id="id2133" data-type="indexterm" data-anchor=""></span> it’s quick to restore service.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-356c5e5b1aca40fb" data-anchor=""><div id="ch14_configuration_tests" data-anchor="">
+<h4 id="block-87b6d1ee19ea836d" data-anchor="">Configuration tests</h4>
+
+<p id="block-c269e88c4a36f18f" data-anchor="">All that being said, you <span id="id2134" data-type="indexterm" data-anchor=""></span><span id="id2135" data-type="indexterm" data-anchor=""></span>may be thinking about how and what to
+test, independently of the principles of configuration. Similar to
+the model hierarchy at the start of this chapter, there is a rough
+hierarchy of testing that can be applied to configuration as well:</p>
+
+<ul id="block-e372b147e03c82fe" data-anchor="">
+<li id="block-5931f0c13fde4fe4" data-anchor="">
+<p id="block-07ee9f003181fded" data-anchor=""><em>Syntax testing</em> is generally <span id="id2136" data-type="indexterm" data-anchor=""></span>quick, relatively cheap, and
+especially valuable in emergency situations, when syntactic correctness
+is not uppermost in your mind. Most formats have some kind of
+existing validation tool, such as <em>yamllint</em>, <em>jsonlint,</em> and many others.
+A nuance here is where that check is done. If it runs entirely pre-merge,
+it’ll catch the bulk of situations; however, it might not catch
+emergency changes, since the pre-merge check is often skipped in those
+situations. One possible approach is to have an emergency push tool that
+provides minimal interference with the act of pushing but still enforces
+useful things like syntax checking, logging, and so on.</p>
+</li>
+<li id="block-aa6b7d68f987db4d" data-anchor="">
+<p id="block-ef76b364d1d9446c" data-anchor=""><em>Semantic testing</em> is more <span id="id2137" data-type="indexterm" data-anchor=""></span>complicated, and therefore costly, than
+syntax testing, but it is valuable precisely because it catches
+things syntax-only checks won’t. We’ve found it useful to check boundary
+conditions: What has been set to zero that wasn’t previously? Is
+something now 300× what it was? Are new services or ports exposed? Some
+of this can be hard to achieve with existing configuration methods,
+particularly those with a long inheritance or processing chain. This
+has led to the practice of expressing policy in a “neutral” language
+and then reifying it into whatever specific language is required by
+the managed systems. One system we’ve seen used for this purpose is Open Policy Agent, though there are many homegrown examples as well—arguably Terraform serves a similar impulse.</p>
+</li>
+<li id="block-ad48fe4824581b01" data-anchor="">
+<p id="block-212de016a0ab468c" data-anchor=""><em>Dynamic testing</em> is akin <span id="id2138" data-type="indexterm" data-anchor=""></span>to integration or system testing. Here, we
+are pulling the wider dependency stack into the test. Unfortunately, the
+solutions are more of a patchwork. Some tools support, say, the
+equivalent of <code translate="no" dir="ltr">--dry-run</code>, where the configuration is parsed and every
+step taken except making it live, but plenty don’t. If your tool doesn’t
+support this, one approach is to construct a hermetic environment in which
+to launch the tool with the new configuration and exercise a few
+end-to-end probes (doing the equivalent of <code translate="no" dir="ltr">GET</code> / or <code translate="no" dir="ltr">SELECT 1+1</code>).
+For these tests to provide more value than an isolated run of, for example,
+ <code translate="no" dir="ltr">terraform plan -detailed-exitcode</code>, the wider system should play
+a role. Performing them in a staging environment—essentially the
+opposite of hermetic testing—is another feasible approach. Many organizations test directly in production instead, to avoid the maintenance cost of separate test environments.</p>
+</li>
+</ul>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-5598333e078ab8e5" data-anchor=""><div id="ch14_configuration_drift" data-anchor="">
+<h4 id="block-60a8ae9c8750c42d" data-anchor="">Configuration drift</h4>
+
+<p id="block-c5ab4f26dc57a947" data-anchor="">One significant<span id="id2139" data-type="indexterm" data-anchor=""></span> danger in fast-moving production environments is
+configuration drift. This is what happens when the production state is
+different from the committed state. It’s a significant danger because it
+violates the Safe component of the VOIS framework—in other
+words, because we have a disjunction between what’s live and what’s
+stored, we no longer know with certainty which state is correct. It’s
+distinctly possible that what is in production now is not in fact safe;
+you just haven’t found that out yet. (It’s also possible that what’s
+been committed is not safe; you just haven’t found that out yet.)</p>
+
+<p id="block-5828aaada624b7a4" data-anchor="">There are many possibilities for how to handle this. One starting point,
+which could work well for smaller teams that are solely focused on
+executing to a narrow (often shipping-related) goal, or for teams where
+coordination is very expensive, is to defer the moment of separation of
+configuration and code and bundle them together for some period. Although
+we don’t recommend this—for the reasons outlined previously as well as the technical debt it incurs—it is a genuine way of preventing production
+drift. If you have more capabilities in-house, another approach is to
+alert when differences between production and committed state emerge, though
+most working environments will at some stage accrete the configuration
+equivalent of flaky tests, which we view as a risky situation to develop
+studied ignorance of.</p>
+
+<p id="block-dff167c14468a819" data-anchor="">One thing that can be both a hindrance and a help
+is the state of your tooling. If you have immature or poor observability
+tooling, implementing even the simplest detection mechanism (e.g.,
+<code translate="no" dir="ltr">--dry-run</code>-style command-line flags implemented via CI/CD, pre-merge
+tests, Terraform plans, and so on) gives you <em>some</em> observability as
+opposed to none. Finally, at the upper range of capability, you can have
+an automatic reconciliation system that pushes updates rather than
+alerting on differences. Google’s configuration management system is
+sufficiently complex that this is a net win, despite the usual problems
+of pushing broken state directly to production globally. Many
+GitOps-style systems can handle the act of pushing—e.g., ArgoCD—but to bring the conversation back to testing, ensuring that the change is safe generally depends on pre-merge rather than post-merge testing.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-4baa06f98cecab84" data-anchor=""><div id="ch14_what_to_prioritize" data-anchor="">
+<h3 id="block-7df3f3a653a67882" data-anchor="">What to prioritize</h3>
+
+<p id="block-238152b4ed84f55b" data-anchor="">SREs don’t often<span id="tst_prior" data-type="indexterm" data-anchor=""></span> get to help from the very beginning. How should we
+prioritize our ideas about what’s best to test when there’s code
+already, whether it’s a prototype or in production? Here are a few
+questions to consider:</p>
+
+<ul id="block-30a790cdb22b992a" data-anchor="">
+<li id="block-562bbab0d06a1a34" data-anchor="">
+<p id="block-8128957fc2ab4ba5" data-anchor="">Can you stack-rank portions of the codebase or components of the
+system you’re testing by any measure of importance?</p>
+</li>
+<li id="block-250030bc90eed6d5" data-anchor="">
+<p id="block-922dfafcb5ded6df" data-anchor="">Are particular functions or classes mission-critical?
+For example, code that involves billing is usually required to work, and
+such code is also often cleanly separable from the rest of the
+system.</p>
+</li>
+<li id="block-18c9855be9e200be" data-anchor="">
+<p id="block-d2039e5293b9c9f9" data-anchor="">Which APIs are other teams integrating against?</p>
+</li>
+<li id="block-268b742bedb43a2a" data-anchor="">
+<p id="block-5cb4fc9b548ac54a" data-anchor="">Which APIs are you integrating against?</p>
+</li>
+</ul>
+
+<p id="block-23aca77ef79684ef" data-anchor="">Rather than spending a lot of time trying to decide what to test, it’s
+generally better to just get going. Almost any kind of non-unit test
+will end up testing various system interactions, so it’s often possible to get bang for your buck more quickly <span id="id2140" data-type="indexterm" data-anchor=""></span>than you might expect.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-e678d6074801dbcf" data-anchor=""><div id="ch14_testing_by_exception" data-anchor="">
+<h3 id="block-959e767aae9edb9d" data-anchor="">Testing by exception</h3>
+
+<p id="block-655d4a912ce0bc9e" data-anchor="">One way <span id="id2141" data-type="indexterm" data-anchor=""></span>to establish a strong testing culture<sup><a id="id2142-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2142" data-fragment="id2142" role="doc-noteref" data-anchor="">3</a></sup> is
+to create a test case for every reported bug whose fix can be verified
+through testing. With this approach, each new test will initially fail because the bug hasn’t yet been
+fixed. Once the bug is fixed, the test passes, and you’re on the
+road to developing a comprehensive regression test suite.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-1a3f95ebaa1eda3a" data-anchor=""><div id="ch14_monitoring_pre_production" data-anchor="">
+<h3 id="block-e4d5fb89c569bfb2" data-anchor="">Monitoring pre-production</h3>
+
+<p id="block-1e4d21fe238fcd3e" data-anchor="">Passing a test <span id="id2143" data-type="indexterm" data-anchor=""></span>or a series of tests doesn’t necessarily prove everything
+works, but a test that fails does prove that not everything works.</p>
+
+<p id="block-45dfbd7233c5bacc" data-anchor="">A monitoring system can uncover bugs, but only as quickly as the
+reporting pipeline can react. Another way to think of testing is as monitoring, but for pre-production. To get started with figuring
+out what tests to create, look at the set of conditions that your
+monitoring looks for and attempt to translate them into tests
+(typically integration or system-level tests). This is less about
+looking for the test equivalent of zero requests per second, and more
+about simulating the conditions that give rise to the alert.</p>
+
+<p id="block-b82930c353776fb6" data-anchor="">For example, if your monitoring watches for some first- or third-party
+API’s error rates rising above some threshold, a useful integration test
+would mock that same API and artificially respond at that rate in
+order to demonstrate that the system will still respond reasonably. If it
+doesn’t, well, you’ve just seen one of the benefits of moving testing
+earlier. The other is that if that test is in place <em>and</em> the alert
+fires, you can get a head start on a hypothesis by investigating what
+the test does.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-e5a9129f1cf3c6c9" data-anchor=""><div id="ch14_advanced_testing" class="sect1" data-anchor="">
+<h1 id="block-2da86066299d68fe" data-anchor="">Advanced Testing</h1>
+
+<p id="block-ae68e06725eab8d7" data-anchor="">The following sections discuss types of testing beyond the basics. Many
+of these are more complex, more demanding, or otherwise more difficult
+to do than a simple unit test (and in some cases, than complex system-level
+tests), but they provide reliability confidence about things for which the
+simplest kinds of tests are simply not useful. In particular, we cover
+an increasingly important subtype of TiP called
+canarying, but we also touch on Google’s approach to disaster recovery,
+fault injection or resilience testing, client-focused testing, and the
+formal methods that are increasing in importance and
+applicability. We also briefly touch on agentic testing, very much an
+emerging discipline but potentially hugely important in a universe
+where AI software development can build unreliably (in both senses).</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cc2c20f7a8415ef2" data-anchor=""><div id="ch14_canaries" data-anchor="">
+<h2 id="block-c86f525d081669fc" data-anchor="">Canaries</h2>
+
+<p id="block-1d905cc417af12f7" data-anchor="">The term canary <span id="cantst" data-type="indexterm" data-anchor=""></span><span id="tsts_canars" data-type="indexterm" data-anchor=""></span>comes from the phrase “canary in a coal mine” and
+refers to the historical practice of using a live bird to detect toxic gases before
+they poisoned the humans working underground. A canary needs effort (and oxygen) to sing; if it stopped
+singing, the miners would leave quickly, taking the bird with them.</p>
+
+<p id="block-304923c2d5667598" data-anchor="">In a canary test, a subset of servers is upgraded to a new
+version or configuration and then left in <em>incubation</em>—a period during which
+they are exposed to production traffic but undergo detailed monitoring.
+Should no unexpected variances occur, the rollout continues and the rest
+of the servers are upgraded progressively.<sup><a id="id2144-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2144" data-fragment="id2144" role="doc-noteref" data-anchor="">4</a></sup>
+Should anything go awry, the modified servers can be quickly reverted to
+a known good state. Google calls this incubation period “baking the
+binary.” A canary test can also be understood as low-bar user rejection
+testing, or a controlled experiment akin to A/B testing, as it is a
+production test that looks for consistency between versions (rather than
+within a version).</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-7f54f08d8ede5b6c" data-anchor=""><div id="ch14_where_canaries_are_particularly_valuable" data-anchor="">
+<h3 id="block-2a51688f443cda5c" data-anchor="">Where canaries are particularly valuable</h3>
+
+<p id="block-28f7eb66e87adaeb" data-anchor="">Since canarying is testing in <span id="prodtst_canrtst" data-type="indexterm" data-anchor=""></span>production, it provides different insights than hermetic tests, which<span id="id2145" data-type="indexterm" data-anchor=""></span> are mostly focused on the
+post-code-change period. Whereas unit, integration, and system tests
+confirm that a specific property applies across a certain set of software, a
+canary test relies on the fact that running in production is a
+probabilistic exposure of your software to conditions you may not have
+accounted for in your model. Some of those conditions are software dependencies, but the most important ones are those associated
+with user behavior, for which no effective hermetic substitute is
+possible. This is particularly true for anything involving user-facing
+machine learning, since user behavior can both be influenced by and influence the model; canary testing is especially vital
+in those cases.</p>
+
+<p id="block-990858320f421ec7" data-anchor="">While production configuration is commonly kept in a source
+control repository, it is often stored separately from the developer’s
+source code. As a result, software testing infrastructure often has no visibility into the production configuration. Even if the two are located in the same
+repository, changes for configuration management are made in branches or
+a segregated directory tree that test automation usually ignores. This means that if a canary environment exists, it is effectively the first
+integration test between the two, and it is both a higher risk and an
+excellent place to <span id="id2146" data-type="indexterm" data-anchor=""></span>test from.</p>
+
+<p id="block-23743893cb627c84" data-anchor="">In <a href="https://sre.google/sre-book/testing-reliability">Chapter 17 of the first edition of this book</a>, you’ll find a mathematical treatment
+of canary testing that
+you might find useful to consult. Additional detail is also provided in
+<a href="https://sre.google/workbook/canarying-releases">Chapter
+16 of <em>The Site Reliability Workbook</em></a>.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-bad282c2b2c59c05" data-anchor=""><div id="ch14_canary_analysis_software" data-anchor="">
+<h3 id="block-2c436e3f7e23a7d3" data-anchor="">Canary analysis</h3>
+
+<p id="block-04f1f2688712d14d" data-anchor="">Canarying aims to reduce the number of bad rollouts by
+programmatically analyzing changes in production. It is not a monitoring
+tool; rather, you can think of it as an A/B comparison tool that compares two
+populations and detects regressions in specific metrics.</p>
+
+<p id="block-1e9033b86fc27d8a" data-anchor="">Canarying is a continual process: all requests and tasks processed
+are fed into an evaluation mechanism that runs statistical tests on the
+aggregated data. In that sense, every request is an input into a later
+evaluation of whether the new version appears to be no worse than the
+status quo.</p>
+
+<p id="block-5e3b9c690561a5f1" data-anchor="">Google’s system provides out-of-the-box default testing functionality and
+looks for common problems such as crashing or RPC errors. These defaults
+cover the most common risks and improve rollout safety with minimal cost to the user and throughput.<sup><a id="id2147-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2147" data-fragment="id2147" role="doc-noteref" data-anchor="">5</a></sup> We integrate this functionality with
+other tools, like our rollout software, so we cover as many of the
+standard software release processes as possible. Additionally, SREs and
+developers augment the default analysis <span id="id2148" data-type="indexterm" data-anchor=""></span><span id="id2149" data-type="indexterm" data-anchor=""></span>to evaluate service-specific
+behaviors.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-291013d90630ed5f" data-anchor=""><div id="ch14_testing_for_emergency_rollouts" data-anchor="">
+<h2 id="block-4d12ca4694a0ebe2" data-anchor="">Testing for Emergency Rollouts</h2>
+
+<p id="block-6cfcc441dddb321a" data-anchor="">Historically, the industry has sometimes resisted testing because it was seen <span id="tsts_ovrcmgrst" data-type="indexterm" data-anchor=""></span>as placing an inflexible process between
+development teams and changes in production.<sup><a id="id2150-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2150" data-fragment="id2150" role="doc-noteref" data-anchor="">6</a></sup> There are many ways
+to address this, a common option being a kind of “break-glass”
+mechanism that bypasses release testing so you can get new builds out to
+production more quickly (this is often done for outage mitigation).</p>
+
+<p id="block-bd069b81dcd6d703" data-anchor="">Of course, the downside of such workarounds is that the mistakes that
+sometimes happen as a result of moving fast may not become apparent until they affect real users and are detected by production monitoring. For example, in large codebases <a href="https://oreil.ly/S1F8m">a fix
+for a problem can sometimes introduce another problem</a>, which
+<a href="https://oreil.ly/ipWhX">sometimes requires
+another rapidly pushed fix</a>, and so on. One way of coping with this, if
+your testing infrastructure supports it, is to just leave the tests
+running, associate the early push event with the pending testing event,
+and back-annotate the push with any broken tests as soon as possible.
+This way, a flawed manual push can be quickly followed by another,
+hopefully less flawed, manual push. If you find yourself doing a lot of
+manual pushes, you could consider having the break-glass mechanism
+automatically perform some relevant subset of release tests so you
+don’t get into an endless cycle of <span id="id2151" data-type="indexterm" data-anchor=""></span>untested manual pushes provoking
+untested manual pushes.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d0f0c7343732fee6" data-anchor=""><div id="ch14_disaster_recovery_and_resilience" data-anchor="">
+<h2 id="block-1600bc3c1bb65da4" data-anchor="">Disaster Recovery and Resilience</h2>
+
+<p id="block-b023583d0681bdca" data-anchor="">Much of the rest of the chapter is devoted to relatively small-scale
+testing, in either a pre-merge software context (i.e., unit tests) or
+a post-merge production context (i.e., canaries). But one very
+important category of testing is neither of those things: disaster
+recovery.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0fbc15859a4bb0e4" data-anchor=""><div id="ch14_introduction_to_dirt" data-anchor="">
+<h3 id="block-a0616d90c5e31104" data-anchor="">Introduction to DiRT</h3>
+
+<p id="block-b87fc3055f43c88c" data-anchor="">Google’s DiRT program, which
+<a href="https://oreil.ly/IXB0K">Kripa Krishnan wrote about in <em>ACM Queue</em>
+in 2012</a>, is a business continuity, risk management, and disaster
+recovery program <span id="dirtovrvw" data-type="indexterm" data-anchor=""></span><span id="tstng_dirt" data-type="indexterm" data-anchor=""></span>distinguished by its strong focus on practical actions
+and verification in production. Many other business continuity and
+disaster recovery (BC/DR) programs<span id="id2152" data-type="indexterm" data-anchor=""></span><span id="id2153" data-type="indexterm" data-anchor=""></span> focus, not unreasonably, on
+itemizing, measuring, and aggregating risks, in itself a difficult job
+with substantial compliance-related as well as organizational value. DiRT
+does that as well but couples it with a relentless focus on verification.</p>
+
+<p id="block-cd888bf88d5e2499" data-anchor="">In the early period, DiRT was a yearly event scoped to a week, which was
+probably the right size for a company-wide event testing critical
+business continuity. It didn’t always happen on the same week, and the
+actual week selected was not widely known in advance. This was intentional, to
+preserve some small aspect of the element of surprise likely to
+accompany a real disaster event.</p>
+
+<p id="block-8cc9ea7c8eed78f9" data-anchor="">The program had both a top-down and a bottom-up component. In the early
+period, the top-down component had overarching themes that attempted to
+investigate specific capabilities. A given team would mix top-down
+priorities with its own bottom-up specifics to produce a plan for what
+tests would be run. The tests themselves would range across the spectrum
+from mostly theoretical (“what would you do if…”) to highly practical
+(“tear down production deployment in datacenter X and re-create it in
+datacenter Y with no downtime”). Usually, the team was divided according
+to some natural boundary, like time zone or the systems it was responsible
+for, and each “side” would proctor tests for the other. The test
+results were collated and used to drive priorities on both a team
+level and an overall company level. Often, a top-down theme test
+would end up uncovering something unexpected, so it wasn’t always
+predictable what the post-DiRT priorities would be.</p>
+
+<p id="block-796bce3a11c71cb2" data-anchor="">Overall, the program did a good job of rooting out and at least partially addressing the kinds
+of accumulated dependencies that can sink the practical ability to run a
+company after a major disaster: systems that were entangled and
+failure-correlated and shouldn’t have been, restoration plans that were
+not implementable, and core workflows relying on single engineers’
+workstations in Mountain View, CA. After a few years in operation, DiRT’s
+impact broadened. As a measure of success, Google was able to run itself
+successfully for a week from Dublin, with Mountain View being almost
+completely absent from continuity decision-making. (As the company grew
+significantly later on, however, that became much harder to do.)</p>
+
+<p id="block-b6a4e547ad448bd3" data-anchor="">Simplifying considerably, DiRT did three things that made disaster
+recovery and resilience testing<span id="id2154" data-type="indexterm" data-anchor=""></span> tractable and relevant:</p>
+<ol id="block-48b61cfa0c23c52a" data-anchor="">
+<li id="block-624c5c902caebf14" data-anchor="">
+<p id="block-0c8496335cf96c2a" data-anchor="">It treated it not just as an exercise in compliance but as an activity that
+ resulted in inherently better systems, both technical
+and organizational.</p>
+</li>
+<li id="block-668d596f0e1fe17b" data-anchor="">
+<p id="block-8d896903b40ba2a4" data-anchor="">It connected to per-team priorities, rather than being driven entirely from the top down.</p>
+</li>
+<li id="block-dffba2e097ae9152" data-anchor="">
+<p id="block-9fa2d24a0f2ad72b" data-anchor="">It motivated people
+with broad-based internal marketing and a message that continually
+emphasized the value of reliability.</p>
+</li>
+
+</ol>
+
+<p id="block-4cec0058dba1684e" data-anchor="">Eventually, DiRT migrated away from big-bang-style events held once a year and
+toward a continual program, but it is still a core part of how Google
+works. Lessons from the program continue to influence how Google
+ensures it grows without diluting key aspects of reliability. It also
+influences how Google Cloud thinks of reliability for its customers and
+the infrastructure they depend on.</p>
+
+<p id="block-4d4c62ebc8802241" data-anchor="">If you were interested in putting a toe in the water of large-scale
+disaster recovery testing, you could do worse than start off with a
+program containing similar elements: top-down <em>and</em> bottom-up, end teams
+doing a mix of exercises but definitely including “live fire”
+somewhere, and internal<span id="id2155" data-type="indexterm" data-anchor=""></span><span id="id2156" data-type="indexterm" data-anchor=""></span> marketing emphasizing the value of the
+achievement.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-faba0737f3ba7389" data-anchor=""><div id="ch14_modelling_service_level_tests" data-anchor="">
+<h3 id="block-63c53ad134e1253b" data-anchor="">Modeling service-level tests</h3>
+
+<p id="block-b9ffef14270a160e" data-anchor="">One of the things DiRT gave us was a framework for understanding how and
+what to test at the level of entire services or systems, rather than,
+say, unit tests.</p>
+
+<p id="block-2a4aab0f69812b6e" data-anchor="">It can be challenging to figure out where to start in such
+circumstances. <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_table_03" data-fragment="ch14_table_03">Table 14-2</a>, which we use to <span id="dirt_serlevres" data-type="indexterm" data-anchor=""></span><span id="servlvltst" data-type="indexterm" data-anchor=""></span><span id="tstng_servlvlresil" data-type="indexterm" data-anchor=""></span>test service-level resilience
+and model test categorization, may be a useful list for inspiration. It
+outlines the various dimensions of reliability involved in running a
+system and illustrates some concrete tests you could perform to verify
+that particular dimension. (For a more in-depth treatment of resilience
+engineering in general, see <a data-type="xref" data-chapter="ch17" href="#/read/site-reliability-engineering/ch17/ch17" data-fragment="ch17">Chapter 17</a>.)</p>
+<table id="ch14_table_03" class="white1" data-anchor="">
+  <caption id="block-994d8917f945653e" data-anchor=""><span class="label">Table 14-2. </span>Service-level resilience tests</caption>
+  <thead>
+    <tr>
+      <th id="block-c69ddf33769c994d" data-anchor="">Dimension</th>
+      <th id="block-1f2b16ad0147db8a" data-anchor="">Subdimension</th>
+      <th id="block-b2dacdb837792510" data-anchor="">Test description</th>
+    </tr>
+  </thead>
+  <tbody>
+    
+    <tr>
+      <td class="white1" rowspan="2" id="block-4046fd29e2f08038" data-anchor=""><strong>Capacity and stability resilience</strong></td>
+      <td id="block-d105aba79a638319" data-anchor="">Capacity changes</td>
+      <td id="block-4eb23a143df83f23" data-anchor="">Tests how the system responds to loss of serving nodes, cold starts, and emergency resizes/turnups</td>
+    </tr>
+    <tr>
+      <td id="block-453975aaff6112c1" data-anchor="">Overload/load shedding</td>
+      <td id="block-34df82379897375a" data-anchor="">Tests the load-shedding mechanisms under stress</td>
+    </tr>
+
+    
+    <tr>
+      <td class="white1" rowspan="3" id="block-b0ef27363b547639" data-anchor=""><strong>Data resilience</strong></td>
+      <td id="block-cd3d5ec20f933b99" data-anchor="">Backup and restore</td>
+      <td id="block-9ef2ff4e996f7f88" data-anchor="">Verifies the ability to recover data from backups</td>
+    </tr>
+    <tr>
+      <td id="block-7c42c75c8870651d" data-anchor="">Data corruption identification and recovery</td>
+      <td id="block-52a2dfbd9c1303d8" data-anchor="">Tests the processes for identifying and recovering lost or corrupted data</td>
+    </tr>
+    <tr>
+      <td id="block-3ed0913a3dadf113" data-anchor="">Replication/consistency testing</td>
+      <td id="block-12eb00d243c9f046" data-anchor="">Verifies that data replication across regions/zones works correctly and meets consistency requirements</td>
+    </tr>
+
+    
+    <tr>
+      <td class="white1" rowspan="4" id="block-329681f4160bdcb8" data-anchor=""><strong>Infrastructure resilience</strong></td>
+      <td id="block-04d38dccc26d250c" data-anchor="">Network degradation</td>
+      <td id="block-ced8d781e087f09b" data-anchor="">Simulates degraded network conditions (high latency, jitter, packet loss, DNS issues) between components or regions</td>
+    </tr>
+    <tr>
+      <td id="block-88f3bea58b07affd" data-anchor="">Network isolation/partitioning</td>
+      <td id="block-69bb823fd738c45d" data-anchor="">Simulates network isolation between zones or regions, or within a zone.</td>
+    </tr>
+    <tr>
+      <td id="block-f5cc708557fc5d3d" data-anchor="">DC outages/cooling/access</td>
+      <td id="block-d21ceda387609d71" data-anchor="">Performs drills related to the testing of physical datacenters, including cooling, access, and power</td>
+    </tr>
+    <tr>
+      <td id="block-33dfec47004ad1ec" data-anchor="">Hardware depletion</td>
+      <td id="block-2e7210e08b57294f" data-anchor="">Simulates scenarios where critical physical resources (CPU, RAM, disk I/O, disk space, available hardware) are not available to maintain the production systems (e.g., a pandemic or embargo)</td>
+    </tr>
+
+    
+    <tr>
+      <td class="white1" rowspan="4" id="block-830b6301aeca2045" data-anchor=""><strong>Dependency resilience</strong></td>
+      <td id="block-cd65030281938cdf" data-anchor="">Third-party vendor dependencies</td>
+      <td id="block-e175fe3e3e706b08" data-anchor="">Tests resilience to failures or performance degradation of external APIs, SaaS providers, or vendor services, including testing of timeouts, retries, and circuit breakers</td>
+    </tr>
+    <tr>
+      <td id="block-151aefd8494acd4d" data-anchor="">Dependency failure</td>
+      <td id="block-4119057a915d6643" data-anchor="">Verifies the system’s behavior when noncritical dependencies fail (or that the system fails/degrades nicely when required dependencies fail)</td>
+    </tr>
+    <tr>
+      <td id="block-9403e25f4b9c85ff" data-anchor="">Degraded dependencies</td>
+      <td id="block-b4bfbb95a0226a64" data-anchor="">Tests that the system can meet its performance goals even when the servers and systems it depends on are experiencing degraded performance and/or operating at their SLO threshold</td>
+    </tr>
+    <tr>
+      <td id="block-7385c57e22f56b0d" data-anchor="">Run at SLO to validate client performance</td>
+      <td id="block-1f5e7327919dcb27" data-anchor="">Tests that when our system is performing very close to defined SLOs, the client systems consuming its services can also achieve their performance targets</td>
+    </tr>
+
+    
+    <tr>
+      <td class="white1" rowspan="3" id="block-8a8eaad423b21748" data-anchor=""><strong>Failure handling and recovery</strong></td>
+      <td id="block-812e712d4c961360" data-anchor="">System SPOF/failover</td>
+      <td id="block-e63e25c089615285" data-anchor="">Simulates failures of components identified as potential “single points of failure” to confirm mitigation strategies (redundancy, failover) work</td>
+    </tr>
+    <tr>
+      <td id="block-b548de3cbcff6710" data-anchor="">Rollback</td>
+      <td id="block-41b13df8b6d1aa62" data-anchor="">Tests the ability to safely and quickly revert application binaries and configurations or infrastructure changes to a previous known-good state</td>
+    </tr>
+    <tr>
+      <td id="block-58aee2634cb1f656" data-anchor="">Error and invalid data tolerance</td>
+      <td id="block-22725e4f92bea674" data-anchor="">Tests the system’s ability to handle injected errors, bad data, or fuzz tests</td>
+    </tr>
+
+    
+    <tr>
+      <td class="white1" rowspan="3" id="block-eec22d1d592f1cec" data-anchor=""><strong>Operational resilience</strong></td>
+      <td id="block-0ea2a2d82e683216" data-anchor="">Incident management drills</td>
+      <td id="block-a5a3604269dfc976" data-anchor="">Simulates incidents to test the team’s response process, communication, escalation paths, and use of tools</td>
+    </tr>
+    <tr>
+      <td id="block-b35f45e1f8ad34d3" data-anchor="">System-specific emergency operations</td>
+      <td id="block-21883244cc3d1adf" data-anchor="">Tests specific procedures for handling known system-level emergencies</td>
+    </tr>
+    <tr>
+      <td id="block-de46518732634378" data-anchor="">Playbook execution and validation</td>
+      <td id="block-cbf26e145609d8bd" data-anchor="">Tests the clarity, accuracy, and effectiveness of documented operational procedures</td>
+    </tr>
+
+    
+    <tr>
+      <td class="white1" rowspan="2" id="block-cfe2d87906eebaac" data-anchor=""><strong>Configuration and change resilience</strong></td>
+      <td id="block-517d1bb97927865e" data-anchor="">Emergency config changes</td>
+      <td id="block-66733ddab285eedb" data-anchor="">Tests the process (approval, execution, validation, rollback) for making configuration changes</td>
+    </tr>
+    <tr>
+      <td id="block-e919394ff28924a0" data-anchor="">Release and change management</td>
+      <td id="block-399e6c500ea9ae65" data-anchor="">Tests processes around canary releases and feature flag rollouts, and the ability to detect and quickly react to issues introduced by changes</td>
+    </tr>
+
+    
+    <tr>
+      <td class="white1" rowspan="2" id="block-c4497249ceb37833" data-anchor=""><strong>Business continuity</strong></td>
+      <td id="block-4f0c32eb25bf42b6" data-anchor="">Business processes</td>
+      <td id="block-5286f9692aa82850" data-anchor="">Tests the impact of system failures on critical business processes and the ability to continue operations</td>
+    </tr>
+    <tr>
+      <td id="block-e70e4bcad3a4c31b" data-anchor="">Team resilience/staff SPOF</td>
+      <td id="block-93b23f042b5aaddf" data-anchor="">Tests the resilience to the absence of key personnel (cross-training, on-call rotation testing)</td>
+    </tr>
+
+    
+    <tr>
+      <td class="white1" rowspan="2" id="block-c343534d58b2bf17" data-anchor=""><strong>Observability and tooling resilience</strong></td>
+      <td id="block-fef9642304f252f2" data-anchor="">Broken tooling</td>
+      <td id="block-1db49550e7c6855a" data-anchor="">Tests operational capability when primary monitoring, alerting, deployment, or management tools are unavailable</td>
+    </tr>
+    <tr>
+      <td id="block-165d0c2336a89551" data-anchor="">Monitoring and alerting</td>
+      <td id="block-0790be66f21b4838" data-anchor="">Verifies that the appropriate alerts are fired and that appropriate data points are being monitored</td>
+    </tr>
+
+    
+    <tr>
+      <td class="white1" id="block-89916cd32954752f" data-anchor=""><strong>Security resilience</strong></td>
+      <td id="block-3c3e08a0d35325ff" data-anchor="">Malicious outage</td>
+      <td id="block-ad10c0efaef5decf" data-anchor="">Tests risks regarding malicious knowledgeable parties</td>
+    </tr>
+  </tbody>
+</table>
+
+<p id="block-bf770b8570317d63" data-anchor="">A frequent takeaway whenever DiRT tests have been run is that not
+enough monitoring is in place to discover the consequent problems—which means the “Monitoring and alerting” section of “Observability and
+tooling resilience” has almost always been a fruitful source of
+investigations. Other notable tests in the past have included disabling
+the internal incident management system, including during a period
+when access to it was arguably more important than ever. Googlers adapted to this 
+<span class="keep-together">surprisingly</span> well. By contrast, a test that disabled the internal
+document rendering and update service was only able to run for a few
+hours before it had to be restored. Most people probably would have expected the opposite, so once again DiRT delivered valuable lessons at a relatively low cost.</p>
+
+<p id="block-e8ef0bdc2a3e6ffb" data-anchor=""><a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_table_03" data-fragment="ch14_table_03">Table 14-2</a> can be read together with
+<a href="https://sre.google/sre-book/service-best-practices">Appendix B from the first edition of this book</a>
+to help brainstorm ideas for testing. It’s almost certain that with this type of testing,
+you will discover something that you didn’t already know. The question
+is how to manage the risks, scale the program, <span id="id2157" data-type="indexterm" data-anchor=""></span><span id="id2158" data-type="indexterm" data-anchor=""></span><span id="id2159" data-type="indexterm" data-anchor=""></span>and devise a structured way of responding to those lessons.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9b74947c2d787f3b" data-anchor=""><div id="ch14_client_focused_change_supervision" class="sect1" data-anchor="">
+<h1 id="block-8f9871b0a7d09b1d" data-anchor="">Client-Focused Change Supervision</h1>
+
+<p id="block-93a5391455d1a56d" data-anchor="">One of the issues we <span id="id2160" data-type="indexterm" data-anchor=""></span><span id="id2161" data-type="indexterm" data-anchor=""></span>encounter in distributed systems at Google is when
+a binary or config rollout causes dependent services in the call chain
+to experience regressions. This class of issues is not easily caught in
+traditional canary analysis–based rollout supervision, as the regression
+is evident only in upstream or downstream services.</p>
+
+<p id="block-ec8b7c555efe67b7" data-anchor="">To enable canary analysis across the stack, we’ve built a system called client-focused change supervision. This section describes how it works.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-20953393646a0c1f" data-anchor=""><div id="ch14_example_bad_rollout" data-anchor="">
+<h2 id="block-b9988423e9cb6b2f" data-anchor="">An Example Rollout</h2>
+
+<p id="block-1ea0f13aee818148" data-anchor="">Consider a <span id="cfcs_rolotex" data-type="indexterm" data-anchor=""></span><span id="tst_cfcs_roex" data-type="indexterm" data-anchor=""></span><span id="cantst_rolutex" data-type="indexterm" data-anchor=""></span>simple service composed of a frontend and a backend
+job, where a bad binary version (222) is being canaried on a backend job
+task, as seen in <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_fig02" data-fragment="ch14_fig02">Figure 14-2</a>.</p>
+
+<figure id="ch14_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1402-ad6f46ab7162.jpg" alt="Diagram showing a service with one frontend connecting to two backend tasks, where task 0 runs a canaried bad binary version 222 and task 1 runs version 111." id="block-59bf1530500f4eec" data-anchor="">
+<figcaption id="block-34ae2c8cfd2ae2ab" data-anchor=""><span class="label">Figure 14-2. </span>An example of a service with a bad version on the backend</figcaption>
+</figure>
+
+<p id="block-3168239cb62fa265" data-anchor="">Currently, the backend is midway through a rollout (from version 111 to
+version 222), but the frontend hasn’t been updated to handle the new
+data.</p>
+
+<p id="block-442fa6d4931883e1" data-anchor="">The first time a user makes a request to the frontend, the request gets
+routed to version 222. The frontend fails to understand the data and
+returns an error to the user, so they try again. This time they get routed to
+version 111, and everything works as expected. <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_fig03" data-fragment="ch14_fig03">Figure 14-3</a> shows this
+flow.</p>
+
+<figure id="ch14_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1403-8b0226b2b010.jpg" alt="Diagram illustrating the flow of requests from a frontend to two backend tasks with different binary versions, showing successful and failed routes." id="block-6328a9b388bb8c6c" data-anchor="">
+<figcaption id="block-72d95bce6c752038" data-anchor=""><span class="label">Figure 14-3. </span>The request flow using client-focused change supervision</figcaption>
+</figure>
+
+<p id="block-b187684c5f023c50" data-anchor="">The frontend already has metrics for RPC error counts, as shown in <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_table_04" data-fragment="ch14_table_04">Table 14-3</a>.</p>
+<table id="ch14_table_04" data-anchor="">
+<caption id="block-5bee9e6b6e41800d" data-anchor=""><span class="label">Table 14-3. </span>RPC metric counts for the example frontend</caption>
+<thead>
+<tr>
+<th id="block-be18fe48ceaf5701" data-anchor="">Metric name</th>
+<th id="block-6aa9cd993925ece9" data-anchor="">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-b399483afdac581a" data-anchor=""><p id="block-8915442eef18d37d" data-anchor=""><code translate="no" dir="ltr">/rpc/count</code></p></td>
+<td id="block-30b1a260ec63b968" data-anchor=""><p id="block-5d496dfd899c72f4" data-anchor=""><code translate="no" dir="ltr">2</code></p></td>
+</tr>
+<tr>
+<td id="block-4287d8b07e0d208a" data-anchor=""><p id="block-055d5c9a9836fb22" data-anchor=""><code translate="no" dir="ltr">/rpc/error_count</code></p></td>
+<td id="block-c5fbb6989df5e549" data-anchor=""><p id="block-e78cbd94db9daa50" data-anchor=""><code translate="no" dir="ltr">1</code></p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-b0b412346d99d4c3" data-anchor="">The backend service is returning successfully, so it doesn’t see any
+issue with continuing the rollout. The frontend is reporting errors
+in its metrics, but those errors are not correlated with any recent changes to the frontend service. Ironically, if the backend is following best practices with a
+gradually expanding rollout, the initial error rate is also likely to
+be very low across the overall request population. As a result, the problem may not be detected until the rollout has progressed much
+further, increasing both the impact and the time to detection and
+remediation.</p>
+
+<p id="block-2326c622ab3527e8" data-anchor="">Now imagine if the metrics also reported the version of the backend each request passed through, as shown in <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_table_05" data-fragment="ch14_table_05">Table 14-4</a>.</p>
+<table id="ch14_table_05" data-anchor="">
+<caption id="block-5efc866e7942e961" data-anchor=""><span class="label">Table 14-4. </span>RPC metric counts with backend versions</caption>
+<thead>
+<tr>
+<th id="block-9ee98ad07eafd8cc" data-anchor="">Metric Name</th>
+<th id="block-a80adaab74d3e1b5" data-anchor="">Service</th>
+<th id="block-644d43adb8a64573" data-anchor="">Binary Version</th>
+<th id="block-aa68c1896dc69388" data-anchor="">Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-f948eb9f8cb03d3d" data-anchor=""><p id="block-93a4992bb98d0aa4" data-anchor=""><code translate="no" dir="ltr">/rpc/attributed_count</code></p></td>
+<td id="block-06128a9c587d30f1" data-anchor=""><p id="block-1e63b2a6037bc526" data-anchor=""><code translate="no" dir="ltr">backend</code></p></td>
+<td id="block-0a1565fd081afcd4" data-anchor=""><p id="block-907169b7f5a6cbce" data-anchor=""><code translate="no" dir="ltr">111</code></p></td>
+<td id="block-ef4152ed372bdffb" data-anchor=""><p id="block-20d3fd15665df213" data-anchor=""><code translate="no" dir="ltr">1</code></p></td>
+</tr>
+<tr>
+<td id="block-11208785a3df2cd8" data-anchor=""><p id="block-3ced13bd965f2569" data-anchor=""><code translate="no" dir="ltr">/rpc/attributed_error_count</code></p></td>
+<td id="block-71d15a153c723ff9" data-anchor=""><p id="block-3301dc6327e31854" data-anchor=""><code translate="no" dir="ltr">backend</code></p></td>
+<td id="block-160b7bfb8e86e161" data-anchor=""><p id="block-9692af69905ca685" data-anchor=""><code translate="no" dir="ltr">111</code></p></td>
+<td id="block-626913d7fb733418" data-anchor=""><p id="block-26bc3e059209e8c8" data-anchor=""><code translate="no" dir="ltr">0</code></p></td>
+</tr>
+<tr>
+<td id="block-9e2184eba683abe3" data-anchor=""><p id="block-a5df8076a5198fa7" data-anchor=""><code translate="no" dir="ltr">/rpc/attributed_count</code></p></td>
+<td id="block-b8f1cedbdb92538c" data-anchor=""><p id="block-7a6e075246dbc751" data-anchor=""><code translate="no" dir="ltr">backend</code></p></td>
+<td id="block-c707092c38b1c6d7" data-anchor=""><p id="block-44d1a143f22ab411" data-anchor=""><code translate="no" dir="ltr">222</code></p></td>
+<td id="block-22a86cc023197563" data-anchor=""><p id="block-78a0496bb84c9281" data-anchor=""><code translate="no" dir="ltr">1</code></p></td>
+</tr>
+<tr>
+<td id="block-370288494243a331" data-anchor=""><p id="block-a5b8081a2cae7985" data-anchor=""><code translate="no" dir="ltr">/rpc/attributed_error_count</code></p></td>
+<td id="block-6a1d7cdd91e7e23b" data-anchor=""><p id="block-f6dbdc5fdd5c3b14" data-anchor=""><code translate="no" dir="ltr">backend</code></p></td>
+<td id="block-e05fcd199a4de8c7" data-anchor=""><p id="block-a762d10aaad9771d" data-anchor=""><code translate="no" dir="ltr">222</code></p></td>
+<td id="block-8d6a5b95d00cbbb6" data-anchor=""><p id="block-fcb3d70752661722" data-anchor=""><code translate="no" dir="ltr">1</code></p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-c00a7a089b673c7b" data-anchor="">Now the problem will be detected quickly, as the error rate for
+version 222 is high. Debugging is also easier, as the
+clear separation between versions allows for quick identification of
+where the issue is.</p>
+
+<p id="block-d76eca9d77343d32" data-anchor="">Adding version metadata to the RPC response is all that’s needed in this case. But what happens when there are multiple server hops
+before the problem surfaces, or when the frontend is not the only
+consumer of the backend? And how do you do all of this without having to
+reinvent the wheel each time? Client-focused change supervision allows you to meet these challenges <span id="id2162" data-type="indexterm" data-anchor=""></span><span id="id2163" data-type="indexterm" data-anchor=""></span><span id="id2164" data-type="indexterm" data-anchor=""></span>in a scalable
+way.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a337b2bbc56d846f" data-anchor=""><div id="ch14_implementation" data-anchor="">
+<h2 id="block-96b14ad4a5b56e1b" data-anchor="">Implementation</h2>
+
+<p id="block-f94252199314ed64" data-anchor="">Depending on the scope of services you wish to cover, the implementation
+of client-focused change supervision may be more or less complex. This
+section explains how version metadata can be attributed to <span id="rpc_resp_expvrsmetdat" data-type="indexterm" data-anchor=""></span>RPC responses
+and exported by clients.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-1c3b129a05d56130" data-anchor=""><div id="ch14_the_simple_approach" data-anchor="">
+<h3 id="block-f66a9492314de5fe" data-anchor="">The simple approach</h3>
+
+<p id="block-76a6ffb3c7319a52" data-anchor="">The first step<span id="id2165" data-type="indexterm" data-anchor=""></span><span id="id2166" data-type="indexterm" data-anchor=""></span> is to surface version information (covering both binaries and consumed data or configuration) alongside the RPC
+response. The easiest but least generic way to accomplish this
+would be to change all the interfaces (RPC requests and responses) to
+explicitly include the metadata in the message body. This is a
+pretty heavy lift, as it requires updating all the interface definitions, but it can work. A more
+scalable and generic approach would be to rely on side-channel metadata
+(e.g., gRPC metadata<sup><a id="id2167-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2167" data-fragment="id2167" role="doc-noteref" data-anchor="">7</a></sup>) to pass
+version metadata along with the response. This is actually quite straightforward
+and requires few, if any, changes to clients or servers. It’s the approach we took.</p>
+
+<p id="block-842572bbadf1c3a6" data-anchor="">The server-side change is straightforward: have all jobs add version metadata
+to RPC responses. On the client side, track the outbound RPCs and extract the version
+metadata from the responses. For every outbound request, record the
+information and increment the relevant metrics.</p>
+
+<p id="block-19c8809ce1e4f0ca" data-anchor="">To make sure this setup was usable across Google, we implemented both
+the server- and client-side modifications as RPC interceptors. Similar approaches
+are possible if you can intercept the traffic or control it via Envoy or
+equivalent software. Now any service can include these interceptors and
+immediately export metrics that can be used to gate rollouts.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-f7b764c4df219bfe" data-anchor=""><div id="ch14_handling_multiple_hops" data-anchor="">
+<h3 id="block-c46b2f25d18ac006" data-anchor="">Handling multiple hops</h3>
+
+<p id="block-f1e956441ea45db0" data-anchor="">At Google, it’s rare<span id="id2168" data-type="indexterm" data-anchor=""></span><span id="id2169" data-type="indexterm" data-anchor=""></span> that a service is as simple as a single frontend and
+backend. Often, the service that is actually failing is several hops away from the change surface, and we need a way to ensure the
+metadata is propagated to wherever it needs to be. There are a few different
+approaches to solving this problem.</p>
+
+<p id="block-854ffc5d853eaabc" data-anchor="">The first option is simple: for each inbound RPC, track the associated
+outbound RPCs it generates. You’ll need a way to track what outbound
+RPCs correlate to an inbound RPC and append their attributed metadata
+alongside the server’s. This approach allows you to track the versions
+of every dependency a request passed through before returning to the
+client. Be careful when using this method, however, as each hop causes the
+response extension to grow.</p>
+
+<p id="block-4d03de2e88eced6f" data-anchor="">You can extend this solution by adding a time-to-live (TTL) field. Each
+server now decides for itself how far up the stack metadata should be
+propagated. Every time an outbound RPC completes, the server decrements the
+TTL of each version in the response extension by one. When the TTL
+reaches zero, prune the metadata. This solution is often good enough, though it
+does require manually configuring each server.</p>
+
+<p id="block-714388240dc63128" data-anchor="">A more robust approach is to implement logical groupings of services. By
+attaching metadata to each request identifying what service the server belongs to, you can ensure that version metadata is retained until it leaves the service and reaches clients. Once
+again, this solution requires some configuration and knowledge of your
+servers, but with fewer magic numbers.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-28023c5b7e4d6ec7" data-anchor=""><div id="ch14_attribution_metrics" data-anchor="">
+<h3 id="block-2509414680790b60" data-anchor="">Attribution metrics</h3>
+
+<p id="block-0ecf361e0edcd41b" data-anchor="">Consider which metrics you want to measure. Google’s approach to this
+process is generalized, so the focus is on globally useful data such as
+RPC error rate and latency. These metrics are offered out of the box.</p>
+
+<p id="block-bcf9f5706bef3459" data-anchor="">Part of the usefulness of the interceptor approach is that it’s extensible. While we have focused on generally applicable metrics,
+it’s reasonably straightforward to extend the<span id="id2170" data-type="indexterm" data-anchor=""></span> interceptor to export custom
+metrics based on this data.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6fb4782aa57b3745" data-anchor=""><div id="ch14_using_this_data" data-anchor="">
+<h2 id="block-b748c6034e0cb422" data-anchor="">Using This Data</h2>
+
+<p id="block-9ab14991acb247f8" data-anchor="">After implementing <span id="id2171" data-type="indexterm" data-anchor=""></span><span id="id2172" data-type="indexterm" data-anchor=""></span>client-focused change supervision, your clients are
+now exporting the metrics you want to use for canarying your services. The
+next challenge is discoverability: how do you ensure that the backend server’s rollout can find and use the relevant metrics?</p>
+
+<p id="block-d351cabcff11a1ed" data-anchor="">The naive solution is to configure all known clients manually.
+This works in small environments but becomes cumbersome to
+maintain when services have many dependents (as ours
+tend to) or when there is not a strict process for configuring new dependents
+(e.g., client registration).</p>
+
+<p id="block-ba6a6f6adbd8c485" data-anchor="">In these cases, we need a solution that reduces the human maintenance
+burden. Ideally, a system would be in place to discover
+these metrics automatically and include them in the canary rollout
+config.</p>
+
+<p id="block-ceacd0d0cda8c7cc" data-anchor="">Our solution leveraged the fact that we collect all our metric data in
+Monarch,<sup><a id="id2173-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2173" data-fragment="id2173" role="doc-noteref" data-anchor="">8</a></sup> Google’s monitoring time-series database, and that  these metrics by nature include what service they came from. We run
+a daily pipeline that generates the appropriate server–client mappings, which can then be automatically used to generate checks for canary analysis.
+Similar setups can be built with publicly available monitoring
+systems such as Prometheus. More advanced techniques might involve, for
+example, using OpenTelemetry data to construct the call graph hop by hop on
+demand.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-15bcbef5fa8caa56" data-anchor=""><div id="ch14_challenges_with_this_approach" data-anchor="">
+<h2 id="block-7c4c46badf525767" data-anchor="">Challenges with This Approach</h2>
+
+<p id="block-557a222b1afb921f" data-anchor="">We’ve determined that, <span id="id2174" data-type="indexterm" data-anchor=""></span><span id="id2175" data-type="indexterm" data-anchor=""></span>for Google, client-focused change supervision’s
+reliability benefits outweigh its added costs. However, it’s important to
+remember that it does have a cost. You are adding metadata to every RPC
+request, which may be minor overhead or a major addition.
+You’re also adding an interceptor that runs for every request, which can be quite expensive if you’re not careful.</p>
+
+<p id="block-2e2ea5deb0c4471a" data-anchor="">Finally, you will be creating metrics with potentially very high
+cardinality
+(i.e., a large
+number of unique combinations of metric labels). In some of our services, we frequently exceed 5,000 unique
+entries per metric. This is not unexpected, because we’re tracking all downstream services and their versions in each attributed metric.  As the cardinality increases, so do the memory
+requirements for storing these metrics, as well as the time and processing power
+spent collecting them. You can mitigate this by being judicious in your
+selection of metric labels and by monitoring cardinality
+as your service grows.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5438cb9d8ae584bd" data-anchor=""><div id="ch14_benefits_realized_by_google" data-anchor="">
+<h2 id="block-51bf362b75e0ee66" data-anchor="">Benefits Realized by Google</h2>
+
+<p id="block-bd8f53659655dc3f" data-anchor="">It used to be<span id="id2176" data-type="indexterm" data-anchor=""></span><span id="id2177" data-type="indexterm" data-anchor=""></span> that rollout failures taking out dependent or depending services would only get attention in a postmortem. Now, we have a dashboard to track releases successfully
+blocked by change supervision. One of the places we’ve had success
+is our content safety platform.</p>
+
+<p id="block-12ce0f56f5ef826d" data-anchor="">That system serves many clients with many different needs, and definitions of success vary wildly across teams. Instead of alerting
+every client to every release, we’ve allowed them to define their own
+attributed metrics and integrated them into the canarying process for
+our releases. Now when a change accidentally affects the client’s
+integration, we can block the release before it spreads too far.</p>
+
+<p id="block-e74eebd4073252f0" data-anchor="">Recently, we caught a rollout in one of our backend services that would
+have caused one of our client integrations to mark 99% of that client’s
+content as violative, up from 1%. With a combination of change supervision and canary
+analysis, we were able to block the rollout before it affected
+many users.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-678f38a80966bab3" data-anchor=""><div id="ch14_fault_injection_testing" class="sect1" data-anchor="">
+<h1 id="block-ef9ca1f33c796072" data-anchor="">Fault Injection Testing</h1>
+
+<p id="block-03f8c296208d14aa" data-anchor="">If our systems <span id="id2178" data-type="indexterm" data-anchor=""></span><span id="id2179" data-type="indexterm" data-anchor=""></span>must occasionally fail—and as far as we know, they
+must, and do—then one of the best things we can do about that fact is
+take those lessons and improve the situation for the systems and
+people involved. <a data-type="xref" data-chapter="ch11" href="#/read/site-reliability-engineering/ch11/ch11" data-fragment="ch11">Chapter 11</a> talks about this in
+great detail, and it is a key aspect of SRE practice.</p>
+
+<p id="block-8ce1cb0a7a797608" data-anchor="">A well-developed post-incident review process takes key lessons from
+incidents, does some preventative work based on their key contributing
+factors, and, as a result, increases the resilience of the
+systems and the capability of the staff. In fact, in some notional
+idealized world, if we did nothing but this over time, we would remove
+the underlying contributing factors behind an increasing number of
+outages and asymptotically approach perfect reliability.</p>
+
+<p id="block-c9912dbcc8b4729f" data-anchor="">In practice, most systems are changing too fast for this type of review to be
+practical, and it also has the disadvantage of being primarily reactive;
+even though one of the outputs is preventative work, the preventative
+work generally happens after we discover something bad about our systems
+that we didn’t know about beforehand. Fault injection—also known as
+chaos engineering or resilience engineering, among other names—is a way to attempt to be proactive about this. By deliberately
+subjecting our systems to faults in a controlled way, we can explore the
+failure space in advance and help our systems get better without
+waiting for production to tell us how.<sup><a id="id2180-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2180" data-fragment="id2180" role="doc-noteref" data-anchor="">9</a></sup></p>
+
+<p id="block-942c5d01f586fb40" data-anchor="">One way of testing improvements and testing our systems more broadly
+involves subjecting the systems to faults—that is, problems in
+underlying infrastructure or dependencies—and observing their
+behavior.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0a3aaaa5a3aee057" data-anchor=""><div id="ch14_limits_of_traditional_testing" data-anchor="">
+<h2 id="block-e0575a1ff1819138" data-anchor="">Limits of Traditional Testing</h2>
+
+<p id="block-5da52c40681933d2" data-anchor="">Production systems <span id="id2181" data-type="indexterm" data-anchor=""></span>have seemingly endless failure points. They operate
+on distributed infrastructure, rely on myriad external services, and
+are subject to an endless array of potential disruptions: network
+latencies, server outages, disk failures, corrupted data,
+misconfigurations, hotspotting, queries of death, and other assorted
+cascading failures. Traditional tests aren’t designed to proactively
+expose how a system reacts when these unexpected faults occur. They
+might tell you if your system works when everything is fine, but they
+don’t tell you how resilient it is when problems arise. This gap leaves
+critical vulnerabilities undiscovered until a real incident occurs,
+leading to costly downtime and potential loss of reputation.</p>
+
+<p id="block-7618f35f3f4ae062" data-anchor="">SREs are tasked with testing a system’s ability to withstand external outages and ensuring its ongoing health—because
+even in carefully designed systems, failure is always a possibility, and
+in sufficiently large or complex systems, it’s an eventual certainty. Fault injection testing is an
+important element of testing that production readiness.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-44b82dd4c050d0b7" data-anchor=""><div id="ch14_why_fault_injection" data-anchor="">
+<h2 id="block-dc584f03eaf32840" data-anchor="">Why Fault Injection?</h2>
+
+<p id="block-23306609e5f9bdcd" data-anchor="">Fault injection<span id="id2182" data-type="indexterm" data-anchor=""></span><span id="id2183" data-type="indexterm" data-anchor=""></span> testing is a deliberate attempt to break things in a
+safe, controlled way, to learn lessons in advance of an actual outage and
+make the system more resilient. Instead of waiting for an incident to
+reveal a weakness, fault injection testing allows us to simulate various
+failure scenarios—from network blackouts and high latency to resource
+exhaustion and process crashes—and then analyze how the system
+responds.</p>
+
+<p id="block-38b51642dccb2c89" data-anchor="">It’s particularly useful to SRE teams because it can
+help them find hidden problems missed by traditional testing, such as race
+conditions, and validate that
+recovery works as intended. For instance, many Google services benefit from a
+generic spellcheck service that assists users in writing well-formed
+text. This should be an optional soft dependency to client services; if
+the spellcheck service drops offline, documents should still be saved
+and read successfully without spellcheck results. The owning SRE team made sure that the spellcheck service stayed a soft dependency by writing a test that ran nightly, inserting errors and high latency in RPCs to the service. It verified that the timeouts and errors were handled properly (in this case, ensuring the document was saved within latency constraints without spellchecking). Everything was reverted when the test finished so we didn’t accumulate detritus every night.</p>
+
+<p id="block-e7201e9802a06ef5" data-anchor="">In this way, testing via automatic fault injection verifies that consumers of the service successfully operate in both ordinary and
+fault-injected situations.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0af0c5abdaf4cc6f" data-anchor=""><div id="ch14_getting_started_with_fault_injection_testing" data-anchor="">
+<h2 id="block-7ddd6552d1897bbb" data-anchor="">Getting Started with Fault Injection Testing</h2>
+
+<p id="block-242a832cbc8e7356" data-anchor="">When planning fault<span id="fit_tstdsgn" data-type="indexterm" data-anchor=""></span><span id="tst_fltinj_desgn" data-type="indexterm" data-anchor=""></span> injection testing for your service, one useful way
+to start is to use the “workflow X is resilient to fault Y as measured
+by Z” approach, where:</p>
+
+<ul id="block-75f9acf01cdc3986" data-anchor="">
+<li id="block-23a9ea67a4c84159" data-anchor="">
+<p id="block-29ca57432e2b9dbf" data-anchor="">X is the user journey, process, or interaction whose reliability you
+are looking to test.</p>
+</li>
+<li id="block-079a20cf346a7b44" data-anchor="">
+<p id="block-6e3b078bae537f23" data-anchor="">Y is the specific fault you are going to introduce—for example,
+network packet loss, database latency, or an infrastructure outage.</p>
+</li>
+<li id="block-1d0faf6f8222d4c4" data-anchor="">
+<p id="block-990fdc3b41a2883f" data-anchor="">Z is the measure of reliability you will use—for example, user-facing
+error rate, latency, or data freshness.</p>
+</li>
+</ul>
+
+<p id="block-59b209dd77404f9f" data-anchor="">This approach provides you with specific areas to consider and questions
+to answer as you build your test plan. Consider the specific aspects of
+reliability you want to evaluate—that is, what experience your users
+should have if and when a fault occurs in production. Ideally, they will
+not notice at all, but your system may not yet be sufficiently resilient
+to achieve that goal. Choose your target carefully, focusing on a single noncritical component with known dependencies.
+Then inject errors or latency, and monitor the results. If you’re looking to build experience, you could start your
+testing in a staging or development environment, but given the hugely
+increased value of testing in production, you should plan on moving there. This will enable you to identify issues that
+affect actual users. Of course, when testing in production, always
+prioritize safety and implement safeguards to minimize risk.</p>
+
+<p id="block-21eab92ea7f7ef49" data-anchor="">When designing your tests, you can get ideas from previous outages or
+incidents. For instance, if you had an outage where your service did not
+correctly handle a database connection loss, and you have remedied that
+with new redundancy, you can build a test to see if the improvement
+solves the problem in the way you anticipated. Other
+common options for faults are network outages, resource exhaustion, and
+service dependency degradation. You don’t need fancy
+tools to get started. Even shell scripts to manually stop a service or
+block network traffic can be immensely useful in the beginning.  Over time, invest in automation and
+tooling, but if you’re just starting out, reducing network capacity
+while monitoring the performance of the system can be sufficient.</p>
+
+<p id="block-75ae2c634e27d71f" data-anchor="">Plan your test carefully. Document what you want to test, what you want
+to accomplish, how you will conduct the test, how you will monitor the results, and how you will know if
+the test is successful. It’s also important to include a detailed plan
+for backing out of your test. While a skilled engineer should write the
+plan, anyone on the team should be able to easily execute the rollback
+to a steady state—you don’t want to struggle to return your service to
+a healthy state! If you’re doing this in staging as opposed to
+production, service restoration can be looser, but our experience is
+that testing everything in staging first adds a lot of overhead and
+complicates restoration protocols. It’s generally best kept for getting started,
+as described earlier, or for really key or dangerous tests. Finally,
+ensure thorough review: get your plan and any scripts you intend to run
+against your service peer-reviewed, including by owners of your
+downstream dependencies and business stakeholders, as appropriate.</p>
+
+<p id="block-bc92dcb0c215f527" data-anchor="">When you’re ready, run your test and document the results. Especially when you’re just
+getting started, there may not be a lot to see, and often the test
+won’t work the way you expect. If your service has a low queries-per-second (QPS) rate,
+injecting a fault may not have much impact, and if you’re running the test
+in a staging environment rather than production, you may not have
+enough traffic to get an interesting result. Treat the first few tests as information gathering for your next try. Once you’ve run a series of
+tests and have the results, get together with your team and figure out
+next steps. If your test goes badly—i.e., if it causes an outage or
+doesn’t do what you expect—don’t sweep the results under a convenient
+carpet.<sup><a id="id2184-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2184" data-fragment="id2184" role="doc-noteref" data-anchor="">10</a></sup> Instead, broadcast them along with the improvements you’ve
+identified and, where appropriate, the designs for the architectural
+changes that will be made to address the issues. Send a periodic report
+showing all the tests run, the results, and<span id="id2185" data-type="indexterm" data-anchor=""></span><span id="id2186" data-type="indexterm" data-anchor=""></span> the improvements, and
+congratulate your team.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-577c2fa38d73143a" data-anchor=""><div id="ch14_testing_infrastructure" data-anchor="">
+<h2 id="block-261be60ac33d35fc" data-anchor="">Testing Infrastructure</h2>
+
+<p id="block-0c69b36d6c339f8c" data-anchor="">One way to adequately <span id="id2187" data-type="indexterm" data-anchor=""></span><span id="id2188" data-type="indexterm" data-anchor=""></span>test environmental isolation, and thereby verify
+that each environment can work independently, is through <span id="id2189" data-type="indexterm" data-anchor=""></span>network
+segmentation. Network segmentation is a catch-all term to describe
+network disruptions that negatively impact a service; one example would
+be a fiber cut that results in a service in London being unable to reach
+a database in Dublin.</p>
+
+<p id="block-3d818e14ef0f6696" data-anchor="">There are many ways to isolate network segments and many tools that help.
+Whichever you choose, make sure, before starting, that you can always
+revert your changes. (This might require, for example, tools that will
+revert packet filtration after some guaranteed period of time has
+elapsed, in case the filtration is a little too zealous.) One generally available fault
+injection option that doesn’t require access to
+special tools is adding a highly restrictive firewall rule that will
+allow only a small amount of traffic to reach the target.</p>
+
+<p id="block-25a37447fc348c3a" data-anchor="">Another flavor of fault injection testing that can tell you how your
+system is performing is <span id="id2190" data-type="indexterm" data-anchor=""></span>resource exhaustion: how your service
+behaves when there is a shortage of a critical resource. Start by
+identifying the target, possibly by identifying the part of the service
+that interacts with a hard drive, such as a database write function. Then
+inject the fault, either by using a tool for that purpose or by writing
+a script that intercepts the call, causes it to fail, and returns an
+error. A healthy service should not crash under these circumstances; an
+error message that correctly indicates the problem (e.g., “disk full”) should appear, the end user should get a
+“database-level write failed” message, and monitoring should indicate
+the impending SLO violation at a suitable level of urgency.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-397a49b9d683c5c7" data-anchor=""><div id="ch14_testing_dependencies" data-anchor="">
+<h2 id="block-2516c0c01262fb56" data-anchor="">Testing Dependencies</h2>
+
+<p id="block-7b91577941316e25" data-anchor="">Outages may be caused <span id="id2191" data-type="indexterm" data-anchor=""></span><span id="id2192" data-type="indexterm" data-anchor=""></span>by the service itself (e.g., if a bug made it to
+production), but they can also be caused by the service’s dependencies. Your service may have good regional or datacenter
+isolation, but if you have dependencies that don’t, and one of them has
+a global outage, is your service ready to gracefully handle the error?
+You can approach this kind of testing as you do testing in your own
+service, by identifying the potential issues and designing tests to
+mimic the failure conditions under safe circumstances. Since you have
+access to your service but potentially not to services it depends on, a
+good option is to do some core-level fault injection,<sup><a id="id2193-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2193" data-fragment="id2193" role="doc-noteref" data-anchor="">11</a></sup> basically modifying your service to
+introduce a failure point. This might involve creating a mock object
+for the dependency that returns an error or timeout. Another option is
+to return a predefined error response, like a <code translate="no" dir="ltr">504</code>, to simulate a
+dependency timing out.</p>
+
+<p id="block-cd657defd6b073a8" data-anchor="">If this testing reveals that the broken dependency prevents the core service from meeting its SLO, you’ll need to implement an appropriate mitigation (see <a data-type="xref" data-chapter="ch17" href="#/read/site-reliability-engineering/ch17/ch17" data-fragment="ch17">Chapter 17</a> for more on this topic). Solutions vary depending on the
+services in question, but one common example would be serving image placeholders if a
+storage backend is unavailable. Note that in some scenarios mitigation is impractical, extremely costly, or simply not possible. In these cases, a detailed discussion between
+SREs, product engineers, and business stakeholders is required to figure out the
+right thing to do.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e9836d76b56f7ddc" data-anchor=""><div id="ch14_modelling_large_scale_outages" data-anchor="">
+<h2 id="block-20d968d32157e823" data-anchor="">Modeling Large-Scale Outages</h2>
+
+<p id="block-e4e62eff3423d49a" data-anchor="">Google SREs often use an internal tool,<sup><a id="id2194-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2194" data-fragment="id2194" role="doc-noteref" data-anchor="">12</a></sup>
+Catzilla, for small-scale <span id="id2195" data-type="indexterm" data-anchor=""></span><span id="id2196" data-type="indexterm" data-anchor=""></span><span id="id2197" data-type="indexterm" data-anchor=""></span>fault-tolerance scenarios. Catzilla
+injects RPC errors and delays into service dependencies by
+taking a set of target services that support fault injection and
+instructing them to return RPC errors or simulate delayed RPC calls.</p>
+
+<p id="block-9f9bdcc92c64e0f9" data-anchor="">In the case of large-scale events like a datacenter outage simulation,
+however, using Catzilla is insufficient—it’s too difficult to
+identify all the services in a datacenter, and missing even one service may
+invalidate the test scenario.</p>
+
+<p id="block-618750ffba30fa9f" data-anchor="">To perform higher-fidelity, larger-scale disaster simulations than
+Catzilla allows, we use a special system daemon that manages network configurations to
+drop network packets for certain destinations. All machines in specific datacenters have this daemon, so we can reliably simulate an entire datacenter being offline. We can also perform the simulation on a per-service level, affecting only specifically targeted services rather than all services present in the datacenter. This technique can be used to derisk a “full” network disconnect, by testing and fixing
+individual services first, or to address observed impact by disconnecting only services where issues were found, allowing much faster and
+cheaper iteration.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-784d12aca3dd3320" data-anchor=""><div id="ch14_formal_methods" class="sect1" data-anchor="">
+<h1 id="block-4bbb078e73baf244" data-anchor="">Formal Methods</h1>
+
+<p id="block-ad355caca80d9255" data-anchor="">Formal testing methods <span id="id2198" data-type="indexterm" data-anchor=""></span><span id="id2199" data-type="indexterm" data-anchor=""></span>are a collection of mathematically rigorous
+techniques and tools used for the specification, development, analysis,
+and verification of software and hardware systems. The core principle of
+formal methods is the use of mathematics and logic to model system
+behavior, moving beyond the inherent imprecision of natural language
+descriptions and diagrams. Unlike traditional testing, which typically
+examines only a finite subset of a system’s possible behaviors and
+struggles to reproduce unanticipated edge cases, formal methods provide
+a means to symbolically analyze the entire state space of a design. This
+ability lets you establish various important properties that can be
+proven to be true for all possible inputs and under all conditions,
+providing a mathematical safety net for critical systems.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cdda4560d1687d02" data-anchor=""><div id="ch14_using_formal_methods" data-anchor="">
+<h2 id="block-33088a25a7a41a84" data-anchor="">Using Formal Methods</h2>
+
+<p id="block-477055b4b421e993" data-anchor="">One way of<span id="tst_frmthd" data-type="indexterm" data-anchor=""></span><span id="frmthd" data-type="indexterm" data-anchor=""></span><span id="tst_lsfts_frmthd" data-type="indexterm" data-anchor=""></span><span id="tlapls" data-type="indexterm" data-anchor=""></span> understanding what you can do with these methods is to look
+at an example. Suppose we’re looking at two processes attempting
+to obtain a mutex—a well-known distributed systems primitive  that provides mutually exclusive access to a resource. In our initial approach, we
+decide that each process will do this by checking if the other
+process’s flag is free, and if so setting its own flag and acquiring the
+resource.</p>
+
+<p id="block-d5f50677acea66db" data-anchor="">To assess this approach for <span id="tol_tlaplus" data-type="indexterm" data-anchor=""></span>correctness, we can use a formal methods
+tool called TLA+.<sup><a id="id2200-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2200" data-fragment="id2200" role="doc-noteref" data-anchor="">13</a></sup> TLA+ is founded on simple mathematics
+(primarily
+<a href="https://oreil.ly/Lcpwl">Zermelo–Fraenkel
+set theory</a>) and a specialized logic known as the <span id="id2201" data-type="indexterm" data-anchor=""></span><span id="id2202" data-type="indexterm" data-anchor=""></span>Temporal Logic of
+Actions (TLA). A TLA+ specification defines a system as a state machine.
+It consists of a formula describing the set of valid initial states and
+a next-state relation that specifies all possible atomic steps
+(transitions) the system can take. A behavior, or execution, of the
+system is an infinite sequence of states that starts in an initial state
+and where each consecutive pair of states is related by the next-state
+relation. Temporal logic operators, such as <code translate="no" dir="ltr">[]</code> (always) and <code translate="no" dir="ltr">&lt;&gt;</code>
+(eventually), are used to specify properties that must hold over all
+possible behaviors.</p>
+
+<p id="block-9bce80ee2dad3ca9" data-anchor="">This is our attempt to implement the core approach in TLA+ specification form:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-7c037e0039a0b367" data-anchor=""><code class="o" dir="ltr">----</code> <code class="n" dir="ltr">MODULE</code> <code class="n" dir="ltr">NaiveMutex</code> <code class="o" dir="ltr">----</code>
+  <code class="n" dir="ltr">EXTENDS</code> <code class="n" dir="ltr">Integers</code>
+  <code class="n" dir="ltr">VARIABLES</code> <code class="n" dir="ltr">processState</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">flag</code>
+  <code class="n" dir="ltr">vars</code> <code class="o" dir="ltr">==</code> <code class="o" dir="ltr">&lt;&lt;</code><code class="n" dir="ltr">processState</code><code class="o" dir="ltr">,</code> <code class="n" dir="ltr">flag</code><code class="o" dir="ltr">&gt;&gt;</code>
+  <code class="n" dir="ltr">Processes</code> <code class="o" dir="ltr">==</code> <code class="o" dir="ltr">{</code><code class="mi" dir="ltr">0</code><code class="o" dir="ltr">,</code> <code class="mi" dir="ltr">1</code><code class="o" dir="ltr">}</code>
+  <code class="n" dir="ltr">Other</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">==</code> <code class="mi" dir="ltr">1</code> <code class="o" dir="ltr">-</code> <code class="n" dir="ltr">i</code>
+  <code class="n" dir="ltr">Init</code> <code class="o" dir="ltr">==</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">processState</code> <code class="o" dir="ltr">=</code> <code class="o" dir="ltr">[</code><code class="n" dir="ltr">i</code> <code class="bp" dir="ltr">\</code><code class="k" dir="ltr">in</code> <code class="n" dir="ltr">Processes</code> <code class="o" dir="ltr">|-&gt;</code> <code class="s2" dir="ltr">"idle"</code><code class="o" dir="ltr">]</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">flag</code> <code class="o" dir="ltr">=</code> <code class="o" dir="ltr">[</code><code class="n" dir="ltr">i</code> <code class="bp" dir="ltr">\</code><code class="k" dir="ltr">in</code> <code class="n" dir="ltr">Processes</code> <code class="o" dir="ltr">|-&gt;</code> <code class="n" dir="ltr">FALSE</code><code class="o" dir="ltr">]</code>
+
+  <code class="bp" dir="ltr">\</code><code class="o" dir="ltr">*</code> <code class="n" dir="ltr">Step</code> <code class="mi" dir="ltr">1</code><code class="o" dir="ltr">:</code> <code class="n" dir="ltr">check</code> <code class="k" dir="ltr">if</code> <code class="n" dir="ltr">the</code> <code class="n" dir="ltr">other</code> <code class="n" dir="ltr">process's</code> <code class="n" dir="ltr">flag</code> <code class="k" dir="ltr">is</code> <code class="n" dir="ltr">free</code>
+  <code class="kn" dir="ltr">Check</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">==</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">processState</code><code class="o" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"idle"</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">flag</code><code class="o" dir="ltr">[</code><code class="n" dir="ltr">Other</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">)]</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">FALSE</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">processState'</code> <code class="o" dir="ltr">=</code> <code class="o" dir="ltr">[</code><code class="n" dir="ltr">processState</code> <code class="n" dir="ltr">EXCEPT</code> <code class="o" dir="ltr">![</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"set"</code><code class="o" dir="ltr">]</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">UNCHANGED</code> <code class="o" dir="ltr">&lt;&lt;</code><code class="n" dir="ltr">flag</code><code class="o" dir="ltr">&gt;&gt;</code>
+
+  <code class="bp" dir="ltr">\</code><code class="o" dir="ltr">*</code> <code class="n" dir="ltr">Step</code> <code class="mi" dir="ltr">2</code><code class="o" dir="ltr">:</code> <code class="k" dir="ltr">set</code> <code class="n" dir="ltr">our</code> <code class="n" dir="ltr">own</code> <code class="n" dir="ltr">flag</code>
+  <code class="kt" dir="ltr">Set</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">==</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">processState</code><code class="o" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"set"</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">flag'</code> <code class="o" dir="ltr">=</code> <code class="o" dir="ltr">[</code><code class="n" dir="ltr">flag</code> <code class="n" dir="ltr">EXCEPT</code> <code class="o" dir="ltr">![</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">TRUE</code><code class="o" dir="ltr">]</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">processState'</code> <code class="o" dir="ltr">=</code> <code class="o" dir="ltr">[</code><code class="n" dir="ltr">processState</code> <code class="n" dir="ltr">EXCEPT</code> <code class="o" dir="ltr">![</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"cs"</code><code class="o" dir="ltr">]</code>
+
+  <code class="bp" dir="ltr">\</code><code class="o" dir="ltr">*</code> <code class="n" dir="ltr">Step</code> <code class="mi" dir="ltr">3</code><code class="o" dir="ltr">:</code> <code class="n" dir="ltr">leave</code> <code class="n" dir="ltr">critical</code> <code class="n" dir="ltr">section</code>
+  <code class="n" dir="ltr">Exit</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">==</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">processState</code><code class="o" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"cs"</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">flag'</code> <code class="o" dir="ltr">=</code> <code class="o" dir="ltr">[</code><code class="n" dir="ltr">flag</code> <code class="n" dir="ltr">EXCEPT</code> <code class="o" dir="ltr">![</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">FALSE</code><code class="o" dir="ltr">]</code>
+      <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">processState'</code> <code class="o" dir="ltr">=</code> <code class="o" dir="ltr">[</code><code class="n" dir="ltr">processState</code> <code class="n" dir="ltr">EXCEPT</code> <code class="o" dir="ltr">![</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"idle"</code><code class="o" dir="ltr">]</code>
+  <code class="n" dir="ltr">Next</code> <code class="o" dir="ltr">==</code>
+      <code class="bp" dir="ltr">\</code><code class="n" dir="ltr">E</code> <code class="n" dir="ltr">i</code> <code class="bp" dir="ltr">\</code><code class="k" dir="ltr">in</code> <code class="n" dir="ltr">Processes</code><code class="o" dir="ltr">:</code> <code class="kn" dir="ltr">Check</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">\/</code> <code class="kt" dir="ltr">Set</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">)</code> <code class="o" dir="ltr">\/</code> <code class="n" dir="ltr">Exit</code><code class="o" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="o" dir="ltr">)</code>
+  <code class="n" dir="ltr">Spec</code> <code class="o" dir="ltr">==</code> <code class="n" dir="ltr">Init</code> <code class="o" dir="ltr">/\</code> <code class="bp" dir="ltr">[]</code><code class="o" dir="ltr">[</code><code class="n" dir="ltr">Next</code><code class="o" dir="ltr">]_</code><code class="n" dir="ltr">vars</code>
+
+  <code class="bp" dir="ltr">\</code><code class="o" dir="ltr">*</code> <code class="n" dir="ltr">INVARIANT</code><code class="o" dir="ltr">:</code> <code class="n" dir="ltr">at</code> <code class="n" dir="ltr">most</code> <code class="n" dir="ltr">one</code> <code class="n" dir="ltr">process</code> <code class="k" dir="ltr">in</code> <code class="n" dir="ltr">the</code> <code class="n" dir="ltr">critical</code> <code class="n" dir="ltr">section</code>
+  <code class="n" dir="ltr">MutualExclusion</code> <code class="o" dir="ltr">==</code>
+      <code class="o" dir="ltr">~(</code><code class="n" dir="ltr">processState</code><code class="o" dir="ltr">[</code><code class="mi" dir="ltr">0</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"cs"</code> <code class="o" dir="ltr">/\</code> <code class="n" dir="ltr">processState</code><code class="o" dir="ltr">[</code><code class="mi" dir="ltr">1</code><code class="o" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"cs"</code><code class="o" dir="ltr">)</code>
+<code class="o" dir="ltr">====</code></pre>
+
+<p id="block-fe0c9c327ad793b4" data-anchor="">Here is a human-readable restatement of this specification:</p>
+
+<ul id="block-bcadedbe94b382f0" data-anchor="">
+<li id="block-c910b23ae0503049" data-anchor="">
+<p id="block-4a9f70c7da4d804d" data-anchor="">We start off in the <code translate="no" dir="ltr">Init</code> state with two processes (0, 1). The process states are represented in the <code translate="no" dir="ltr">processState</code> and <code translate="no" dir="ltr">flag</code> variables. They are both <code translate="no" dir="ltr">"idle"</code>, and neither of them wants to acquire the mutex—each has its <code translate="no" dir="ltr">flag</code> variable set to <code translate="no" dir="ltr">FALSE</code>.</p>
+</li>
+<li id="block-0c4904db41a85181" data-anchor="">
+<p id="block-7b55148432177327" data-anchor="">Rules for how things can change are:</p>
+
+<ul id="block-f9978ff681b679fa" data-anchor="">
+<li id="block-6443c3de920bf9f5" data-anchor="">
+<p id="block-08656a3a3f04d108" data-anchor="">When a process is in the <code translate="no" dir="ltr">"idle"</code> state, it checks that the other
+process’s <code translate="no" dir="ltr">flag</code> is <code translate="no" dir="ltr">FALSE</code> and, if so, moves to the <code translate="no" dir="ltr">"set"</code> state.</p>
+</li>
+<li id="block-f0b1ce696e802eff" data-anchor="">
+<p id="block-d81cf09d8dff693c" data-anchor="">When a process is in the <code translate="no" dir="ltr">"set"</code> state, it sets its own <code translate="no" dir="ltr">flag</code> to
+<code translate="no" dir="ltr">TRUE</code>, then enters the critical section (<code translate="no" dir="ltr">"cs"</code>) state.</p>
+</li>
+<li id="block-e1a03c1985347592" data-anchor="">
+<p id="block-01c85a8efce14ed5" data-anchor="">When a process is in the <code translate="no" dir="ltr">"cs"</code> state, it resets its flag and
+goes back to <code translate="no" dir="ltr">"idle"</code>.</p>
+</li>
+</ul>
+</li>
+<li id="block-5dea18b9f95ee6ad" data-anchor="">
+<p id="block-39346bbd60ad27e5" data-anchor="">Every step of the simulation involves some process taking some action
+(defined as <code translate="no" dir="ltr">Next</code>), and we always start in <code translate="no" dir="ltr">Init</code> and then loop
+around on <code translate="no" dir="ltr">Next</code>.</p>
+</li>
+<li id="block-5ac06dd4c71ccf39" data-anchor="">
+<p id="block-597fc565d150e869" data-anchor="">The key line is the <code translate="no" dir="ltr">MutualExclusion</code> invariant—we never want both
+processes to be in the critical section at the same time. It’s
+possible to specify quite sophisticated constraints here, but we’ll keep it
+simple for now.</p>
+</li>
+</ul>
+
+<p id="block-477113ebba99dffa" data-anchor="">We won’t outline TLA+ syntax here—online resources are probably best
+for that—but the following Python code produces similar output and provides a
+taste of what the TLA+ is doing:</p>
+
+<pre data-type="programlisting" translate="no" dir="ltr" id="block-37e344241d284bfe" data-anchor=""><code class="kn" dir="ltr">import</code> <code class="nn" dir="ltr">random</code>
+
+<code class="k" dir="ltr">class</code> <code class="nc" dir="ltr">NaiveMutex</code><code class="p" dir="ltr">:</code>
+    <code class="k" dir="ltr">def</code> <code dir="ltr">__init__</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="p" dir="ltr">):</code>
+        <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">Procs</code> <code class="o" dir="ltr">=</code> <code class="p" dir="ltr">{</code><code class="mi" dir="ltr">0</code><code class="p" dir="ltr">,</code> <code class="mi" dir="ltr">1</code><code class="p" dir="ltr">}</code>
+        <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code> <code class="o" dir="ltr">=</code> <code class="p" dir="ltr">{</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">:</code> <code class="s2" dir="ltr">"idle"</code> <code class="k" dir="ltr">for</code> <code class="n" dir="ltr">i</code> <code class="ow" dir="ltr">in</code> <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">Procs</code><code class="p" dir="ltr">}</code>
+        <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">flag</code> <code class="o" dir="ltr">=</code> <code class="p" dir="ltr">{</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">:</code> <code class="kc" dir="ltr">False</code> <code class="k" dir="ltr">for</code> <code class="n" dir="ltr">i</code> <code class="ow" dir="ltr">in</code> <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">Procs</code><code class="p" dir="ltr">}</code>
+
+    <code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">other</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">i</code><code class="p" dir="ltr">):</code>
+        <code class="k" dir="ltr">return</code> <code class="mi" dir="ltr">1</code> <code class="o" dir="ltr">-</code> <code class="n" dir="ltr">i</code>
+
+    <code class="c1" dir="ltr"># Step 1: Check</code>
+    <code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">check</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">i</code><code class="p" dir="ltr">):</code>
+        <code class="k" dir="ltr">if</code> <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">==</code> <code class="s2" dir="ltr">"idle"</code> <code class="ow" dir="ltr">and</code> <code class="ow" dir="ltr">not</code> <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">flag</code><code class="p" dir="ltr">[</code><code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">other</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">)]:</code>
+            <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"set"</code>
+            <code class="k" dir="ltr">return</code> <code class="kc" dir="ltr">True</code>
+        <code class="k" dir="ltr">return</code> <code class="kc" dir="ltr">False</code>
+
+    <code class="c1" dir="ltr"># Step 2: Set</code>
+    <code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">set_flag</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">i</code><code class="p" dir="ltr">):</code>
+        <code class="k" dir="ltr">if</code> <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">==</code> <code class="s2" dir="ltr">"set"</code><code class="p" dir="ltr">:</code>
+            <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">flag</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="kc" dir="ltr">True</code>
+            <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"cs"</code>
+            <code class="k" dir="ltr">return</code> <code class="kc" dir="ltr">True</code>
+        <code class="k" dir="ltr">return</code> <code class="kc" dir="ltr">False</code>
+
+    <code class="c1" dir="ltr"># Step 3: Exit</code>
+    <code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">exit</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">i</code><code class="p" dir="ltr">):</code>
+        <code class="k" dir="ltr">if</code> <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">==</code> <code class="s2" dir="ltr">"cs"</code><code class="p" dir="ltr">:</code>
+            <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">flag</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="kc" dir="ltr">False</code>
+            <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code><code class="p" dir="ltr">[</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">=</code> <code class="s2" dir="ltr">"idle"</code>
+            <code class="k" dir="ltr">return</code> <code class="kc" dir="ltr">True</code>
+        <code class="k" dir="ltr">return</code> <code class="kc" dir="ltr">False</code>
+
+    <code class="c1" dir="ltr"># One nondeterministic step (like Next)</code>
+    <code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">step</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="p" dir="ltr">):</code>
+        <code class="n" dir="ltr">i</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">random</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">choice</code><code class="p" dir="ltr">(</code><code class="nb" dir="ltr">list</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">Procs</code><code class="p" dir="ltr">))</code>
+        <code class="n" dir="ltr">actions</code> <code class="o" dir="ltr">=</code> <code class="p" dir="ltr">[</code><code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">check</code><code class="p" dir="ltr">,</code> <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">set_flag</code><code class="p" dir="ltr">,</code> <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">exit</code><code class="p" dir="ltr">]</code>
+        <code class="n" dir="ltr">random</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">shuffle</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">actions</code><code class="p" dir="ltr">)</code>
+
+        <code class="k" dir="ltr">for</code> <code class="n" dir="ltr">action</code> <code class="ow" dir="ltr">in</code> <code class="n" dir="ltr">actions</code><code class="p" dir="ltr">:</code>
+            <code class="k" dir="ltr">if</code> <code class="n" dir="ltr">action</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">):</code>
+                <code class="k" dir="ltr">return</code> <code class="p" dir="ltr">(</code><code class="n" dir="ltr">i</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">action</code><code class="o" dir="ltr">.</code><code dir="ltr">__name__</code><code class="p" dir="ltr">)</code>
+        <code class="k" dir="ltr">return</code> <code class="kc" dir="ltr">None</code>
+
+    <code class="c1" dir="ltr"># Invariant: Mutual exclusion</code>
+    <code class="k" dir="ltr">def</code> <code class="nf" dir="ltr">mutual_exclusion_holds</code><code class="p" dir="ltr">(</code><code class="bp" dir="ltr">self</code><code class="p" dir="ltr">):</code>
+        <code class="k" dir="ltr">return</code> <code class="ow" dir="ltr">not</code> <code class="p" dir="ltr">(</code>
+            <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code><code class="p" dir="ltr">[</code><code class="mi" dir="ltr">0</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">==</code> <code class="s2" dir="ltr">"cs"</code> <code class="ow" dir="ltr">and</code>
+            <code class="bp" dir="ltr">self</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code><code class="p" dir="ltr">[</code><code class="mi" dir="ltr">1</code><code class="p" dir="ltr">]</code> <code class="o" dir="ltr">==</code> <code class="s2" dir="ltr">"cs"</code>
+        <code class="p" dir="ltr">)</code>
+
+<code class="n" dir="ltr">m</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">NaiveMutex</code><code class="p" dir="ltr">()</code>
+
+<code class="k" dir="ltr">for</code> <code class="n" dir="ltr">step</code> <code class="ow" dir="ltr">in</code> <code class="nb" dir="ltr">range</code><code class="p" dir="ltr">(</code><code class="mi" dir="ltr">50</code><code class="p" dir="ltr">):</code>
+    <code class="n" dir="ltr">action</code> <code class="o" dir="ltr">=</code> <code class="n" dir="ltr">m</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">step</code><code class="p" dir="ltr">()</code>
+    <code class="nb" dir="ltr">print</code><code class="p" dir="ltr">(</code><code class="n" dir="ltr">step</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">action</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">m</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">processState</code><code class="p" dir="ltr">,</code> <code class="n" dir="ltr">m</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">flag</code><code class="p" dir="ltr">)</code>
+
+    <code class="k" dir="ltr">if</code> <code class="ow" dir="ltr">not</code> <code class="n" dir="ltr">m</code><code class="o" dir="ltr">.</code><code class="n" dir="ltr">mutual_exclusion_holds</code><code class="p" dir="ltr">():</code>
+        <code class="nb" dir="ltr">print</code><code class="p" dir="ltr">(</code><code class="s2" dir="ltr">"Violation!"</code><code class="p" dir="ltr">)</code>
+        <code class="k" dir="ltr">break</code></pre>
+
+<p id="block-dffe7a925cd02451" data-anchor="">Given this description of how the system operates, the <span id="id2203" data-type="indexterm" data-anchor=""></span>TLC model checker—which is part of the TLA+ toolchain—can verify expected invariants.
+This is a useful and practical technique for writing down how you expect
+your system to work and seeing how it actually works. When an invariant
+is violated, TLC stops its state exploration and provides the sequence
+of states the system went through at the time of violation. This trace
+allows you to determine why the invariant was violated and fix the
+problems with the spec by (for example) updating variables, transition
+definitions, etc.</p>
+
+<p id="block-f17112c439c80332" data-anchor="">In this case, when we run the TLC checker, it informs us that the
+invariant is violated and prints out the set of steps that led to the invariant violation:</p>
+<pre translate="no" dir="ltr" id="block-c513e30e4cd5df0e" data-anchor="">Error: Invariant MutualExclusion is violated.
+Error: The behavior up to this point is:
+State 1: &lt;Initial predicate&gt;
+/\ flag = (0 :&gt; FALSE @@ 1 :&gt; FALSE)
+/\ pc = (0 :&gt; "idle" @@ 1 :&gt; "idle")
+State 2: &lt;Check line 12, col 7 to line 15, col 21 of module NaiveMutex&gt;
+/\ flag = (0 :&gt; FALSE @@ 1 :&gt; FALSE)
+/\ pc = (0 :&gt; "set" @@ 1 :&gt; "idle")
+State 3: &lt;Check line 12, col 7 to line 15, col 21 of module NaiveMutex&gt;
+/\ flag = (0 :&gt; FALSE @@ 1 :&gt; FALSE)
+/\ pc = (0 :&gt; "set" @@ 1 :&gt; "set")
+State 4: &lt;Set line 18, col 7 to line 20, col 38 of module NaiveMutex&gt;
+/\ flag = (0 :&gt; TRUE @@ 1 :&gt; FALSE)
+/\ pc = (0 :&gt; "cs" @@ 1 :&gt; "set")
+State 5: &lt;Set line 18, col 7 to line 20, col 38 of module NaiveMutex&gt;
+/\ flag = (0 :&gt; TRUE @@ 1 :&gt; TRUE)
+/\ pc = (0 :&gt; "cs" @@ 1 :&gt; "cs")
+13 states generated, 9 distinct states found, 1 states left on queue.
+The depth of the complete state graph search is 5.
+The average outdegree of the complete state graph is 1
+(minimum is 0, the maximum 2 and the 95th percentile is 2).</pre>
+
+<p id="block-07244718ee2c48be" data-anchor="">The first line is the most important one: our expected invariant is
+wrong. TLC has shown us that our proposed design has a race condition
+because of its nonatomic check-and-set behavior. It describes what happens as follows: in state 1, both processes start out as <code translate="no" dir="ltr">'idle'</code>, not
+wanting the lock. In state 2, process 0 checks that process 1’s flag is
+<code translate="no" dir="ltr">FALSE</code> and moves to <code translate="no" dir="ltr">"set"</code>. Then, process 1 does the same thing in state 3.
+In state 4, process 0 moves into the critical section and sets its flag.
+Finally, in state 5, both of the processes are in the critical section
+and both flags are set, at which point the invariant is violated.</p>
+
+<p id="block-d2ee8cd753a2dde2" data-anchor="">Creating representative TLA+ specifications for existing software is
+difficult, but generative AI tools can help,
+meaning that it is now becoming practical to formally verify even large
+software systems. Starting a complex greenfield software project with
+formal guardrails like this is a huge help for reliability and can flow
+naturally from the kind of <span id="id2204" data-type="indexterm" data-anchor=""></span><span id="id2205" data-type="indexterm" data-anchor=""></span><span id="id2206" data-type="indexterm" data-anchor=""></span><span id="id2207" data-type="indexterm" data-anchor=""></span><span id="id2208" data-type="indexterm" data-anchor=""></span>whiteboard session you often have at the
+beginning of a project.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-04a13bcf9aee45e4" data-anchor=""><div id="ch14_two_classes_of_formal_verifiers" data-anchor="">
+<h2 id="block-3660a6395b5bde8e" data-anchor="">Two Classes of Formal Verifiers</h2>
+
+<p id="block-d2361872ad907bd7" data-anchor="">A variety of formal verification tools exist, each with its own
+strengths and limitations. At a high level, these verifiers can be
+grouped into two classes: model checkers and theorem provers.
+Understanding their complementary strengths and weaknesses is key to
+selecting the right approach for a given problem.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-5b892604dae1f0b9" data-anchor=""><div id="ch14_model_checking" data-anchor="">
+<h3 id="block-d395a3bb8d39e1b0" data-anchor="">Model checking</h3>
+
+<p id="block-9ea187866b9a7fdb" data-anchor="">As we saw in <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_using_formal_methods" data-fragment="ch14_using_formal_methods">“Using Formal Methods”</a>, model checking is an automated, algorithmic technique
+that works <span id="id2209" data-type="indexterm" data-anchor=""></span><span id="id2210" data-type="indexterm" data-anchor=""></span><span id="id2211" data-type="indexterm" data-anchor=""></span>by exhaustively exploring the state space of a system model.
+TLA+’s TLC is an example of a model checker. These
+verifiers describe a system using a finite state model and one or more
+properties expressed in a temporal logic such as linear temporal logic
+(LTL) or computation tree logic (CTL).</p>
+
+<p id="block-743c7dc119ae5e08" data-anchor="">The greatest strength of model
+checking lies in its <span id="id2212" data-type="indexterm" data-anchor=""></span>automation: once the model and properties are
+defined, the verification process is typically a “push-button” affair.
+The primary output when a property fails is a counterexample, a
+specific execution trace that demonstrates the problem with the model,
+which is invaluable for debugging. Model-checking’s
+greatest weakness is the state space explosion problem—the number of
+states in a model typically grows exponentially with the number of
+variables and concurrent components, which can quickly overwhelm the
+available resources of the checker. This weakness fundamentally
+limits model checking to “small” models of the system under test,
+but it is typically enough to validate core or important algorithmic
+aspects of how the systems run.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-cebcbe37a59ebe38" data-anchor=""><div id="ch14_theorem_proving" data-anchor="">
+<h3 id="block-a61b1327cc513d52" data-anchor="">Theorem proving</h3>
+
+<p id="block-c45b5532dc339ff3" data-anchor="">Theorem <span id="ver_tp" data-type="indexterm" data-anchor=""></span><span id="tpv" data-type="indexterm" data-anchor=""></span>proving, in contrast, is a deductive and typically interactive
+process. It involves representing the system and its properties using a
+highly expressive formal logic, such as higher-order logic (HOL) or the
+Calculus of Inductive Constructions (CIC). You then guide the theorem
+prover to construct a formal, mathematical proof that the system’s
+specification implies the desired properties. Because it relies on
+mathematical proof techniques such as induction, theorem proving is not
+limited by the size of the state space and can be used to verify systems
+with infinite states (e.g., systems with unbounded data structures or
+parameters). The logic used is also far more expressive, capable of
+representing complex mathematical concepts. The trade-off is a
+significant loss of automation. Constructing proofs requires substantial
+human effort and deep expertise in logic and the specific theorem prover
+being used, although AI assistance has the potential to make this process considerably less labor-intensive.</p>
+
+<p id="block-e00f3015ff72338f" data-anchor="">Here’s an example specification that shows how the native mutex we looked at earlier can be checked using the theorem-proving system <a href="https://oreil.ly/-a9o3">Rocq</a>:</p>
+<pre translate="no" dir="ltr" id="block-b47f03e758a75128" data-anchor="">(* ========================= *)
+(* 1. Processes and States   *)
+(* ========================= *)
+
+Inductive Proc : Type :=
+| P0
+| P1.
+
+Definition other (p : Proc) : Proc :=
+  match p with
+  | P0 =&gt; P1
+  | P1 =&gt; P0
+  end.
+
+Inductive PC : Type :=
+| Idle
+| Want
+| CS.
+
+Record State : Type := {
+  processState : Proc -&gt; PC;
+  flag : Proc -&gt; bool
+}.
+
+(* ========================= *)
+(* 2. Initial State          *)
+(* ========================= *)
+
+Definition init : State :=
+  {|
+    processState := fun _ =&gt; Idle;
+    flag := fun _ =&gt; false
+  |}.
+
+(* ========================= *)
+(* 3. Functional Update      *)
+(* ========================= *)
+
+Definition update_proc
+  {A : Type}
+  (f : Proc -&gt; A)
+  (p : Proc)
+  (v : A)
+  : Proc -&gt; A :=
+  fun q =&gt;
+    match q, p with
+    | P0, P0 =&gt; v
+    | P1, P1 =&gt; v
+    | _, _ =&gt; f q
+    end.
+
+(* ========================= *)
+(* 4. Actions / Transitions  *)
+(* ========================= *)
+
+Definition Check (i : Proc) (s s' : State) : Prop :=
+  processState s i = Idle /\
+  flag s (other i) = false /\
+  processState s' =
+    update_proc (processState s) i Want /\
+  flag s' = flag s.
+
+Definition SetFlag (i : Proc) (s s' : State) : Prop :=
+  processState s i = Want /\
+  flag s' =
+    update_proc (flag s) i true /\
+  processState s' =
+    update_proc (processState s) i CS.
+
+Definition Exit (i : Proc) (s s' : State) : Prop :=
+  processState s i = CS /\
+  flag s' =
+    update_proc (flag s) i false /\
+  processState s' =
+    update_proc (processState s) i Idle.
+
+(* ========================= *)
+(* 5. Next-State Relation    *)
+(* ========================= *)
+
+Definition Next (s s' : State) : Prop :=
+  (exists i, Check i s s') \/
+  (exists i, SetFlag i s s') \/
+  (exists i, Exit i s s').
+
+(* ========================= *)
+(* 6. Mutual Exclusion       *)
+(* ========================= *)
+
+Definition MutualExclusion (s : State) : Prop :=
+  ~ (
+    processState s P0 = CS /\
+    processState s P1 = CS
+  ).
+
+Definition bad_state : State :=
+  {|
+    processState :=
+      fun p =&gt;
+        match p with
+        | P0 =&gt; CS
+        | P1 =&gt; CS
+        end;
+
+    flag := fun _ =&gt; true
+  |}.
+
+(* ========================= *)
+(* 7. Example Theorem        *)
+(* ========================= *)
+
+Theorem bad_state_violates :
+  ~ MutualExclusion bad_state.
+Proof.
+  unfold MutualExclusion.
+  simpl.
+  intro H.
+  apply H.
+  split; reflexivity.
+Qed.
+
+Print bad_state.
+Check bad_state_violates</pre>
+
+<p id="block-5920af538b5cf1bc" data-anchor="">The properties to be verified are stated as theorems, and you
+write the proof, while Rocq checks each step. As a result, you
+don’t see the output that you see with TLC, where you have given the
+system some description of how it works and are effectively exploring
+the possibilities of the moves allowed by the state machine and seeing
+if the invariants are violated. Instead, you are constructing a proof
+that the state machine is operating according to expectations, and if
+you can’t prove it, Rocq complains. What follows is the output of the
+Rocq theorem checker on the previous example:</p>
+<pre translate="no" dir="ltr" id="block-5aa0aa8441215a45" data-anchor="">% rocq compile ./badmutex.v
+bad_state =
+{|
+  processState := fun p : Proc =&gt; match p with
+                                  | P0 | _ =&gt; CS
+                                  end;
+  flag := fun _ : Proc =&gt; true
+|}
+     : State
+bad_state_violates
+     : ~ MutualExclusion bad_state
+%</pre>
+
+<p id="block-2f2fa9cba649b51d" data-anchor="">As you can see, it tells us
+that the <code translate="no" dir="ltr">MutualExclusion</code> proof is violated by <code translate="no" dir="ltr">bad_state</code>. This is
+a much more complicated piece of work, but <span id="id2213" data-type="indexterm" data-anchor=""></span><span id="id2214" data-type="indexterm" data-anchor=""></span>it is
+correspondingly more powerful.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2e3bbd86ba8d7f7e" data-anchor=""><div id="ch14_comparing_the_two_classes" data-anchor="">
+<h2 id="block-506db02064128bbb" data-anchor="">Comparing the Two Approaches</h2>
+
+<p id="block-bcb0c5b29657173b" data-anchor=""><a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14_table_06" data-fragment="ch14_table_06">Table 14-5</a> provides <span id="id2215" data-type="indexterm" data-anchor=""></span><span id="id2216" data-type="indexterm" data-anchor=""></span><span id="id2217" data-type="indexterm" data-anchor=""></span>a concise comparison of these two paradigms.</p>
+<table id="ch14_table_06" data-anchor="">
+<caption id="block-075111ffcd90f031" data-anchor=""><span class="label">Table 14-5. </span>Model checking versus theorem proving</caption>
+<thead>
+<tr>
+<th id="block-80915a99c09bf2ff" data-anchor="">Characteristic</th>
+<th id="block-b3f70a33053be8c6" data-anchor="">Model checking</th>
+<th id="block-6bae11c84f297684" data-anchor="">Theorem proving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-975d80a59fea89c0" data-anchor=""><p id="block-881ada3afb8a6520" data-anchor="">Degree of automation</p></td>
+<td id="block-1b83731287f7ecf3" data-anchor=""><p id="block-dc425e698ba96b07" data-anchor="">Fully automatic</p></td>
+<td id="block-1982fa29f9d93349" data-anchor=""><p id="block-fe4ca4a9bc644a96" data-anchor="">Interactive, user-guided</p></td>
+</tr>
+<tr>
+<td id="block-7196f7b7f4625e6a" data-anchor=""><p id="block-0c241de285bf7f79" data-anchor="">State space handling</p></td>
+<td id="block-cec1318ad959f9ff" data-anchor=""><p id="block-cdcce65110c7714d" data-anchor="">Finite state; suffers from state space explosion</p></td>
+<td id="block-2b6e9678eb9e4ef6" data-anchor=""><p id="block-6e1629dc23c82d37" data-anchor="">Infinite state; uses mathematical induction</p></td>
+</tr>
+<tr>
+<td id="block-d08af22052994339" data-anchor=""><p id="block-54923ec924a07f06" data-anchor="">Expressiveness of properties</p></td>
+<td id="block-0982643262db4a43" data-anchor=""><p id="block-4b34288f95f00c16" data-anchor="">Propositional temporal logics (e.g., LTL, CTL)</p></td>
+<td id="block-583502674f99e06a" data-anchor=""><p id="block-7ae706647dca138f" data-anchor="">Higher-order logic, dependent type theory</p></td>
+</tr>
+<tr>
+<td id="block-3bd825e77c733ba6" data-anchor=""><p id="block-7c604409c119b728" data-anchor="">User expertise required</p></td>
+<td id="block-3ab17c2199daed55" data-anchor=""><p id="block-d75ccd16d756d2bc" data-anchor="">Lower; accessible to engineers</p></td>
+<td id="block-3b2fb8f3808fd8e0" data-anchor=""><p id="block-b2851fac3fa82ea6" data-anchor="">Higher</p></td>
+</tr>
+<tr>
+<td id="block-1d66b852e1d65cc5" data-anchor=""><p id="block-c0b53ad588151833" data-anchor="">Primary result of property violation</p></td>
+<td id="block-4f25db1016c0314b" data-anchor=""><p id="block-d86d9494d8430a77" data-anchor="">Concrete counterexample (for debugging)</p></td>
+<td id="block-dfcf25626821724e" data-anchor=""><p id="block-1905ae4ade3100ff" data-anchor="">Failed proof attempt (can be ambiguous)</p></td>
+</tr>
+<tr>
+<td id="block-a768d44a3ee73eb4" data-anchor=""><p id="block-f7a62287a6f246c8" data-anchor="">Primary result of success</p></td>
+<td id="block-5359d01a9af0fd58" data-anchor=""><p id="block-13598deff457a2a9" data-anchor="">Confirmation that property holds for the model</p></td>
+<td id="block-bda2225aed307d51" data-anchor=""><p id="block-045da57382b54262" data-anchor="">Reusable mathematical proof of correctness</p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-8e7bcdbc4595c190" data-anchor="">While the theoretical distinction between model checking and theorem
+proving is clear, the practical reality is that modern verification
+tools are increasingly hybrid systems that blur these lines. This
+convergence is driven by the complementary nature of the two approaches:
+the weaknesses of one are the strengths of the other, resulting in a
+powerful synergy where the automation of model checking is combined with
+the expressive power of theorem proving. For example, modern interactive
+theorem provers like <a href="https://isabelle.in.tum.de">Isabelle</a> and
+<a href="https://pvs.csl.sri.com">PVS</a> incorporate powerful automated reasoning
+tools called decision procedures and tactics. Conversely, traditional
+model checkers like TLA+ incorporate some form of theorem proving, like
+<a href="https://oreil.ly/sH2YJ">TLAPS</a>.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-835d323d52d88e8c" data-anchor=""><div id="ch14_formal_methods_for_testing" data-anchor="">
+<h3 id="block-646ca576615aaee8" data-anchor="">Formal methods for testing</h3>
+
+<p id="block-30f7b2de714ede11" data-anchor="">A formal specification provides an objective and machine-readable
+description of a system’s required behavior. This description resolves
+the <a href="https://oreil.ly/_2SYd">oracle problem</a> in
+testing, <span id="id2218" data-type="indexterm" data-anchor=""></span><span id="id2219" data-type="indexterm" data-anchor=""></span>where it can be difficult to determine if the output of a test
+is correct or not. With a formal model, the expected outcome for any
+given input can be precisely determined.</p>
+
+<p id="block-90328e6d09d80f8e" data-anchor="">This synergy has given rise to the field of <span id="id2220" data-type="indexterm" data-anchor=""></span><span id="id2221" data-type="indexterm" data-anchor=""></span>model-based testing (MBT).
+In MBT, test cases are not written manually but are algorithmically
+generated from a formal model of the system.<sup><a id="id2222-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2222" data-fragment="id2222" role="doc-noteref" data-anchor="">14</a></sup> As a result, you
+can automatically create large test suites that systematically cover
+various aspects of the system’s behavior, based on criteria such as state
+coverage, transition coverage, or data flow coverage. This automated
+generation <a href="https://oreil.ly/7KnYi">can significantly improve
+testing efficiency and coverage</a> compared to manual test design.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0479fcfd550fb811" data-anchor=""><div id="ch14_use_of_formal_methods_at_google" data-anchor="">
+<h2 id="block-059414cc139c2713" data-anchor="">Use of Formal Methods at Google</h2>
+
+<p id="block-8c83b629714ae810" data-anchor="">While the traditional <span id="tst_fmthd_google" data-type="indexterm" data-anchor=""></span><span id="ftmthds_google" data-type="indexterm" data-anchor=""></span>academic application of formal methods is often
+characterized by an all-or-nothing approach suitable only for
+safety-critical domains such as avionics, we use a more pragmatic and
+highly scalable approach to formal verification. This approach does not
+seek to prove properties about the entirety of Google’s infrastructure,
+products, and services, since doing so is computationally and
+
+<span class="keep-together">practically</span> 
+<span class="keep-together">infeasible.</span> Rather, we apply formal methods to specific
+subcomponents. In this way, though the full purity of the formal methods
+approach is somewhat diluted, we obtain a much stronger guarantee of
+behavior than testing of any other kind, including testing in production, can provide.</p>
+
+<p id="block-e9f0b8cf372a0b54" data-anchor="">In this section, we describe some examples of how we have leveraged
+formal 
+<span class="keep-together">methods.</span></p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-7c667e04d43373e5" data-anchor=""><div id="ch14_verifying_behavior_of_network_switches_using_p4_bar" data-anchor="">
+<h3 id="block-16b5fd1f7b20345f" data-anchor="">Verifying behavior of network switches using P4-BAR</h3>
+
+<p id="block-422dd725f5665d4d" data-anchor="">Google uses <a href="https://oreil.ly/Sy8zf">P4</a>,
+a domain-specific<span id="id2223" data-type="indexterm" data-anchor=""></span><span id="id2224" data-type="indexterm" data-anchor=""></span> networking language, as a way to automatically verify
+the behavior of software-defined networking (SDN) switches. This
+machine-readable specification language is part of the P4-Based Automated
+Reasoning (P4-BAR) framework.<sup><a id="id2225-marker" data-type="noteref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2225" data-fragment="id2225" role="doc-noteref" data-anchor="">15</a></sup> Using P4-BAR
+allows us to meet the challenge of balancing feature velocity and
+reliability in network switches.</p>
+
+<p id="block-c8ba497aa5a698f8" data-anchor="">The process underlying P4-BAR involves three key steps:</p>
+<dl id="block-cb67ff75ba99c39d" data-anchor="">
+<dt id="block-550c330208f7f1ea" data-anchor="">Modeling</dt>
+<dd id="block-76699d44aab285f2" data-anchor=""><p id="block-88bcab7e743f918f" data-anchor="">Use of P4 as a specification language to model the desired
+switch forwarding API and its intended behavior</p>
+</dd>
+<dt id="block-113f3d5e68e59dc8" data-anchor="">Model-based test input generation</dt>
+<dd id="block-d55326b407cfc14b" data-anchor="">
+<p id="block-32965800cb411d20" data-anchor="">Use of symbolic execution and
+fuzzing of a P4 program to automatically generate a comprehensive set of
+test inputs for the switches</p>
+</dd>
+<dt id="block-814d04ca5d59a5cf" data-anchor="">Differential testing against a simulation</dt>
+<dd id="block-3f5cd6065e6eaec0" data-anchor="">
+<p id="block-df7315ccdf7cb886" data-anchor="">Running generated test
+inputs on an actual switch and comparing the switch’s output against a
+simulation of the P4 program</p>
+</dd>
+
+</dl>
+
+<p id="block-d216936ae6ab9d93" data-anchor="">Treating the P4 program as the specification makes P4-BAR very
+effective at finding bugs and ensuring the switch behaves as expected.
+Since 2020, we have found over 300 unique forwarding bugs as a result,
+thereby helping to improve both reliability and feature velocity.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-35a84a1a3547b503" data-anchor=""><div id="ch14_formal_verification_in_hardware_design" data-anchor="">
+<h3 id="block-a3dbe336e549c97e" data-anchor="">Formal verification in hardware design</h3>
+
+<p id="block-e7404ea2cf88a4ba" data-anchor="">Google uses formal <span id="id2226" data-type="indexterm" data-anchor=""></span>analysis techniques in the design of its custom
+hardware, such as Tensor Processing Units (TPUs). By applying formal verification methods early in the
+design cycle, engineering teams can ensure that hardware implementations
+comply with their architectural and microarchitectural specifications.
+This 
+<span class="keep-together">proactive</span> approach helps identify critical issues like protocol
+violations, deadlocks, and other corner-case functional violations before
+they reach the physical 
+<span class="keep-together">implementation</span> stage, ensuring a high degree of
+reliability and performance in Google’s 
+<span class="keep-together">infrastructure.</span></p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-3d6689deba7c8e30" data-anchor=""><div id="ch14_fiat_cryptography_and_boringssl" data-anchor="">
+<h3 id="block-954caa3ef01b2171" data-anchor="">Fiat Cryptography and BoringSSL</h3>
+
+<p id="block-2569f253248bf611" data-anchor=""><a href="https://oreil.ly/Ifaq8">BoringSSL</a>,
+an open source fork of OpenSSL that Google <span id="id2227" data-type="indexterm" data-anchor=""></span><span id="id2228" data-type="indexterm" data-anchor=""></span><span id="id2229" data-type="indexterm" data-anchor=""></span>created to meet its internal
+needs, secures the majority of connections in the Google Chrome browser
+and on Android. BoringSSL includes cryptographic code that has been
+formally verified, meaning that it has been mathematically proven to be
+free of implementation vulnerabilities. This code was developed using
+<a href="https://oreil.ly/UaH4K">Fiat
+Cryptography</a>, a system developed by MIT researchers that automates
+the generation of highly optimized and secure cryptographic code, which
+is traditionally written by hand. The manual approach is not only
+labor-intensive but also prone to introducing subtle bugs and
+performance issues, especially when adapting code for different hardware
+architectures. Fiat Cryptography addresses this by creating a system
+that can automatically produce code for complex algorithms, such as
+those used in elliptical curve cryptography (ECC), that matches the
+performance of the best handwritten code.</p>
+
+<p id="block-b9096b076c524473" data-anchor="">Fiat Cryptography’s use of formal methods guarantees the correctness of
+the code it generates. The system (one of several based on formal methods to produce secure cryptographic code) doesn’t just write code; it
+simultaneously proves that the code is mathematically correct,
+effectively eliminating a major source of security 
+<span class="keep-together">vulnerabilities.</span></p>
+
+<p id="block-a1f378bae806f400" data-anchor="">This approach represents a significant advancement in building secure
+systems. By automating not only the construction of the code but also
+the proof of its correctness, researchers have taken a process that
+previously existed only in the minds of a few experts and made it
+systematic and verifiable. The adoption of this verified cryptography in
+major software projects like BoringSSL signals a broader industry shift
+toward using formally verified software for critical infrastructure,
+reducing the risks posed by insecure code and making the web safer for
+everyone.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-c3e7ddb183c320cb" data-anchor=""><div id="ch14_analysis_of_c_code_via_tricorder_clangtidy_and_clang_static_analyzer" data-anchor="">
+<h3 id="block-e28d867f356fd983" data-anchor="">Analysis of C++ code via Tricorder, Clang-Tidy, and Clang Static Analyzer</h3>
+
+<p id="block-4e1faaf58435ee19" data-anchor=""><a href="https://oreil.ly/-OnAf">Tricorder</a>
+is an internal static <span id="id2230" data-type="indexterm" data-anchor=""></span><span id="id2231" data-type="indexterm" data-anchor=""></span>analysis platform that automatically runs a wide
+array of analyzers on code within Google’s source code repository. It
+integrates with the developer workflow, most notably by displaying
+findings directly during code reviews, as well as in the integrated development environment (IDE) and our
+code search tool. The primary goal of Tricorder is to improve code
+quality by catching potential bugs, style issues, and deviations from
+best practices early in the development cycle. It executes hundreds of
+different analyzers, ranging from simple linters to more in-depth code
+analysis tools, and can be configured per project.</p>
+
+<p id="block-e436188b7a967f1b" data-anchor=""><a href="https://oreil.ly/ym_c3">Clang-Tidy</a> is an <span id="id2232" data-type="indexterm" data-anchor=""></span><span id="id2233" data-type="indexterm" data-anchor=""></span>open source,
+Clang-based C++ “linter” tool designed to diagnose and fix typical
+programming errors. It covers style violations, interface misuse, and
+bugs detectable through static analysis. Clang-Tidy works by analyzing
+the abstract syntax tree (AST), allowing its checks to be much more
+precise than those of regex-based linters. Its findings, including suggested
+fixes, are displayed during the code review stage through the Tricorder
+pipeline. Projects can customize the set of Clang-Tidy checks run on
+their codebase.</p>
+
+<p id="block-7f1a7c69d4ca65a9" data-anchor="">The <a href="https://clang-analyzer.llvm.org">Clang Static Analyzer</a> is a tool
+integrated with the Clang <span id="id2234" data-type="indexterm" data-anchor=""></span><span id="id2235" data-type="indexterm" data-anchor=""></span>project that performs more in-depth,
+path-sensitive analysis to find deeper bugs in C++ code. Unlike typical
+linters or many Clang-Tidy checks that focus on local patterns, the Clang
+Static Analyzer explores program execution paths to identify issues such as
+null pointer dereferences, use-after-free errors, and other logical errors. Its
+results are also often presented as Clang-Tidy warnings and thus surface
+within Tricorder. The tool employs formal methods to achieve this deeper
+analysis. Specifically, it uses symbolic execution to explore program
+paths, treating input values as symbols rather than concrete values.
+This allows it to reason about many possible inputs at once. It also
+uses abstract interpretation, a theory of sound approximation of program
+semantics, to model the state of the program and check for invariants or
+violations. By simulating execution paths and tracking constraints on
+symbolic values, the analyzer can uncover bugs that are not apparent
+from just looking at the code structure locally.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-33fe628b60f5e56c" data-anchor=""><div id="ch14_agentic_testing" data-anchor="">
+<h2 id="block-cdb475a689fa52f6" data-anchor="">Agentic Testing</h2>
+
+<p id="block-b9481787ab59035c" data-anchor="">We should <span id="tstg_agntc" data-type="indexterm" data-anchor=""></span><span id="agnttstng" data-type="indexterm" data-anchor=""></span><span id="aignt_agntst" data-type="indexterm" data-anchor=""></span>briefly mention the emerging field of agentic software
+development and what role testing could play. Because the details are
+likely to change, we’ll keep this coverage brief. Agentic software development involves using AI agents (at the time of writing,
+typically LLMs) to write software. There is a wide spectrum of ways this
+can be done, from personally validating each agent-generated change in
+an interactive loop to orchestrating a fleet of agents given only the loosest definition of a business goal, with the agents themselves
+coordinating the research needed to determine the goal and its corresponding implementation.</p>
+
+<p id="block-bf77e6b6a9b21c3f" data-anchor="">Given how quickly things are changing, it is hard to write
+recommendations that are likely to remain relevant beyond the day they are written,
+never mind over the medium or long term. But many of the
+problems that agentic development is currently wrestling with are precisely what
+testing is designed to address: establishing acceptable and unacceptable boundaries of
+behavior and providing clear signals when things go wrong. As a result, we
+think testing will continue to be an extremely useful way to manage
+risk, compare world models, and prevent problems in agentic software development, as well as safely extend brownfield codebases.</p>
+
+<p id="block-51bdcc51debdff74" data-anchor="">One key aspect of testing in the world of <span id="id2236" data-type="indexterm" data-anchor=""></span>models is the use of <em>evals</em>, short for <em>evaluations</em>. A very rough analogy to the
+classical world of deterministic software would be that evals are like a
+wide array of unit and integration tests. A key difference, however, is
+that unit tests are small and are designed to test extremely narrow
+pieces of functionality. Evals are usually much larger, and not all of them
+have objectively correct answers that can be checked automatically via
+software. In fact, some evals <em>require</em> human oversight. However, the
+basic idea is generally the same: successful evals gate further progress. (There is an important exception for the kind of evals that
+require users to interact directly with the software, à la
+testing-in-production, where the question of “does it work?” is settled
+by the user response.)</p>
+
+<p id="block-faea127ad64936b1" data-anchor="">Our instinct as SREs, particularly in a universe of potentially
+uncontrolled software development, is to practice a tiered testing
+approach that looks something like this:</p>
+
+<ul id="block-0d14714d13fd6480" data-anchor="">
+<li id="block-0822ad910054608b" data-anchor="">
+<p id="block-41f7bfba7ffaf1cd" data-anchor="">Level 1: Classic software authoring</p>
+</li>
+<li id="block-d0ac26e9d38c6679" data-anchor="">
+<p id="block-01ea7f78c9555edc" data-anchor="">Level 2: Agents generating code, data, content, etc.</p>
+</li>
+<li id="block-624a3507df4c0e2c" data-anchor="">
+<p id="block-a7a5b227ed2dd860" data-anchor="">Level 3: Agentic tool use</p>
+</li>
+</ul>
+
+<p id="block-d4169608cad970e0" data-anchor="">We’ll briefly walk through each of the levels here, along with test types and
+guidelines. Given the relatively immature state of the field, there is a
+lot of detail in these descriptions that may not apply to you, or for
+which reusable solutions are not yet available—this implies a lot of
+special-case software, not necessarily a great contributor to
+reliability. However, testing may help to provide some boundaries on
+risk in this case.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-86a30e9b90cfe510" data-anchor=""><div id="ch14_classic_software_authoring_level_1" data-anchor="">
+<h3 id="block-5aa0d50323a0f9bf" data-anchor="">“Classic” software authoring (level 1)</h3>
+
+<p id="block-d291a07a80869299" data-anchor="">Level 1 of agentic testing <span id="tstg_agntc_sftath" data-type="indexterm" data-anchor=""></span><span id="agnttstng_sftath" data-type="indexterm" data-anchor=""></span>is standard testing, but from the perspective of ensuring that software and configuration are as safe as is practical.
+For agentic software, it’s particularly useful to have some kind of formal
+verification of the core algorithm, control loop, and so on; this ensures
+that if the agent changes the software in a way that breaks the core algorithm, it is
+immediately noticed and reverted (the proof or other verification
+method will fail, providing a clear signal that both agents and testing software
+can react to easily). As a result, whatever the core loop is
+should not be brittle against the semi-random mutations that extended
+agentic development is likely to produce.</p>
+
+<p id="block-2c5d8c6d32247d3f" data-anchor="">Testing at this level might involve:</p>
+<dl id="block-03db271e438e2867" data-anchor="">
+<dt id="block-958bfe1b355546ca" data-anchor="">Software</dt>
+<dd id="block-49a2dba63c293445" data-anchor="">
+<p id="block-aa7822c22c13eb05" data-anchor="">Type checking, unit testing, fuzzing, integration
+testing, etc.</p>
+</dd>
+<dt id="block-bf1d5a43934e32f5" data-anchor="">Configuration</dt>
+<dd id="block-d772de4ebe24db6d" data-anchor="">
+<p id="block-320d140ab5181611" data-anchor="">Schema testing, syntactic validation, etc.</p>
+</dd>
+<dt id="block-eeab7c32dec95bc6" data-anchor="">Data</dt>
+<dd id="block-9c2694518e331038" data-anchor="">
+<p id="block-3d0e2aafbe9a574f" data-anchor="">Schema testing, provenance tracing, etc.</p>
+</dd>
+<dt id="block-dfde4313eb67a28a" data-anchor="">Formal methods</dt>
+<dd id="block-4f78880beb2d66fe" data-anchor="">
+<p id="block-5c85905ec9ce5b75" data-anchor="">E.g., TLA+, model checking, theorem proving, and static
+analysis</p>
+</dd>
+</dl>
+
+<p id="block-29209e50e54f4a95" data-anchor="">More effort will probably be spent on<span id="id2237" data-type="indexterm" data-anchor=""></span><span id="id2238" data-type="indexterm" data-anchor=""></span> data considerations in this context than in non-ML systems.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-bf93b1ce1ce7219f" data-anchor=""><div id="ch14_agents_generating_code_data_content_etc_level_2" data-anchor="">
+<h3 id="block-7b8f832fd3634c63" data-anchor="">Agents generating code, data, content, etc. (level 2)</h3>
+
+<p id="block-034446410a5a7b2f" data-anchor="">This is the first step in <span id="tstg_agntc_cdgen" data-type="indexterm" data-anchor=""></span><span id="agnttstng_cdgen" data-type="indexterm" data-anchor=""></span>introducing agents as code generators. At this
+stage, prompts and models emerge as separate artifacts.</p>
+
+<p id="block-1ebaa7c764a3277b" data-anchor="">It’s (still) possible to perform deterministic testing of model output by keeping the temperature, prompts, source data, and so on stable, and testing the resulting output. Most other testing is probabilistic—for example, content testing against rubrics (did it mention all the things that should be
+mentioned, and none of the things that shouldn’t?), profanity or extreme
+emotion detection, PII detection, and so on.</p>
+
+<p id="block-9138a6ffa73690a8" data-anchor="">Sometimes we use LLMs to evaluate the output of other LLMs. In that
+case, we should use multiple LLMs to reduce the risk of inappropriate agreement—that is, situations where the agents end up agreeing with each other for
+reasons other than it being correct to do so. We also need to
+continually check the quality of what’s been produced, especially in
+production, since much of this applies to pre-production.</p>
+
+<p id="block-5c600142e3cf3262" data-anchor="">At this stage, now that we have agents doing things, we should start to
+track the cost incurred, and their latency and reliability. This might
+superficially seem like a meta-concern, but it is actually critically
+important, particularly if token consumption from a remote provider is a
+key part of how your agents operate today.</p>
+
+<p id="block-5283301a00cefbca" data-anchor="">An emerging danger at this point is drift: reality and the LLM
+environment, data, prompts, and so on may gradually drift apart. A closely related danger is that different models can have
+a distinct propensity to respond in particular ways (e.g., sycophancy)
+that systematically change their output, quite apart from any
+other randomness in the process.</p>
+
+<p id="block-f4c2a15111f8191b" data-anchor="">As for types and guidelines for level 2 agentic testing, consider the
+following:</p>
+<dl id="block-e6cb426b183675e6" data-anchor="">
+<dt id="block-7d925107950aeb7a" data-anchor="">Prompts</dt>
+<dd id="block-3c91f2e0dbd1ac1a" data-anchor="">
+<p id="block-7abe3c9704f99295" data-anchor="">Prompt tracking (version-controlled), length, forbidden or
+mandatory clauses. Check whether prompt changes cause quality regressions on
+the golden evaluation set.</p>
+</dd>
+</dl>
+<dl id="block-42269f68ddc7d915" data-anchor="">
+<dt id="block-5df86f55436cb733" data-anchor="">Models</dt>
+<dd id="block-47e2ca48177284fe" data-anchor="">
+<p id="block-4246d355604fff47" data-anchor="">Model tracking (version-controlled), version (insofar as this can be assured, if you’re not the model owner), temperature, and seed.
+Small-scope deterministic testing. Use Cohen’s kappa, a statistical
+measure of agreement between raters, to keep judges aligned.</p>
+</dd>
+<dt id="block-d947e66d53c0567d" data-anchor="">Observability</dt>
+<dd id="block-feaecaadff8d3007" data-anchor="">
+<p id="block-e8b7661426cd6e05" data-anchor="">Detect model response version versus model request
+version. Track model versions. Familiarize yourself with
+<a href="https://oreil.ly/RGlik">the OpenTelemetry
+GenAI guidelines</a>; make sure that any OpenTelemetry attributes are
+correct.</p>
+</dd>
+<dt id="block-cebb4bb6cd732069" data-anchor="">Security</dt>
+<dd id="block-94e24da0d83893d5" data-anchor="">
+<p id="block-00451be8231a6575" data-anchor="">PII leakage, screened via an array of techniques from
+regular expressions to ML models recognizing common formats—usually, hybrid
+systems produce the best results.</p>
+</dd>
+<dt id="block-0e0ca90dd4399ae7" data-anchor="">Cost, latency, etc.</dt>
+<dd id="block-af5d0299785b9856" data-anchor="">
+<p id="block-a1bc4bdea7be85ef" data-anchor="">Budget model—daily and/or per-request budgets.
+Decide whether to fail open or fail closed, and test enforcement. Similarly, a
+latency budget and associated policy could involve failing over to
+another (e.g., local) model—testing failover is essential.</p>
+</dd>
+<dt id="block-57229c71718dd108" data-anchor="">Drift</dt>
+<dd id="block-ce8be2cc8c7388a0" data-anchor="">
+<p id="block-7470227094802be4" data-anchor="">Run golden evals frequently to catch both drift
+and propensity changes (strong model versioning is needed here).</p>
+</dd>
+<dt id="block-debbe4bbe42cf80c" data-anchor="">Quality monitoring</dt>
+<dd id="block-e81e74dd8e84a7da" data-anchor="">
+<p id="block-46c9b40de09c3bd8" data-anchor="">Run against evals but also
+monitor production. Consider SLIs for success/failure on quality assessments,
+and even for <span id="id2239" data-type="indexterm" data-anchor=""></span><span id="id2240" data-type="indexterm" data-anchor=""></span>burn-rate alerts.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-1ddca6d8b3005896" data-anchor=""><div id="ch14_agentic_tool_use_level_3" data-anchor="">
+<h3 id="block-2efe36bbf5a9a3ad" data-anchor="">Agentic tool use (level 3)</h3>
+
+<p id="block-60629a8d02437af1" data-anchor="">Level 3 represents the<span id="tstg_agntc_agntol" data-type="indexterm" data-anchor=""></span><span id="agnttstng_agntol" data-type="indexterm" data-anchor=""></span> first level of indirection—agents using tools to do work (and those tools might themselves generate
+software). As a result, tool use itself needs to be specified,
+guarded, tracked, and monitored. Just as tools that humans might
+use should be subjected to testing, fault injection, etc., these tools
+should be too.</p>
+
+<p id="block-06aa161a2a4f6098" data-anchor="">Here, the internal agent state starts to matter more because of its relationship with tool use, so testing whether the agent
+will make progress (also known as <em>trajectory</em>) is relevant, as well as
+tracking how much it’s costing to do so. It also becomes important to consider
+how an agent will terminate, testing the circumstances under which
+it should do so, as well as its ability to supply a graceful incomplete
+answer.</p>
+
+<p id="block-27844320cedbc810" data-anchor="">Security, which is always and everywhere important, takes on a new focus
+here because tool use makes certain aspects of what’s called the
+<a href="https://oreil.ly/xZ4UF"><em>lethal
+trifecta</em></a>—access to private data, untrusted content, and external
+communication—potentially much easier.</p>
+
+<p id="block-40a4c7031a73430e" data-anchor="">Testing at this level typically falls into the following categories:</p>
+<dl id="block-4796e76d14403ea0" data-anchor="">
+<dt id="block-8dabd6edaf5f94e5" data-anchor="">Tools</dt>
+<dd id="block-eaf2e52d270e77b9" data-anchor="">
+<p id="block-7d1ff75e49b496e0" data-anchor="">Tool specification tracking and tests. Whether tool
+specification changes cause quality regressions on the golden evaluation
+set. Detection of naming collisions and tool description overlap, argument testing, fault injection for tools, behavior under
+overload (e.g., HTTP <code translate="no" dir="ltr">429</code> responses), behavior under malformed tool
+responses.</p>
+</dd>
+<dt id="block-3b06bf76cfe2b209" data-anchor="">Trajectory</dt>
+<dd id="block-660f9eb95a7c8428" data-anchor="">
+<p id="block-8ecf92208502fa89" data-anchor="">Trajectory budget. Replaying old scenarios against a
+static environment while measuring repetition, number of steps taken, and
+token consumption rates. Graceful degradation at threshold behavior.</p>
+</dd>
+<dt id="block-02c57256c54ac949" data-anchor="">Termination</dt>
+<dd id="block-9fd40aacd468cafc" data-anchor="">
+<p id="block-e55670e307deccb3" data-anchor="">By analogy with trajectory, setting a policy for agent
+termination, escalation (if possible) to humans, and graceful
+degradation.</p>
+</dd>
+<dt id="block-331a79bce6c3c891" data-anchor="">Security</dt>
+<dd id="block-33e1d44b9bf5a8da" data-anchor="">
+<p id="block-5fefef6b81df5538" data-anchor="">Lethal trifecta concerns. Generate capability set from
+configuration, compare with trifecta. Enforcement by simplest possible
+measures (non-AI if possible). Tool invocation policy layer,
+wrapper checking, prompt injection or adversarial input checking.</p>
+</dd>
+</dl>
+
+<p id="block-228d5123c4de1360" data-anchor="">The core idea here is that each level of testing requires the previous
+one. Failures at level <em>N</em>+1 are, in general, difficult to detect using the
+approaches of level <em>N</em>. For example, excessive sycophancy in a new
+model is hard to detect with classic unit tests, and a regression in a tool
+that ends up changing the runtime security of a model’s
+capabilities is hard to detect with evals. Both are
+dangerous, regardless of how easy <span id="id2241" data-type="indexterm" data-anchor=""></span><span id="id2242" data-type="indexterm" data-anchor=""></span><span id="id2243" data-type="indexterm" data-anchor=""></span><span id="id2244" data-type="indexterm" data-anchor=""></span><span id="id2245" data-type="indexterm" data-anchor=""></span>they are to spot.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-5a723e10223e3237" data-anchor=""><div id="ch14_conclusion" class="sect1" data-anchor="">
+<h1 id="block-dae7bf8af95928a8" data-anchor="">Conclusion</h1>
+
+<p id="block-380b8a9e632906b8" data-anchor="">Testing is a critical part of building and operating resilient and
+reliable software systems. In this chapter, we’ve discussed how SREs at
+Google think about testing, starting with foundational concepts. At
+scale, testing becomes increasingly complex, requiring a sophisticated,
+tiered approach. Understanding the trade-offs in terms of
+investment in safety and velocity involves understanding the ways they
+are not in tension as well as the ways they are, and judiciously selecting the
+right approach for the situation, acknowledging that both may
+change.</p>
+
+<p id="block-bc96024486c6eee8" data-anchor="">The advent of generative AI is not going to make testing less important.
+We are going to see a lot more software in the future, and regardless of what
+generates the software, it still needs to be tested. In fact, at the
+time of writing, it seems likely that agent-generated code may need
+testing in excess of general industry levels. Formal methods can play a
+useful supporting role here.</p>
+
+<p id="block-4f1ce62ebfafb099" data-anchor="">Testing in production is an approach that’s growing in importance, and
+as we ship more code into production for which no human has built a
+mental model, testing against reality in a controlled fashion has a good
+shot of becoming our primary testing method. It is, in some ways, the
+ultimate test. There are still plenty of ways to scale up testing prior
+to a full production test: simple programs can be fuzzed; errors or
+latency can be induced between running binaries; faults can be injected
+into an individual dependency. Having built confidence in the operation
+of the system as a whole, we can then go on to tackle the much larger
+scale of simulating the disappearance of a network link, or even an
+entire datacenter.</p>
+
+<p id="block-727cadb5c40a9ac6" data-anchor="">Regardless of the scale you start at, or the scale you end up at,
+testing is an absolutely fundamental part of the SRE toolkit when it
+comes to building reliable systems and minimizing the uncertainty
+incurred by continuous change.</p>
+</div></section>
+<div data-type="footnotes" id="block-4b7cc82218e9b50f" data-anchor=""><p id="id2096" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2096-marker" data-fragment="id2096-marker">1</a></sup> It turns out there’s a surprising amount of nuance around this adage when you go looking; <a href="https://oreil.ly/KyNRb">Forrest Shull et al.’s paper from 2002</a> suggests 100:1 costs for severe defects encountered in post-deployment, for example, but puts the cost for non-severe defects at around 2:1, whereas a <a href="https://oreil.ly/nn6m7">2017 paper</a> by <span id="id2246" data-type="indexterm" data-anchor=""></span>Tim Menzies et al. suggests the effect disappears in the 150+ projects from 2006 to 2014 that they looked at.</p><p id="id2127" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2127-marker" data-fragment="id2127-marker">2</a></sup> See Chaitali Narla and Diego Salas, <a href="https://oreil.ly/FchlY">“Hermetic Servers”</a>, Google Testing Blog, October 23, 2012.</p><p id="id2142" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2142-marker" data-fragment="id2142-marker">3</a></sup> For more on this topic, we highly recommend Mike Bland’s June 2014 <a href="https://oreil.ly/5kb_D">“Goto Fail, Heartbleed, and Unit Testing Culture” blog post</a>.</p><p id="id2144" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2144-marker" data-fragment="id2144-marker">4</a></sup> One rule of thumb is to start by having the release impact 0.1% of user traffic and then scaling by orders of magnitude every 24 hours while varying the geographic location of servers being upgraded, but many choose to ramp up quickly at the low end (e.g., 0.1% → 1%) and slowly at the high end (e.g., 10% - &gt;50% → 80% → 100% rather than 10% → 100%). If the traffic is heterogeneous (e.g., you have enterprise customers who have very different traffic patterns), you will need a more sophisticated strategy.</p><p id="id2147" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2147-marker" data-fragment="id2147-marker">5</a></sup> For details on our specific system, see Štěpán Davidovič and Betsy Beyer, <a href="https://oreil.ly/i3Nwt">“Canary Analysis Service”</a>, <em>Communications of the ACM</em> 61, no. 5 (2018): 54–62.</p><p id="id2150" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2150-marker" data-fragment="id2150-marker">6</a></sup> See Diego Lo Giudice,  <a href="https://oreil.ly/M2d-w">“Why Agile Development Races Ahead of Traditional Testing”</a>, in <em>ComputerWeekly.com</em> (2013); Lisa Crispin, <a href="https://oreil.ly/iEpMA">“How Testing Processes Should Change When You Shift Left”</a>, in <em>mabl</em> (2019).</p><p id="id2167" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2167-marker" data-fragment="id2167-marker">7</a></sup> See <a href="https://oreil.ly/FLumk">the gRPC guide</a>.</p><p id="id2173" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2173-marker" data-fragment="id2173-marker">8</a></sup> The <a href="https://oreil.ly/tTcaV">Monarch paper</a> has more details.</p><p id="id2180" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2180-marker" data-fragment="id2180-marker">9</a></sup> An important caveat: these improvements should be tested to confirm that they would prevent the problem from recurring and don’t themselves introduce new problems.</p><p id="id2184" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2184-marker" data-fragment="id2184-marker">10</a></sup> See <a href="https://sre.google/sre-book/effective-troubleshooting/#xref_troubleshooting_negative-results">“Negative Results Are Magic” in Chapter 12 of the first edition</a>.</p><p id="id2193" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2193-marker" data-fragment="id2193-marker">11</a></sup> An example is <a href="https://oreil.ly/EKkPU">Envoy Gateway’s fault injection</a>.</p><p id="id2194" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2194-marker" data-fragment="id2194-marker">12</a></sup> There are many open source and commercial fault injection tools; the best-known is likely Netflix’s <a href="https://oreil.ly/XJ1-d">Chaos Monkey</a>.</p><p id="id2200" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2200-marker" data-fragment="id2200-marker">13</a></sup> The TLA+ tools are available on <a href="https://oreil.ly/aOaBK">GitHub</a>. Learn more about TLA+ with a <a href="https://learntla.com">tutorial</a>.</p><p id="id2222" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2222-marker" data-fragment="id2222-marker">14</a></sup> MBT is closely related to property-based testing, but it generates tests from a model  rather than from invariants.</p><p id="id2225" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/id2225-marker" data-fragment="id2225-marker">15</a></sup> See Jonathan DiLorenzo’s LDI 2025 presentation <a href="https://oreil.ly/WGaxA">“P4-Based Automated Reasoning (P4-BAR) Using Symbolic Execution at Google”</a> and Kinan Dak Albab et al., <a href="https://oreil.ly/Yr8QP">“SwitchV: Automated SDN Switch Validation with P4 Models”</a>, <em>Proceedings of the ACM SIGCOMM 2022 Conference</em> (2022): 365–79.</p></div></div></section></article>

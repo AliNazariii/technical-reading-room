@@ -1,0 +1,402 @@
+<article><section data-type="chapter" id="block-b2ae61c78f198c54" data-anchor=""><div id="large-scale_changes" class="chapter" data-anchor="">
+<h1 id="block-d9add5c0547f04ed" data-anchor=""><span class="label">فصل <bdi dir="ltr">22</bdi>. </span>تغییرهای بزرگ‌مقیاس</h1>
+
+<p class="byline" id="block-c8aad00a3d0f7d3e" data-anchor="">نوشتهٔ Hyrum Wright</p>
+
+<p class="byline" id="block-030f4aa68b87c44a" data-anchor="">ویراستهٔ Lisa Carey</p>
+
+<p id="block-39f2916c39d9bf26" data-anchor="">لحظه‌ای به codebase خودتان فکر کنید.<span id="ix_LSC" data-type="indexterm" data-anchor=""></span> چند فایل را می‌توانید به‌شکل قابل‌اطمینان در یک commit هم‌زمان به‌روزرسانی کنید؟ چه عواملی این تعداد را محدود می‌کنند؟ تا به حال سعی کرده‌اید تغییری به آن بزرگی را commit کنید؟ در وضعیت اضطراری می‌توانید در زمانی معقول انجامش دهید؟ اندازهٔ بزرگ‌ترین commit در مقایسه با اندازهٔ واقعی codebase چقدر است؟ چطور چنین تغییری را test می‌کنید؟ چند نفر باید پیش از commit آن را review کنند؟ اگر تغییر commit شود می‌توانید آن را <bdi dir="ltr" lang="en">rollback</bdi> کنید؟ هم آنچه <em>فکر می‌کنید</em> پاسخ این پرسش‌هاست و هم پاسخ واقعی در سازمانتان ممکن است غافلگیرتان کند.</p>
+
+<p id="block-85efc2917a19476b" data-anchor="">در Google مدت‌ها پیش از ایدهٔ تغییرهای فراگیر در کل codebase با یک تغییر <bdi dir="ltr" lang="en">atomic</bdi> بزرگ صرف‌نظر کردیم. برخلاف انتظار، دیده‌ایم با رشد codebase و تعداد مهندسانی که روی آن کار می‌کنند، بزرگ‌ترین تغییر <bdi dir="ltr" lang="en">atomic</bdi> ممکن <em>کوچک‌تر می‌شود.</em> اجرای همهٔ presubmit checkها و testهای متأثر دشوار می‌شود، چه رسد به مطمئن شدن از اینکه هر فایلِ تغییر پیش از ارسال به‌روز است. چون تغییر سراسری codebase سخت‌تر شده و می‌خواهیم همچنان زیرساخت را بهتر کنیم، ناچار شدیم راه‌های تازه‌ای برای فکر کردن به تغییر بزرگ‌مقیاس و پیاده کردن آن بسازیم.</p>
+
+<p id="block-fd1b2c93310eaec6" data-anchor="">در این فصل از روش‌های اجتماعی و فنی می‌گوییم که codebase بزرگ Google را انعطاف‌پذیر و آمادهٔ تغییرهای زیرساختی نگه می‌دارند. نمونه‌های واقعی از شیوه و محل استفادهٔ این رویکردها هم می‌آوریم. codebase شما شاید شبیه Google نباشد. شناخت این اصول و تطبیق آن‌ها با شرایط خودتان کمک می‌کند سازمان توسعه رشد کند و همچنان قادر به تغییرهای گسترده در codebase باشد.</p>
+
+<section data-type="sect1" id="block-3ba0533328670cac" data-anchor=""><div id="what_is_a_large-scale_changequestion_ma" class="sect1" data-anchor="">
+<h1 id="block-d8ea85b640975da0" data-anchor="">تغییر بزرگ‌مقیاس چیست؟</h1>
+
+<p id="block-0ceda29e05f21a33" data-anchor="">پیش از ادامه باید روشن کنیم چه چیزی تغییر بزرگ‌مقیاس یا LSC محسوب می‌شود. <span id="idm46445087702728" data-type="indexterm" data-anchor=""></span>در تجربهٔ ما LSC مجموعه‌ای از تغییرهای به‌هم‌مرتبط از نظر منطقی است که در عمل نمی‌شود آن‌ها را در قالب یک واحد <bdi dir="ltr" lang="en">atomic</bdi> ثبت کرد.<span id="idm46445087701080" data-type="indexterm" data-anchor=""></span> ممکن است فایل‌های آن‌قدر زیادی درگیر شوند که ابزار زیرین نتواند همه را یک‌جا commit کند، یا تغییر آن‌قدر بزرگ باشد که همواره merge conflict پیش بیاید. در بسیاری موارد نیاز به LSC از topologyِ repository می‌آید. اگر سازمان مجموعه‌ای از repositoryهای توزیع‌شده یا federated دارد،<sup><a id="ch01fn220-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn220" data-fragment="ch01fn220" role="doc-noteref" data-anchor="">1</a></sup> تغییر <bdi dir="ltr" lang="en">atomic</bdi> میان آن‌ها شاید از نظر فنی هم ممکن نباشد.<sup><a id="ch01fn221-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn221" data-fragment="ch01fn221" role="doc-noteref" data-anchor="">2</a></sup> جلوتر موانع احتمالی تغییر <bdi dir="ltr" lang="en">atomic</bdi> را دقیق‌تر می‌بینیم.<span id="idm46445087695992" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-f8f3de81fefa5d19" data-anchor="">LSCهای Google تقریباً همیشه با ابزار خودکار تولید می‌شوند. انگیزه‌های انجام LSC متفاوت‌اند، اما خود تغییرها معمولاً در چند <span class="keep-together">دستهٔ اصلی</span> جا می‌گیرند.</p>
+
+<ul id="block-92ca75810164ef6e" data-anchor="">
+	<li id="block-791f3e28f0c548d6" data-anchor="">
+	<p id="block-abcc63fb8c3bbc95" data-anchor="">پاک‌سازی antipatternهای رایج با ابزار تحلیل در سطح کل codebase</p>
+	</li>
+	<li id="block-fb70f8cd8c2f4da1" data-anchor="">
+	<p id="block-cbb7ef844e79be61" data-anchor="">جایگزینی موارد استفاده از قابلیت‌های deprecated کتابخانه</p>
+	</li>
+	<li id="block-426f3f4ab62547a9" data-anchor="">
+	<p id="block-1652f3defe72f784" data-anchor="">فراهم کردن بهبود زیرساخت سطح پایین، مثل upgrade کردن compiler</p>
+	</li>
+	<li id="block-11ad901b01f74d37" data-anchor="">
+	<p id="block-01c85f83c8e27f5e" data-anchor="">مهاجرت کاربران از سیستم قدیمی به سیستمی تازه‌تر<sup><a id="ch01fn222-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn222" data-fragment="ch01fn222" role="doc-noteref" data-anchor="">3</a></sup></p>
+	</li>
+</ul>
+
+<p id="block-ba1d574bef5f0742" data-anchor="">تعداد مهندسانی که روی این کارهای مشخص در یک سازمان کار می‌کنند شاید کم باشد، اما آشنایی مشتریانشان با ابزارها و فرایند LSC سودمند است. LSC ذاتاً بر تعداد زیادی مشتری اثر می‌گذارد و ابزار LSC برای تیم‌هایی که فقط چند ده تغییر مرتبط دارند هم به‌راحتی قابل استفاده است.</p>
+
+<p id="block-628c537ba6b8cedb" data-anchor="">ممکن است علت‌های گسترده‌تری پشت LSC مشخصی باشند. مثلاً استاندارد جدید یک زبان روش کارآمدتری برای انجام کاری معرفی کند، interface یک کتابخانهٔ داخلی عوض شود یا release تازهٔ compiler مستلزم رفع ایرادهای موجودی باشد که در release جدید خطا به حساب می‌آیند. بیشتر LSCهای Google در عمل اثری نزدیک به صفر روی قابلیت دارند و معمولاً به‌روزرسانی‌های متنی گسترده برای وضوح، بهینه‌سازی یا سازگاری آینده‌اند. البته از نظر نظری LSCها به تغییرهای بدون تغییر رفتار یا refactoring محدود نیستند.</p>
+
+<p id="block-424da94c022e00d5" data-anchor="">در تمام این موارد، روی codebaseی به‌اندازهٔ Google، تیم‌های زیرساخت ممکن است مرتب مجبور شوند صدها هزار ارجاع به pattern یا symbol قدیمی را تغییر دهند. در بزرگ‌ترین موارد تا امروز میلیون‌ها ارجاع را تغییر دادیم و انتظار داریم فرایند همچنان در مقیاس بالاتر جواب بدهد. در مجموع دیده‌ایم سرمایه‌گذاری از ابتدا و به‌صورت پیوسته روی ابزار LSC برای تیم‌های متعدد زیرساخت ارزش دارد. ابزار کارآمد به مهندسانی که تغییر کوچک می‌دهند هم کمک می‌کند. همان ابزارهایی که تغییر هزاران فایل را کارآمد می‌کنند، برای ده‌ها فایل هم خوب کار می‌کنند.</p>
+</div></section>
+
+<section data-type="sect1" id="block-df4b88dfbec9b299" data-anchor=""><div id="who_deals_with_lscsquestion_mark" class="sect1" data-anchor="">
+<h1 id="block-08cc2c9bd9efe701" data-anchor="">چه کسانی با LSC سروکار دارند؟</h1>
+
+<p id="block-7059dc67235e246f" data-anchor="">همان‌طور که گفتیم، تیم‌های زیرساختی که سیستم‌های ما را می‌سازند و اداره می‌کنند بخش عمدهٔ کار LSC را به عهده دارند، اما ابزار و منابع در سراسر شرکت در دسترس‌اند.<span id="ix_LSCresp" data-type="indexterm" data-anchor=""></span> اگر <a data-type="xref" data-chapter="ch01" href="#/read/software-engineering-at-google/ch01/what_is_software_engineeringquestion_ma" data-fragment="what_is_software_engineeringquestion_ma">فصل <bdi dir="ltr">1</bdi></a> را نخوانده باشید، ممکن است بپرسید چرا تیم‌های زیرساخت مسئول این کارند. چرا class، function یا سیستم تازه‌ای معرفی نکنیم و دستور ندهیم همهٔ مصرف‌کنندگان نسخهٔ قدیمی به معادل جدید بروند؟ شاید در نگاه اول آسان‌تر به‌نظر برسد، اما به چند دلیل در مقیاس بالا خوب جواب نمی‌دهد.</p>
+
+<p id="block-3fe5b6a4a31ea968" data-anchor="">اول اینکه تیم‌هایی که سیستم‌های زیرین را می‌سازند و اداره می‌کنند، دانش حوزه‌ای لازم برای اصلاح صدها هزار ارجاع به آن سیستم‌ها را هم دارند. تیم‌های مصرف‌کنندهٔ زیرساخت احتمالاً زمینهٔ لازم برای بسیاری از مهاجرت‌ها را ندارند. از دید کل سازمان ناکارآمد است که هر تیم تخصصی را دوباره بیاموزد که از قبل در تیم زیرساخت وجود دارد. تمرکز مسئولیت هنگام خطا بازیابی را هم سریع‌تر می‌کند، چون خطاها معمولاً در چند دسته جا می‌گیرند و تیم مسئول مهاجرت می‌تواند برای رسیدگی به آن‌ها playbook رسمی یا غیررسمی داشته باشد.</p>
+
+<p id="block-e178271d82dda0eb" data-anchor="">فکر کنید اولین مورد در زنجیره‌ای از تغییرهای نیمه‌مکانیکی که نمی‌فهمید چقدر وقت می‌برد. احتمالاً مدتی انگیزه و ماهیت تغییر را می‌خوانید، نمونه‌ای ساده می‌یابید، می‌کوشید پیشنهادها را دنبال کنید و بعد آن را روی کد خود اعمال می‌کنید. تکرار این کار برای تک‌تک تیم‌ها هزینهٔ کلی اجرا را به‌شدت بالا می‌برد. با سپردن LSC به چند تیم مرکزی، Google این هزینه‌ها را خودش به عهده می‌گیرد و با کارآمدتر کردن اجرا کمشان می‌کند.</p>
+
+<p id="block-37cd019b9dc5cc8d" data-anchor="">دوم اینکه کسی دستور بدون بودجه را دوست ندارد.<sup><a id="ch01fn223-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn223" data-fragment="ch01fn223" role="doc-noteref" data-anchor="">4</a></sup> حتی اگر سیستم تازه از هر جهت بهتر از سیستم قبلی باشد، مزایایش اغلب در کل سازمان پخش می‌شود و احتمالاً برای هر تیم به‌تنهایی آن‌قدر مهم نیست که پیش‌قدم شود. اگر سیستم تازه به‌اندازه‌ای مهم است که باید مهاجرت کنیم، بخشی از سازمان هزینه را می‌دهد. متمرکز کردن مهاجرت و منظور کردن هزینه‌اش تقریباً همیشه از اتکا به مهاجرت خودجوش تیم‌ها سریع‌تر و ارزان‌تر است.</p>
+
+<p id="block-381f1b48bb7fd651" data-anchor="">هم‌راستا کردن انگیزه‌ها با مسئول کردن تیم مالک سیستمِ نیازمند LSC هم کمک می‌کند تغییر به انجام برسد. در تجربهٔ ما مهاجرت خودجوش به‌ندرت کامل می‌شود، تا حدی به این دلیل که مهندسان هنگام نوشتن کد تازه از کد موجود مثال می‌گیرند. اگر تیمی که حذف سیستم قدیمی به نفعش است مسئول مهاجرت باشد، احتمال تکمیل آن بالا می‌رود. بودجه و نیروی انسانی برای چنین تیمی شاید هزینهٔ اضافه به نظر برسد، اما در حقیقت هزینه‌های تحمیل‌شدهٔ دستور بدون بودجه را به همان بخش برمی‌گرداند و از صرفه‌جویی مقیاس هم بهره می‌برد.</p>
+
+<aside data-type="sidebar" id="block-3765732a9ee3a826" data-anchor=""><div id="filling_potholes" class="sidebar" data-anchor="">
+<h5 id="block-42b922e332111e1e" data-anchor="">مطالعهٔ موردی ترمیم چاله‌ها</h5>
+
+<p id="block-018bc23c78aedb42" data-anchor="">سیستم‌های LSC در Google برای مهاجرت‌های با اولویت بالا استفاده می‌شوند. همین که در دسترس‌اند فرصت اصلاح‌های کوچک گوناگون را در سراسر codebase به وجود آورده که پیش از آن شدنی نبودند.<span id="idm46445087671128" data-type="indexterm" data-anchor=""></span> همان‌طور که زیرساخت حمل‌ونقل هم ساخت راه تازه و هم تعمیر راه قدیمی دارد، گروه‌های زیرساخت Google هم در کنار توسعهٔ سیستم‌های تازه و انتقال کاربران، وقت زیادی صرف اصلاح کد موجود می‌کنند.</p>
+
+<p id="block-9e0bd80061e5451b" data-anchor="">مثلاً اوایل کارمان یک کتابخانهٔ template به‌عنوان مکمل C++ Standard Template Library شکل گرفت. این کتابخانه با نام متناسبِ Google Template Library از چند header file تشکیل می‌شد. به دلایلی که امروز در گذر زمان گم شده‌اند، نام یکی از headerها <em>stl_util.h</em> و دیگری <em>map-util.h</em> بود. به جداکنندهٔ متفاوت در نام فایل‌ها دقت کنید. این فرق علاوه بر اینکه افراد حساس به یکدستی را کلافه می‌کرد، بهره‌وری را هم پایین می‌آورد. مهندسان باید یادشان می‌ماند کدام فایل کدام جداکننده را دارد و شاید فقط بعد از یک compile طولانی می‌فهمیدند اشتباه کرده‌اند.</p>
+
+<p id="block-ae83b6340e61d8b6" data-anchor="">اصلاح این تک‌کاراکتر شاید به‌خصوص در codebaseی به‌اندازهٔ Google بی‌معنی به نظر برسد، اما بلوغ ابزار و فرایند LSC اجازه داد با صرف چند هفته کار پاره‌وقت انجامش دهیم. نویسندگان کتابخانه بدون مزاحمت برای مصرف‌کنندگان این فایل‌ها، تمام موردها را پیدا و اصلاح کردند و شمار شکست‌های build ناشی از همین مسئله را به‌طور قابل اندازه‌گیری پایین آوردیم. افزایش بهره‌وری و رضایت ارزش زمانی را که صرف تغییر شد بیشتر از حد انتظار جبران کرد.</p>
+
+<p id="block-874d389123b5a29c" data-anchor="">با بهتر شدن امکان تغییر در تمام codebase، تنوع تغییرها هم بیشتر شده و می‌توانیم بعضی تصمیم‌های مهندسی را بگیریم با این آگاهی که برای همیشه ثابت نمی‌مانند. گاهی ترمیم چند چاله به زحمتش می‌ارزد.<span id="idm46445087665928" data-type="indexterm" data-anchor=""></span></p>
+</div></aside>
+</div></section>
+
+<section data-type="sect1" id="block-e2c48b2b2b5fb602" data-anchor=""><div id="barriers_to_atomic_changes" class="sect1" data-anchor="">
+<h1 id="block-efe02fc36cbf7715" data-anchor="">موانع تغییرهای <bdi dir="ltr" lang="en">atomic</bdi></h1>
+
+<p id="block-6bbdbe1fda21a3e8" data-anchor="">پیش از اینکه <span id="ix_atom" data-type="indexterm" data-anchor=""></span>فرایند<span id="ix_LSCbarr" data-type="indexterm" data-anchor=""></span> Google برای اجرای واقعی LSC را بررسی کنیم، باید بگوییم چرا بسیاری از انواع تغییر را نمی‌شود به‌شکل <bdi dir="ltr" lang="en">atomic</bdi> انجام داد. در دنیای ایدئال همهٔ تغییرهای مرتبط را در یک commit واحد جمع می‌کردیم که می‌شد مستقل از تغییرهای دیگر آن را test، review و commit کرد. با رشد repository و تعداد مهندسانی که روی آن کار می‌کنند، تحقق این وضع دشوارتر می‌شود. با مجموعه‌ای از repositoryهای توزیع‌شده یا federated، شاید حتی در مقیاس کوچک ناممکن باشد.</p>
+
+<section data-type="sect2" id="block-41a25ad6f1c3bcc2" data-anchor=""><div id="technical_limitations" class="sect2" data-anchor="">
+<h2 id="block-2ea9f4867466f7b5" data-anchor="">محدودیت‌های فنی</h2>
+
+<p id="block-c5fcc5718f45268f" data-anchor="">بیشتر Version Control Systemها یا VCSها عملیاتی دارند که هزینهٔ آن‌ها با اندازهٔ تغییر به‌صورت خطی رشد می‌کند. <span id="idm46445087656632" data-type="indexterm" data-anchor=""></span><span id="idm46445087654968" data-type="indexterm" data-anchor=""></span>شاید سیستم شما commitهای کوچک، مثلاً در حد ده‌ها فایل، را به‌راحتی مدیریت کند اما حافظه یا توان پردازشی کافی برای commit هم‌زمان و <bdi dir="ltr" lang="en">atomic</bdi> هزاران فایل نداشته باشد. در VCS متمرکز، commit هنگام پردازش می‌تواند جلوی نویسنده‌های دیگر و در سیستم‌های قدیمی حتی خواننده‌ها را بگیرد. بنابراین commit بزرگ کاربران دیگر سیستم را معطل می‌کند.</p>
+
+<p id="block-83f928eb87cfb320" data-anchor="">با بعضی زیرساخت‌ها، ایجاد تغییر بزرگ به‌شکل <bdi dir="ltr" lang="en">atomic</bdi> می‌تواند از «دشوار» یا «نامعقول» فراتر برود و عملاً ناممکن باشد. تقسیم تغییر بزرگ به قطعه‌های کوچک‌تر و مستقل محدودیت‌ها را دور می‌زند، هرچند اجرای تغییر را پیچیده‌تر می‌کند.<sup><a id="ch01fn224-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn224" data-fragment="ch01fn224" role="doc-noteref" data-anchor="">5</a></sup></p>
+</div></section>
+
+<section data-type="sect2" id="block-f99c1ca83b770e7f" data-anchor=""><div id="merge_conflicts" class="sect2" data-anchor="">
+<h2 id="block-1a5d036605312605" data-anchor="">Merge conflict</h2>
+
+<p id="block-43f4ddc51601d243" data-anchor="">با بزرگ شدن تغییر، <span id="idm46445087648264" data-type="indexterm" data-anchor=""></span>احتمال merge conflict هم بیشتر می‌شود.<span id="idm46445087646360" data-type="indexterm" data-anchor=""></span> همهٔ version control systemهایی که می‌شناسیم، وقتی نسخهٔ جدیدتری از فایل در repository مرکزی وجود دارد، update و merge می‌خواهند و شاید لازم باشد مشکل دستی حل شود. هرقدر تعداد فایل‌های تغییر بیشتر شود، احتمال merge conflict بالا می‌رود و تعداد مهندسانی که در <span class="keep-together">repository کار می‌کنند آن را تشدید می‌کند.</span></p>
+
+<p id="block-78da7098300bbaa6" data-anchor="">اگر شرکت کوچک است، شاید بتوانید تغییری را که به هر فایل repository دست می‌زند آخر هفته، وقتی کسی توسعه نمی‌دهد، ثبت کنید. یا شاید با دست‌به‌دست کردن <bdi dir="ltr" lang="en">token</bdi> مجازی یا حتی فیزیکی بین اعضای تیم، به‌شکل غیررسمی lock سراسری repository را بگیرید. در شرکتی بزرگ و جهانی مثل Google این روش‌ها شدنی نیستند. همیشه کسی دارد repository را تغییر می‌دهد.</p>
+
+<p id="block-0c814d925755948d" data-anchor="">وقتی فایل‌های تغییر کم باشند، احتمال merge conflict پایین می‌آید و احتمال اینکه بی‌مشکل commit شوند بیشتر است. همین ویژگی در زمینه‌های پیش رو هم صدق می‌کند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-e2fb391be8c98eb3" data-anchor=""><div id="no_haunted_graveyards" class="sect2" data-anchor="">
+<h2 id="block-fa8a775b643d0f41" data-anchor="">پرهیز از قبرستان‌های تسخیرشده</h2>
+
+<p id="block-9aeb88f839340b4e" data-anchor="">SREهای مسئول سرویس‌های production گوگل شعاری دارند، «No Haunted Graveyards». قبرستان تسخیرشده<span id="idm46445087640696" data-type="indexterm" data-anchor=""></span> در این کاربرد <span id="idm46445087638952" data-type="indexterm" data-anchor=""></span>سیستمی آن‌قدر کهنه، مبهم یا پیچیده است که کسی جرئت نمی‌کند واردش شود. اغلب سیستمی حیاتی برای کسب‌وکار است که در زمان منجمد شده، چون هر دست‌کاری‌ای ممکن است به شکلی درک‌ناپذیر آن را از کار بیندازد و هزینهٔ واقعی روی دست کسب‌وکار بگذارد. چنین سیستم‌هایی ریسک جدی برای بقا دارند و می‌توانند منابع نامتناسبی مصرف کنند.</p>
+
+<p id="block-2be5be8a457482e2" data-anchor="">قبرستان تسخیرشده را در codebase هم می‌شود پیدا کرد. بسیاری از سازمان‌ها نرم‌افزارهای قدیمی و بدون نگه‌دارنده‌ای دارند که کسی مدت‌ها پیش نوشته و از تیم رفته و حالا در مسیر حیاتی قابلیت درآمدزایی قرار گرفته‌اند. این سیستم‌ها هم در زمان منجمد شده‌اند و لایه‌های بوروکراسی دورشان را گرفته تا تغییر باعث بی‌ثباتی نشود. هیچ‌کس دلش نمی‌خواهد همان «مهندس سطح دوی پشتیبانی شبکه» باشد که بیت اشتباه را برگرداند!</p>
+
+<p id="block-bbfdffffadaab7bb" data-anchor="">این بخش‌های codebase با فرایند LSC سازگار نیستند، چون جلوی تکمیل مهاجرت بزرگ، از رده خارج کردن سیستم‌های دیگری که به آن‌ها وابسته‌اند یا upgrade کردن compiler و کتابخانهٔ مورد استفادهٔ آن‌ها را می‌گیرند. از دید LSC، قبرستان تسخیرشده جلوی بسیاری از پیشرفت‌های معنادار را می‌گیرد.</p>
+
+<p id="block-502245b25d0154e7" data-anchor="">در Google همان testing قدیمی و خوب را راه مقابله با آن یافته‌ایم. وقتی نرم‌افزار به‌خوبی test شده باشد، با هر سن و پیچیدگی می‌توانیم تغییر دلخواهی بدهیم و با اطمینان بفهمیم تغییر چیزی را می‌شکند یا نه. نوشتن آن testها زحمت زیادی دارد اما کمک می‌کند codebaseی مثل Google در زمان طولانی تکامل پیدا کند و خود ایدهٔ قبرستان تسخیرشدهٔ نرم‌افزاری را به قبرستان بسپارد.</p>
+</div></section>
+
+<section data-type="sect2" id="block-4ae024a4c5161027" data-anchor=""><div id="heterogeneity" class="sect2" data-anchor="">
+<h2 id="block-81befceecb97f2bd" data-anchor="">ناهمگونی</h2>
+
+<p id="block-430bac28364cf5bd" data-anchor="">LSC در عمل وقتی کار می‌کند که بیشتر زحمت به عهدهٔ رایانه باشد.<span id="idm46445087632712" data-type="indexterm" data-anchor=""></span> انسان می‌تواند با ابهام خوب کنار بیاید. رایانه برای اینکه تبدیل درست کد را در محل درست اعمال کند به محیط یکدست نیاز دارد. اگر سازمان چندین VCS، سیستم Continuous Integration یا CI، ابزار خاص پروژه یا دستورالعمل قالب‌بندی متفاوت دارد، تغییر فراگیرِ کل codebase دشوار می‌شود. ساده‌تر و یکدست‌تر کردن محیط هم به آدم‌هایی که در آن کار می‌کنند کمک می‌کند و هم به ابزارهایی که تبدیل خودکار انجام می‌دهند.</p>
+
+<p class="pagebreak-before" id="block-7ad466e3d91c85e6" data-anchor="">مثلاً بسیاری از پروژه‌های Google، presubmit test دارند که پیش از تغییر codebase اجرا می‌شود. این بررسی‌ها می‌توانند بسیار پیچیده باشند. نمونه‌هایش مقایسهٔ dependency تازه با فهرست مجاز، اجرای testها و اطمینان از اینکه تغییر به bug مشخصی مرتبط است. بسیاری از این بررسی‌ها برای تیم‌هایی که ویژگی تازه می‌نویسند مرتبط‌اند، اما برای LSC پیچیدگی بی‌ربط اضافه می‌کنند.</p>
+
+<p id="block-d22a8e1f677cab49" data-anchor="">تصمیم گرفته‌ایم بخشی از این پیچیدگی، مثل اجرای presubmit test، را در تمام codebase استاندارد کنیم. برای دیگر ناهماهنگی‌ها به تیم‌ها توصیه می‌کنیم وقتی بخشی از LSC به کد پروژهٔ آن‌ها می‌رسد، بررسی‌های ویژهٔ خود را کنار بگذارند. بیشتر تیم‌ها با توجه به منفعت چنین تغییرهایی برای پروژه‌شان با میل کمک می‌کنند.</p>
+
+<div data-type="note" id="block-f872588035546e36" data-anchor=""><h6 id="block-4bc00f91d416d8ca" data-anchor="">یادداشت</h6>
+<p id="block-7ffb0ce6f64efb1c" data-anchor="">بسیاری از مزیت‌های یکدستی برای انسان که در <a data-type="xref" data-chapter="ch08" href="#/read/software-engineering-at-google/ch08/style_guides_and_rules" data-fragment="style_guides_and_rules">فصل <bdi dir="ltr">8</bdi></a> گفتیم، برای ابزار خودکار هم برقرارند.</p>
+</div>
+</div></section>
+
+<section data-type="sect2" id="block-81fcbd7c19ad54b1" data-anchor=""><div id="testing-id00096" class="sect2" data-anchor="">
+<h2 id="block-9b4db4b781b3cd41" data-anchor="">Testing</h2>
+
+<p id="block-d09c86c023532f57" data-anchor="">هر تغییر باید test شود که کمی جلوتر دربارهٔ فرایندش می‌گوییم. هرقدر <span id="idm46445087624360" data-type="indexterm" data-anchor=""></span>تغییر بزرگ‌تر <span id="idm46445087622568" data-type="indexterm" data-anchor=""></span>باشد، test کردن مناسب آن دشوارتر می‌شود. سیستم CI گوگل در کنار testهای متأثرِ مستقیم، testهایی را هم که به‌طور transitive به فایل‌های تغییریافته وابسته‌اند اجرا می‌کند.<sup><a id="ch01fn225-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn225" data-fragment="ch01fn225" role="doc-noteref" data-anchor="">6</a></sup> به این ترتیب تغییر coverage گسترده‌ای دارد. از طرفی دیده‌ایم هرقدر فاصلهٔ یک test در گراف dependency از فایل‌های متأثر بیشتر باشد، احتمال اینکه شکست واقعاً از تغییر آمده باشد کمتر است.</p>
+
+<p id="block-71e85099737f176a" data-anchor="">اعتبارسنجی تغییرهای کوچک و مستقل آسان‌تر است، چون هرکدام روی مجموعهٔ کوچک‌تری از testها اثر می‌گذارند و تشخیص و رفع شکست هم آسان‌تر است. پیدا کردن علت اصلی شکست test در تغییر <bdi dir="ltr">25</bdi> فایلی نسبتاً سرراست است. پیدا کردن <bdi dir="ltr">1</bdi> مورد در تغییری با <bdi dir="ltr">10,000</bdi> فایل مثل پیدا کردن سوزن در انبار کاه است.</p>
+
+<p id="block-71dff5c0c5ac23cf" data-anchor="">trade-off این تصمیم این است که تغییرهای کوچک باعث اجرای چندبارهٔ testهای یکسان می‌شوند، به‌ویژه testهایی که به بخش‌های بزرگی از codebase وابسته‌اند. چون وقت مهندسان برای یافتن علت شکست test بسیار گران‌تر از زمان محاسباتی testهای اضافه است، آگاهانه تصمیم گرفته‌ایم این trade-off را بپذیریم. نسبت هزینه‌ها ممکن است در سازمان‌های دیگر متفاوت باشد و ارزش دارد توازن مناسب سازمانتان را بررسی کنید.<span id="idm46445087617720" data-type="indexterm" data-anchor=""></span><span id="idm46445087616472" data-type="indexterm" data-anchor=""></span></p>
+
+<aside data-type="sidebar" id="block-36d14a208e4de7d3" data-anchor=""><div id="testing_lscs" class="sidebar" data-anchor="">
+<h5 id="block-bd240dc86350d078" data-anchor="">مطالعهٔ موردی testing در LSCها</h5>
+
+<p class="byline" id="block-850762c7ba0d886f" data-anchor="">Adam Bender</p>
+
+<p id="block-6557f2ece228ef4f" data-anchor="">امروزه رایج است<span id="ix_tstLSC" data-type="indexterm" data-anchor=""></span> که درصدی دورقمی، بین <bdi dir="ltr">10%</bdi> و <bdi dir="ltr">20%</bdi>، از <span id="ix_LSCtst" data-type="indexterm" data-anchor=""></span>تغییرهای یک پروژه حاصل LSC باشند. یعنی مقدار چشمگیری از کد پروژه را کسانی عوض می‌کنند که کار تمام‌وقتشان ربطی به آن پروژه ندارد. بدون testهای خوب این کار ناممکن بود و codebase گوگل به‌سرعت زیر وزن خودش تحلیل می‌رفت. LSC به ما اجازه می‌دهد تمام codebase را به‌شکل نظام‌مند به <bdi dir="ltr" lang="en">API</bdi> تازه مهاجرت دهیم، <bdi dir="ltr" lang="en">API</bdi> قدیمی را deprecated کنیم، نسخهٔ زبان را عوض کنیم و شیوه‌های محبوب اما خطرناک را برداریم.</p>
+
+<p id="block-454c04bb90cffa07" data-anchor="">حتی یک تغییر سادهٔ تک‌خطی در signature وقتی در هزار نقطه از صدها محصول و سرویس مختلف اعمال شود، پیچیده می‌شود.<sup><a id="ch01fn226-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn226" data-fragment="ch01fn226" role="doc-noteref" data-anchor="">7</a></sup> پس از نوشتن تغییر، باید code review را میان ده‌ها تیم هماهنگ کنید. بعد از تأیید reviewها، باید هر تعداد test که می‌توانید اجرا کنید تا مطمئن شوید تغییر امن است.<sup><a id="ch01fn227-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn227" data-fragment="ch01fn227" role="doc-noteref" data-anchor="">8</a></sup> می‌گوییم «هر تعداد که می‌توانید» چون LSC بزرگ ممکن است باعث اجرای مجدد تک‌تک testهای Google شود و این کار زمان می‌برد. بسیاری از LSCها باید زمانی هم برای شناسایی <bdi dir="ltr" lang="en">client</bdi>های downstream در نظر بگیرند که حین عبور LSC از فرایند، کدشان به شیوهٔ قبلی برگشته است.</p>
+
+<p id="block-6fcc6e9bcb2b67af" data-anchor="">testing یک LSC می‌تواند کند و کلافه‌کننده باشد. وقتی تغییر به‌اندازهٔ کافی بزرگ است، با تغییر پیوستهٔ codebase پیرامون کارتان، محیط محلی‌تان تقریباً حتماً دائماً از head عقب می‌افتد. در این وضعیت ممکن است مرتب test اجرا کنید تا فقط مطمئن شوید تغییرها همچنان درست‌اند. اگر پروژه flaky test داشته باشد یا پوشش unit test نداشته باشد، دخالت دستی زیادی لازم می‌شود و کل روند کندتر می‌شود. برای سریع‌تر کردن کار از راهبرد TAP train استفاده می‌کنیم. TAP مخفف Test Automation Platform است.</p>
+
+<h3 id="block-e82122f5c4f4ad2b" data-anchor="">روند TAP train</h3>
+
+<p id="block-1d999d2bbd1c7de5" data-anchor="">نکتهٔ اصلی<span id="idm46445087601992" data-type="indexterm" data-anchor=""></span> این است که LSCها به‌ندرت با یکدیگر اثر متقابل دارند و در بیشتر LSCها، بیشتر testهای متأثر موفق خواهند شد.<span id="idm46445087600056" data-type="indexterm" data-anchor=""></span> پس می‌توانیم هم‌زمان بیش از یک تغییر را test کنیم و تعداد کل اجراهای test را پایین بیاوریم. مدل train برای test کردن LSC بسیار مؤثر بوده است.</p>
+
+<p id="block-57021d4b3c4c6bd0" data-anchor="">TAP train از دو واقعیت استفاده می‌کند.</p>
+
+<ul id="block-2793ee164f4da369" data-anchor="">
+	<li id="block-ee7b65e3c9338637" data-anchor="">
+	<p id="block-27e1918bef400f45" data-anchor="">LSCها معمولاً refactoring خالص‌اند و در نتیجه دامنهٔ بسیار محدود دارند و رفتار محلی را حفظ می‌کنند.</p>
+	</li>
+	<li id="block-da319688607ece3b" data-anchor="">
+	<p id="block-3be862ff42dde511" data-anchor="">تغییرها به‌تنهایی معمولاً ساده‌ترند و دقیق بررسی می‌شوند، پس در بیشتر موارد درست‌اند.</p>
+	</li>
+</ul>
+
+<p id="block-951594a41f05d478" data-anchor="">مزیت دیگر مدل train این است که با چند تغییر هم‌زمان کار می‌کند و لازم نیست هر تغییر جداگانه وارد train شود.<sup><a id="ch01fn228-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn228" data-fragment="ch01fn228" role="doc-noteref" data-anchor="">9</a></sup></p>
+
+<p id="block-88b299a85c175cac" data-anchor="">train پنج مرحله دارد و هر سه ساعت یک بار از نو آغاز می‌شود.</p>
+
+<ol id="block-d2c40e6e16d885ec" data-anchor="">
+	<li id="block-fa1bb846e36b9767" data-anchor="">
+	<p id="block-30307453528026ce" data-anchor="">برای هر تغییر روی train، نمونه‌ای متشکل از <bdi dir="ltr">1,000</bdi> test با انتخاب تصادفی اجرا کنید.</p>
+	</li>
+	<li id="block-9eb3b74afd3e3c79" data-anchor="">
+	<p id="block-482951efc28fad1d" data-anchor="">تمام تغییرهایی را که <bdi dir="ltr">1,000</bdi> test را گذرانده‌اند جمع کنید و از همهٔ آن‌ها یک تغییر بزرگ به نام «train» بسازید.</p>
+	</li>
+	<li id="block-d8d381b7d8161eca" data-anchor="">
+	<p id="block-2318fa90325b4cfe" data-anchor="">اجتماع تمام testهای مستقیماً متأثر از گروه تغییرها را اجرا کنید. اگر LSC به‌اندازهٔ کافی بزرگ یا نزدیک به پایهٔ زیرساخت باشد، این کار می‌تواند به اجرای تک‌تک testهای repository گوگل بینجامد. این فرایند شاید بیش از شش ساعت طول بکشد.</p>
+	</li>
+	<li id="block-364e2a48bccfcf00" data-anchor="">
+	<p id="block-ead5fbe69e9dfb04" data-anchor="">هر test غیرflaky را که شکست خورده جداگانه در برابر هر تغییر واردشده به train دوباره اجرا کنید تا معلوم شود کدام تغییرها باعث شکست آن شدند.</p>
+	</li>
+	<li id="block-4f3170c64bd1dc14" data-anchor="">
+	<p id="block-82f2c3b236582db7" data-anchor="">TAP برای هر تغییری که سوار train شده گزارش تولید می‌کند. گزارش همهٔ targetهای موفق و ناموفق را توصیف می‌کند و می‌تواند مدرکی برای امن بودن ارسال LSC باشد.</p>
+	</li>
+</ol>
+</div></aside>
+</div></section>
+
+<section data-type="sect2" id="block-583f99a741156db6" data-anchor=""><div id="code_review" class="sect2" data-anchor="">
+<h2 id="block-7ef8d7410a495fd9" data-anchor="">Code review</h2>
+
+<p id="block-86e3fe9ea0624abd" data-anchor="">سرانجام همان‌طور که در <a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">فصل <bdi dir="ltr">9</bdi></a> گفتیم، همهٔ تغییرها باید پیش از submit، review شوند و این سیاست برای LSC هم برقرار است. <span id="idm46445087585080" data-type="indexterm" data-anchor=""></span><span id="idm46445087583432" data-type="indexterm" data-anchor=""></span>review کردن commit بزرگ می‌تواند خسته‌کننده، طاقت‌فرسا و حتی مستعد خطا باشد، به‌خصوص اگر تغییرها دستی تولید شده باشند که کمی جلوتر می‌گوییم چرا بهتر است از آن پرهیز کنید. به‌زودی می‌بینیم ابزار چطور می‌تواند کمک کند. برای بعضی نوع‌های تغییر همچنان می‌خواهیم انسان درستی‌شان را صریحاً تأیید کند. تقسیم LSC به <bdi dir="ltr" lang="en">shard</bdi>های جدا این کار را بسیار آسان‌تر می‌کند.</p>
+
+<aside data-type="sidebar" id="block-102d3a0787cbf6ef" data-anchor=""><div id="scoped_ptr_to_stdunique_ptr" class="sidebar" data-anchor="">
+<h5 id="block-02f5c77ea9a7c231" data-anchor="">مطالعهٔ موردی گذار از scoped_ptr به std::unique_ptr</h5>
+
+<p id="block-8904c22b4fe1caa1" data-anchor="">از اولین<span id="idm46445087579592" data-type="indexterm" data-anchor=""></span> روزها، codebaseِ C++ گوگل یک smart pointer خودویران‌شونده برای دربرگرفتن <span id="idm46445087577928" data-type="indexterm" data-anchor=""></span>objectهای C++ تخصیص‌یافته روی heap داشت. وقتی smart pointer از scope بیرون می‌رفت، objectها حتماً نابود می‌شدند.<span id="idm46445087576568" data-type="indexterm" data-anchor=""></span> این type، <code dir="ltr">scoped_ptr</code> نام داشت و برای مدیریت درست طول عمر objectها در سراسر codebase گوگل به‌شکل گسترده به کار می‌رفت. بی‌نقص نبود، اما با محدودیت‌های استاندارد C++ زمان معرفی آن، یعنی C++<bdi dir="ltr">98</bdi>، برنامه‌ها را ایمن‌تر می‌کرد.</p>
+
+<p id="block-62f5728526b0d2b3" data-anchor="">در C++<bdi dir="ltr">11</bdi>، زبان <span id="idm46445087573400" data-type="indexterm" data-anchor=""></span>type تازهٔ <code dir="ltr">std::unique_ptr</code> را معرفی کرد. همان کار <code dir="ltr">scoped_ptr</code> را انجام می‌داد و جلوی انواع دیگری از bug را هم می‌گرفت که زبان حالا تشخیص می‌داد. <code dir="ltr">std::unique_ptr</code> از همهٔ جهات بهتر از <code dir="ltr">scoped_ptr</code> بود، اما بیش از <bdi dir="ltr">500,000</bdi> ارجاع به <code dir="ltr">scoped_ptr</code> میان میلیون‌ها فایل source در codebase گوگل پراکنده بود. مهاجرت به type جدید به بزرگ‌ترین LSC تا آن زمان در Google نیاز داشت.</p>
+
+<p id="block-2f2f3ac18c711c38" data-anchor="">در طول چند ماه، چند مهندس موازی روی مشکل کار کردند. با زیرساخت مهاجرت بزرگ‌مقیاس Google توانستیم ارجاع به <code dir="ltr">scoped_ptr</code> را به ارجاع به <code dir="ltr">std::unique_ptr</code> تبدیل کنیم و به‌تدریج رفتار <code dir="ltr">scoped_ptr</code> را به <code dir="ltr">std::unique_ptr</code> نزدیک‌تر کنیم. در اوج مهاجرت، <em>هر روز</em> بیش از <bdi dir="ltr">700</bdi> تغییر مستقل تولید، test و commit می‌کردیم که بیش از <bdi dir="ltr">15,000</bdi> فایل را درگیر می‌کردند. حالا با بهتر کردن روش‌ها و ابزارها گاهی به <bdi dir="ltr">10</bdi> برابر آن <bdi dir="ltr" lang="en">throughput</bdi> می‌رسیم.</p>
+
+<p id="block-9456e408f6602c0f" data-anchor="">این مهاجرت هم مثل تقریباً همهٔ LSCها دنبالهٔ طولانی داشت. باید dependencyهای رفتاری ظریف را دنبال می‌کردیم که نمود دیگری از قانون Hyrum بود، با race conditionهای ناشی از کار هم‌زمان مهندسان دیگر کنار می‌آمدیم و کاربردهایی را در کد تولیدشده پیدا می‌کردیم که ابزار خودکار نمی‌دید. هر زمان زیرساخت testing یکی را کشف می‌کرد، دستی به آن می‌پرداختیم.</p>
+
+<p id="block-cc70edab866a3452" data-anchor="">از <code dir="ltr">scoped_ptr</code> در چند <bdi dir="ltr" lang="en">API</bdi> پرکاربرد به‌عنوان type پارامتر هم استفاده می‌شد که ایجاد تغییرهای کوچک و مستقل را دشوار می‌کرد. به نوشتن سیستم تحلیل call graph فکر کردیم تا <bdi dir="ltr" lang="en">API</bdi> و فراخواننده‌های مستقیم و transitive آن را با یک commit عوض کند، اما نگران بودیم که خود تغییرهای حاصل برای commit کردن به‌شکل <span class="keep-together"><bdi dir="ltr" lang="en">atomic</bdi></span> بیش از حد بزرگ باشند.</p>
+
+<p id="block-2e9d9e8cf8058ac3" data-anchor="">در نهایت توانستیم <code dir="ltr">scoped_ptr</code> را حذف کنیم. اول آن را type alias برای <code dir="ltr">std::unique_ptr</code> کردیم و بعد جایگزینی متنی میان alias قدیمی و جدید را انجام دادیم تا سرانجام alias قدیمی <code dir="ltr">scoped_ptr</code> را برداشتیم. حالا codebase گوگل از همان type استانداردی استفاده می‌کند که بقیهٔ اکوسیستم C++ به کار می‌برد. این کار فقط به‌کمک فناوری و ابزار LSC ما ممکن شد.<span id="idm46445087562216" data-type="indexterm" data-anchor=""></span><span id="idm46445087560568" data-type="indexterm" data-anchor=""></span></p>
+</div></aside>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-ef5aebab0b2ec18d" data-anchor=""><div id="lsc_infrastructure" class="sect1" data-anchor="">
+<h1 id="block-b9083ad08ed33fd0" data-anchor="">زیرساخت LSC</h1>
+
+<p id="block-a0368ad28d7f290c" data-anchor="">Google روی <span id="ix_LSCinfr" data-type="indexterm" data-anchor=""></span>زیرساخت قابل توجهی سرمایه‌گذاری کرده تا LSC ممکن باشد. این زیرساخت ابزارهای ایجاد، مدیریت، review و testing تغییر را در بر می‌گیرد. شاید مهم‌ترین پشتوانهٔ LSC تغییر هنجارهای فرهنگی پیرامون تغییر بزرگ‌مقیاس و نظارتی بوده که بر آن اعمال می‌شود. مجموعهٔ ابزارهای فنی و اجتماعی ممکن است در سازمان شما فرق کند، اما اصول کلی باید یکسان باشند.</p>
+
+<section data-type="sect2" id="block-30551f2954bb8823" data-anchor=""><div id="policies_and_culture" class="sect2" data-anchor="">
+<h2 id="block-943eb4792e72bf79" data-anchor="">سیاست‌ها و فرهنگ</h2>
+
+<p id="block-f61e933d29a5d7b7" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch16" href="#/read/software-engineering-at-google/ch16/version_control_and_branch_management" data-fragment="version_control_and_branch_management">فصل <bdi dir="ltr">16</bdi></a> توضیح دادیم، Google بخش عمدهٔ<span id="idm46445087551672" data-type="indexterm" data-anchor=""></span> source code خود را در یک repository یک‌تکه یا monorepo نگه می‌دارد و هر مهندس تقریباً همهٔ آن کد را می‌بیند. با این درجهٔ بالای دسترسی، هر مهندس می‌تواند هر فایل را ویرایش کند و تغییر را برای review به کسانی بفرستد که می‌توانند تأییدش کنند. هر ویرایش هم در تولید و هم در review هزینه دارد.<span id="idm46445087549576" data-type="indexterm" data-anchor=""></span><sup><a id="ch01fn229-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn229" data-fragment="ch01fn229" role="doc-noteref" data-anchor="">10</a></sup></p>
+
+<p id="block-94c0e72c9faaeac0" data-anchor="">از لحاظ تاریخی این هزینه‌ها تقریباً متقارن بودند و دامنهٔ تغییرهای قابل تولید به دست مهندس یا تیم را محدود می‌کردند. با بهتر شدن ابزار LSC گوگل، تولید تعداد زیادی تغییر با هزینهٔ کم آسان‌تر شد و به همان اندازه یک مهندس می‌توانست باری بر دوش تعداد زیادی reviewer در شرکت بگذارد. می‌خواهیم بهبودهای فراگیر در codebase تشویق شوند و درعین‌حال پشت تغییرها فکر و نظارت باشد تا به دست‌کاری بی‌هدف نینجامند.<sup><a id="ch01fn230-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn230" data-fragment="ch01fn230" role="doc-noteref" data-anchor="">11</a></sup></p>
+
+<p id="block-51e593b0938fc1a6" data-anchor="">نتیجه یک فرایند تأیید سبک برای تیم‌ها و کسانی است که می‌خواهند در سراسر Google تغییر بزرگ‌مقیاس بدهند. گروهی از مهندسان باتجربه که ظرافت‌های زبان‌های مختلف را می‌شناسند، همراه با کارشناسان دعوت‌شدهٔ حوزهٔ تغییر، بر فرایند نظارت دارند. هدف کمک به نویسندگان است تا بهترین تغییر ممکن را با بهره‌گیری از منابع فنی و انسانی Google تولید کنند. گاهی گروه می‌گوید یک پاک‌سازی ارزش ندارد، مثلاً اصلاح اشتباه تایپی رایج وقتی راهی برای جلوگیری از تکرارش نداریم.</p>
+
+<p id="block-93dc366d61b92036" data-anchor="">هنجارهای فرهنگی LSC هم همراه این سیاست‌ها عوض شدند.<span id="idm46445087544024" data-type="indexterm" data-anchor=""></span> احساس مسئولیت مالک کد برای نرم‌افزار مهم است و باید بیاموزد LSC جزء مهم کار Google در مقیاس‌پذیر کردن مهندسی نرم‌افزار است. همان‌طور که تیم محصول نرم‌افزار خودش را بهتر می‌شناسد، تیم زیرساخت کتابخانه ظرافت‌های زیرساخت را می‌داند. اعتماد تیم محصول به این تخصص، گامی مهم در پذیرفته شدن LSC است. در نتیجهٔ این تغییر فرهنگی، تیم‌های محلی محصول به نویسندگان LSC اعتماد کرده‌اند که تغییرهای مرتبط با حوزهٔ خودشان را انجام دهند.</p>
+
+<p id="block-17f22a562314f73c" data-anchor="">گاهی مالک محلی در مورد هدف commit مشخصی در LSC بزرگ‌تر سؤال می‌کند و نویسنده مثل سایر commentهای review به آن پاسخ می‌دهد. از نظر اجتماعی مهم است مالک کد تغییرهای نرم‌افزارش را بفهمد. او به‌مرور پذیرفته که بر کل LSC حق وتو ندارد. دیده‌ایم FAQ خوب و سابقه‌ای از بهبودهای موفق، باعث پشتیبانی گسترده از LSC در سراسر Google شده‌اند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-8a7dbef43da53f4d" data-anchor=""><div id="codebase_insight" class="sect2" data-anchor="">
+<h2 id="block-6dcac036b64cf70a" data-anchor="">شناخت codebase</h2>
+
+<p id="block-aa9cee865c6f9083" data-anchor="">برای LSC توانایی <span id="idm46445087537016" data-type="indexterm" data-anchor=""></span>تحلیل بزرگ‌مقیاس codebase، هم در سطح متن با ابزار سنتی و هم در سطح معنا، برای ما بسیار باارزش بوده است.<span id="idm46445087538792" data-type="indexterm" data-anchor=""></span> <span id="idm46445087535384" data-type="indexterm" data-anchor=""></span>مثلاً ابزار semantic indexing به‌نام <a href="https://kythe.io">Kythe</a> در Google نقشهٔ کاملی از ارتباط بخش‌های codebase می‌دهد. می‌توانیم بپرسیم «فراخواننده‌های این function کجا هستند؟» یا «کدام classها از این class ارث می‌برند؟» Kythe و ابزارهای مشابه دسترسی programmatic به داده می‌دهند تا در ابزار refactoring استفاده شوند. برای نمونه‌های بیشتر، فصل‌های <a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">17</a> و <a data-type="xref" data-chapter="ch20" href="#/read/software-engineering-at-google/ch20/static_analysis-id00082" data-fragment="static_analysis-id00082">20</a> را ببینید.</p>
+
+<p id="block-4bd27d93cabdb024" data-anchor="">از <bdi dir="ltr" lang="en">index</bdi>های مبتنی بر compiler هم برای تحلیل و تبدیل بر پایهٔ abstract syntax tree در codebase استفاده می‌کنیم. ابزارهایی مثل <a href="https://oreil.ly/c6xvO">ClangMR</a>، JavacFlume یا <a href="https://oreil.ly/Er03J">Refaster</a> که می‌توانند تبدیل‌ها را به‌شدت موازی انجام دهند، برای کارشان به این اطلاعات متکی‌اند. برای تغییرهای کوچک‌تر نویسنده می‌تواند سراغ ابزار سفارشی، <code dir="ltr">perl</code> یا <code dir="ltr">sed</code>، تطبیق regular expression یا حتی shell script ساده برود.</p>
+
+<p id="block-05903e2f6f4eb2c4" data-anchor="">سازمان از هر ابزاری برای تولید تغییر استفاده کند، مهم است هزینهٔ نیروی انسانی در مقایسه با رشد codebase زیرخطی بماند. به‌عبارت دیگر، هرقدر repository بزرگ شود، زمان انسانی ساخت مجموعهٔ همهٔ تغییرهای لازم باید تقریباً همان باشد. ابزار تولید تغییر باید همهٔ codebase را پوشش دهد تا نویسنده مطمئن باشد تغییری که ساخته همهٔ موارد مدنظر را در بر می‌گیرد.</p>
+
+<p id="block-cffcbe8820fd06b0" data-anchor="">مثل دیگر حوزه‌های کتاب، سرمایه‌گذاری زودهنگام روی ابزار معمولاً در کوتاه‌مدت یا میان‌مدت بازده دارد. قاعدهٔ سرانگشتی دیرینهٔ ما این است که اگر تغییر بیش از <bdi dir="ltr">500</bdi> ویرایش لازم دارد، معمولاً برای مهندس به‌صرفه‌تر است ابزار تولید تغییر را یاد بگیرد و به کار ببرد تا ویرایش را دستی انجام دهد. برای کسانی که در پاک‌سازی کد باتجربه‌اند، این تعداد اغلب خیلی کمتر است.</p>
+</div></section>
+
+<section data-type="sect2" id="block-167734aa0e0704c4" data-anchor=""><div id="change_management" class="sect2" data-anchor="">
+<h2 id="block-c5c86273eff298c0" data-anchor="">مدیریت تغییرها</h2>
+
+<p id="block-a1ad033cb05cb982" data-anchor="">شاید <span id="idm46445087524040" data-type="indexterm" data-anchor=""></span>مهم‌ترین جزء زیرساخت تغییر بزرگ‌مقیاس<span id="idm46445087522136" data-type="indexterm" data-anchor=""></span> مجموعهٔ ابزارهایی است که تغییر اصلی را به <bdi dir="ltr" lang="en">shard</bdi>های کوچک‌تر تقسیم می‌کند و فرایند testing، ایمیل، review و commit مستقل آن‌ها را اداره می‌کند. <span id="idm46445087520616" data-type="indexterm" data-anchor=""></span>در Google این ابزار Rosie نام دارد و کمی جلوتر هنگام بررسی فرایند LSC، کارش را مفصل‌تر می‌گوییم. از بسیاری جهت‌ها Rosie یک پلتفرم کامل برای LSC در مقیاس Google است. مجموعهٔ بزرگ تغییرهای فراگیر ساخته‌شده با ابزار را به <bdi dir="ltr" lang="en">shard</bdi>های کوچک‌تر تقسیم می‌کند تا بتوان آن‌ها را مستقل test کرد، review کرد و فرستاد.</p>
+</div></section>
+
+<section data-type="sect2" id="block-f7420dc9e9a612e2" data-anchor=""><div id="testing" class="sect2" data-anchor="">
+<h2 id="block-941841ad3b5a7af9" data-anchor="">Testing</h2>
+
+<p id="block-7831331c5dbcea2a" data-anchor="">testing بخش مهم دیگری<span id="idm46445087517112" data-type="indexterm" data-anchor=""></span> از زیرساخت LSC است.<span id="idm46445087515336" data-type="indexterm" data-anchor=""></span> همان‌طور که در <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">فصل <bdi dir="ltr">11</bdi></a> گفتیم، test راه مهمی برای تأیید رفتار مورد انتظار نرم‌افزار است. این کار هنگام اعمال تغییرهایی که انسان ننوشته، به‌ویژه مهم است. فرهنگ و زیرساخت قوی testing به سایر ابزارها اطمینان می‌دهد این تغییرها اثر ناخواسته ندارند.</p>
+
+<p id="block-f91c699612243f21" data-anchor="">راهبرد testing گوگل برای LSC با تغییر معمولی کمی فرق دارد، هرچند از همان زیرساخت CI استفاده می‌کند. باید مطمئن شویم هم تغییر اصلی بزرگ باعث شکست نمی‌شود و هم هر <bdi dir="ltr" lang="en">shard</bdi> را می‌توان مستقل و مطمئن submit کرد. چون هر <bdi dir="ltr" lang="en">shard</bdi> ممکن است هر فایلی را در بر بگیرد، از presubmit test استاندارد پروژه استفاده نمی‌کنیم. هر <bdi dir="ltr" lang="en">shard</bdi> را روی transitive closure تمام testهایی اجرا می‌کنیم که شاید روی آن‌ها اثر بگذارد و پیش‌تر درباره‌اش گفتیم.</p>
+</div></section>
+
+<section data-type="sect2" id="block-f47c0afe08864354" data-anchor=""><div id="language_support" class="sect2" data-anchor="">
+<h2 id="block-6a0ef7bc8492c1d4" data-anchor="">پشتیبانی زبان</h2>
+
+<p id="block-b8c6a04d83b75312" data-anchor="">LSC در Google معمولاً برای هر زبان جداگانه انجام می‌شود و بعضی زبان‌ها این کار را بسیار آسان‌تر می‌کنند.<span id="idm46445087509320" data-type="indexterm" data-anchor=""></span><span id="idm46445087507928" data-type="indexterm" data-anchor=""></span> دریافته‌ایم قابلیت‌هایی مانند type aliasing و forwarding function باارزش‌اند، چون اجازه می‌دهند مصرف‌کنندگان فعلی به کار ادامه دهند و ما سیستم‌های تازه را معرفی کنیم و مهاجرت را به‌شکل غیر<bdi dir="ltr" lang="en">atomic</bdi> انجام دهیم. در زبان‌هایی که این امکانات را ندارند، مهاجرت تدریجی اغلب دشوار است.<sup><a id="ch01fn231-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn231" data-fragment="ch01fn231" role="doc-noteref" data-anchor="">12</a></sup></p>
+
+<p id="block-342069227981476c" data-anchor="">همچنین دریافته‌ایم انجام تغییر خودکار بزرگ در زبان‌های statically typed از زبان‌های dynamically typed بسیار آسان‌تر است. ابزار مبتنی بر compiler و static analysis قوی اطلاعات زیادی می‌دهند که می‌توانیم با آن‌ها ابزار اجرای LSC بسازیم و تبدیل نامعتبر را حتی پیش از مرحلهٔ testing رد کنیم. نتیجهٔ ناخوشایندش این است که زبان‌های dynamically typed مثل Python، Ruby و JavaScript کار نگه‌دارنده را سخت‌تر می‌کنند. انتخاب زبان از بسیاری جهات به طول عمر کد پیوند نزدیکی دارد. زبان‌هایی که معمولاً بیشتر بر بهره‌وری توسعه‌دهنده متمرکز شمرده می‌شوند، غالباً نگه‌داری دشوارتری دارند. این الزام ذاتی طراحی نیست و صرفاً وضع فعلی فناوری چنین است.</p>
+
+<p id="block-4ab5d635f5ba7457" data-anchor="">نکتهٔ آخر اینکه formatterهای خودکار زبان بخش حیاتی زیرساخت LSC هستند. چون سعی می‌کنیم codebase را برای خوانایی بهینه کنیم، می‌خواهیم تغییرهای ساخته‌شده با ابزار خودکار هم برای reviewer فعلی و هم خوانندهٔ آیندهٔ کد فهم‌پذیر باشند. همهٔ ابزارهای تولید LSC، formatter خودکار مناسب زبان را در گذری جداگانه اجرا می‌کنند تا ابزار مخصوص تغییر لازم نباشد <span class="keep-together">درگیر</span> جزئیات قالب‌بندی شود. قالب‌بندی خودکار codebase به‌کمک ابزارهایی مانند <a href="https://github.com/google/google-java-format">google-java-format</a> و <a href="https://clang.llvm.org/docs/ClangFormat.html">clang-format</a> کمک می‌کند تغییر خودکار با کد دست‌نویس جور دربیاید و زحمت توسعه‌های بعدی را کم کند. بدون قالب‌بندی خودکار، تغییرهای خودکار بزرگ‌مقیاس هیچ‌وقت به روش پذیرفته‌شدهٔ Google بدل نمی‌شدند.</p>
+</div></section>
+
+<aside data-type="sidebar" id="block-e5e919ecea36ad1b" data-anchor=""><div id="operation_rosehub" class="sidebar" data-anchor="">
+<h5 id="block-02fffeb9f9154a99" data-anchor="">مطالعهٔ موردی Operation RoseHub</h5>
+
+<p id="block-202fe9b23c5d33ec" data-anchor="">LSC بخش بزرگی از فرهنگ داخلی<span id="idm46445087497048" data-type="indexterm" data-anchor=""></span> Google شده است و بیرون از Google هم کم‌کم اثر می‌گذارد. <span id="idm46445087495272" data-type="indexterm" data-anchor=""></span>شاید شناخته‌شده‌ترین مورد تا اینجا «<a href="https://oreil.ly/txtDj">Operation RoseHub</a>» باشد.</p>
+
+<p id="block-ff6a72ee923d57bd" data-anchor="">اوایل <bdi dir="ltr">2017</bdi>، آسیب‌پذیری‌ای در کتابخانهٔ Apache Commons هر برنامهٔ Java را که نسخهٔ آسیب‌پذیر کتابخانه را در classpathِ transitive داشت، در معرض remote execution قرار می‌داد. این bug به Mad Gadget مشهور شد. از جمله، به یک مهاجم فرصت داد سیستم‌های سازمان حمل‌ونقل شهری سان‌فرانسیسکو را رمزگذاری کند و عملیات آن را متوقف کند. تنها شرط آسیب‌پذیری وجود نسخهٔ نامناسب کتابخانه در جایی از classpath بود. بنابراین هر چیزی که حتی به یکی از پروژه‌های open source متعدد GitHub وابسته بود، می‌توانست آسیب‌پذیر باشد.</p>
+
+<p id="block-7ef38f2497de20b5" data-anchor="">برای حل مسئله، چند نفر از کارکنان Google نسخهٔ خودشان از روند LSC را به راه انداختند. داوطلبان با ابزارهایی مثل <a href="https://cloud.google.com/bigquery">BigQuery</a> پروژه‌های متأثر را یافتند و بیش از <bdi dir="ltr">2,600</bdi> patch فرستادند تا نسخهٔ کتابخانهٔ Commons به نسخه‌ای برود که Mad Gadget را رفع کرده بود. در این LSC بیش از <bdi dir="ltr">50</bdi> نفر کار را پیش بردند و مدیریت آن به ابزار خودکار واگذار نشد.<span id="idm46445087490712" data-type="indexterm" data-anchor=""></span></p>
+</div></aside>
+</div></section>
+
+<section data-type="sect1" id="block-8052e54cd20d7f15" data-anchor=""><div id="the_lsc_process" class="sect1" data-anchor="">
+<h1 id="block-8dd2f5a318614985" data-anchor="">فرایند LSC</h1>
+
+<p id="block-7a0c6dba7ab0d4e3" data-anchor="">با این اجزای زیرساختی می‌توانیم فرایند انجام LSC را بررسی کنیم. <span id="ix_LSCproc" data-type="indexterm" data-anchor=""></span>تقریباً چهار مرحله دارد که مرزهای روشنی میانشان نیست.</p>
+
+<ol id="block-585fdc565158a651" data-anchor="">
+	<li id="block-2f171464370b59d0" data-anchor="">
+	<p id="block-ddd51c5c7dd5c76c" data-anchor="">گرفتن مجوز</p>
+	</li>
+	<li id="block-c4e694bc3d4d9a21" data-anchor="">
+	<p id="block-426582ad36c49c30" data-anchor="">ایجاد تغییر</p>
+	</li>
+	<li id="block-03e3342cc09ae1fd" data-anchor="">
+	<p id="block-8a118dbf58c556ca" data-anchor="">مدیریت <bdi dir="ltr" lang="en">shard</bdi></p>
+	</li>
+	<li id="block-7c7f4662d7f382b6" data-anchor="">
+	<p id="block-44e1164b55db13dd" data-anchor="">پاک‌سازی</p>
+	</li>
+</ol>
+
+<p id="block-7b62d1ec33d27328" data-anchor="">این مراحل معمولاً بعد از نوشتن سیستم، class یا function تازه رخ می‌دهند، اما در زمان طراحی باید آن‌ها را در نظر داشت. در Google تلاش می‌کنیم سیستم جایگزین را با مسیر مهاجرت از سیستم قبلی طراحی کنیم تا نگه‌دارندگان بتوانند کاربران را <span class="keep-together">خودکار</span> به سیستم تازه منتقل کنند.</p>
+
+<section data-type="sect2" id="block-2f5f5eca90965e7a" data-anchor=""><div id="authorization" class="sect2" data-anchor="">
+<h2 id="block-9bfa556d402c4692" data-anchor="">گرفتن مجوز</h2>
+
+<p id="block-6cd69f8397375325" data-anchor="">از نویسندگان بالقوه می‌خواهیم سند کوتاهی تهیه کنند که علت تغییر پیشنهادی، اثر تخمینی آن در سراسر<span id="idm46445087477688" data-type="indexterm" data-anchor=""></span> codebase، یعنی تعداد <bdi dir="ltr" lang="en">shard</bdi>های کوچک‌تر حاصل، و جواب سؤال‌های احتمالی reviewerها را توضیح دهد.<span id="idm46445087475752" data-type="indexterm" data-anchor=""></span> این روند نویسنده را به فکر وا‌می‌دارد که تغییر را برای مهندسی ناآشنا، در قالب FAQ و توضیح پیشنهادی تغییر، چطور توصیف کند. نویسنده همچنین از مالکان <bdi dir="ltr" lang="en">API</bdi> در حال refactor یک «domain review» می‌گیرد.</p>
+
+<p id="block-e4f2be93191b849a" data-anchor="">پیشنهاد به فهرست ایمیلی با حدود دوازده نفر که بر کل فرایند نظارت دارند فرستاده می‌شود. پس از بحث، کمیته بازخورد می‌دهد که چطور جلو برویم. مثلاً یکی از رایج‌ترین تغییرهای کمیته این است که همهٔ code reviewهای یک LSC را به یک «global approver» بدهد. بسیاری از نویسندگان در اولین LSC فرض می‌کنند مالک‌های محلی پروژه باید همه‌چیز را review کنند. برای بیشتر LSCهای مکانیکی، به‌صرفه‌تر است یک متخصص ماهیت تغییر را بفهمد و برای review درست آن automation بسازد.</p>
+
+<p id="block-cd7cbf64b1881c04" data-anchor="">پس از تأیید تغییر، نویسنده می‌تواند فرایند submit را ادامه دهد. کمیته از گذشته در تأییدها سخت‌گیر نبوده است،<sup><a id="ch01fn232-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn232" data-fragment="ch01fn232" role="doc-noteref" data-anchor="">13</a></sup> و اغلب هم تغییر مشخص و هم مجموعهٔ بزرگی از تغییرهای مرتبط را تأیید می‌کند. اعضای کمیته می‌توانند به تشخیص خود تغییرهای بدیهی را بدون بررسی کامل سریع‌تر پیش ببرند.</p>
+
+<p id="block-17737ff80007f290" data-anchor="">هدف فرایند فراهم کردن نظارت و مسیر escalation است، بی‌آنکه برای نویسندهٔ LSC بیش از حد سنگین شود. کمیته مرجع رسیدگی به دغدغه و اختلاف دربارهٔ LSC هم هست. مالک محلی مخالف تغییر می‌تواند به گروه مراجعه کند و گروه در اختلاف داوری می‌کند. در عمل به‌ندرت لازم شده است.</p>
+</div></section>
+
+<section data-type="sect2" id="block-9b10c84b585763c4" data-anchor=""><div id="change_creation" class="sect2" data-anchor="">
+<h2 id="block-280a754688a74b0f" data-anchor="">ایجاد تغییر</h2>
+
+<p id="block-389dcf97d328f317" data-anchor="">نویسندهٔ LSC بعد از گرفتن تأیید لازم، ویرایش‌های واقعی کد را تولید می‌کند. <span id="idm46445087467432" data-type="indexterm" data-anchor=""></span><span id="idm46445087466088" data-type="indexterm" data-anchor=""></span>گاهی می‌توان همه را در قالب یک تغییر سراسری بزرگ ساخت و سپس به چندین بخش کوچک مستقل <bdi dir="ltr" lang="en">shard</bdi> کرد. معمولاً به‌دلیل محدودیت‌های فنی version control system زیرین، تغییر آن‌قدر بزرگ است که در یک تغییر سراسری جا نمی‌شود.</p>
+
+<p id="block-53f1bb5eab9e6449" data-anchor="">فرایند تولید تغییر باید تا حد امکان خودکار باشد تا وقتی کاربران به روش‌های قدیمی برمی‌گردند<sup><a id="ch01fn233-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn233" data-fragment="ch01fn233" role="doc-noteref" data-anchor="">14</a></sup> یا در متن کد تغییریافته merge conflict پیش می‌آید، بتوان تغییر اصلی را به‌روز کرد. گاهی در موارد نادری که ابزار فنی نمی‌تواند تغییر سراسری را بسازد، تولید تغییر را بین چند نفر تقسیم کرده‌ایم (<a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/operation_rosehub" data-fragment="operation_rosehub">«مطالعهٔ موردی Operation RoseHub»</a>). این کار از تولید خودکار نیروی بیشتری می‌خواهد، اما برای کارهای فوری اجازه می‌دهد تغییر سراسری خیلی سریع‌تر پیش برود.</p>
+
+<p id="block-4b98e6464d81f67d" data-anchor="">به یاد داشته باشید codebase را برای خوانایی انسان بهینه می‌کنیم. هر ابزاری که تغییرها را تولید می‌کند، می‌خواهیم نتیجه تا جای ممکن شبیه تغییر دست‌نویس باشد. به همین دلیل به style guide و ابزار قالب‌بندی خودکار نیاز داریم (<a data-type="xref" data-chapter="ch08" href="#/read/software-engineering-at-google/ch08/style_guides_and_rules" data-fragment="style_guides_and_rules">فصل <bdi dir="ltr">8</bdi></a>).<sup><a id="ch01fn234-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn234" data-fragment="ch01fn234" role="doc-noteref" data-anchor="">15</a></sup></p>
+</div></section>
+
+<section data-type="sect2" id="block-a5922f15e14c9716" data-anchor=""><div id="sharding_and_submitting" class="sect2" data-anchor="">
+<h2 id="block-54a58f1b140066b5" data-anchor=""><bdi dir="ltr" lang="en">shard</bdi> کردن و submit</h2>
+
+<p id="block-dd4c3e2872373d56" data-anchor="">پس از اینکه تغییر سراسری <span id="ix_shrd" data-type="indexterm" data-anchor=""></span>تولید شد، نویسنده <span id="ix_LSCprocsh" data-type="indexterm" data-anchor=""></span>اجرای <span id="ix_Rosie" data-type="indexterm" data-anchor=""></span>Rosie را شروع می‌کند. Rosie تغییر بزرگ را بر اساس مرز پروژه‌ها و قواعد مالکیت به تغییرهایی <bdi dir="ltr" lang="en">shard</bdi> می‌کند که <em>می‌توان</em> به‌صورت <bdi dir="ltr" lang="en">atomic</bdi> ثبتشان کرد. بعد هر <bdi dir="ltr" lang="en">shard</bdi> را جداگانه از <bdi dir="ltr" lang="en">pipeline</bdi>ِ test، mail و submit می‌گذراند. Rosie ممکن است بخش بزرگی از زیرساخت توسعهٔ Google را مصرف کند. برای همین تعداد <bdi dir="ltr" lang="en">shard</bdi>های در جریان هر LSC را محدود می‌کند، با اولویت پایین‌تر اجرا می‌شود و با بقیهٔ زیرساخت هماهنگ می‌کند چه مقدار بار روی زیرساخت testing مشترک قابل قبول است.</p>
+
+<p id="block-d268d1bcfa45390d" data-anchor="">در ادامه فرایند مشخص test، mail و submit هر <bdi dir="ltr" lang="en">shard</bdi> را بیشتر توضیح می‌دهیم.</p>
+
+<aside data-type="sidebar" id="block-d1a179aad9539d3f" data-anchor=""><div id="cattle_versus_pets" class="sidebar" data-anchor="">
+<h5 id="block-9d1a607bf69c5b29" data-anchor="">گله و حیوان خانگی</h5>
+
+<p id="block-0612654afdeba14d" data-anchor="">هنگام حرف زدن از ماشین‌های منفرد در distributed computing اغلب از تشبیه «گله و حیوان خانگی» استفاده می‌کنیم، اما همان اصول دربارهٔ تغییرهای codebase هم به کار می‌روند.<span id="idm46445087447560" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-73011915557281a5" data-anchor="">تغییر معمولی codebase در Google و بیشتر سازمان‌ها دست‌ساز مهندسی است که روی قابلیت یا رفع bug مشخصی کار می‌کند. مهندسان ممکن است روزها یا هفته‌ها درگیر ایجاد، test و review یک تغییر باشند. آن را به‌خوبی می‌شناسند و وقتی سرانجام در repository اصلی commit شود، به آن می‌بالند. ساختن چنین تغییری شبیه بزرگ کردن حیوان خانگی محبوب است.</p>
+
+<p id="block-c8d101bcf16c8081" data-anchor="">مدیریت مؤثر LSC به automation زیادی نیاز دارد و تعداد خیلی زیادی تغییر منفرد به وجود می‌آورد. در این محیط مفید دیده‌ایم با تغییرها مثل گله رفتار کنیم. commitها بی‌نام‌ونشان‌اند و می‌توان آن‌ها را هر زمان با هزینه‌ای کم <bdi dir="ltr" lang="en">rollback</bdi> یا رد کرد، مگر اینکه همهٔ گله متأثر باشد. این اتفاق اغلب به‌خاطر مشکلی پیش‌بینی‌نشده می‌افتد که testها نگرفتند یا حتی به‌دلیل چیزی ساده مثل merge conflict.</p>
+
+<p id="block-2a41afbd666dcf0f" data-anchor="">برای commitِ «حیوان خانگی»، شخصی نگرفتن رد شدن سخت است. وقتی تغییرهای زیادی درون یک LSC داریم، رد شدن بخشی از کار است. automation اجازه می‌دهد ابزار را به‌روز کنیم و تغییرهای تازه را با هزینهٔ خیلی کم بسازیم، پس از دست دادن گهگاه چند عضو گله مشکل نیست.</p>
+</div></aside>
+
+<section data-type="sect3" id="block-6713b9d84feed248" data-anchor=""><div id="testing-id00098" class="sect3" data-anchor="">
+<h3 id="block-2131f80970a59118" data-anchor="">Testing</h3>
+
+<p id="block-f3c45e3b18d211a7" data-anchor="">هر <bdi dir="ltr" lang="en">shard</bdi> مستقل در TAP، framework مربوط به CI گوگل، test می‌شود. <span id="idm46445087441592" data-type="indexterm" data-anchor=""></span>همهٔ testهایی را اجرا می‌کنیم که به‌طور transitive به فایل‌های تغییر وابسته‌اند. این کار اغلب بار زیادی روی سیستم CI می‌گذارد.</p>
+
+<p id="block-f370624b037e4ebf" data-anchor="">شاید از نظر محاسباتی گران به نظر برسد، اما در عمل بیشتر <bdi dir="ltr" lang="en">shard</bdi>ها از میان میلیون‌ها test در codebase، کمتر از هزار test را درگیر می‌کنند. وقتی تعداد بالاتر است، آن‌ها را گروه می‌کنیم. اول اجتماع همهٔ testهای متأثر از همهٔ <bdi dir="ltr" lang="en">shard</bdi>ها را اجرا می‌کنیم. سپس برای هر <bdi dir="ltr" lang="en">shard</bdi> تنها اشتراک testهای متأثر آن و testهای شکست‌خوردهٔ نوبت اول را دوباره اجرا می‌کنیم. بیشتر این اجتماع‌ها تقریباً همهٔ testهای codebase را اجرا می‌کنند، پس هزینهٔ اضافه کردن تغییرهای بیشتر به batch تقریباً صفر است.</p>
+
+<p id="block-8633a7973b39629c" data-anchor="">یکی از معایب اجرای این تعداد test این است که رخدادهای مستقل و کم‌احتمال در مقیاس کافی بزرگ تقریباً قطعی می‌شوند. flaky testها و testهای شکننده، مثل نمونه‌های <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">فصل <bdi dir="ltr">11</bdi></a>، اغلب به تیمی که آن‌ها را نوشته و نگه می‌دارد آسیب زیادی نمی‌زنند و برای نویسندگان LSC به‌ویژه دشوارند. با وجود اثر نسبتاً کم روی هر تیم، flaky testها می‌توانند <bdi dir="ltr" lang="en">throughput</bdi> سیستم LSC را به‌شدت پایین بیاورند. تشخیص و حذف خودکار flake کمک می‌کند، اما ممکن است همواره زحمت بخواهد که هزینهٔ flaky test به همان تیمی برسد که آن را نوشته است.</p>
+
+<p id="block-3df743bb53662a92" data-anchor="">بر اساس تجربهٔ LSC به‌عنوان تغییر تولیدشده به کمک ماشین که رفتار را حفظ می‌کند، حالا به درستی یک تغییر بیشتر از testی که اخیراً سابقهٔ flakiness دارد اعتماد داریم. تا حدی که هنگام submit از راه ابزار خودکار، testهایی که اخیراً flaky بوده‌اند نادیده گرفته می‌شوند. از نظر نظری شاید یک <bdi dir="ltr" lang="en">shard</bdi> باعث regressionی شود که فقط با تبدیل یک test از flaky به همیشه ناموفق معلوم شود. در عمل آن‌قدر نادر است که رسیدگی از راه گفت‌وگوی انسانی از خودکارسازی آسان‌تر است.</p>
+
+<p id="block-6dc17d37d612c61b" data-anchor="">در هر فرایند LSC باید بتوان <bdi dir="ltr" lang="en">shard</bdi>ها را مستقل commit کرد. یعنی به هم وابسته نباشند یا سازوکار <bdi dir="ltr" lang="en">sharding</bdi> تغییرهای وابسته، مثلاً در header و پیاده‌سازی متناظر، را کنار هم بگذارد. <bdi dir="ltr" lang="en">shard</bdi>های LSC مثل هر تغییر دیگری باید پیش از review و commit، بررسی‌های مخصوص پروژه را بگذرانند.</p>
+</div></section>
+
+<section data-type="sect3" id="block-11067003c751102b" data-anchor=""><div id="mailing_reviewers" class="sect3" data-anchor="">
+<h3 id="block-6201e1d80bad5cfa" data-anchor="">ارسال ایمیل به reviewerها</h3>
+
+<p id="block-51690abfec7830bf" data-anchor="">وقتی Rosie با testing تأیید کرد تغییر امن است، آن را به reviewer مناسبی ایمیل می‌کند. در شرکتی به‌اندازهٔ Google با هزاران مهندس، پیدا کردن reviewer خودش چالش است. از <a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">فصل <bdi dir="ltr">9</bdi></a> به یاد بیاورید که codebase با فایل‌های OWNERS سازمان می‌یابد که کاربران دارای اختیار تأیید برای subtree مشخصی را فهرست می‌کنند. Rosie از سرویس تشخیص مالک استفاده می‌کند که فایل‌های OWNERS را می‌فهمد و به هر مالک بر اساس توانایی مورد انتظارش برای review <bdi dir="ltr" lang="en">shard</bdi> موردنظر وزن می‌دهد. اگر مالکی پاسخ ندهد، Rosie خودکار reviewer دیگری اضافه می‌کند تا review به‌موقع انجام شود.</p>
+
+<p id="block-0d5ca2fc10f7871d" data-anchor="">Rosie در فرایند ارسال ایمیل ابزارهای precommit مخصوص پروژه را هم اجرا می‌کند که شاید بررسی‌های بیشتری انجام دهند. در LSC بعضی بررسی‌ها را گزینشی خاموش می‌کنیم، مثل بررسی قالب غیراستاندارد توضیح تغییر. این بررسی‌ها برای تغییرهای منفردِ پروژهٔ مشخص مفیدند، اما در سراسر codebase به ناهمگونی دامن می‌زنند و می‌توانند فرایند LSC را بسیار دشوار کنند. این ناهمگونی مانع مقیاس گرفتن فرایند و سیستم ماست و نمی‌شود انتظار داشت ابزار و نویسندهٔ LSC سیاست خاص هر تیم را بشناسند.</p>
+
+<p id="block-254ccdd6fc6b010b" data-anchor="">شکست presubmit check را که پیش از تغییر مورد نظر هم وجود داشته، عمداً نادیده می‌گیریم. در کار روی یک پروژه، مهندس می‌تواند به‌آسانی آن را رفع کند و کار اصلی‌اش را ادامه دهد، اما این روش برای LSC در تمام codebase گوگل مقیاس نمی‌گیرد. بخشی از قرارداد اجتماعی مالک محلی با تیم زیرساخت این است که مالک باید مطمئن شود در بخش خودش از codebase هیچ بررسی ناموفقی از قبل باقی نمانده است.</p>
+</div></section>
+
+<section data-type="sect3" id="block-1b3f5f70813ed834" data-anchor=""><div id="reviewing" class="sect3" data-anchor="">
+<h3 id="block-9c160712b3c071cf" data-anchor="">Review کردن</h3>
+
+<p id="block-54355636a7b1bb12" data-anchor="">انتظار می‌رود تغییر تولیدشده به دست Rosie مثل تغییرهای دیگر فرایند استاندارد code review را بگذراند.<span id="idm46445087427576" data-type="indexterm" data-anchor=""></span> در عمل دیده‌ایم مالکان محلی اغلب LSC را به‌اندازهٔ تغییر عادی دقیق review نمی‌کنند و زیادی به مهندسان تولیدکنندهٔ LSC اعتماد می‌کنند. در حالت ایدئال این تغییرها مثل تغییرهای دیگر review می‌شدند، اما در عمل مالکان محلی آن‌قدر به تیم زیرساخت اعتماد کرده‌اند که اغلب سرسری نگاه می‌کنند. به همین دلیل فقط تغییرهایی را برای مالکان محلی می‌فرستیم که review آن‌ها به‌خاطر شناخت زمینه لازم است. بقیهٔ تغییرها را می‌شود به «global approver» فرستاد که اختیار تأیید <em>هر</em> تغییر در کل repository را دارد.</p>
+
+<p id="block-426c4edc068545b9" data-anchor="">در صورت استفاده از global approver، تمام <bdi dir="ltr" lang="en">shard</bdi>ها به همان شخص داده می‌شوند. global approver عموماً شناخت مشخصی از زبان و کتابخانهٔ مورد review دارد و با نویسندهٔ LSC همکاری می‌کند تا بداند چه نوع تغییرهایی انتظار می‌روند. جزئیات تغییر و حالت‌های شکست احتمالی‌اش را می‌شناسد و می‌تواند بر همان اساس <bdi dir="ltr" lang="en">workflow</bdi> را سفارشی کند.</p>
+
+<p id="block-c1622f6430278bec" data-anchor="">reviewerهای سراسری با مجموعه‌ای جداگانه از ابزارهای مبتنی بر pattern تغییرها را بررسی می‌کنند و موارد مطابق انتظار را خودکار تأیید می‌کنند. بنابراین فقط زیرمجموعهٔ کوچک موارد غیرعادی، مثلاً به‌خاطر merge conflict یا ایراد ابزار، به بررسی دستی نیاز دارد و فرایند به‌خوبی مقیاس می‌گیرد.</p>
+</div></section>
+
+<section data-type="sect3" id="block-45240cfae3d015b2" data-anchor=""><div id="submitting" class="sect3" data-anchor="">
+<h3 id="block-315c69c9b372c9f9" data-anchor="">Submit کردن</h3>
+
+<p id="block-59bab18e26ca194b" data-anchor="">در نهایت تغییرها جداگانه commit می‌شوند. همانند مرحلهٔ ایمیل، درست پیش از commit نهایی در repository مطمئن می‌شویم تغییر بررسی‌های مختلف precommit پروژه را می‌گذراند.</p>
+
+<p id="block-d215a11309cd57df" data-anchor="">با Rosie می‌توانیم روزانه هزاران تغییر در سراسر codebase گوگل به‌شکل مؤثر بسازیم، test کنیم، review کنیم و بفرستیم. این امکان را به تیم‌ها داده‌ایم که کاربرانشان را به‌شکل مؤثر مهاجرت دهند. تصمیم فنی‌ای که قبلاً قطعی بود، مانند نام symbol پرکاربرد یا محل class محبوب در codebase، دیگر لازم نیست برای همیشه ثابت بماند.<span id="idm46445087420600" data-type="indexterm" data-anchor=""></span><span id="idm46445087418888" data-type="indexterm" data-anchor=""></span><span id="idm46445087417544" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-f345eee25f467725" data-anchor=""><div id="cleanup" class="sect2" data-anchor="">
+<h2 id="block-f757c63dcf2f6ca3" data-anchor="">پاک‌سازی</h2>
+
+<p id="block-893879ab44d9b013" data-anchor="">LSCهای مختلف تعریف‌های متفاوتی از «انجام‌شده» دارند. این تعریف می‌تواند<span id="idm46445087413544" data-type="indexterm" data-anchor=""></span> از حذف کامل سیستم قدیمی <span id="idm46445087411688" data-type="indexterm" data-anchor=""></span>تا مهاجرت تنها ارجاع‌های باارزش و باقی گذاشتن ارجاع‌های قدیمی برای حذف تدریجی متغیر باشد.<sup><a id="ch01fn235-marker" data-type="noteref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn235" data-fragment="ch01fn235" role="doc-noteref" data-anchor="">16</a></sup> تقریباً همیشه داشتن سیستمی مهم است که جلوی وارد شدن دوبارهٔ symbol یا سیستمی را بگیرد که برای حذفش زحمت کشیده‌ایم. در Google از frameworkِ Tricorder که در فصل‌های <a data-type="xref" data-chapter="ch20" href="#/read/software-engineering-at-google/ch20/static_analysis-id00082" data-fragment="static_analysis-id00082">20</a> و <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/critique_googleapostrophes_code_review" data-fragment="critique_googleapostrophes_code_review">19</a> معرفی شد استفاده می‌کنیم تا هنگام review استفادهٔ تازه از objectِ deprecated را علامت بزنیم. این <span id="idm46445087406360" data-type="indexterm" data-anchor=""></span>روش برای جلوگیری از بازگشت به روش قبلی مؤثر بوده است. دربارهٔ کل فرایند deprecation <span id="idm46445087404792" data-type="indexterm" data-anchor=""></span>در <a data-type="xref" data-chapter="ch15" href="#/read/software-engineering-at-google/ch15/deprecation" data-fragment="deprecation">فصل <bdi dir="ltr">15</bdi></a> بیشتر می‌گوییم.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-a993c0ea1fd8d1fe" data-anchor=""><div id="conclusion-id00026" class="sect1" data-anchor="">
+<h1 id="block-afc84803fa7274ce" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-f9c0608ef07c144a" data-anchor="">LSC بخش مهمی از اکوسیستم مهندسی نرم‌افزار Google است. در زمان طراحی، وقتی می‌دانیم بعضی تصمیم‌ها لازم نیست به‌اندازهٔ قبل ثابت باشند، گزینه‌های بیشتری داریم. نگه‌دارندگان زیرساخت اصلی به‌کمک فرایند LSC می‌توانند بخش‌های گسترده‌ای از codebase گوگل را از سیستم‌ها، نسخه‌های زبان و idiomهای قدیمی کتابخانه به نمونه‌های تازه ببرند و codebase را در طول زمان و میان بخش‌های مختلف یکدست نگه دارند. همهٔ این کار با چند ده مهندس انجام می‌شود که از ده‌ها هزار نفر دیگر پشتیبانی می‌کنند.</p>
+
+<p id="block-2b3ce6a36daa0432" data-anchor="">سازمانتان هر اندازه‌ای دارد، معقول است فکر کنید چنین تغییرهای گسترده‌ای را چطور در مجموعهٔ source code خود انجام می‌دهید. چه از روی انتخاب و چه ناچاری، داشتن این توانایی با رشد سازمان انعطاف بیشتری می‌دهد و source code را در طول زمان تغییرپذیر نگه می‌دارد.</p>
+</div></section>
+
+<section data-type="sect1" id="block-927f0339b8e53f43" data-anchor=""><div id="tlsemicolondrs-id00128" class="sect1" data-anchor="">
+<h1 id="block-e08886501f854a9e" data-anchor="">نکته‌های کلیدی</h1>
+
+<ul id="block-e674bc2c89135fec" data-anchor="">
+	<li id="block-3769f3fcade401ea" data-anchor="">
+	<p id="block-17c4aef49f81b1ab" data-anchor="">فرایند LSC امکان بازاندیشی در ثابت ماندن بعضی تصمیم‌های فنی را فراهم می‌کند.</p>
+	</li>
+	<li id="block-d186e7bcfaa84c18" data-anchor="">
+	<p id="block-4dfdcffe3c3745ec" data-anchor="">مدل‌های سنتی refactoring در مقیاس بزرگ جواب نمی‌دهند.</p>
+	</li>
+	<li id="block-da13479b56895201" data-anchor="">
+	<p id="block-1f385d79790d38d7" data-anchor="">برای انجام LSC باید <span id="idm46445087394312" data-type="indexterm" data-anchor=""></span>به انجام مرتب آن عادت کرد.</p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-95bf27aa4648109f" data-anchor=""><p id="ch01fn220" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn220-marker" data-fragment="ch01fn220-marker">1</a></sup> برای بعضی از دلایل، <a data-type="xref" data-chapter="ch16" href="#/read/software-engineering-at-google/ch16/version_control_and_branch_management" data-fragment="version_control_and_branch_management">فصل <bdi dir="ltr">16</bdi></a> را ببینید.</p><p id="ch01fn221" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn221-marker" data-fragment="ch01fn221-marker">2</a></sup> در این دنیای federated می‌شود گفت «فقط تا جای ممکن سریع در هر repo ثبت می‌کنیم تا مدت خرابی build کوتاه بماند!» اما با بیشتر شدن repositoryهای federated این کار مقیاس نمی‌گیرد.</p><p id="ch01fn222" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn222-marker" data-fragment="ch01fn222-marker">3</a></sup> برای بحث بیشتر دربارهٔ این روش، <a data-type="xref" data-chapter="ch15" href="#/read/software-engineering-at-google/ch15/deprecation" data-fragment="deprecation">فصل <bdi dir="ltr">15</bdi></a> را ببینید.</p><p id="ch01fn223" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn223-marker" data-fragment="ch01fn223-marker">4</a></sup> مقصود ما از «دستور بدون بودجه»، «requirement اضافی تحمیل‌شده از سوی یک طرف خارجی بدون جبران متناسب» است. مثل اینکه مدیرعامل بگوید همه باید برای «جمعه‌های رسمی» لباس شب بپوشند، ولی حقوقتان را برای جبران هزینهٔ لباس رسمی بالا نبرد.</p><p id="ch01fn224" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn224-marker" data-fragment="ch01fn224-marker">5</a></sup> <a href="https://ieeexplore.ieee.org/abstract/document/8443579"><em class="hyperlink">https://ieeexplore.ieee.org/abstract/document/8443579</em></a> را ببینید.</p><p id="ch01fn225" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn225-marker" data-fragment="ch01fn225-marker">6</a></sup> احتمالاً این کار بیش از حد به نظر می‌رسد و شاید همین‌طور باشد. فعالانه روی بهترین روش تعیین مجموعهٔ «درست» test برای هر تغییر پژوهش می‌کنیم تا هزینهٔ محاسباتی اجرای test و هزینهٔ انسانی انتخاب غلط متوازن شوند.</p><p id="ch01fn226" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn226-marker" data-fragment="ch01fn226-marker">7</a></sup> بزرگ‌ترین زنجیرهٔ LSC که تا آن زمان اجرا شد، طی سه روز بیش از یک میلیارد خط کد را از repository حذف کرد. بیشتر کار برای برداشتن بخشی منسوخ از repository بود که به جای تازه‌ای مهاجرت کرده بود. بااین‌حال برای حذف یک میلیارد خط کد چقدر باید مطمئن باشید؟</p><p id="ch01fn227" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn227-marker" data-fragment="ch01fn227-marker">8</a></sup> LSC معمولاً ابزارهای پشتیبانی دارد که پیدا کردن، ساختن و review تغییر را نسبتاً <span class="keep-together">سرراست می‌کنند.</span></p><p id="ch01fn228" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn228-marker" data-fragment="ch01fn228-marker">9</a></sup> می‌شود از TAP خواست تنها یک تغییر را به‌صورت «ایزوله» اجرا کند، اما این کار بسیار پرهزینه است و فقط ساعت‌های کم‌بار انجام می‌شود.</p><p id="ch01fn229" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn229-marker" data-fragment="ch01fn229-marker">10</a></sup> از نظر پردازش و ذخیره‌سازی هزینه‌های فنی روشنی وجود دارد، اما هزینهٔ زمان انسانی review یک تغییر بسیار بیشتر از هزینهٔ فنی است.</p><p id="ch01fn230" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn230-marker" data-fragment="ch01fn230-marker">11</a></sup> مثلاً نمی‌خواهیم ابزارهای حاصل وسیله‌ای برای جدال بر سر املای «gray» یا «grey» در commentها شوند.</p><p id="ch01fn231" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn231-marker" data-fragment="ch01fn231-marker">12</a></sup> در واقع Go به‌تازگی این نوع قابلیت‌ها را دقیقاً برای پشتیبانی از refactoring بزرگ‌مقیاس معرفی کرده است (<a href="https://talks.golang.org/2016/refactor.article"><em class="hyperlink">https://talks.golang.org/2016/refactor.article</em></a> را ببینید).</p><p id="ch01fn232" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn232-marker" data-fragment="ch01fn232-marker">13</a></sup> تنها تغییرهایی که کمیته قاطعانه رد کرده، مواردی‌اند که خطرناک شناخته شده‌اند، مثل تبدیل همهٔ نمونه‌های <code dir="ltr">NULL</code> به <code dir="ltr">nullptr</code>، یا ارزش بسیار کمی دارند، مثل تغییر املا از انگلیسی بریتانیایی به آمریکایی یا برعکس. با بیشتر شدن تجربه و کمتر شدن هزینهٔ LSC، آستانهٔ تأیید هم پایین آمده است.</p><p id="ch01fn233" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn233-marker" data-fragment="ch01fn233-marker">14</a></sup> این اتفاق علت‌های مختلفی دارد، مثل copy-paste از نمونه‌های موجود، commit کردن تغییرهایی که مدتی در حال توسعه بوده‌اند یا فقط تکیه بر عادت‌های قدیمی.</p><p id="ch01fn234" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn234-marker" data-fragment="ch01fn234-marker">15</a></sup> در واقع منطق پشت کار اولیه روی clang-format برای C++ همین بود.</p><p id="ch01fn235" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/ch01fn235-marker" data-fragment="ch01fn235-marker">16</a></sup> متأسفانه سیستم‌هایی که بیشتر از همه می‌خواهیم طبیعی و به‌مرور از میان بروند، بیش از همه در برابر آن مقاوم‌اند. در اکوسیستم کد شبیه حلقه‌های پلاستیکی بسته‌های شش‌تایی‌اند.</p></div></div></section></article>

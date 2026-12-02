@@ -1,0 +1,724 @@
+<article><section data-type="chapter" id="block-45e8e2c3488cb75c" data-anchor=""><div id="ch21" class="chapter" data-anchor="">
+<h1 id="block-a69ab2e26c888158" data-anchor=""><span class="label">فصل <bdi dir="ltr">21</bdi>. </span><bdi dir="ltr" lang="en">AI</bdi> چگونه به SRE کمک می‌کند؟</h1>
+
+
+<p class="byline" id="block-e6654ea4ffd99587" data-anchor="">نوشتهٔ Boris Arnoux، Chris Wasik، <span class="keep-together">Clément Baïsse،</span> <span class="keep-together">Daniel Marshall،</span> Ioannis Papapanagiotou، <span class="keep-together">Ramón Medrano Llamas،</span> <span class="keep-together">Ruslan Meshenberg،</span> Stevan Malesevic، <span class="keep-together">Thomas C. Hubschman و William Thurston</span><br>، <span class="keep-together">با همکاری Garrett Holthaus</span></p>
+
+<p id="block-bb7c2aacc8617024" data-anchor="">ادغام <bdi dir="ltr" lang="en">AI</bdi> با Site Reliability Engineering تغییری بنیادی در شیوهٔ مهندسی، اداره و ساخت سیستم‌های production است. بااین‌حال، صحبت دربارهٔ استفاده از <bdi dir="ltr" lang="en">AI</bdi> در SRE یک چالش خاص دارد. همه‌چیز چنان سریع عوض می‌شود که دشوار است چیزی بنویسیم که مطمئن باشیم همچنان درست خواهد ماند.</p>
+
+<p id="block-ff828267850118a7" data-anchor="">هنگام نگارش این متن، سازمان‌های زیادی گزارش می‌دهند که درصد روزبه‌روز بیشتری از کد تازه‌شان به‌دست <bdi dir="ltr" lang="en">AI</bdi> نوشته می‌شود و <bdi dir="ltr" lang="en">agent</bdi>ها شروع کرده‌اند مسیرهای پیچیدهٔ عیب‌یابی را خودگردان طی کنند. تنها یک سال پیش، تولید کد با <bdi dir="ltr" lang="en">AI</bdi> سودمند بود ولی به تعامل انسانی قابل‌توجهی نیاز داشت. دو سال پیش استفادهٔ agentic از ابزار در مدل‌های زبانی نامطمئن و شکننده بود. سال آینده هم احتمالاً شاهد پیشرفت‌های بزرگی از همین جنس در قابلیت و deployment هوش مصنوعی خواهد بود و هر ابزار مشخص یا راهنمای عملی‌ای که امروز درباره‌اش بنویسیم ظرف چند ماه کهنه می‌شود.</p>
+
+<p id="block-e0398e472a61ef70" data-anchor="">بنابراین، هرچند در این فصل ابزارهای امروزی را معرفی می‌کنیم، تمرکز اصلی‌مان بر اصول ماندگار یک رویکرد <bdi dir="ltr" lang="en">AI</bdi>-first است. برای اینکه سازمان‌های SRE همچنان بتوانند پاسخ‌گوی نیازها باشند، باید یافتن فرصت‌هایی را در اولویت بگذارند که قابلیت‌های <bdi dir="ltr" lang="en">AI</bdi> واقعاً با مسائل کسب‌وکار همخوان باشند و تیم‌ها را طوری سازمان دهند که با تکامل این قابلیت‌ها سازگار شوند.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-a45be6fbf30b5e24" data-anchor=""><div id="ch21_complexity_scale_and_risk" class="sect1" data-anchor="">
+<h1 id="block-ea438602547e80c6" data-anchor="">پیچیدگی، مقیاس و ریسک</h1>
+
+<p id="block-8ae0fd57fbc45f97" data-anchor="">برای فهم چگونگی <span id="serv_complex" data-type="indexterm" data-anchor=""></span>به‌کارگیری <bdi dir="ltr" lang="en">AI</bdi> در SRE، اول باید فشارهای تازه‌ای را که به سیستم‌هایمان وارد می‌شوند درک کنیم. معماری microservice در گسترش تیم‌ها و زیرساخت نقش کلیدی داشت، اما هزینه‌ای هم داشت. تعامل میان اجزا به‌صورت نمایی پیچیده‌تر شده است. سرویس‌های امروزی در topologyهای جغرافیایی گسترده، سخت‌افزار گوناگون و بستری با مقررات روزبه‌روز پیچیده‌تر پخش شده‌اند. بار شناختی لازم برای درک چنین سیستم‌هایی خودش به ریسک reliability تبدیل شده است.</p>
+
+<p id="block-c2807435febd6386" data-anchor="">افزایش آهنگ تغییر، این پیچیدگی را تشدید می‌کند. نیازهای کسب‌وکار از مدت‌ها پیش جریان دائمی به‌روزرسانی را پیش می‌بردند، اما ظهور توسعهٔ مبتنی بر <bdi dir="ltr" lang="en">AI</bdi> معادله را از اساس تغییر داده است. توسعه‌دهندگان حالا می‌توانند تغییرات بسیار بیشتری را سریع‌تر از همیشه به سیستم برسانند. این سرعت هم مزیت دارد و هم هزینه. با افزایش سرعت تحویل قابلیت‌ها، نرخ failure هم احتمالاً بالا می‌رود. داریم تغییرات بزرگ‌تر را سریع‌تر وارد سیستم‌هایی می‌کنیم که از قبل فهمشان دشوار بود.</p>
+
+<p id="block-3e25ab387191ca0b" data-anchor="">automation متعارف، مثل اسکریپت، runbook و منطق ساده، کارهای شناخته‌شده را عالی انجام می‌دهد، اما شکننده است. اغلب در برابر failure modeهای تازه و عملاً nondeterministic سیستم‌های توزیع‌شدهٔ پیچیده از کار می‌افتد. <bdi dir="ltr" lang="en">AI</bdi> راهی برای عبور از این پیچیدگی فراهم می‌کند. می‌تواند سیگنال‌های بدون ساختار را پردازش کند، قصد را استنباط کند و بدون قواعد خشک، topologyهای پیچیده را طی کند.</p>
+
+<p id="block-73ad5958310da51b" data-anchor="">بااین‌حال، این توان یک trade-off بنیادی دارد. برخلاف اسکریپتی که یا موفق می‌شود یا با error code مشخصی fail می‌کند، <span id="id2839" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">AI</bdi> احتمالاتی عمل می‌کند. با confidence interval و بهترین حدس سروکار دارد، نه درخت اجرای deterministic. وقتی این رفتار احتمالاتی را وارد محیط‌های بزرگ و پرشتاب production می‌کنیم، ریسک failure احتمالاتی در مقیاس وسیع را هم وارد می‌کنیم. در مقیاس تعامل انسانی، فرایندهای مبهم معمولاً پس از یک یا چند خطای مشخص دیده و متوقف می‌شوند. در <bdi dir="ltr" lang="en">AI</bdi>، مقیاس تعامل می‌تواند در سراسر production تکثیر شود و حتی نرخ خطای <bdi dir="ltr">1%</bdi> ممکن است به‌سرعت نتایج فاجعه‌بار داشته باشد. به همین دلیل نمی‌توانیم <bdi dir="ltr" lang="en">AI</bdi> را فقط به‌شکل سطحی به فرایندهای موجود اضافه کنیم. با توجه به بزرگی تغییر، باید رویکردمان به reliability را از پایه بازسازی کنیم و تغییر فرهنگی در تیم‌ها را برای مدیریت این دستهٔ تازه از ریسک در اولویت بگذاریم. بسیاری از سازمان‌ها باید از فرهنگ correctness قابل‌راستی‌آزمایی به فرهنگی بروند که بتواند در <span id="id2840" data-type="indexterm" data-anchor=""></span>طیفی از کیفیت و ایمنی کار کند و nondeterminism را بپذیرد.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-25589a5f6a02862d" data-anchor=""><div id="ch21_structuring_for_evolution" class="sect1" data-anchor="">
+<h1 id="block-b7e0c796f778dc6a" data-anchor="">سازمان‌دهی برای تکامل</h1>
+
+<p id="block-be3df6fb9ba31da4" data-anchor="">برای کنارآمدن <span id="serv_complex_capab" data-type="indexterm" data-anchor=""></span><span id="ai_infra_capned" data-type="indexterm" data-anchor=""></span>با این پیشرفت سریع، سازمان‌ها باید سه <span class="keep-together">قابلیت</span> متمایز پرورش دهند.</p>
+
+<p id="block-52d5f7b342db0ee5" data-anchor=""><em>Experimentation</em> سازوکاری برای کشف و validation است. بخشی مشخص از سازمان باید بپرسد آیا قابلیت‌های فعلی <bdi dir="ltr" lang="en">AI</bdi> با نیازهای امروز همخوان است و experimentهایی برای تأیید آن اجرا کند. این گروه تازه‌ترین قابلیت‌های مدل و <bdi dir="ltr" lang="en">agent</bdi> را آزمایش می‌کند تا شکست سریع معلوم شود و لحظهٔ عملی‌شدن یک قابلیت را تشخیص دهد. با سرعت فعلی تحول <bdi dir="ltr" lang="en">AI</bdi> و قابلیت‌های مدل‌ها، experiment ناموفق امروز ممکن است فقط چند ماه بعد موفق باشد. پس بهتر است نتایج experiment را موقت بدانیم.</p>
+
+<p id="block-f123088b075011c3" data-anchor="">وقتی experiment کامل شد، سازمان باید مشخص کند آیا نتیجه برای <em>productionization</em> و deployment در مقیاس گسترده آماده است یا نه. اگر deployment گسترده توجیه دارد، باید مهندسی دقیقی انجام دهیم تا <bdi dir="ltr" lang="en">guardrail</bdi>ها، <bdi dir="ltr" lang="en">evaluation pipeline</bdi>ها و اتصال به زیرساخت موجود ساخته شوند و experiment به ابزار reliability در سطح production تبدیل شود. validation و monitoring پیوستهٔ رفتار و تأثیر لازم است، چون قابلیت‌های <bdi dir="ltr" lang="en">AI</bdi> ممکن است با سرعتی متغیر و نابرابر پیشرفت کنند. مثلاً مدلی توانمندتر که فرایندهای موجود را پیش می‌برد شاید در production بیشتر از انتظار اقدام کند و اگر درست validate و monitor نشود، نتیجهٔ ناخواسته‌ای داشته باشد.</p>
+
+<p id="block-44813649d5df8d16" data-anchor="">در نهایت، تغییر سریع به <em>توانمندسازی</em> و مدیریت تغییر نیاز دارد. گذار به <bdi dir="ltr" lang="en">AI</bdi>-first اصطکاک انسانی زیادی به همراه می‌آورد و به توجه متمرکز بر آموزش و فرهنگ نیاز دارد. باید شهود مهندسان ارشدِ عادت‌کرده به سیستم‌های deterministic را بازسازی کنیم و هم‌زمان مهارت مهندسان تازه‌کار را بالا ببریم که شاید <span id="id2841" data-type="indexterm" data-anchor=""></span><span id="id2842" data-type="indexterm" data-anchor=""></span>هیچ‌وقت بدون <bdi dir="ltr" lang="en">AI</bdi> assistant یک incident را triage نکنند.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-058e3da80b4fac44" data-anchor=""><div id="ch21_the_hierarchy_of_production_health" class="sect1" data-anchor="">
+<h1 id="block-6d991dc21c2c922d" data-anchor="">سلسله‌مراتب سلامت Production</h1>
+
+<p id="block-1887e62c07e19c7f" data-anchor="">راهبرد <bdi dir="ltr" lang="en">AI</bdi> خود را <span id="id2843" data-type="indexterm" data-anchor=""></span><span id="id2844" data-type="indexterm" data-anchor=""></span>حول سلسله‌مراتب سلامت production سازمان می‌دهیم که در <a data-type="xref" data-chapter="ch01" href="#/read/site-reliability-engineering/ch01/ch01" data-fragment="ch01">فصل <bdi dir="ltr">1</bdi></a> معرفی شد. این سلسله‌مراتب به عناصر پایه‌ای اولویت می‌دهد که فارغ از سرعت پیشرفت <bdi dir="ltr" lang="en">AI</bdi> و آهنگ تغییر ثابت‌اند. برای بررسی <bdi dir="ltr" lang="en">AI</bdi> در SRE همین سلسله‌مراتب را دنبال می‌کنیم:</p>
+<dl id="block-bcfbb014de411750" data-anchor="">
+<dt id="block-bf1b6d2e6d5cbc59" data-anchor=""><bdi dir="ltr">1</bdi>. بنیادهای اجتماعی‌فنی (امنیت روانی و بهبود پیوسته)</dt>
+<dd id="block-a59229f3ada3b94a" data-anchor="">
+<p id="block-96eb18dc57da5f2a" data-anchor="">پیش از آنکه <bdi dir="ltr" lang="en">AI agent</bdi>ها را برای ادارهٔ production deploy کنیم، باید چارچوب‌های governance، ایمنی و فرهنگ را برقرار کنیم تا افراد به تغییرات به‌دست‌آمده اعتماد کنند و بتوانند پیشنهادهای بهبود بدهند.</p>
+</dd>
+<dt id="block-5f65a5580260a93a" data-anchor=""><bdi dir="ltr">2</bdi>. Situational Awareness</dt>
+<dd id="block-36668fc9f61062ca" data-anchor="">
+<p id="block-58b98e2bf7d760dc" data-anchor="">از monitoring ساده فراتر می‌رویم و به فهم عمیق می‌رسیم. با <bdi dir="ltr" lang="en">AI</bdi> مقصود و تأثیر را میان انبوه noise تشخیص می‌دهیم.</p>
+</dd>
+<dt id="block-d05787dd995c7a7e" data-anchor=""><bdi dir="ltr">3</bdi>. آمادگی پیوسته</dt>
+<dd id="block-1797ce20f4d45080" data-anchor="">
+<p id="block-07f942debfdc436e" data-anchor="">وقتی سیستم‌ها fail می‌کنند، <bdi dir="ltr" lang="en">AI</bdi> به شریکی برای مدیریت incident، mitigation و یادگیری تبدیل می‌شود.</p>
+</dd>
+<dt id="block-719066187492dcd9" data-anchor=""><bdi dir="ltr">4</bdi>. طراحی زیرساخت</dt>
+<dd id="block-7ad67437c4618003" data-anchor="">
+<p id="block-4ad935e4645ab344" data-anchor="">محیط را به کمک interfaceهای استاندارد، release engineering سازگارشونده و حذف toil مقاوم می‌سازیم.</p>
+</dd>
+<dt id="block-c0f474c9ea807489" data-anchor=""><bdi dir="ltr">5</bdi>. محصولات Resilient</dt>
+<dd id="block-86f7753927ebfb8e" data-anchor="">
+<p id="block-1f985984f5d8539a" data-anchor="">reliability از روز صفر با طراحی و testing به کمک <bdi dir="ltr" lang="en">AI</bdi> در ساختار محصول گنجانده می‌شود.</p>
+</dd>
+<dt id="block-26be302d82116a9b" data-anchor=""><bdi dir="ltr">6</bdi>. Emergent Reliability</dt>
+<dd id="block-f16a7755b492132a" data-anchor="">
+<p id="block-0f6a533c663a6626" data-anchor="">هدف نهایی سیستمی است که به‌طور پیش‌فرض قابل اتکاست و استقلال آن نیاز به مداخلهٔ دستی را کم می‌کند.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-7d31f3c7e9f2c421" data-anchor=""><div id="ch21_psychological_safety_and_continuous_improvement" class="sect1" data-anchor="">
+<h1 id="block-28ff710ef2c848a0" data-anchor="">بنیادهای اجتماعی‌فنی</h1>
+
+<p id="block-4c61cac8148ec342" data-anchor="">اولین گام حیاتی <span id="id2845" data-type="indexterm" data-anchor=""></span><span id="ai_trst" data-type="indexterm" data-anchor=""></span><span id="psysaf_cult" data-type="indexterm" data-anchor=""></span>برای اینکه افراد بتوانند به <bdi dir="ltr" lang="en">AI</bdi> اعتماد کنند و آن را بهبود دهند، ایجاد امنیت روانی واقعی است. یعنی فضای blamelessی که در آن مهندسان بتوانند و بخواهند آگاهانه ریسک کنند تا دامنهٔ ممکن‌ها در production را گسترش دهند.</p>
+
+<p id="block-729303288f9b120e" data-anchor="">این تحول به یک feedback loop مثبت تکیه دارد. وقتی از automation قطعی به مدیریت احتمالاتی production می‌رویم، فرهنگ قوی blamelessness شرط موفقیت می‌شود. سازمان‌ها باید مراقب باشند پیش از گنجاندن سازوکارهای کافی برای ایمنی و governance، استفادهٔ صوری و اجباری از <bdi dir="ltr" lang="en">AI</bdi> را تحمیل نکنند، چون این کار هم اعتماد و هم دوام بلندمدت این رویه‌ها را تضعیف می‌کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d4138e8ce0b85c14" data-anchor=""><div id="ch21_the_role_of_humans" data-anchor="">
+<h2 id="block-bb7ee9ffb65a6ce1" data-anchor="">نقش انسان</h2>
+
+<p id="block-07a349dd5d63747b" data-anchor="">وقتی <bdi dir="ltr" lang="en">AI</bdi> <span id="hierprodh_soctech_hum" data-type="indexterm" data-anchor=""></span><span id="ai_incus_rolhum" data-type="indexterm" data-anchor=""></span>به گزینهٔ ارجح برای automation قابل‌اتکا و scalable در <bdi dir="ltr" lang="en">workflow</bdi>هایی تبدیل می‌شود که پیش‌تر متخصصان حوزه انجام می‌دادند، نگرانی هم طبیعی است. مهندسان نگران‌اند که <bdi dir="ltr" lang="en">AI</bdi> جایگزینشان شود، به benchmarkهای انسانی reliability برسد یا نرسد، و در outage حساس بتوانند یا نتوانند به معماری nondeterministic اعتماد کنند. این نگرانی‌ها واکنش‌های طبیعی به تغییر بنیادی‌ای هستند که چند دهه رویهٔ جاافتادهٔ reliability را به چالش می‌کشد. <bdi dir="ltr" lang="en">workflow</bdi>های فعلی ما با فرض‌های مشخصی دربارهٔ مداخلهٔ انسان طراحی شده‌اند و <bdi dir="ltr" lang="en">AI</bdi> اغلب آن فرض‌ها را بی‌اعتبار می‌کند. برای چنین تغییر شدیدی، تکامل فناوری به‌تنهایی کافی نیست و به مدیریت تغییر اجتماعی‌فنی نیاز داریم.</p>
+
+<p id="block-500429b32ee4fb79" data-anchor="">در این روزهای آغازین، با توجه به تکامل و بهبود سریع مدل‌های پیشرفته، دربارهٔ نقش آیندهٔ انسان‌ها عدم قطعیت و بحث زیادی وجود دارد. از human in the loop به human over the loop رسیده‌ایم. آیا انسان‌ها <em>از حلقه بیرون</em> خواهند رفت؟</p>
+
+<p id="block-932cb0f143c92ddc" data-anchor="">فرضیهٔ ما که بر تاریخ تکیه دارد این است که <bdi dir="ltr" lang="en">AI</bdi> جای انسان را در SRE نمی‌گیرد و نقش او را تقویت می‌کند. انسان‌ها تخصص عمیق در حوزه و، مهم‌تر از آن، قوهٔ داوری دارند. <bdi dir="ltr" lang="en">AI</bdi> سرعت ماشینی واکنش و پوشش همیشگی را به این توان اضافه می‌کند. همین حالا می‌بینیم متخصصانی که از بینش <bdi dir="ltr" lang="en">AI</bdi> بهره می‌برند مشکل را سریع‌تر تشخیص می‌دهند، دقیق‌تر علت‌یابی می‌کنند و کامل‌تر برطرف می‌کنند. علاوه بر این، کارهایی که قبلاً آن‌قدر پرهزینه بودند که توجیه نداشتند، مثل migration در مقیاس بزرگ یا refactoring گستردهٔ کد، عملی می‌شوند و با کسری از هزینهٔ پیش از <bdi dir="ltr" lang="en">AI</bdi> در مقیاس وسیع سود می‌رسانند.</p>
+
+<p id="block-54a0e623079365c0" data-anchor="">در حال حاضر تقاضا برای تخصص production بیشتر از عرضه است. کمک <bdi dir="ltr" lang="en">AI</bdi> از این فاصله کم می‌کند و اجازه می‌دهد مهندسان بیشتری مسئولیت‌های production را به عهده بگیرند. مهندسان تازه‌کار می‌توانند رویه‌های درست را در کار روزانه به کار ببرند و <bdi dir="ltr" lang="en">AI</bdi> برای آن‌ها نقش تسریع‌کنندهٔ یادگیری دارد. trade-off این است که <bdi dir="ltr" lang="en">AI</bdi> سطح دیگری از abstraction به وجود می‌آورد و فاصلهٔ مهندسان را از اتفاق‌ها در سطح ماشین بیشتر می‌کند. <bdi dir="ltr" lang="en">AI</bdi> با تحول‌های قبلی صنعت، مثل GUI و IaC، تفاوت بنیادی دارد. هم سریع‌تر حرکت می‌کند و هم اثر آن به یک حوزهٔ کاری یا صنعت محدود نمی‌شود. شاهد گسترش سریع به‌کارگیری <bdi dir="ltr" lang="en">AI</bdi> و پیامدهای آن در همهٔ حوزه‌های دانش‌محور هستیم.</p>
+
+<p id="block-7008c05f9fb3e9cf" data-anchor="">انتظار داریم روندی شبیه مفهوم اقتصادیِ <a href="https://oreil.ly/H81tN">Jevons paradox</a> رخ دهد که <span id="id2846" data-type="indexterm" data-anchor=""></span>می‌گوید وقتی فناوری استفاده از یک منبع را کارآمدتر می‌کند، مصرف کل آن منبع بالا می‌رود. <bdi dir="ltr" lang="en">AI</bdi> نشانه‌های اولیه‌ای از کاهش هزینهٔ reliability برای سرویس‌های منفرد نشان می‌دهد، اما بعید است سازمان‌ها تعداد نیرو را کم کنند. احتمالاً افزایش کارایی را صرف پاسخ به رشد منابع محاسباتی و datacenter موردنیاز برای اجرای سرویس‌ها می‌کنند یا از مجموعهٔ گسترده‌تری از سرویس‌ها reliability بالاتری می‌خواهند. در هر دو حالت، دامنهٔ کل کار SRE بیشتر می‌شود.</p>
+
+<p id="block-a7952d08aa95da71" data-anchor="">بااین‌حال، خود نقش تغییر چشمگیری خواهد کرد. از آغاز این حوزه، SREها پیوسته دنبال خودکارکردن کارهای روزمره و تکراری بوده‌اند. <bdi dir="ltr" lang="en">AI</bdi> به ما اجازه می‌دهد بخش قابل‌توجهی از این toil را کم کنیم تا مهندسان روی جنبه‌های خلاقانهٔ نقششان تمرکز کنند. می‌توانند سیستم‌های سطح production را معماری، طراحی و مقاوم‌سازی کنند و فراتر از اداره‌کردن آن‌ها بروند. این تغییر SRE را به هدف نهایی‌اش نزدیک‌تر می‌کند: مهندسی سیستم‌هایی که به‌طور پیش‌فرض قابل اتکا هستند. نقش انسان در عملیات حیاتی همچنان ضروری است، اما افراد به‌جای اجرای playbookهای ثابت، عمدتاً در مقاطع حساسی وارد می‌شوند که تخصص و داوری‌شان تعیین‌کننده است. تعامل‌های هدایت‌شده به دست انسان ثبت و وارد training مدل و iterationهای بعدی می‌شوند تا <bdi dir="ltr" lang="en">AI</bdi> بیشتر با قضاوت انسانی همسو شود. این چرخهٔ تعامل به مهندسان و سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> اجازه می‌دهد <span id="id2847" data-type="indexterm" data-anchor=""></span><span id="id2848" data-type="indexterm" data-anchor=""></span>پیوسته بهتر شوند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4f33061e90737e5b" data-anchor=""><div id="ch21_safety_and_reliability_of_ai_solutions" data-anchor="">
+<h2 id="block-964b805dc3c07afe" data-anchor="">ایمنی و Reliability راهکارهای <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-dacd0201341f365a" data-anchor="">واردکردن <bdi dir="ltr" lang="en">AI agent</bdi>ها <span id="hierprodh_soctech_rsk" data-type="indexterm" data-anchor=""></span><span id="ai_sysrsk" data-type="indexterm" data-anchor=""></span>به محیط production ماهیت ریسک سیستم‌هایمان را به‌طور بنیادی عوض می‌کند. برخلاف نرم‌افزار متعارف که منطق deterministic اجرا می‌کند، <bdi dir="ltr" lang="en">AI agent</bdi>ها با میزانی از nondeterminism و خودمختاری عمل می‌کنند. چالش اصلی در کاربرد آن‌ها برای مدیریت production نبود محیط اجرای ایمن است. در توسعهٔ نرم‌افزار، یک coding <bdi dir="ltr" lang="en">agent</bdi> می‌تواند در repository محلی اشتباه کند و بدترین پیامد failشدن build است. اما در production، <bdi dir="ltr" lang="en">agent</bdi> با ترافیک زندهٔ کاربران، جریان واقعی درآمد و داده‌های حیاتی تعامل دارد. یک اشتباه اینجا، مثلاً ناسالم تشخیص‌دادن cluster سالم و drainکردن آن، به outage فوری و ملموس منجر می‌شود.</p>
+
+<p id="block-5bdeda0d2f5e8544" data-anchor="">حجم بالای تعامل، این ریسک را تشدید می‌کند. با سریع‌تر شدن توسعهٔ نرم‌افزار به کمک <bdi dir="ltr" lang="en">AI</bdi>، پیش‌بینی می‌کنیم حجم تغییراتی که به‌سوی production می‌روند بسیار بالا برود، شاید چندین مرتبهٔ بزرگی بالاتر از امروز. همین حالا می‌بینیم SREهای تیم‌هایمان با فرایندهای فعلی به‌سختی هم‌پای این سرعت تغییر پیش می‌روند. در پاسخ، SREهای ما حالا از <bdi dir="ltr" lang="en">AI</bdi> در production استفاده می‌کنند تا بتوانند با آهنگ <bdi dir="ltr" lang="en">AI</bdi> در توسعه همگام بمانند. ایمنی <span id="id2849" data-type="indexterm" data-anchor=""></span><span id="id2850" data-type="indexterm" data-anchor=""></span>این <bdi dir="ltr" lang="en">agent</bdi>های production اهمیت حیاتی دارد.</p>
+
+<p id="block-d5f79e4ba41b1e6f" data-anchor="">برای سپردن <span id="id2851" data-type="indexterm" data-anchor=""></span><span id="id2852" data-type="indexterm" data-anchor=""></span>دسترسی production به <bdi dir="ltr" lang="en">AI</bdi>، به معماری ایمنی بر سه پایه نیاز داریم: <em>شفافیت، آگاهی از context</em> و <em>progressive authorization</em>.</p>
+
+<p id="block-2b1495156ec81bc7" data-anchor="">این پایه‌ها از رویه‌های جاافتادهٔ SRE می‌آیند. برای نمونه، می‌توان مرزهای ایمنی <bdi dir="ltr" lang="en">AI</bdi> را مستقیم به error budget گره زد. اگر error budget یک سرویس تمام شود، معماری ایمنی می‌تواند خودکار نقش <bdi dir="ltr" lang="en">AI</bdi> را از اجرای مستقل به مشاوره با human-in-the-loop برگرداند تا بودجه دوباره به سطح قابل‌قبول برسد.</p>
+
+<p id="block-dfa58e3f51d85f7e" data-anchor="">هنگام پیاده‌سازی این معماری، اولویت تیم‌ها باید کنترل‌های پایه باشد: strict least privilege برای دسترسی <bdi dir="ltr" lang="en">AI agent</bdi>ها و قابلیت audit در dry run. بعد از اثبات کارایی این کنترل‌های روز صفر، تیم‌ها می‌توانند قابلیت‌های پیچیده‌تری مانند anomaly detection پویا و mitigation خودکار را روی آن‌ها اضافه کنند.</p>
+
+<p id="block-b40d7a204ab99094" data-anchor="">برای اینکه دسترسی production را به <bdi dir="ltr" lang="en">agent</bdi> بسپاریم، نخست باید شفاف عمل کند. اجرای mitigation کافی نیست. <bdi dir="ltr" lang="en">agent</bdi> باید استدلالش، سیگنال‌هایی را که به کار برده و سطح اطمینانش را توضیح دهد. این شفافیت به افراد مسئول عملیات امکان می‌دهد دلیل اقدام را همان لحظه بررسی کنند. دوم، <bdi dir="ltr" lang="en">agent</bdi> باید از context آگاه باشد. یک فرمان مشخص شاید سه‌شنبه صبح، وقتی ترافیک مشتری کم است، ایمن باشد اما در اوج ترافیک فاجعه به بار بیاورد. بنابراین پیش از اجرا، هر اقدام باید در ارزیابی بلادرنگ ریسک با درنظرگرفتن context اطراف، از جمله deployment freeze، error budget و incident فعال، بررسی شود.</p>
+
+<p id="block-b69288eb77d51d2d" data-anchor="">در نهایت بر progressive authorization تکیه می‌کنیم. از روز اول به <bdi dir="ltr" lang="en">agent</bdi> دسترسی root نمی‌دهیم. اعتماد باید به‌مرور به دست آید. <bdi dir="ltr" lang="en">agent</bdi>ها معمولاً با دسترسی <bdi dir="ltr" lang="en">read-only</bdi> شروع می‌کنند و بدون توان تغییر state، مشکلات را تشخیص می‌دهند. تنها پس از موفقیت مداوم در <bdi dir="ltr" lang="en">evaluation pipeline</bdi> و استفادهٔ واقعی، ابتدا به مرحلهٔ پیشنهاد اقدام برای تأیید انسان می‌رسند و سرانجام کارهای کم‌ریسک را مستقل اجرا می‌کنند. این رویکرد مرحله‌ای ریسک فراتر رفتن اختیار <bdi dir="ltr" lang="en">agent</bdi> از توان اثبات‌شدهٔ آن را کم می‌کند و اطمینان می‌دهد اشتباه‌ها و اصلاح‌هایی که انسان اعمال می‌کند وارد چرخهٔ بهبود پیوسته شوند.</p>
+
+<p id="block-110f91173b0a008d" data-anchor="">این سیستم ارزیابی پویا <span id="ai_servrel" data-type="indexterm" data-anchor=""></span><span id="hier_stf_rel" data-type="indexterm" data-anchor=""></span>به performance در <bdi dir="ltr" lang="en">AI</bdi> مانند مسئله‌ای در reliability سرویس نگاه می‌کند. می‌توان سودمندی و accuracy در <bdi dir="ltr" lang="en">AI</bdi> را با SLOهای متعارف پیگیری کرد. مثلاً یک <bdi dir="ltr" lang="en">AI agent</bdi> می‌تواند SLOیی برای «<bdi dir="ltr" lang="en">latency</bdi> در پیشنهاد mitigation» داشته باشد و نقض محدودیت‌های ایمنی از «<bdi dir="ltr" lang="en">AI</bdi> error budget» کم کند. اگر از آن بودجه عبور شود، عملیات مستقل موقتاً متوقف می‌شود.</p>
+
+<p id="block-8cec7d29f52168b2" data-anchor="">حتی با وجود <bdi dir="ltr" lang="en">agent</bdi>های بالغ، کنترل کامل انسان ضروری است. باید break-glass mechanismهایی داشته باشیم تا اگر <bdi dir="ltr" lang="en">agent</bdi> شروع به رفتار نادرست کرد، دسترسی‌اش به production فوراً مسدود شود. تجربهٔ ما نشان داده است مهندسان وقتی بتوانند هر اقدام در حال اجرا یا برنامه‌ریزی‌شده را سریع متوقف کنند، با اطمینان و امنیت روانی بیشتری با <bdi dir="ltr" lang="en">agent</bdi>ها کار می‌کنند.</p>
+
+<p id="block-0e4b46ee144e5d8b" data-anchor="">اصل مهم دیگر <em>عملیات برگشت‌پذیر</em> است. هیچ اقدامی در production انجام نمی‌شود مگر اینکه <bdi dir="ltr" lang="en">agent</bdi> راه برگرداندن آن را بداند. اگر <bdi dir="ltr" lang="en">agent</bdi> برای رفع <bdi dir="ltr" lang="en">latency</bdi> تغییری در config اعمال کند، باید فوراً نتیجه را در یک بازهٔ زمانی مناسب با درنظرگرفتن context زیر نظر بگیرد. اگر پس از لحاظ‌کردن زمان معمول warmup، سرویس به آستانه‌های سلامت مورد انتظار نرسد، <bdi dir="ltr" lang="en">agent</bdi> باید مستقل عملیات معکوس را آغاز کند تا state قبلی برگردد. اقدام، validation و <bdi dir="ltr" lang="en">rollback</bdi> احتمالی به‌صورت یک <bdi dir="ltr" lang="en">transaction</bdi> انجام می‌شوند که یا کامل موفق می‌شود یا به‌طور کامل برمی‌گردد. با اینکه اصل برگشت‌پذیری زیربنای SRE است، در عمل و به‌ویژه در سطح صنعت، اجرای فراگیر <bdi dir="ltr" lang="en">rollback</bdi> هنوز نادر است. رویهٔ رایج صنعت اغلب تکیه بر «fix forward» هنگام بحران است. به‌شکلی خلاف انتظار، <bdi dir="ltr" lang="en">AI agent</bdi>ها عامل اجبار به پیاده‌سازی برگشت‌پذیری سخت‌گیرانه شده‌اند. چون <bdi dir="ltr" lang="en">agent</bdi>ها شهود انسانی لازم برای عبور ایمن از یک سناریوی fix forward را ندارند، <bdi dir="ltr" lang="en">rollback</bdi> خودکار و تضمین‌شده الزامی قطعی می‌شود.<sup><a id="id2853-marker" data-type="noteref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/id2853" data-fragment="id2853" role="doc-noteref" data-anchor="">1</a></sup></p>
+
+<p id="block-4b7d7961620306d0" data-anchor="">reliability این سازوکارهای ایمنی کاملاً به کیفیت شالودهٔ فنی بستگی دارد. توان <bdi dir="ltr" lang="en">agent</bdi> به کیفیت داده‌ای وابسته است که دریافت می‌کند. بنابراین باید دسترسی دقیق به topology سیستم، نقشهٔ dependencyها، رویدادهای چرخهٔ عمر سرویس و دادهٔ incidentهای گذشته فراهم کنیم. این کار اغلب با platformهای بلادرنگ <bdi dir="ltr" lang="en">retrieval-augmented generation</bdi> یا <bdi dir="ltr" lang="en">RAG</bdi> انجام می‌شود که وضعیت فعلی دنیا را هنگام اقدام در اختیار <bdi dir="ltr" lang="en">agent</bdi> می‌گذارند. علاوه بر این، <bdi dir="ltr" lang="en">agent</bdi>ها باید از طریق interfaceهای روشن و استاندارد با دنیا تعامل کنند. ابزارها باید از راه پروتکل‌هایی مانند Model Context Protocol یا MCP ارائه شوند تا <bdi dir="ltr" lang="en">agent</bdi>ها بتوانند به‌شکل deterministic با <bdi dir="ltr" lang="en">API</bdi>های زیرساخت تعامل کنند. در حرکت به‌سوی سیستم‌های <bdi dir="ltr" lang="en">multi-agent</bdi>، پروتکل‌های استاندارد ارتباط <bdi dir="ltr" lang="en">Agent</bdi>-to-<bdi dir="ltr" lang="en">Agent</bdi> یا A2A هم لازم‌اند تا <bdi dir="ltr" lang="en">agent</bdi>های تخصصی بدون میانجی‌گری انسان با <bdi dir="ltr" lang="en">agent</bdi>های عمومی هماهنگ شوند. orchestration این مجموعه‌ها، یعنی راه‌اندازی، monitoring و اتصال قابل‌اتکای <bdi dir="ltr" lang="en">agent</bdi>ها، به چالش اصلی زیرساخت تبدیل می‌شود که برای عملیات ایمن در مقیاس بزرگ باید حل شود.</p>
+
+<p id="block-40d1f68c1edbd1e5" data-anchor="">در نهایت، باید حلقهٔ میان عملیات و بهبود را کامل کنیم. تضمین reliability مستلزم عبور از test suiteهای ثابت به سیستم‌های ارزیابی پویایی است که <bdi dir="ltr" lang="en">agent</bdi>ها را از نظر ایمنی، سودمندی و accuracy بسنجند. همان‌طور که سرویس متعارف از SLO مربوط به availability، مثلاً uptime برابر با <bdi dir="ltr">99.9%</bdi>، و error budget برای کنترل سرعت deployment استفاده می‌کند، یک <bdi dir="ltr" lang="en">AI agent</bdi> باید SLO سودمندی، مثلاً پذیرش <bdi dir="ltr">95%</bdi> از پیشنهادها به دست انسان، و SLO ایمنی داشته باشد. سیگنال‌های ارزیابی <bdi dir="ltr" lang="en">AI</bdi> باید در frameworkهای موجود reliability گنجانده شوند. مثلاً وقتی <bdi dir="ltr" lang="en">AI agent</bdi> بودجهٔ خطای ایمنی خود را تمام می‌کند، از اجرای مستقل به حالت human-in-the-loop برگردانده می‌شود و سنجش اثر <bdi dir="ltr" lang="en">AI</bdi> دقیقاً مانند هر نوع افت عملکرد دیگر سرویس در نظر گرفته می‌شود. این feedback loop که در <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig01" data-fragment="ch21_fig01">شکل <bdi dir="ltr">21-1</bdi></a> می‌بینید، امکان retrain مدل‌ها و اصلاح <bdi dir="ltr" lang="en">prompt</bdi>ها را می‌دهد و کمک می‌کند <bdi dir="ltr" lang="en">agent</bdi>ها با هر incidentی که در آن کمک می‌کنند، هوشمندتر و ایمن‌تر <span id="id2854" data-type="indexterm" data-anchor=""></span><span id="id2855" data-type="indexterm" data-anchor=""></span>شوند.</p>
+
+<figure id="ch21_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2101-fe9da8c98d36.jpg" alt="نمودار معماری ایمنی عملیات AI و feedback loop، از پیشنهاد AI agent تا ارزیابی ریسک و تأیید انسانی، با مسیرهایی برای اجرا و feedback جهت اصلاح مدل." id="block-145a941a9124a697" data-anchor="">
+<figcaption id="block-48b86132699fed40" data-anchor=""><span class="label">شکل <bdi dir="ltr">21-1</bdi>. </span>معماری ایمنی عملیات <bdi dir="ltr" lang="en">AI</bdi> و feedback loop</figcaption>
+</figure>
+
+<p id="block-7e8187b3580b5701" data-anchor="">با برقرارکردن این معماری‌های ایمنی و feedback loopها، امنیت روانی و بهبود پیوستهٔ لازم را ایجاد می‌کنیم تا افراد به تغییرات حاصل اعتماد کنند. آن‌وقت می‌توانیم از این <bdi dir="ltr" lang="en">agent</bdi>ها برای situational awareness بهتر در سیستم‌های پیچیده‌مان استفاده کنیم.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-420807b0d3a1397d" data-anchor=""><div id="ch21_situational_awareness" class="sect1" data-anchor="">
+<h1 id="block-3d0e9417ec61ed91" data-anchor="">Situational Awareness</h1>
+
+<p id="block-aa1ce8005cf038d6" data-anchor="">پس از برقرارکردن اصول ایمنی، لایهٔ بعدی سلسله‌مراتب فهمیدن اتفاق‌های جاری است. <bdi dir="ltr" lang="en">AI</bdi> نحوهٔ دیدن سیستم را از اساس تغییر می‌دهد و کمک می‌کند از metricها به معنا برسیم. <bdi dir="ltr" lang="en">AI</bdi> سیگنال‌های متعارف observability را کنار هم می‌گذارد و با مرتبط‌کردن جریان‌های متفاوت داده، context معنایی سطح بالا و بینش قابل اقدام فراهم می‌کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9c123e7504e40540" data-anchor=""><div id="ch21_from_metrics_to_meaning" data-anchor="">
+<h2 id="block-1c3e3de54b0cbc89" data-anchor="">از Metricها تا معنا</h2>
+
+<p id="block-cb0ac1cadc153f3f" data-anchor="">تشخیص incident <span id="hier_sitawar" data-type="indexterm" data-anchor=""></span><span id="sitawar_incdet" data-type="indexterm" data-anchor=""></span><span id="incdetanal" data-type="indexterm" data-anchor=""></span>به‌طور سنتی برای شناسایی مشکلات production به telemetry جاافتاده یعنی metric، <bdi dir="ltr" lang="en">log</bdi> و trace متکی بوده است. این روش‌ها ضروری‌اند، اما اغلب مشکلات تازه، ظریف یا در حال ظهور را نمی‌بینند. همین‌طور مشکلاتی را که بیشتر در تجربهٔ کاربر نمود دارند تا در انحراف آشکار سیگنال‌های observability. سیستم‌های تشخیص پیش از <bdi dir="ltr" lang="en">AI</bdi> معمولاً یا بیش از حد گسترده‌اند یا دامنه‌شان محدود به failure modeهای شناخته‌شده است. منطق alerting هم در طول عمر محصول در واکنش به اتفاق‌های قبلی انباشته می‌شود. این راهبرد در مقیاس بزرگ خوب عمل نمی‌کند، چون انسان‌ها نمی‌توانند هر failure mode تازه‌ای را پیش از وقوع پیش‌بینی کنند.</p>
+
+<p id="block-cba49cb529cd77dc" data-anchor="">به‌علاوه، چیزی که اندازه می‌گیرید همیشه همان چیزی نیست که مشتری تجربه می‌کند. بدون شناخت دقیق use case هر مشتری، SLOها تقریبی می‌مانند. نرخ خطای <bdi dir="ltr">0.1%</bdi> ممکن است در آمار کلی ناچیز به نظر برسد، اما برای مشتری‌ای که در هر عملیات <bdi dir="ltr">1,000</bdi> بار یک <bdi dir="ltr" lang="en">API</bdi> را فراخوانی می‌کند، این نرخ تقریباً هر تلاش را محکوم به شکست می‌کند. همچنین ممکن است requestهای برخی مشتریان طوری پردازش شوند که نرخ خطای آن‌ها بسیار بیشتر از چیزی باشد که dashboardهای سطح بالا نشان می‌دهند. مثلاً بخش عمدهٔ نرخ خطای <bdi dir="ltr">0.1%</bdi> ممکن است فقط از <bdi dir="ltr">1%</bdi> مشتریان با الگوی استفاده‌ای خاص ناشی شود که در <bdi dir="ltr">10%</bdi> مواقع fail می‌شود. در همین خلأهای وابسته به context، که metricها وضعیت سبز دارند ولی کاربران مشکل دارند، <bdi dir="ltr" lang="en">AI</bdi> بیشترین ظرفیت دگرگون‌کردن situational awareness را دارد.</p>
+
+<p id="block-5f35c84167fd9be5" data-anchor="">در بخش <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_implicit_slos" data-fragment="ch08_implicit_slos">«SLOهای ضمنی»</a> گفتیم انتظار مشتریان حول performance گذشته شکل می‌گیرد. بنابراین پژوهش زیادی روی anomaly detection با روش‌های متعارف machine learning انجام شد تا این شکاف پر شود. اما همان‌طور که در <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig02" data-fragment="ch21_fig02">شکل <bdi dir="ltr">21-2</bdi></a> می‌بینید، در محیط‌های پرنویز production، تشخیص anomaly بی‌خطر از failure واقعی دشوار بود. عرضهٔ قابلیت جدید، مهاجرت ترافیک یک منطقه یا فعال‌شدن سازوکار load shedding همگی ممکن است از دید ریاضی anomaly به نظر برسند. این روش‌های آماری به‌طور گسترده به کار گرفته نشدند، چون قصد کاربر را درک نمی‌کردند. آیا کاربر واقعاً به نتیجه‌ای که انتظارش را داشت رسید؟</p>
+
+<figure id="ch21_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2102-b378edd1a30a.jpg" alt="نموداری از ترافیک شبکه در طول زمان که حالت ایدئال با anomaly آشکار را با واقعیت مقایسه می‌کند، جایی که رویدادهایی مانند عرضهٔ قابلیت و مهاجرت ترافیک منطقه‌ای نوسان‌های پویا ایجاد می‌کنند." id="block-aa9548aa85baaa21" data-anchor="">
+<figcaption id="block-d010bbde23f40a9b" data-anchor=""><span class="label">شکل <bdi dir="ltr">21-2</bdi>. </span>ترافیک شبکه در گذر زمان، حالت ایدئال در برابر واقعیت</figcaption>
+</figure>
+
+<p id="block-8ea1726fa0d2e60e" data-anchor="">یک منبع داده که اغلب استفاده نمی‌شود و با قصد کاربر همخوانی خوبی دارد، feedback مکتوب مشتری است. در گذشته، پردازش feedback بدون ساختار از تیکت‌های پشتیبانی، شبکه‌های اجتماعی و انجمن‌ها آن‌قدر کند بود که نمی‌شد به‌عنوان سیگنال عملیاتی به کارش برد. مدل‌های زبانی این وضعیت را از اساس تغییر داده‌اند. برخلاف metricهای متعارف، این اطلاعات context غنی دارند. اغلب به چنین شکلی نوشته می‌شوند: «می‌خواستم X را در محیط Y انجام دهم و نتیجهٔ Z را گرفتم.»</p>
+
+<p id="block-30ee28bb80fef333" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> با خوشه‌بندی feedback براساس ویژگی‌های مشترک مانند بازهٔ زمانی، عملیات، محیط یا منطقه، سیگنالی بسیار قابل اتکا برای outageهای در حال شکل‌گیری فراهم می‌کند. توان استدلال معنایی مدل‌های زبانی به آن‌ها اجازه می‌دهد گزارش‌های پراکنده‌ای را به هم وصل کنند که هرکدام جزئیات کافی ندارند، اما در کنار هم الگوی مشخصی از failure را توصیف می‌کنند. این خوشه‌ها مزیت‌هایی نسبت به alert معمولی دارند. اندازهٔ خوشه به‌طور طبیعی نشانهٔ severity است و تلاشی که ذاتاً <span id="id2856" data-type="indexterm" data-anchor=""></span><span id="id2857" data-type="indexterm" data-anchor=""></span>برای نوشتن feedback لازم است مانند فیلتر noise عمل می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-18faf4fb69423ee5" data-anchor=""><div id="ch21_case_study_detectr" data-anchor="">
+<h2 id="block-d5e399468470354e" data-anchor="">مطالعهٔ موردی Detectr</h2>
+
+<p id="block-621c7c18cc177263" data-anchor="">برای نشان‌دادن اینکه این <span id="sitawar_incdet_dp" data-type="indexterm" data-anchor=""></span><span id="incdetanal_dp" data-type="indexterm" data-anchor=""></span>مفهوم‌ها چطور از نظریه به production می‌رسند، به Detectr نگاه کنیم. Detectr platform تیم Google SRE با پشتیبانی <bdi dir="ltr" lang="en">Gemini</bdi> است که feedback کاربران را تحلیل و سازمان‌دهی می‌کند تا outageهای گزارش‌شده به دست کاربران را تشخیص دهد. این قابلیت برای monitoring سیستم‌های امروزی ضروری است، چون بسیاری از آن‌ها failure modeهای متناوبی دارند که اثر یکسانی نمی‌گذارند و فقط بعضی کاربران و بعضی use caseها را درگیر می‌کنند. با افزودن <bdi dir="ltr" lang="en">AI</bdi> به این سیستم‌های کاربرمحور، failure آن‌ها شکل احتمالاتی و جزئی خواهد داشت. احتمالاً کاربران نهایی نخستین کسانی خواهند بود که این failureهای جزئی با دامنهٔ محدود را می‌بینند. Detectr علاوه بر ارائهٔ راهی برای رسیدگی به feedback کاربر، از آن برای اندازه‌گیری end-to-end کیفیت با اتکا به تجربهٔ کاربران واقعی استفاده می‌کند.</p>
+
+<p id="block-7d74d70498ca188f" data-anchor="">Detectr سیگنال‌های شبکه‌های اجتماعی، پشتیبانی مشتری، انجمن محصول و سایر منابع انسانی را aggregate می‌کند. ابزار پشتیبان مهمی برای monitoring متعارف است و برای یافتن مشکلات تازه‌ای طراحی شده که از فیلتر metricمحور رد می‌شوند. همان‌طور که در <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig03" data-fragment="ch21_fig03">شکل <bdi dir="ltr">21-3</bdi></a> می‌بینید، این کار با یک <bdi dir="ltr" lang="en">AI</bdi> <bdi dir="ltr" lang="en">pipeline</bdi> چندمرحله‌ای انجام می‌شود که گزارش ساختاریافتهٔ outage تولید می‌کند:</p>
+<dl id="block-432f34b346b16519" data-anchor="">
+<dt id="block-15a7b2b18d93d3a7" data-anchor=""><bdi dir="ltr">1</bdi>. افزودن اطلاعات</dt>
+<dd id="block-bcb368f75c0169c8" data-anchor="">
+<p id="block-14d9cfd008864eaf" data-anchor="">اطلاعات داخلی مربوط به state سیستم در زمان اعلام مشکل به گزارش پیوست می‌شود.</p>
+</dd>
+<dt id="block-61b7733ed1db0f88" data-anchor=""><bdi dir="ltr">2</bdi>. فیلتر <bdi dir="ltr" lang="en">LLM</bdi></dt>
+<dd id="block-c3083a01fd4dfba2" data-anchor="">
+<p id="block-08b25dd9108c5870" data-anchor="">پست‌های نامرتبط حذف و داده‌ها دسته‌بندی می‌شوند.</p>
+</dd>
+<dt id="block-0cb00365188f781a" data-anchor=""><bdi dir="ltr">3</bdi>. خوشه‌بندی <bdi dir="ltr" lang="en">Embedding</bdi></dt>
+<dd id="block-668ed12534f2da75" data-anchor="">
+<p id="block-bc5fd534ae248d96" data-anchor="">برای کوچک‌تر کردن فضای جست‌وجو، خوشه‌بندی اولیه و تقریبی <bdi dir="ltr" lang="en">embedding</bdi> انجام می‌شود.</p>
+</dd>
+<dt id="block-c0d0408d2015b01b" data-anchor=""><bdi dir="ltr">4</bdi>. خوشه‌بندی با <bdi dir="ltr" lang="en">LLM</bdi></dt>
+<dd id="block-0c1dae976f11eb13" data-anchor="">
+<p id="block-53daa8e7fe9dcd9d" data-anchor="">گزارش‌های مرتبط در یک گروه قرار می‌گیرند تا outageهای احتمالی شناسایی شوند.</p>
+</dd>
+<dt id="block-9b93e32a7b4c7214" data-anchor=""><bdi dir="ltr">5</bdi>. گزارش <bdi dir="ltr" lang="en">LLM</bdi></dt>
+<dd id="block-f7ee26df91541351" data-anchor="">
+<p id="block-7879011bb7bdc79c" data-anchor="">یک گزارش ساختاریافته برای triage ساخته می‌شود.</p>
+</dd>
+<dt id="block-9666e1c21338c304" data-anchor=""><bdi dir="ltr">6</bdi>. Notification</dt>
+<dd id="block-f7bc8d181066d9fe" data-anchor="">
+<p id="block-31e0d8091fce5875" data-anchor="">گزارش را می‌توان از مسیرهای عادی مثل ایمیل، تیکت یا paging تحویل داد.</p>
+</dd>
+</dl>
+
+<p id="block-54027a0485a64711" data-anchor="">این فرایند feedback نامنظم و بدون ساختار کاربر را به notification ساختاریافته و قابل اقدام برای outage تبدیل می‌کند که می‌توان آن را به تیم مربوط فرستاد.</p>
+
+<figure id="ch21_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2103-ef4d4623b532.jpg" alt="نمودار یک data processing pipeline که دادهٔ بدون ساختار را با فیلترکردن به کمک LLM و خوشه‌بندی به alert قابل اقدام تبدیل می‌کند." id="block-48009ce6e2d36a54" data-anchor="">
+<figcaption id="block-d5756691bed88f2e" data-anchor=""><span class="label">شکل <bdi dir="ltr">21-3</bdi>. </span><bdi dir="ltr" lang="en">pipeline</bdi> برای پردازش مقیاس‌پذیر دادهٔ بدون ساختار</figcaption>
+</figure>
+
+<p id="block-d298712335a7f3e4" data-anchor="">در اوایل <bdi dir="ltr">2026</bdi>، Detectr از prototype به زیرساخت اصلی تبدیل شد. تیم‌هایی از همهٔ محصولات بزرگ Google آن را به کار گرفته‌اند و با موفقیت برای بسیاری از outageها روش اصلی escalation بوده است. ارزش Detectr را با اندازه‌گیری‌های سه‌ماههٔ چهارم <bdi dir="ltr">2025</bdi> و سه‌ماههٔ اول <bdi dir="ltr">2026</bdi> برآورد کردیم. به لطف تشخیص زودتر و فهم عمیق‌تر، تأثیر این رویدادها بر مشتریان در مجموع هزاران ساعت کمتر شد. به‌گفتهٔ Ruslan Meshenberg، معاون SRE:</p>
+<blockquote id="block-6a572678086baa7c" data-anchor="">فکر می‌کنم Detectr یکی از مهم‌ترین پروژه‌ها و محصولات برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> Ops امسال بوده است. همین حالا برای چند حوزهٔ محصول یعنی YouTube، Maps، Ads و GCP [Google Cloud] اثر چشمگیری بر کسب‌وکار داشته است. مشکل‌ها و outageها را خیلی زودتر تشخیص داده و به تیم‌های SRE و SWE اجازه داده است زودتر به آن‌ها رسیدگی کنند. ارزش ترکیب درآمد حفظ‌شده و شهرتی که از نظر reliability به‌واسطهٔ Detectr حفظ شده به‌سختی قابل بیان است. به‌وضوح در مسیری قرار دارد که تقریباً همهٔ حوزه‌های محصول Google از آن استفاده کنند. به‌عنوان حامی اجرایی برنامهٔ <bdi dir="ltr" lang="en">AI</bdi> Ops، فکر می‌کنم در حال تبدیل‌شدن به یکی از بزرگ‌ترین موفقیت‌های <bdi dir="ltr">2025</bdi> است.</blockquote>
+
+<p id="block-045ac80c01265b9f" data-anchor="">این موفقیت مرحلهٔ productionization در پذیرش <bdi dir="ltr" lang="en">AI</bdi> را نشان می‌دهد که در بخش <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_structuring_for_evolution" data-fragment="ch21_structuring_for_evolution">«سازمان‌دهی برای تکامل»</a> به آن پرداختیم. Detectr به‌عنوان experimentی در استدلال معنایی شروع شد، ولی ارزشش از مهندسی دقیق آمد: ساخت <bdi dir="ltr" lang="en">guardrail</bdi>، فیلتر و integration <bdi dir="ltr" lang="en">pipeline</bdi>هایی که experiment را به <span id="id2858" data-type="indexterm" data-anchor=""></span><span id="id2859" data-type="indexterm" data-anchor=""></span>ابزار ماندگار reliability تبدیل کردند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0fd5c8cb8191a343" data-anchor=""><div id="ch21_ai_impact_assessment" data-anchor="">
+<h2 id="block-b6281f4991436f70" data-anchor="">ارزیابی تأثیر به کمک <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-44515e218cc33f94" data-anchor="">در نهایت، <span id="id2860" data-type="indexterm" data-anchor=""></span><span id="id2861" data-type="indexterm" data-anchor=""></span>situational awareness به فهم <em>دامنهٔ</em> تأثیر نیاز دارد. پیچیدگی سرویس‌های امروزی اغلب blast radius یک incident را پنهان می‌کند و اطلاع‌رسانی به مشتریان مربوط را دشوار می‌سازد.</p>
+
+<p id="block-9fcb7a69b75480c0" data-anchor="">از <bdi dir="ltr" lang="en">AI</bdi> برای پرکردن شکاف میان نشانه‌های فنی و تأثیر بر مشتری استفاده می‌کنیم. یک <bdi dir="ltr" lang="en">AI agent</bdi> می‌تواند خلاصهٔ incident را review کند، آن را به محتمل‌ترین موقعیت و سرویس نسبت دهد و با سیستم asset management مرتبط کند تا محتمل‌ترین گروه مشتریان متأثر را مشخص کند. همچنین سیستم‌های تطبیق مبتنی بر <bdi dir="ltr" lang="en">AI</bdi> می‌توانند درخواست‌های ورودی مشتریان را در لحظه با incidentهای فعال مرتبط کنند و خودکار تشخیص دهند آیا گزارش تازه نشانه‌ای از outage شناخته‌شده است یا نه. با این کار، ارزیابی تأثیر از برآورد بعد از incident به سیگنال عملیاتی بلادرنگ تبدیل می‌شود و SREها می‌توانند با تمام افراد متأثر روشن ارتباط برقرار کنند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-00645218b54e26c5" data-anchor=""><div id="ch21_emergency_preparedness" class="sect1" data-anchor="">
+<h1 id="block-f08a7bdcae02d50d" data-anchor="">آمادگی پیوسته</h1>
+
+<p id="block-7dcabeaae67cd427" data-anchor="">وقتی فهمیدیم <span id="contprp_incidresp" data-type="indexterm" data-anchor=""></span>سیستم خراب است، باید آن را درست کنیم. این لایه واکنش به failure را پوشش می‌دهد: مدیریت پیچیدگی incident، کاهش تأثیر و اطمینان از اینکه از failure یاد می‌گیریم تا تکرار نشود.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5751cbfbff43c9c8" data-anchor=""><div id="ch21_managing_incident_complexity" data-anchor="">
+<h2 id="block-e150be61354547bc" data-anchor="">مدیریت پیچیدگی Incident</h2>
+
+<p id="block-c65da09a6185a595" data-anchor="">incident response که خوب اجرا شود <span id="hier_contprp_inccom" data-type="indexterm" data-anchor=""></span><span id="aignts_incspcinsght" data-type="indexterm" data-anchor=""></span><span id="incresp_aignt_incspc" data-type="indexterm" data-anchor=""></span>مسابقه‌ای با زمان است تا زیان کسب‌وکار و تأثیر بر مشتری محدود بماند. در incidentهایی با بیشترین تأثیر، معمولاً تعداد افراد درگیر بالاتر می‌رود و همراه آن سربار ارتباطی هم بیشتر می‌شود. می‌خواهیم همهٔ افراد در incident نقششان را بفهمند و روی کار تعیین‌شده تمرکز کنند. کم‌کردن سربار و حواس‌پرتی هدف مهمی است و <bdi dir="ltr" lang="en">AI</bdi> اینجا می‌تواند کمک زیادی کند.</p>
+
+<p id="block-f364c7602060c2ae" data-anchor="">به‌جای اینکه از incident commander بخواهیم وضعیت را دستی برای افراد تازه‌وارد خلاصه کند، <bdi dir="ltr" lang="en">AI agent</bdi>ها کانال‌های ارتباطی زمان incident را monitor می‌کنند، مثل ابزارهای متعارف incident response، فضاهای گفت‌وگو، تماس‌های ویدیویی و سندهای پیگیری. سپس این جریان اطلاعات را ادغام و خلاصه می‌کنند تا اطلاعات مناسب در زمان مناسب به اشتراک گذاشته شود. علاوه بر این، <bdi dir="ltr" lang="en">agent</bdi>ها به افراد حاضر در incident کمک می‌کنند context بیشتری با هم به اشتراک بگذارند، مثلاً هنگام تغییر شیفت. این کار جلوی ازدست‌رفتن context را می‌گیرد و toil تهیهٔ دستی سندهای handoff را حذف می‌کند.</p>
+
+<p id="block-9270eebf0b59da0b" data-anchor="">نیاز به context پویا، بلادرنگ و قابل اقدام از ارتباطات فراتر می‌رود و به ابزارهای مورد استفاده در incident response می‌رسد. dashboardهای قدیمی monitoring اغلب ثابت بودند و مجموعه‌ای از metricهای از پیش تعیین‌شده را براساس قواعدی نمایش می‌دادند که ماه‌ها یا سال‌ها پیش تعریف شده بود. این رویکرد خودش را با incidentهای مشخص تطبیق نمی‌دهد و به‌ندرت یک نما فراهم می‌کند که افراد بتوانند با آن وضعیت فعلی را درک کنند. در نتیجه، افرادی که روی incident کار می‌کردند معمولاً باید چند dashboard باز می‌کردند که هرکدام چند graph داشتند، چه مرتبط و چه بی‌ربط. بعد هم باید دستی براساس ابعاد مرتبط با incident، مثل مکان، زمان یا گروه مشتریان، با آن‌ها کار می‌کردند.</p>
+
+<p id="block-726e69c730ad1a2d" data-anchor="">برای مدیریت این پیچیدگی و فهم سریع‌تر در زمان incident، از <bdi dir="ltr" lang="en">AI</bdi> استفاده می‌کنیم تا بینش مختص همان incident تولید و مجموعهٔ graphها را در لحظه تنظیم کند. <bdi dir="ltr" lang="en">AI agent</bdi>ها از چند رویکرد برای تصمیم‌گیری دربارهٔ graphهای لازم در dashboard بهره می‌برند:</p>
+<dl id="block-2a0b18e52544e00c" data-anchor="">
+<dt id="block-919088817b6382bc" data-anchor="">شباهت تاریخی</dt>
+<dd id="block-67cc30989f8ab01d" data-anchor="">
+<p id="block-9edc402958eff3f6" data-anchor="">استفاده از <bdi dir="ltr" lang="en">embedding</bdi> برای context یک incident و مقایسهٔ فاصله با incidentهای قبلی برای یافتن graphهایی که پیش‌تر سودمند بودند</p>
+</dd>
+<dt id="block-c0d8b8999e19209e" data-anchor="">Context مربوط به Playbook</dt>
+<dd id="block-6f2ddd402d67ca91" data-anchor="">
+<p id="block-950aaf2ced084eac" data-anchor="">استخراج graphهای ذکرشده در playbookهایی که alert آن‌ها را فعال کرده است</p>
+</dd>
+<dt id="block-fc19f9d1ef610e9c" data-anchor="">تطبیق با مقصود</dt>
+<dd id="block-13932ef12cbbcfe9" data-anchor="">
+<p id="block-788b895381dd63b7" data-anchor="">انتخاب graphهایی که با مقصود منطقیِ شرح incident همخوانی دارند</p>
+</dd>
+</dl>
+
+<p id="block-f47449631b3e7877" data-anchor="">وقتی <bdi dir="ltr" lang="en">agent</bdi> مجموعهٔ dashboardها را ساخت، به مسئول واکنش پیشنهادهایی برای dashboardها و نماهای مرتبط ارائه می‌شود که تأثیر، سیستم‌های مرتبط و سیگنال‌های احتمالی اولیهٔ مشکل را نشان می‌دهند. چون <bdi dir="ltr" lang="en">agent</bdi>ها می‌توانند به‌سرعت تعداد زیادی سیگنال و منبع context را جست‌وجو کنند، این قابلیت زمان لازم برای mitigation <span id="id2862" data-type="indexterm" data-anchor=""></span><span id="id2863" data-type="indexterm" data-anchor=""></span><span id="id2864" data-type="indexterm" data-anchor=""></span>incidentها را در سراسر Google به‌طور قابل‌اندازه‌گیری کم کرده است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-91cf073fca66cd05" data-anchor=""><div id="ch21_mitigation_vs_root_cause_analysis" data-anchor="">
+<h2 id="block-1ec69423ea0a68a3" data-anchor="">Mitigation و Root Cause Analysis</h2>
+
+<p id="block-70eca0d04a0f4103" data-anchor="">هنگام کاربرد <bdi dir="ltr" lang="en">AI</bdi> در <span id="hier_contprp_incresgls" data-type="indexterm" data-anchor=""></span><span id="incresp_aignt_rspgls" data-type="indexterm" data-anchor=""></span>incident response باید دو مرحلهٔ مجزا <span id="id2865" data-type="indexterm" data-anchor=""></span><span id="id2866" data-type="indexterm" data-anchor=""></span>را با هدف‌های متفاوت تشخیص دهیم: <em>mitigation</em> یا کاهش تأثیر، و <em>root cause analysis عوامل دخیل</em> که در آن دنبال فهم عمیق‌تری هستیم.</p>
+
+<p id="block-81ad24489cf2b7b5" data-anchor="">برای بسیاری از سرویس‌ها، پیدا کردن راهبرد مناسب mitigation اغلب به‌معنی انتخاب از میان گزینه‌های موجود است. سیستم <bdi dir="ltr" lang="en">AI</bdi> پاسخ به incident در Google نوع alert، error code، metricهای سیستم، ساعت روز و ویژگی‌های سیستم را تحلیل می‌کند و مناسب‌ترین اقدام را از مجموعه‌ای از گزینه‌های از پیش تعریف‌شده مانند «<bdi dir="ltr" lang="en">rollback</bdi>»، «drain» یا «upscale» برمی‌گزیند. در این مرحله سرعت از فهم عمیق مهم‌تر است. دغدغهٔ اصلی این است که کدام mitigation مؤثر و ایمن است. با ارائهٔ پیشنهاد دارای اطمینان بالا به مسئول عملیات، مثل «با اطمینان <bdi dir="ltr">95%</bdi>، <bdi dir="ltr" lang="en">rollback</bdi> اثر incident را کم می‌کند»،<sup><a id="id2867-marker" data-type="noteref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/id2867" data-fragment="id2867" role="doc-noteref" data-anchor="">2</a></sup> <bdi dir="ltr" lang="en">AI</bdi> مسیری عملی برای کاهش تأثیر بر incident و مشتری فراهم می‌کند، درحالی‌که قضاوت همچنان با متخصصان انسانی است.</p>
+
+<p id="block-c28aa26a794b5f86" data-anchor="">در مقابل، root cause analysis به بررسی عمیق نیاز دارد. اینجا <bdi dir="ltr" lang="en">AI</bdi> مانند کارآگاه عمل می‌کند و براساس topology و dependencyهای سیستم فرضیه‌هایی می‌سازد تا منشأ احتمالی incident مشخص شود. anomalyها را در سیستم‌های توزیع‌شده به عقب ردیابی می‌کند تا منبع خطا را پیدا کند و فرایند خسته‌کنندهٔ زیروروکردن <bdi dir="ltr" lang="en">log</bdi>ها را خودکار می‌کند. برای انجام مؤثر این کار، <bdi dir="ltr" lang="en">AI</bdi> از دادهٔ observability استفاده می‌کند تا بررسی را بر واقعیت استوار کند، از دادهٔ topology برای تعیین محدودهٔ مشکل و از سیستم‌های anomaly detection <span id="id2868" data-type="indexterm" data-anchor=""></span><span id="id2869" data-type="indexterm" data-anchor=""></span>برای یافتن دقیق انحراف‌ها.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d511f636b210bf18" data-anchor=""><div id="ch21_learning_from_failure" data-anchor="">
+<h2 id="block-88fe1f769d087972" data-anchor="">یادگیری از Failure</h2>
+
+<p id="block-f3a5c588e0d19d75" data-anchor="">آخرین و <span id="id2870" data-type="indexterm" data-anchor=""></span>شاید مهم‌ترین گام آمادگی این است که مطمئن شویم همان اشتباه‌ها را تکرار نمی‌کنیم. از داده‌های غنیِ incidentهای گذشته برای بهبود پیوسته و حذف نظام‌مند ریسک از راه یادگیری ساختاریافته استفاده می‌کنیم.</p>
+
+<p id="block-f80f82e65b4d77f0" data-anchor="">این فرایند با گزارش incident شروع می‌شود. همان‌طور که در <a href="https://sre.google/sre-book/postmortem-culture">فصل <bdi dir="ltr">15</bdi></a> ویرایش اول این کتاب توضیح داده‌ایم، گزارش incident از فرهنگ یادگیری از failure پشتیبانی می‌کند، اما تهیه‌اش toil دستیِ گردآوری timestamp، <bdi dir="ltr" lang="en">log</bdi> گفت‌وگو و graph را به همراه دارد. از <bdi dir="ltr" lang="en">AI</bdi> برای حذف این هزینهٔ یادگیری بهره می‌بریم. پیش‌نویس گزارش incident را خودکار می‌سازیم، ریسک‌ها را tag می‌زنیم و action item پیشنهاد می‌دهیم. به این ترتیب، سندها سریع‌تر و با ساختاری یکدست آماده می‌شوند و افراد می‌توانند وقتشان را صرف گفت‌وگو دربارهٔ درس‌های آموخته‌شده کنند و زمان کمتری برای قالب‌بندی timeline بگذارند.</p>
+
+<p id="block-f2dc6500727a72fa" data-anchor="">می‌توانیم این یادگیری را از اسناد منفرد به کل مجموعهٔ داده‌های تاریخی گسترش دهیم. <bdi dir="ltr" lang="en">AI</bdi> incidentهای گذشته را پردازش می‌کند تا اطلاعات سطح بالاتری مانند root causeهای رایج، mitigationهای موفق و موارد نقض اصول production استخراج کند. این نگاه کلی تضمین می‌کند ریسک‌ها tag مناسب داشته باشند، کاری که افراد ممکن است به‌راحتی از قلم بیندازند. نتیجه، تصمیم‌های بهتر برای سرمایه‌گذاری مهندسی است.</p>
+
+<p id="block-9faf1fa305fe3114" data-anchor="">این شناخت در نهایت دوباره به کد و مستندات برمی‌گردد. <bdi dir="ltr" lang="en">AI</bdi> می‌تواند خوشه‌هایی از مشکلات مشابه پیدا کند تا <bdi dir="ltr" lang="en">deduplication</bdi> مؤثر باشد و چند مهندس یک bug را جداگانه بررسی نکنند. حتی می‌تواند براساس راه‌حل‌های مشابه گذشته اصلاحاتی در سطح کد پیشنهاد دهد. از بینش به‌دست‌آمده از داده‌ها برای بهینه‌کردن playbookها استفاده می‌کنیم تا دانش عملیاتی‌مان ماندگار باشد. playbookها اغلب کهنه و از کد و topology ناهماهنگ می‌شوند. برای رسیدگی به این drift، سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> playbookهای موجود را پیوسته با کاربرد واقعی آن‌ها هنگام incident مقایسه می‌کنند. اگر incidentی رخ دهد که playbook ندارد، سیستم از داده‌های incident و اقدام‌های انسانی استفاده می‌کند تا پیش‌نویس playbook را خودکار بسازد. دفعهٔ بعد که pager به صدا درمی‌آید، مهندس on-call آماده‌تر خواهد بود. اکنون سیستم‌های جداگانه بخش‌های کوچکی از این تصویر کلی را پوشش می‌دهند، اما هدف نهایی <span id="id2871" data-type="indexterm" data-anchor=""></span>تجربه‌ای مستقل و end-to-end است.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4a4d6f42d8e7543f" data-anchor=""><div id="ch21_infrastructure_design" class="sect1" data-anchor="">
+<h1 id="block-071f76d9c0d77423" data-anchor="">طراحی زیرساخت</h1>
+
+<p id="block-09eb565b390ac63c" data-anchor="">این لایه به <span id="id2872" data-type="indexterm" data-anchor=""></span><span id="id2873" data-type="indexterm" data-anchor=""></span>مهندسی محیطی مربوط است که سرویس در آن کار می‌کند. ابزار پرقدرتی برای بهبود سلامت production است و رویه‌های release، testing و حذف toil را در بر می‌گیرد. راهکارهای معرفی‌شده را می‌توان مستقل از هم به کار گرفت و ترتیب پرداختن به آن‌ها باید مطابق نیازها و اولویت‌های خاص سازمانتان باشد.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d41f14c014f70a1b" data-anchor=""><div id="ch21_adaptive_change_management" data-anchor="">
+<h2 id="block-4e0a92e114ce5b09" data-anchor="">مدیریت تغییر سازگارشونده</h2>
+
+<p id="block-c92a0d4cbe5d56cb" data-anchor="">SRE معمولاً <span id="id2874" data-type="indexterm" data-anchor=""></span><span id="id2875" data-type="indexterm" data-anchor=""></span><span id="id2876" data-type="indexterm" data-anchor=""></span>در تصمیم‌های deployment دخیل است، از انتخاب مکان و provisioning منابع لازم برای dependencyها تا تعیین ضریب‌های اولیهٔ scaling. در گذشته این تصمیم‌ها به شهود انسانی و قواعد سرانگشتی ثابت تکیه داشتند. امروز از <bdi dir="ltr" lang="en">AI</bdi> برای پیوند دادن سیگنال‌های دسته‌بندی سرویس، سلامت dependencyها و تقاضای گذشته استفاده می‌کنیم تا مقادیر بهینهٔ deployment را ریاضی به دست آوریم.</p>
+
+<p id="block-b0fdb6cc1fe144c8" data-anchor="">این تغییر به ایمنی deployment هم می‌رسد. کمینه‌کردن تأثیر بر مشتری در حین تغییر یکی از مسئولیت‌های اصلی SRE است و اغلب با policyهای ثابتی مثل «میان deployment در failure domainهای متفاوت <bdi dir="ltr">30</bdi> دقیقه صبر کنید» مدیریت می‌شود. بااین‌حال، policy ثابت اغلب برای اصلاح فوری بیش از حد کند است و برای گرفتن regression ظریف بیش از حد سریع. در استفاده از <bdi dir="ltr" lang="en">AI</bdi> برای مرتبط‌کردن سیگنال‌ها و تنظیم سرعت deployment بر پایهٔ ارزیابی خودش از ریسک موفقیت‌هایی دیده‌ایم. به این ترتیب، توازن میان ایمنی و سرعت به‌صورت پویا بهینه می‌شود.</p>
+
+<p id="block-0d010107c29d53c4" data-anchor="">پس از deployment باید محیط را نگه‌داری کرد. platformهای مدرن گزینه‌های بسیار متنوعی برای config دارند و تقاضای سرویس‌ها اغلب پویاست. بنابراین config بهینهٔ یک سرویس مدام تغییر می‌کند. از سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> برای بررسی پیوستهٔ زیرساخت فعال نسبت به رویه‌های جاافتاده بهره می‌بریم. این سیستم‌ها با تفسیر policyهای کلان availability می‌توانند تغییرات config را در سطح کد و در مقیاس بزرگ تولید و اعمال کنند تا fleet از طرح موردنظرش فاصله نگیرد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-24133c973473a164" data-anchor=""><div id="ch21_the_elimination_of_toil" data-anchor="">
+<h2 id="block-301a0a9b54faa298" data-anchor="">حذف Toil</h2>
+
+<p id="block-249c8eabf4ce1b50" data-anchor=""><a href="https://sre.google/sre-book/eliminating-toil">ویرایش اول این کتاب</a> toil را کاری تعریف کرد که دستی، تکراری، <span id="hier_infstr_toil" data-type="indexterm" data-anchor=""></span><span id="infstr_toil" data-type="indexterm" data-anchor=""></span><span id="toil_elim" data-type="indexterm" data-anchor=""></span>قابل‌خودکارسازی، تاکتیکی و بدون ارزش ماندگار است و همراه با رشد سرویس به‌طور خطی زیاد می‌شود. بیشتر این تعریف هنوز درست است، اما <bdi dir="ltr" lang="en">AI</bdi> اکنون به ما توان خودکارکردن خودِ فرایند automation را هم می‌دهد.</p>
+
+<p id="block-69b0f5e08479ec18" data-anchor="">اولین چالش در کاهش toil این است که آن را به‌روشنی ببینیم. شناسایی toil به دست انسان از recency bias اثر می‌گیرد. کار آزاردهندهٔ امروز صبح در یادمان می‌ماند و کار مزمنی که ماه پیش وقت زیادی گرفت از یاد می‌رود. حالا با <bdi dir="ltr" lang="en">AI</bdi> جریان تیکت‌ها را بلادرنگ تحلیل می‌کنیم و اقدام‌های انسانی، گام‌های بررسی و راهبردهای mitigation را مرور می‌کنیم. با خوشه‌بندی این داده، سیستم حوزه‌های پُرحجمی را که مناسب automation هستند و شاید افراد نبینند شناسایی می‌کند. حتی اگر سیستم مشخصی برای ردیابی تیکت و کار برنامه‌ریزی‌نشده ندارید، <bdi dir="ltr" lang="en">AI</bdi> به‌خوبی می‌تواند اطلاعات مربوط به آن را از ایمیل، گفت‌وگو، سند و مانند آن استخراج کند.</p>
+
+<p id="block-7f972acbed7d4eb0" data-anchor="">هم‌زمان، noise را در مبدأ کم می‌کنیم. یک <bdi dir="ltr" lang="en">AI</bdi> ticket interceptor موارد ورودی را مرور می‌کند، تیکت‌های مشابه گذشته را می‌یابد و احتمال <span class="keep-together">تکراری‌بودنشان را حساب می‌کند.</span> تجمیع موارد تکراری کیفیت رسیدگی را بهتر می‌کند، context بیشتری به مسئول انسانی می‌دهد و حجم کار کم‌ارزش در صف را به‌شدت پایین می‌آورد.</p>
+
+<p id="block-7e2605691b9a9c46" data-anchor="">وقتی خوشه‌ای از toil پیدا شد، سراغ automation می‌رویم. <bdi dir="ltr" lang="en">AI</bdi> از اقدام‌های موفق قبلی انسان playbook می‌سازد. سپس <bdi dir="ltr" lang="en">agent</bdi> این playbookها را پردازش می‌کند و گام‌های لازم برای رسیدگی به تیکت‌های تازه را مستقل اجرا می‌کند. اجرای مستقل توانمند است، اما به <bdi dir="ltr" lang="en">guardrail</bdi> نیاز داریم تا معلوم شود چه اقدام‌هایی می‌توانند کاملاً مستقل باشند و چه وقت برای review و تأیید به human-in-the-loop نیاز است. اگر <bdi dir="ltr" lang="en">agent</bdi> به موقعیت تازه‌ای برخورد کند، به درخواست کمک از انسان fallback می‌کند.</p>
+
+<p id="block-3dcea82a28c0ff55" data-anchor="">بخش مهمی از این سیستم یک self-tuning loop است. اگر فردی تیکتی را دوباره باز کند که <bdi dir="ltr" lang="en">agent</bdi> حل کرده بود، تیکت وارد مرحلهٔ ارزیابی می‌شود. سیستم بررسی می‌کند چرا اصلاح خودکار موفق نبود و playbook را دوباره تنظیم می‌کند تا دفعهٔ بعد <bdi dir="ltr" lang="en">agent</bdi> هنگام اقدام context بهتری داشته باشد.</p>
+
+<p id="block-fec4dd9fa80796f9" data-anchor="">برای toilهایی که کاملاً قابل‌خودکارسازی نیستند، <bdi dir="ltr" lang="en">AI</bdi> بر کامل‌ترکردن اطلاعات تمرکز می‌کند. داده‌های گذشته نشان می‌دهند بخش قابل‌توجهی از زمان حل تیکت‌ها صرف پیداکردن اطلاعات جاافتاده می‌شود. سیستم‌هایی ساخته‌ایم که تعامل‌های گذشته را پردازش می‌کنند تا بفهمند هر نوع مسئله به چه contextی نیاز دارد. با رسیدن تیکت تازه، سیستم آن را می‌گیرد، وجود اطلاعات لازم را بررسی می‌کند و پیش از واگذاری مسئولیت به SRE فوراً از فرستنده می‌خواهد خلأها را پر کند. این گام ساده <span id="id2877" data-type="indexterm" data-anchor=""></span><span id="id2878" data-type="indexterm" data-anchor=""></span><span id="id2879" data-type="indexterm" data-anchor=""></span>رفت‌وبرگشت زمان‌بر برای جمع‌آوری context را حذف می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-315923f17a86ba35" data-anchor=""><div id="ch21_verifying_resilience" data-anchor="">
+<h2 id="block-1bca441cfb3f36f0" data-anchor="">راستی‌آزمایی Resilience</h2>
+
+<p id="block-57680efac45ea2ec" data-anchor="">در نهایت، <span id="hier_infstr_resil" data-type="indexterm" data-anchor=""></span><span id="infstr_resil" data-type="indexterm" data-anchor=""></span><span id="resil_verf" data-type="indexterm" data-anchor=""></span>طراحی زیرساخت مستلزم اثبات این است که سیستم می‌تواند از failure جان سالم به در ببرد. بلایای طبیعی، حمله‌های سایبری، رویدادهای برق و خرابی خنک‌سازی اجتناب‌ناپذیرند. توان دوام‌آوردن را با درنظرگرفتن همین محدودیت‌ها مهندسی می‌کنیم. <bdi dir="ltr" lang="en">AI</bdi> نحوهٔ انتخاب موارد آزمایش، review طرح‌ها و تحلیل نتایج را تغییر می‌دهد.</p>
+
+<p id="block-ee3537ab6321e9f1" data-anchor="">resilience testها را براساس دسته‌بندی ساختاریافته‌ای از ویژگی‌های resilience مانند datacenter <bdi dir="ltr" lang="en">isolation</bdi> یا مدیریت ترافیک گروه‌بندی می‌کنیم. این دسته‌بندی اجازه می‌دهد دامنهٔ کامل عوامل لازم برای validation تاب‌آوری سرویس را به بخش‌هایی تقسیم کنیم.</p>
+
+<p id="block-519037f87f3ab0d9" data-anchor="">طراحان test اغلب از ایده‌ای برای سناریوی failure مشخص شروع می‌کنند، نه از ویژگی‌ای رسمی. بنابراین شاید فوراً معلوم نشود کدام ویژگی resilience را می‌سنجند. برای رسیدگی به این موضوع، <bdi dir="ltr" lang="en">AI</bdi> هر پیش‌نویس test plan را review می‌کند و ویژگی‌هایی را پیشنهاد می‌دهد که بیشترین انطباق را با سناریوی مشخص دارند. با دسته‌بندی خودکار testها هم در وقت نویسنده‌ها صرفه‌جویی می‌شود و هم دقت داده در سراسر مجموعهٔ resilience testها بالا می‌ماند.</p>
+
+<p id="block-a2b1b9c9550cee79" data-anchor="">Google از فرایند سخت‌گیرانهٔ review و تأیید استفاده می‌کند تا testهایی که در production اجرا می‌شوند به‌اندازهٔ کافی ایمن باشند. این کار اغلب شامل چند test مقدماتی برای گسترش مرحله‌ای blast radius یک failure است. برای آشناکردن نویسندگان تازهٔ test با این فرایند، <bdi dir="ltr" lang="en">AI</bdi> همهٔ test planها را ابتدا نسبت به دستورالعمل‌های ایمنی تثبیت‌شده review می‌کند و کمبودهای احتمالی را شناسایی می‌کند که شاید سیستم را در معرض ریسک بی‌مورد قرار دهند، مانند راهبرد deployment بیش از حد تهاجمی، تفکیک ناکافی کاربران یا نبود testهای مقدماتی کم‌ریسک‌تر. این review مقدماتی و خودکار بار کارشناسان انسانی را کم می‌کند، چون تنها test planهایی برای ارزیابی به آن‌ها می‌رسد که به اندازهٔ لازم خوب تدوین شده‌اند.</p>
+
+<p id="block-b0fdaed4060602c7" data-anchor="">پس از اجرای testها، <bdi dir="ltr" lang="en">AI</bdi> نتایج را با مقایسهٔ رفتار steady-state سرویس و رفتار مشاهده‌شده در test تحلیل می‌کند. بسته به ویژگی مشخص resilience که بررسی می‌شود، مدل metricهای متفاوتی انتخاب می‌کند تا هم اثر قابل‌اندازه‌گیری test را تأیید کند و هم مطمئن شود سیستم به کار ادامه داده است.</p>
+
+<p id="block-6e0713bcd04ab440" data-anchor="">برای نمونه، اگر test برای راستی‌آزمایی تحمل ازدست‌رفتن یک datacenter کامل طراحی شده باشد، نتایج باید نشان دهند ترافیک serveشده به دست cluster ازکارافتاده به صفر رسیده و clusterهای دیگر بار حاصل را گرفته‌اند. در این حالت، با اینکه metricهای سراسری ترافیک در سطح aggregate شاید ثابت بمانند، <bdi dir="ltr" lang="en">AI</bdi> جابه‌جایی ترافیک میان clusterها را در بازهٔ اجرا تأیید می‌کند. این نشان می‌دهد سیستم در برابر fault مشخصی که وارد کردیم resilient بوده است.</p>
+
+<p id="block-0626644cbf0548cb" data-anchor="">شاید قوی‌ترین کاربرد <bdi dir="ltr" lang="en">AI</bdi> در این زمینه تعیین محل بزرگ‌ترین خلأهای resilience باشد. دادهٔ <span id="id2880" data-type="indexterm" data-anchor=""></span>incidentهای اخیر را به سیستم می‌دهیم تا تشخیص دهد کدام ویژگی‌های resilience می‌توانستند اثر آن outageهای مشخص را کم کنند. بعد آن داده را با مجموعهٔ testهای اخیراً اجراشده مقایسه می‌کنیم تا خلأهای testing روشن شوند. به این ترتیب دقیقاً معلوم می‌شود کجا باید برای resilience تغییر مهندسی داد و کدام incident را باید با حفاظت تازه دوباره اجرا کرد.</p>
+
+<p id="block-6a96634a0170adcf" data-anchor="">علاوه بر یافته‌های مربوط به خلأهای testing، پیشنهادها اغلب از کارزارهای متمرکز resilience می‌آیند که می‌خواهند درس‌های یک سیستم را به سطح گسترده‌تر سازمان برسانند. صرف‌نظر از منبع، وقتی مدل‌ها بخش‌های نیازمند validation را یافتند، پیشنهادها را به تیم‌ها ارائه می‌کنیم تا سرمایه‌گذاری‌هایشان را هدفمند کنند.</p>
+
+<p id="block-9cf2d563e1f62afe" data-anchor="">اولویت‌بندی راستی‌آزمایی اصلاح سناریوهای failure گذشته در کنار کارزارهای متمرکز resilience هنوز عمدتاً با انسان است. این کار شامل سنجیدن هزینه و عمق مناسب راستی‌آزمایی، احتمال تکرار incident و تأثیر failure است. failureهای پیچیده یا پرتأثیر ممکن است به راستی‌آزمایی در مقیاس بزرگ‌تر نیاز داشته باشند، درحالی‌که برای incident کوچک‌تر شاید testing یا بررسی محلی کافی باشد. همچنین meta-analysis مبتنی بر <bdi dir="ltr" lang="en">AI</bdi> را روی incidentهای تیم‌های مختلف یا گروه‌های بزرگ‌تر آزمایش می‌کنیم تا تیم‌ها بودجهٔ testing را صرف راستی‌آزمایی‌های با بیشترین تأثیر کنند.</p>
+
+<p id="block-7e7fd9bdc9e31e37" data-anchor="">در نهایت، از شناسایی به تولید می‌رسیم. در حال آزمایش این هستیم که <bdi dir="ltr" lang="en">AI</bdi> پیش‌نویس test planهای دقیق را بنویسد تا تیم‌ها آن‌ها را review و اجرا کنند. با بزرگ‌تر شدن مجموعهٔ testها و templateهای در دسترس، مدل‌ها از آن‌ها ایده می‌گیرند و در نتیجه test planهایی با کیفیت بالاتر و اثر <span id="id2881" data-type="indexterm" data-anchor=""></span><span id="id2882" data-type="indexterm" data-anchor=""></span><span id="id2883" data-type="indexterm" data-anchor=""></span>بیشتر در سراسر fleet اعتبارسنجی می‌شوند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d3943afb08932f4c" data-anchor=""><div id="ch21_resilient_products" class="sect1" data-anchor="">
+<h1 id="block-674487b5a6797c73" data-anchor="">محصولات Resilient</h1>
+
+<p id="block-89daf84e181046ff" data-anchor="">سلامت production <span id="id2884" data-type="indexterm" data-anchor=""></span><span id="id2885" data-type="indexterm" data-anchor=""></span>از همان آغاز توسعهٔ نرم‌افزار شروع می‌شود. هدف بنیادی تحویل محصولات resilient است. هرچه رویه‌های reliability زودتر اعمال شوند، تلاش‌هایمان مؤثرتر خواهند بود. در عمل این resilience با SLOهایی تعریف و اندازه‌گیری می‌شود که metricهای تجربهٔ کاربر، مانند نرخ موفقیت request، <bdi dir="ltr" lang="en">latency</bdi> percentile و تازگی داده را به‌دقت دنبال می‌کنند. با تکیه بر این SLOهای مشخص در تصمیم‌های طراحی، تیم‌ها می‌توانند اثر انتخاب‌های معماری را اندازه‌گیری کنند و مطمئن شوند reliability از ابتدا در محصول مهندسی شده است.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-683fd740d497660a" data-anchor=""><div id="ch21_ai_as_an_sre_force_multiplier" data-anchor="">
+<h2 id="block-29df4f80e370e26c" data-anchor="">چندبرابرکردن توان SRE با <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-3730fb3ea1a94cf9" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> <span id="id2886" data-type="indexterm" data-anchor=""></span><span id="id2887" data-type="indexterm" data-anchor=""></span>گام بعدی automation در SRE است. از خودکارسازی ابتدایی <bdi dir="ltr" lang="en">workflow</bdi> به سیستم‌های خودگردانی می‌رسیم که به دخالت انسانی اندکی نیاز دارند. این سیستم‌ها چرخه‌ای از یادگیری پیوسته ایجاد می‌کنند. تحلیل‌های بعد از incident، metricهای بلادرنگ production و داده‌های performance گذشته پیوسته به مدل‌های <bdi dir="ltr" lang="en">AI</bdi> برمی‌گردند. این کار تضمین می‌کند طراحی و review مبتنی بر <bdi dir="ltr" lang="en">AI</bdi> بر واقعیت‌های production تکیه داشته باشد و به جلوگیری از تکرار failure modeهای شناخته‌شده کمک کند. بااین‌حال، برداشت نادرستی وجود دارد که هدف اصلی <bdi dir="ltr" lang="en">AI</bdi> فقط حذف toil است. کاهش سربار عملیاتی گام اولیهٔ مهمی است، اما سقفی ریاضی دارد و نخستین دستاوردها بیشترین ارزش را دارند.</p>
+
+<p id="block-85462d19999997b9" data-anchor="">خودکارسازی toil اغلب اولین کاربرد <bdi dir="ltr" lang="en">AI</bdi> در عملیات است، اما سنجش موفقیت آن صرفاً برحسب ساعت صرفه‌جویی، ارزش ابزارهای <bdi dir="ltr" lang="en">AI</bdi> را از اساس نادیده می‌گیرد. اگر تیم SRE سطح پایهٔ سالم toil برابر با <bdi dir="ltr">25%</bdi> داشته باشد، حتی افزایش بزرگ <bdi dir="ltr">5×</bdi> در سرعت رسیدگی به آن toil بهبود محدودی در بهره‌وری متعارف مهندسی خواهد داشت. فراتر از این بهبود، <bdi dir="ltr" lang="en">AI</bdi> باعث می‌شود اجرای بعضی رویه‌های جاافتاده بازده سرمایه‌گذاری مثبت پیدا کند و به استانداردسازی، security و reliability بیشتر برسیم. بااین‌حال، ظرفیت واقعی <bdi dir="ltr" lang="en">AI</bdi> در عملیات در فراهم‌کردن قابلیت‌هایی کاملاً تازه است، فراتر از انجام همان کار با افراد کمتر. با افزایش پیوستهٔ مقیاس و پیچیدگی سیستم‌های زیر نظر SRE، <bdi dir="ltr" lang="en">AI</bdi> مانند اهرمی شناختی عمل می‌کند و به SREها امکان می‌دهد کار پیش‌دستانه و سیستمی‌ای را انجام دهند که قبلاً از دسترس خارج بود.</p>
+
+<p id="block-f0591dc1b0a5291f" data-anchor="">گام منطقی بعدی استفاده از فرصت بزرگی است که در گسترش توان ما برای طراحی سیستم‌های مستقل و قابل‌اتکا از ابتدا وجود دارد. بیشتر کار Google SRE فراتر از نگه‌داری روزمره است و به توسعه و تحول سیستم‌های بزرگ مربوط می‌شود. با استفاده از <bdi dir="ltr" lang="en">AI</bdi> در این کارهای انسانی، از طراحی اجزای تازه و مدیریت migration تا code review، توان تیم را به میزانی افزایش می‌دهیم که بسیار فراتر از دستاورد خودکارکردن سادهٔ تیکت‌هاست.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a08744a7e56521d0" data-anchor=""><div id="ch21_ai_design_and_launch_reviews" data-anchor="">
+<h2 id="block-51c3e2f84735eba7" data-anchor="">Design Review و Launch Review به کمک <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-5497c6337e7078c0" data-anchor="">تیم‌های SRE <span id="id2888" data-type="indexterm" data-anchor=""></span><span id="id2889" data-type="indexterm" data-anchor=""></span>برای review اسناد طراحی و اطمینان از مطابقت آن‌ها با استانداردهای production نقش کلیدی دارند. این فرایند اغلب تلاش انسانی زیادی می‌طلبد و کیفیت نتیجه معمولاً به‌شدت به میزان تجربهٔ فرد reviewer بستگی دارد.</p>
+
+<p id="block-4d5fd498602f4d45" data-anchor="">برای رسیدگی به این مسئله، سیستم design review مبتنی بر <bdi dir="ltr" lang="en">AI</bdi> ساختیم. این سیستم بر مدلی تکیه دارد که روی پایگاه دانش داخلی ما دربارهٔ طرح‌های قابل‌اتکا و یافته‌های مشخص گزارش‌های incident گذشته آموزش دیده است. اسناد طراحی را می‌کاود تا بررسی کند آیا اصول شناخته‌شدهٔ production رعایت و ریسک‌های شناخته‌شده برطرف شده‌اند. قضاوت انسانی همچنان لازم است، اما این رویکرد با review اولیه <bdi dir="ltr" lang="en">throughput</bdi> را به‌طور چشمگیری بهتر می‌کند. به افراد اجازه می‌دهد وقت کمتری صرف بررسی‌های پایهٔ compliance و زمان بیشتری صرف تصمیم‌های پیچیدهٔ معماری کنند. هم‌زمان، حتی طرح‌های کم‌ریسک به حداقل کیفیت لازم می‌رسند، بدون اینکه review انسانی به bottleneck تبدیل شود.</p>
+
+<p id="block-359ca2d88ddb297d" data-anchor="">به همین شکل، فرایند launch review را تقویت می‌کنیم. بررسی compliance برای عرضه اغلب کاری خسته‌کننده است که checklist و بررسی دستی دارد. اکنون از <bdi dir="ltr" lang="en">AI agent</bdi>ها استفاده می‌کنیم تا سیگنال‌های prototype واقعیِ production را که برای عرضه بررسی می‌شود فیلتر و برجسته کنند. <bdi dir="ltr" lang="en">agent</bdi> با تحلیل خودکار رفتار prototype نسبت به استانداردهای reliability، review را کامل‌تر و مقرون‌به‌صرفه‌تر می‌کند و جلوی ورود سرویس‌های شکننده به fleet را می‌گیرد.</p>
+
+<p id="block-ba8ce76562a1fab9" data-anchor="">در نهایت، با بهترشدن مدل‌ها، از review واکنشی به بررسی پیش‌دستانه می‌رویم. سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> را می‌آزماییم که به‌طور مستقل codebaseهای بزرگ و پیچیده را می‌کاوند تا الگوهای پرریسک و ضعف‌های حیاتی را پیش از آنکه به‌شکل incident بروز کنند پیدا کنند. به این ترتیب اثر گزارش‌های incident گسترش می‌یابد. فراتر از به‌کارگیری یک درس در یک سرویس، <bdi dir="ltr" lang="en">AI</bdi> می‌تواند تمام سرویس‌های دیگر fleet با همان ضعف را شناسایی کند و پیش‌دستانه برای رفعش bug ثبت کند. این شروع طراحی واقعاً self-healing است که در آن سیستم براساس تجربهٔ مشترک همهٔ سازمان خودش را بهبود می‌دهد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-67cde9b10f1c60d7" data-anchor=""><div id="ch21_emergent_reliability" class="sect1" data-anchor="">
+<h1 id="block-5be66907a14b5b5f" data-anchor="">Emergent Reliability</h1>
+
+<p id="block-1114c0e6129ab299" data-anchor="">هدف نهایی این است که سلامت production ویژگی ذاتی تمام زیرساخت، توسعه، فرایندها و فرهنگ باشد. نرم‌افزار به‌طور پیش‌فرض قابل اتکا می‌شود.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-21ee1cf2dd8fc34f" data-anchor=""><div id="ch21_the_path_to_autonomy" data-anchor="">
+<h2 id="block-aa68a2fa1f126784" data-anchor="">مسیر Autonomy</h2>
+
+<p id="block-39076ca6dc348c25" data-anchor="">پذیرش <bdi dir="ltr" lang="en">AI</bdi> در SRE <span id="hier_emerrel_auton" data-type="indexterm" data-anchor=""></span><span id="emrgnt_auton" data-type="indexterm" data-anchor=""></span>فرایندی مرحله‌دار است که از ابزارهای متعارف تحت کنترل انسان به سیستم‌های کاملاً خودگردان می‌رسد. برای هدایت ایمن و مؤثر این تحول از maturity model نشان‌داده‌شده در <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_table_01" data-fragment="ch21_table_01">جدول <bdi dir="ltr">21-1</bdi></a> بهره می‌بریم. این مدل کمک می‌کند به <em>emergent reliability</em> برسیم. یعنی سیستم‌ها به‌واسطهٔ طراحی‌شان قابل‌اتکاتر شوند و نیاز کمتری به مداخلهٔ دستی داشته باشند. سطح‌ها براساس میزان automation در کارکردهای اصلی عملیاتی تعریف شده‌اند: monitoring، بررسی، تأیید، اعمال تغییر و عملیات خودگردان.</p>
+<table id="ch21_table_01" data-anchor="">
+<caption id="block-510147b1dbe94de9" data-anchor=""><span class="label">جدول <bdi dir="ltr">21-1</bdi>. </span>سطوح Autonomy</caption>
+<thead>
+<tr>
+<th id="block-eb3d1794aca43b31" data-anchor="">اقدام ← سطح ↓</th>
+<th id="block-72e9e375f6d39e9d" data-anchor="">Monitoring</th>
+<th id="block-36cc4e096be6f76a" data-anchor="">بررسی</th>
+<th id="block-78f46c4834221fd0" data-anchor="">تأیید</th>
+<th id="block-996b109efded6b28" data-anchor="">اعمال تغییر</th>
+<th id="block-ca9acd1363fa766e" data-anchor="">عملیات خودگردان</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-30f5d18c50691901" data-anchor=""><p id="block-a293e4c7b91bd945" data-anchor="">L0: دستی</p></td>
+<td id="block-ee94e7c58872575d" data-anchor=""><p id="block-8eca77a01f854355" data-anchor="">Automation</p></td>
+<td id="block-a1e080fccf7ea059" data-anchor=""><p id="block-f9a70f04ee9f83d9" data-anchor="">انسان</p></td>
+<td id="block-dbfcee4595cecd1c" data-anchor=""><p id="block-4465ac9aeb2a64a8" data-anchor="">انسان</p></td>
+<td id="block-a0baeacecdd7adc7" data-anchor=""><p id="block-8cedc6fea7df7723" data-anchor="">انسان</p></td>
+<td id="block-3339d9f0b43d803e" data-anchor=""><p id="block-950f923fa5b3d731" data-anchor="">انسان</p></td>
+</tr>
+<tr>
+<td id="block-03a63e3dbbe3dc33" data-anchor=""><p id="block-938f8293a4441837" data-anchor="">L1: با کمک ابزار</p></td>
+<td id="block-1f34d40998a20296" data-anchor=""><p id="block-a7f804a19a9953fd" data-anchor="">Automation</p></td>
+<td id="block-0871833040b8d1a3" data-anchor=""><p id="block-4b355ff8ce59a27d" data-anchor="">Automation</p></td>
+<td id="block-b18c30ffa78f1647" data-anchor=""><p id="block-49c62e78669f36fd" data-anchor="">انسان</p></td>
+<td id="block-1274d2feaf6668a8" data-anchor=""><p id="block-b3c73f5b460b13b2" data-anchor="">انسان</p></td>
+<td id="block-c7567f10b25e7dd0" data-anchor=""><p id="block-45b9cb429c69ffe8" data-anchor="">انسان</p></td>
+</tr>
+<tr>
+<td id="block-88e77ef061d639bb" data-anchor=""><p id="block-a3818e033f2fa257" data-anchor="">L2: جزئی</p></td>
+<td id="block-7f4be0270721a502" data-anchor=""><p id="block-2c43722e5c0bc010" data-anchor="">Automation</p></td>
+<td id="block-5d5074e0fa356062" data-anchor=""><p id="block-813b6758c297186b" data-anchor="">Automation</p></td>
+<td id="block-477fe148ca06de27" data-anchor=""><p id="block-357560d1ff9b6ac6" data-anchor="">انسان</p></td>
+<td id="block-003acc8e0296e256" data-anchor=""><p id="block-e103464d263ab1a9" data-anchor="">Automation</p></td>
+<td id="block-fc6af3377bb6cf59" data-anchor=""><p id="block-34915f0382d661e3" data-anchor="">انسان</p></td>
+</tr>
+<tr>
+<td id="block-ef8fe62c8b8674c9" data-anchor=""><p id="block-9f6947df99c9edff" data-anchor="">L3: بالا</p></td>
+<td id="block-c1a9e8ea48bf4f1b" data-anchor=""><p id="block-92ff543f7634bef4" data-anchor="">Automation</p></td>
+<td id="block-8ffa97017b7fbae3" data-anchor=""><p id="block-725b09b0aeadd804" data-anchor="">Automation</p></td>
+<td id="block-e0066e8641f4d831" data-anchor=""><p id="block-8b59b5dc9cf47079" data-anchor="">Automation</p></td>
+<td id="block-6e91eebfa843a203" data-anchor=""><p id="block-993dd2bcae70c724" data-anchor="">Automation</p></td>
+<td id="block-dfb1ddf1d935afba" data-anchor=""><p id="block-221a673e3ee3bfe7" data-anchor="">انسان</p></td>
+</tr>
+<tr>
+<td id="block-303fa1f40f140de5" data-anchor=""><p id="block-d0bcb217d4df804e" data-anchor="">L4: کامل</p></td>
+<td id="block-722425fc4923e76a" data-anchor=""><p id="block-54cff1c5d2b003b2" data-anchor="">Automation</p></td>
+<td id="block-4ebb73c63d28b10a" data-anchor=""><p id="block-7f6323b493941352" data-anchor="">Automation</p></td>
+<td id="block-75e92d2ad61429c6" data-anchor=""><p id="block-f30144f303461d5d" data-anchor="">Automation</p></td>
+<td id="block-893f86655ac7a23d" data-anchor=""><p id="block-c14e43857e285f9a" data-anchor="">Automation</p></td>
+<td id="block-8248c350e1c5648b" data-anchor=""><p id="block-8182d9858eac1f29" data-anchor="">Automation</p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-9948c0d6cfa112d5" data-anchor="">پنج سطح به‌ترتیب افزایش autonomy عبارت‌اند از:</p>
+<dl id="block-f4416a41000e6606" data-anchor="">
+<dt id="block-fda15e5c4130fccf" data-anchor="">L0: اجرای دستی</dt>
+<dd id="block-9e329ad358c75f6d" data-anchor="">
+<p id="block-45da134c4625d97a" data-anchor="">همهٔ فعالیت‌ها را انسان هدایت می‌کند. افراد باید alertها را <em>بررسی کنند</em>، هر مسیر اقدام را <em>تأیید کنند</em>، تغییرات را <em>اعمال کنند</em> و هر <em>راه‌حل عملیاتی</em> لازم را بر عهده بگیرند.</p>
+</dd>
+<dt id="block-2139e904d178af38" data-anchor="">L1: با کمک ابزار</dt>
+<dd id="block-942cd04198283384" data-anchor="">
+<p id="block-ed7e509a2d2df4ae" data-anchor="">automation تا <em>monitoring</em> و <em>بررسی</em> پیش می‌رود. <bdi dir="ltr" lang="en">AI agent</bdi> می‌تواند داده‌ها را تحلیل کند و بینش یا پیشنهاد ارائه دهد، مثلاً فرضیهٔ incident به کمک <bdi dir="ltr" lang="en">AI</bdi>. برای <em>تأیید</em> هر اقدام و <em>اعمال</em> دستی آن همچنان انسان لازم است.</p>
+</dd>
+<dt id="block-8ed402b4c00bac01" data-anchor="">L2: Autonomy جزئی (تأیید انسانی)</dt>
+<dd id="block-d05b5bcaa92f7440" data-anchor="">
+<p id="block-3ba61b69928bf233" data-anchor="">سیستم‌ها می‌توانند <em>monitoring کنند</em>، <em>بررسی کنند</em> و حتی تغییرات را <em>اعمال کنند</em>. بااین‌حال، پیش از آنکه سیستم اقدامی را اجرا کند، فردی باید صریحاً طرح را <em>تأیید کند</em>. وقتی یک safety check ناموفق باشد از autonomy جزئی استفاده می‌کنیم. همچنین می‌تواند برای مدت کوتاهی تا زمان ایجاد اعتماد به سیستم <bdi dir="ltr" lang="en">AI</bdi> نقش شبکهٔ ایمنی را داشته باشد.</p>
+</dd>
+<dt id="block-4bb13b5800f898e1" data-anchor="">L3: Autonomy بالا</dt>
+<dd id="block-22753401114281df" data-anchor="">
+<p id="block-5f61ff11e975a778" data-anchor="">automation برای سناریوهای مشخص و کاملاً تعریف‌شده <em>monitoring</em>، <em>بررسی</em>، <em>تأیید</em> و <em>اعمال تغییر</em> را پوشش می‌دهد. <bdi dir="ltr" lang="en">AI agent</bdi> می‌تواند در محدوده‌های تعیین‌شده مستقل تشخیص دهد، تصمیم بگیرد و اقدام کند و به تأیید انسانی نیاز ندارد، هرچند اغلب به افراد اطلاع می‌دهد. موقعیت‌های تازه‌ای را که به <em>رفع مشکل در عملیات</em> نیاز دارند هنوز انسان‌ها مدیریت می‌کنند. ایمنی به کنترل‌های فنی و <bdi dir="ltr" lang="en">guardrail</bdi>ها وابستگی زیادی دارد.</p>
+</dd>
+<dt id="block-fbdb23531a2e02b2" data-anchor="">L4: Autonomy کامل</dt>
+<dd id="block-2d4c918115330b84" data-anchor="">
+<p id="block-00a717bd7f3d8d0c" data-anchor="">یک <bdi dir="ltr" lang="en">AI agent</bdi> می‌تواند:</p>
+
+<ul id="block-a0360c9bc92cc5be" data-anchor="">
+<li id="block-31ef8c4617f229f3" data-anchor="">
+<p id="block-04e3232962b95c44" data-anchor="">دنباله‌ای از اقدام‌ها برای تشخیص، mitigation و رفع incident طراحی و اجرا کند، به‌ویژه در مورد incidentهایی که playbookهای ساده و خطی پوشش نمی‌دهند.</p>
+</li>
+<li id="block-134605c6612f54d0" data-anchor="">
+<p id="block-8bff1274245b6132" data-anchor="">به‌طور پیوسته اثر مداخله‌هایش بر state و performance سیستم را monitor کند.</p>
+</li>
+<li id="block-059adcde8a692015" data-anchor="">
+<p id="block-3bcca6cbd1e3531f" data-anchor="">براساس نتایج مشاهده‌شده راهبردش را بلادرنگ سازگار کند. این شامل تلاش برای mitigationهای جایگزین در صورت بی‌اثر بودن اقدام‌های اولیه یا آغاز <bdi dir="ltr" lang="en">rollback</bdi> در صورت اثر نامطلوب یک اقدام است.</p>
+</li>
+<li id="block-e4dfe69337f4bd8c" data-anchor="">
+<p id="block-3973c825f21a41f0" data-anchor="">تمام چرخهٔ عمر incident را مدیریت کند تا تأیید شود سیستم به state مطلوب و پایدار برگشته است. این کار از trigger اولیه و اعمال تغییر فراتر می‌رود.</p>
+</li>
+</ul>
+</dd>
+</dl>
+
+<p id="block-10c5c67f40a46d3e" data-anchor="">وقتی سیستم‌ها به سطوح بالاتر autonomy می‌روند، ریسک‌های احتمالی و failure modeهای مربوط به اقدامات خودگردان به‌طور چشمگیری بیشتر می‌شوند، به‌خصوص در محیط‌های پیچیدهٔ production. این ریسک‌ها باید با testing سخت‌گیرانه و <bdi dir="ltr" lang="en">guardrail</bdi>های فنی دقیق مدیریت شوند.</p>
+
+<p id="block-3a2f31d80c422ecc" data-anchor="">بردن یک سیستم به سطح بالاتر autonomy تصمیم مهمی است که باید به ارزیابی سخت‌گیرانه، reliability اثبات‌شده و سازوکارهای ایمنی محکم وابسته باشد. پیش‌نیازهای رفتن به سطح بالاتر شامل test coverage جامع، سازوکارهای مشخص <bdi dir="ltr" lang="en">rollback</bdi>، error budgetهای تثبیت‌شده و سابقهٔ موفق عملیات در سطح فعلی autonomy است. اصول کلیدی ایمنی شامل دقت متناسب با ریسک، ارزیابی کامل، <bdi dir="ltr" lang="en">API</bdi>های امن، auditability و امکان روشن نظارت و مداخلهٔ انسان است.</p>
+
+<p id="block-b351bab319d5c6fa" data-anchor="">قرار نیست همهٔ سیستم‌ها به L4 برسند. سطح مناسب autonomy به context مشخص بستگی دارد و باید منافعی مانند reliability بیشتر و toil کمتر را در برابر ریسک احتمالی بسنجد. برای تعیین سطح مناسب، عواملی مانند حیاتی‌بودن سیستم، تحمل ریسک سازمان، بلوغ عملیات و هزینهٔ failure را در نظر بگیرید. سیستم <bdi dir="ltr" lang="en">AI</bdi> با autonomy پایین‌تر اگر درست پیاده شود می‌تواند ارزش زیادی داشته باشد و اگر ریسک‌ها از <span id="id2890" data-type="indexterm" data-anchor=""></span><span id="id2891" data-type="indexterm" data-anchor=""></span>مزایا بیشتر باشند شاید از سیستم سطح بالاتر ارجح باشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-57299e890d76c7ab" data-anchor=""><div id="ch21_case_study_ai_operator" data-anchor="">
+<h2 id="block-73ef68b1f33cd489" data-anchor="">مطالعهٔ موردی <bdi dir="ltr" lang="en">AI</bdi> Operator</h2>
+
+<p id="block-e171daf18e77fa86" data-anchor="">برای فهم بهتر <span id="hier_emerrel_aiop" data-type="indexterm" data-anchor=""></span><span id="emrgnt_aiop" data-type="indexterm" data-anchor=""></span><span id="aiopcs" data-type="indexterm" data-anchor=""></span>مسیر عبور از سطوح autonomy در SRE، به <bdi dir="ltr" lang="en">AI</bdi> Operator نگاه کنیم. این طرح در Google SRE برای خودکارکردن رسیدگی به incidentهای عادی و پیش‌بینی‌پذیر production ساخته شده است. ابزارهای عملیاتی مبتنی بر <bdi dir="ltr" lang="en">AI</bdi> مثل <bdi dir="ltr" lang="en">AI</bdi> Operator برای مدیریت مقیاس و پیچیدگی سیستم‌های مدرن به‌تدریج ضروری می‌شوند.</p>
+
+<p id="block-557ed7a5a1ffcbeb" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> Operator یک <bdi dir="ltr" lang="en">AI agent</bdi> است که برای نخستین واکنش به alertهای production طراحی شده است. سیگنال alert را ingest می‌کند و با مجموعه‌ای از moduleهای قابل‌گسترش چند بررسی انجام می‌دهد. فرایند استدلال آن، همان‌طور که در <a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig04" data-fragment="ch21_fig04">شکل <bdi dir="ltr">21-4</bdi></a> آمده، با نمونه‌هایی هدایت می‌شود که نشان می‌دهند متخصصان انسانی incidentهای مشابه گذشته را چگونه با موفقیت بررسی کردند. به این ترتیب، <bdi dir="ltr" lang="en">agent</bdi> می‌تواند برای root cause analysis فرضیه بسازد و آن را بیازماید. پس از تکمیل تحلیل، <bdi dir="ltr" lang="en">AI</bdi> Operator می‌تواند از فهرست اقدام‌های دردسترس برای mitigation انتخاب کند. سپس براساس مجوزهایی که از پیش تنظیم شده‌اند، mitigation منتخب را اجرا می‌کند.</p>
+
+<figure id="ch21_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2104-6af63881b84b.jpg" alt="نمودار workflow در AI Operator برای رسیدگی به alertهای production، شامل خواندن خطای سرور، گرفتن جزئیات job و بررسی failure در taskها." id="block-e5d41d6f44e97a55" data-anchor="">
+<figcaption id="block-ac2231702750c950" data-anchor=""><span class="label">شکل <bdi dir="ltr">21-4</bdi>. </span>زنجیرهٔ استدلال <bdi dir="ltr" lang="en">AI</bdi> Operator</figcaption>
+</figure>
+
+<p id="block-56cf60895cd1b3e7" data-anchor="">مسیر <bdi dir="ltr" lang="en">AI</bdi> Operator در سطوح autonomy در SRE، رویکردی ایمن و تدریجی برای پذیرش <bdi dir="ltr" lang="en">AI</bdi> در production را نشان می‌دهد:</p>
+<dl id="block-ef4b5dfef48807c5" data-anchor="">
+<dt id="block-f7c870677648d858" data-anchor="">سطح <bdi dir="ltr">1</bdi>: با کمک ابزار</dt>
+<dd id="block-b50ccc6438f8a926" data-anchor="">
+<p id="block-d06426706f2c520b" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> Operator از ابتدا قابلیت‌های کمکی می‌دهد. به‌صورت خودکار <em>monitoring</em> و <em>بررسی</em> alertهای ورودی را انجام می‌دهد، سیگنال‌ها را به هم مرتبط می‌کند، incidentهای مشابه گذشته را می‌جوید و یافته‌ها را خلاصه می‌کند. این کار context فوری و مسیرهای احتمالی تشخیص را در اختیار مهندسان on-call می‌گذارد و فهمشان را سریع‌تر می‌کند. <em>تأیید</em>، <em>اعمال تغییر</em> و هرگونه <em>برنامه‌ریزی پیچیده</em> همچنان با مهندس on-call است.</p>
+</dd>
+<dt id="block-c9585c043e43c55f" data-anchor="">سطح <bdi dir="ltr">2</bdi>: Automation جزئی</dt>
+<dd id="block-21f53216037ca605" data-anchor="">
+<p id="block-4a795224bd2952d6" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> Operator پس از بررسی، اقدام‌های مشخص mitigation را با توجیه روشن پیشنهاد می‌کند. این اقدام‌ها می‌توانند از drainکردن ترافیک شبکه از یک cluster تا <bdi dir="ltr" lang="en">rollback</bdi> یک به‌روزرسانی نرم‌افزار یا config متغیر باشند. سیستم <em>monitoring</em> و <em>بررسی</em> را انجام می‌دهد و می‌تواند تغییر را <em>اعمال کند</em>، اما به <em>تأیید</em> انسانی نیاز دارد. فرمان‌های دقیق و استدلال به یک SRE ارائه می‌شوند که باید اقدام را review و پیش از اجرا صریحاً تأیید کند. <em>برنامه‌ریزی پیچیده</em> دستی می‌ماند. این مدل human-in-the-loop به‌همراه حفظ ایمنی، میانگین زمان mitigation را برای الگوهای رایج incident به‌شدت پایین می‌آورد.</p>
+</dd>
+<dt id="block-fce1f0271155dd6d" data-anchor="">سطح <bdi dir="ltr">3</bdi>: Automation بالا</dt>
+<dd id="block-92f3adeb6cb31b57" data-anchor="">
+<p id="block-5f1e183444cc55bf" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> Operator برای سناریوهای مشخص و کاملاً شناخته‌شده قابلیت‌های سطح <bdi dir="ltr">3</bdi> را فراهم می‌کند. این‌ها اقدام‌های کم‌ریسکی‌اند که سیستم در آن‌ها <em>monitoring</em>، <em>بررسی</em>، <em>تأیید</em> و <em>اعمال تغییر</em> را بر عهده دارد. نمونه‌ها شامل restart خودکار یک task نابهنجار در یک job بزرگ یا پاک‌کردن نوع مشخصی از cache هستند که می‌دانیم مشکلات گذرا ایجاد می‌کند. انتقال هر اقدام به سطح <bdi dir="ltr">3</bdi> به validation سخت‌گیرانه در framework ارزیابی اختصاصی نیاز دارد. این validation باید نرخ موفقیت بسیار بالا و سابقهٔ ایمنی عالی را در عملیات سطح <bdi dir="ltr">2</bdi> نشان دهد. افراد معمولاً از اقدام‌های انجام‌شده باخبر می‌شوند. <em>برنامه‌ریزی پیچیده</em> برای مسائل تازه وظیفهٔ انسان باقی می‌ماند.</p>
+</dd>
+<dt id="block-ca7f0c2d7b84ea4e" data-anchor="">سطح <bdi dir="ltr">4</bdi>: Autonomy کامل</dt>
+<dd id="block-972daa0eeb2ad5b4" data-anchor="">
+<p id="block-dfdfd7bb05eec7d3" data-anchor="">چشم‌انداز بلندمدت <bdi dir="ltr" lang="en">AI</bdi> Operator رسیدن به autonomy سطح <bdi dir="ltr">4</bdi> در طیف وسیعی از سناریوهاست. برای این منظور سیستم باید بتواند کارهای پیچیدهٔ حوزهٔ عملیاتی خود، مانند مدیریت پیشرفتهٔ ترافیک و mitigationهای چندمرحله‌ای، را به‌صورت مستقل و end-to-end انجام دهد. رسیدن به این سطح از automation کامل برای use caseهای پیشرفته هدف مهمی است که به پیشرفت بیشتر در استدلال <bdi dir="ltr" lang="en">AI</bdi>، ارزیابی بلادرنگ ریسک و تضمین‌های قابل‌اثبات ایمنی وابسته است.</p>
+</dd>
+</dl>
+
+<p id="block-53c8af8a6be3ae41" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> Operator قابلیت خودبهبودی دارد. framework ارزیابی آن metadata مربوط به incident را تحلیل و اقدام‌های خودکار را با واکنش‌های انسانی ایدئال مقایسه می‌کند که به آن‌ها <em>golden data</em> می‌گوییم. با این کار، سیستم می‌تواند حوزه‌های قابل‌بهبود را شناسایی کند. روش‌هایی مانند <a href="https://oreil.ly/tvWcB"><bdi dir="ltr" lang="en">LLM</bdi>-as-a-judge</a> به اصلاح تدریجی منطق بررسی و تصمیم‌گیری کمک می‌کنند و یک feedback loop سازنده به وجود می‌آورند.</p>
+
+<p id="block-72a10e3bc87b8614" data-anchor=""><a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21_fig05" data-fragment="ch21_fig05">شکل <bdi dir="ltr">21-5</bdi></a> چارچوب ارزیابی را در عمل نشان می‌دهد. در سمت چپ، <bdi dir="ltr" lang="en">agent</bdi> مشکل را درست تشخیص و اثرش را کم کرد. در سمت راست، <bdi dir="ltr" lang="en">agent</bdi> تشخیص اشتباه داد و بنابراین نتوانست اثر مشکل را کم کند. مدل داور <bdi dir="ltr" lang="en">LLM</bdi> ما ارزیابی نوشت و پیشنهادی برای بهترکردن <bdi dir="ltr" lang="en">agent</bdi> ارائه داد.</p>
+
+<figure id="ch21_fig05" class="figure" data-anchor="">
+<img data-resource="assets/sre2-2105-40da2a7190a7.jpg" alt="نمودار مقایسهٔ دو سناریو با LLM-as-a-judge. در یکی AI Operator مشکل را درست تشخیص می‌دهد و mitigation موفق است. در دیگری تشخیص و mitigation هر دو شکست می‌خورند. نقدهایی برای بهبود آمده‌اند." id="block-903a75294ed87cfe" data-anchor="">
+<figcaption id="block-dc3ac76a588fcd11" data-anchor=""><span class="label">شکل <bdi dir="ltr">21-5</bdi>. </span>استفاده از framework ‏<bdi dir="ltr" lang="en">LLM</bdi>-as-a-judge متعلق به <bdi dir="ltr" lang="en">AI</bdi> Operator</figcaption>
+</figure>
+
+<p id="block-1da60b0d843da228" data-anchor="">اثر <bdi dir="ltr" lang="en">AI</bdi> Operator همین حالا محسوس است و سرشت کار on-call را تغییر می‌دهد. علاوه بر سریع‌ترکردن کارهای روزمره، نقش شریکی تحلیلی را دارد که می‌تواند سیگنال‌های لایه‌های وسیع و به‌هم‌پیوستهٔ زیرساخت را فوراً کنار هم بگذارد. واگذاری حجم عظیم تطبیق داده‌ها و آزمایش اولیهٔ فرضیه‌ها به <bdi dir="ltr" lang="en">AI</bdi> به مهندسان اجازه می‌دهد در سطح بالاتری از abstraction کار کنند. تیم‌هایی که ابزار را پذیرفته‌اند incidentها را سریع‌تر حل می‌کنند. شاید مهم‌تر اینکه توان رسیدگی به چالش‌های تازهٔ reliability، طراحی معماری‌های resilient و مدیریت ایمن عملیات <span id="id2892" data-type="indexterm" data-anchor=""></span><span id="id2893" data-type="indexterm" data-anchor=""></span><span id="id2894" data-type="indexterm" data-anchor=""></span>در مقیاسی را پیدا می‌کنند که در غیر این صورت از توان انسان فراتر می‌رفت.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-217c5c128f84caf5" data-anchor=""><div id="ch21_the_organizational_shift" data-anchor="">
+<h2 id="block-577291e4fc190979" data-anchor="">تغییر سازمانی</h2>
+
+<p id="block-13163771e88db082" data-anchor="">رسیدن به emergent <span id="hier_emerrel_bpc" data-type="indexterm" data-anchor=""></span><span id="emrgnt_bpc" data-type="indexterm" data-anchor=""></span>reliability از به‌کارگیری فناوری تازه فراتر می‌رود و به تغییری بنیادی در فرایندهای کسب‌وکار، مشوق‌ها و فرهنگ نیاز دارد. مسیر هر سازمان متفاوت است، چون چالش‌ها عمیقاً ریشه در جزئیات همان سازمان دارند. framework یا دستورالعمل مشخصی برای همه جواب نمی‌دهد. برای دیدن بزرگی این چالش، می‌توانیم بررسی کنیم Google SRE از زمان انتشار ویرایش اول این کتاب چگونه تکامل یافته و <bdi dir="ltr" lang="en">AI</bdi> امروز چطور سازمان را از اساس تغییر می‌دهد، درعین‌حال که آن را به مأموریت اولیه پایبند نگه می‌دارد.</p>
+
+<p id="block-57c06a761ef42dd6" data-anchor="">سازمان SRE از آغاز فعالیتش در سال <bdi dir="ltr">2003</bdi> پیوسته خود را بازآفرینی کرده است تا با مقیاس و پیچیدگی رو به رشد سیستم‌هایمان سازگار شود. نیازهای محصول محرک این تحول بودند. روزهای آغازین Search و Ads مبنای error budget را شکل دادند. Gmail نیاز به مدیریت stateful دادهٔ کاربران را معرفی کرد، رشد انفجاری YouTube مرزهای شبکه را جابه‌جا کرد و عرضهٔ Google Cloud ما را از مدیریت زیرساخت داخلی به ارائهٔ راهکارهای B2B به کاربران برد.</p>
+
+<p id="block-65473f988b347086" data-anchor="">جهش‌های فناوری هم عامل سازگاری بودند. مثلاً گذار به موبایل SRE را مجبور کرد تمرکزش را از SLOهای server-centric فراتر ببرد و <bdi dir="ltr" lang="en">client</bdi>-side reliability را پوشش دهد و راهبرد مدیریت تغییر را با الگوهای انتشار app store سازگار کند. بااین‌حال، این تحول‌ها تا حد زیادی به‌صورت طبیعی رخ دادند. ادغام <bdi dir="ltr" lang="en">AI</bdi> اختلالی کم‌سابقه است، چون مدل عملیاتی‌ای را به چالش می‌کشد که <bdi dir="ltr">10</bdi> سال گذشته برای تکمیلش تلاش کرده‌ایم.</p>
+
+<p id="block-d9ac4a400fb4268c" data-anchor="">در دههٔ گذشته، Google SRE تمرکز زیادی بر <em>platform engineering</em> داشت. ناکارآمدی ناشی از fragmentation را پذیرفتیم و استانداردسازی، تمرکز و <bdi dir="ltr" lang="en">deduplication</bdi> گسترده را در اولویت گذاشتیم. فرهنگی ساختیم که در آن استانداردسازی معیار اصلی بود.</p>
+
+<p id="block-337aebd9c2e2efbd" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> این چرخه را برهم می‌زند. دگرگونی در پایان چرخه‌ای از استانداردسازی رخ می‌دهد و مجبورمان می‌کند درست زمانی مسیر را عوض کنیم که عادت‌های سازمان ما را به‌سوی ثبات می‌کشند. سرعت تغییر فناوری بی‌سابقه است. performance رایانش شخصی تقریباً هر دو سال دو برابر می‌شد، اما قابلیت‌های <bdi dir="ltr" lang="en">AI</bdi> کاربردی تنها در دو سال گذشته دست‌کم یک مرتبهٔ بزرگی پیشرفت کرده‌اند. گنجاندن این شتاب فراتر از نمایی در راهبرد پنج‌ساله مستلزم این است که شیوهٔ سازمان‌دهی‌مان را جور دیگری ببینیم.</p>
+
+<p id="block-eccea3ee6b34552d" data-anchor="">برای یافتن product-market fit درست برای <bdi dir="ltr" lang="en">AI</bdi>، باید تیم‌های منفرد را تشویق می‌کردیم نزدیک‌تر به محصولات خاص خود experiment کنند. عامدانه از ساختارهای incubator پشتیبانی کردیم و تکثیر راهکارها را پذیرفتیم، با اینکه با تفکر سنتی SRE ناسازگار بود، تا سرعت یادگیری را به حداکثر برسانیم. مسیرهایی تعریف کردیم تا راهکارهای محلی تنها بعد از اثبات ارزششان برای استفادهٔ گسترده‌تر پذیرفته شوند. این رویکرد غیرمتمرکز کمک می‌کند توازن میان استانداردسازی و نوآوری را حفظ کنیم و اجازه دهیم مؤثرترین الگوها به‌شکل bottom-up پدید بیایند.</p>
+
+<p id="block-7b31ed65316c08f9" data-anchor="">این تغییر چالش انسانی بزرگی ایجاد می‌کند. دیدیم مانع اصلی آموزش استفاده از <bdi dir="ltr" lang="en">AI</bdi> به مهندسان تازه‌کار نیست. دشواری اصلی بازسازی شهود مهندسان ارشد ماست. در دنیایی که اشتباه یک نفر می‌تواند سرویسی را از کار بیندازد، محافظه‌کاری SREها موجه است. فکر تعامل سیستم‌های ذاتاً احتمالاتی با محیط پیچیدهٔ production ترسناک است.</p>
+
+<p id="block-c0eb5cbb3498be70" data-anchor="">برای غلبه بر این مشکل، باید به بعضی از ارشدترین مهندسانمان کمک می‌کردیم عادت‌ها و روش‌های تازه یاد بگیرند. لازم بود اعتماد و اطمینان را تدریجی بسازیم و به افراد آموزش دهیم با ابزارهای امروز ابزارهای فردا را بسازند. این کار فراتر از یادگیری استفاده از مدل است. باید برای تغییر رفتار روزانه اعتماد به نفس پیدا کرد و برای فهم و کاهش ریسک‌های تازهٔ ناشی از الگوهای جدید رویکردی سخت‌گیرانه داشت.</p>
+
+<p id="block-c2bf62ca9b6cc4d5" data-anchor="">ممکن‌کردن این تحول به کار معمول مهندسی، data <bdi dir="ltr" lang="en">pipeline</bdi> و integration نیاز دارد و فراتر از مدل‌سازی صرف است. در مقیاس Google، چالش این است که ابزار را در همان جایی به کاربر برسانیم که کار می‌کند. تحول را مجموعه‌ای از قابلیت‌های کوچک می‌دانیم که در <bdi dir="ltr" lang="en">workflow</bdi>های موجود جا می‌گیرند و از ساخت یک رویکرد یکپارچه و عظیم برای <bdi dir="ltr" lang="en">AI</bdi> دوری می‌کنیم.</p>
+
+<p id="block-f56dc8a280ea8a6a" data-anchor="">هنوز یکی از چالش‌های اصلی SRE یافتن و حل مسائلی است که هم ارزش تلاش داشته باشند و هم از نظر فنی شدنی باشند. درست مثل <bdi dir="ltr">10</bdi> سال پیش، مسیر موفقیت از تعیین هدف‌های دست‌یافتنی و پیشروی مرحله‌به‌مرحله می‌گذرد. این رویکرد عملی به حل تدریجی مشکلات پیچیده با تخصص عمیق در حوزه بهتر انجام می‌شود. SRE بر این فرض بنا شد که مهندسانی استخدام می‌کنید تا کار را انجام دهند و بعد آن‌قدر مهندسی کنند که نیاز به انجام دستی‌اش برطرف شود. این اصل امروز هم برقرار است. <bdi dir="ltr" lang="en">AI</bdi> صرفاً دامنهٔ <span id="id2895" data-type="indexterm" data-anchor=""></span><span id="id2896" data-type="indexterm" data-anchor=""></span><em>کارهایی را</em> که می‌توان با مهندسی حذف کرد گسترش می‌دهد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-17b622d07cd686d4" data-anchor=""><div id="ch21_conclusion" class="sect1" data-anchor="">
+<h1 id="block-5967fd5abd7f5048" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-b087da04b09a8a4a" data-anchor="">ادغام <bdi dir="ltr" lang="en">AI</bdi> با Site Reliability Engineering تغییری بنیادی است که هم این حرفه و هم سیستم‌های تحت مدیریتمان را دگرگون می‌کند. این تحول با سرعتی رخ می‌دهد که چرخه‌های متعارف برنامه‌ریزی ما از آن جا می‌مانند و مجبوریم شیوهٔ ساخت و ادارهٔ نرم‌افزار را بازاندیشی کنیم.</p>
+
+<p id="block-3e411480c79d09b4" data-anchor="">این فصل شرح داد چگونه با سازمان‌دهی راهبردمان براساس سلسله‌مراتب سلامت production با این تغییر کنار آمدیم:</p>
+<dl id="block-7260c10ec4975e42" data-anchor="">
+<dt id="block-095da92707f846aa" data-anchor="">بنیادهای اجتماعی‌فنی (امنیت روانی و بهبود پیوسته)</dt>
+<dd id="block-91e287e6e2c78206" data-anchor="">
+<p id="block-f8fcf396a0f0401b" data-anchor="">برقراری governance، <bdi dir="ltr" lang="en">guardrail</bdi>های فنی و چارچوب‌های فرهنگی لازم برای اعتماد به <bdi dir="ltr" lang="en">AI</bdi> در حلقه</p>
+</dd>
+<dt id="block-62c18e21e488a445" data-anchor="">Situational Awareness</dt>
+<dd id="block-0d71fec036cbb36a" data-anchor="">
+<p id="block-079250138ea08ba0" data-anchor="">عبور از metricهای ثابت به فهم معنایی واقعی با ابزارهایی مانند Detectr برای درک قصد کاربر میان noise</p>
+</dd>
+<dt id="block-2027b078d55db3c1" data-anchor="">آمادگی پیوسته</dt>
+<dd id="block-07c90e1a0811e182" data-anchor="">
+<p id="block-0316095b27bd5883" data-anchor="">به‌کارگیری <bdi dir="ltr" lang="en">AI</bdi> به‌عنوان شریک در مدیریت incident، استفاده از dashboardهای بلادرنگ برای کاهش تأثیر و تبدیل root cause analysis از مسئله‌ای برای جست‌وجو به مسئله‌ای حل‌شده</p>
+</dd>
+<dt id="block-7a4ca9629c4fb10c" data-anchor="">طراحی زیرساخت</dt>
+<dd id="block-a5e1f53074d88bc5" data-anchor="">
+<p id="block-baf10bb1d7c3fa63" data-anchor="">مهندسی محیطی مقاوم با حذف toil به کمک <bdi dir="ltr" lang="en">agent</bdi>های خودگردان و راستی‌آزمایی resilience با testing تولیدشده به دست <bdi dir="ltr" lang="en">AI</bdi></p>
+</dd>
+<dt id="block-d860ded953c2a568" data-anchor="">محصولات Resilient</dt>
+<dd id="block-d067e9ac0be34465" data-anchor="">
+<p id="block-bcb876733b030cc2" data-anchor="">گنجاندن reliability در محصول از روز صفر با استفاده از <bdi dir="ltr" lang="en">AI</bdi> برای چندبرابرکردن توان تیم در طراحی و code review</p>
+</dd>
+<dt id="block-cdc8f4b34c393f83" data-anchor="">Emergent Reliability</dt>
+<dd id="block-e8cda283f530d917" data-anchor="">
+<p id="block-179969bdbde23550" data-anchor="">هدف نهایی که در آن autonomy و reliability به ویژگی‌های ذاتی سیستم تبدیل می‌شوند و نیاز به مداخلهٔ دستی را کم می‌کنند</p>
+</dd>
+</dl>
+
+<p id="block-b7ec4df2eee437c3" data-anchor="">حوزهٔ <bdi dir="ltr" lang="en">AI</bdi> به‌سرعت تغییر می‌کند. این فصل با تمرکز بر اصول ماندگار تقویت توان انسان، autonomy سنجیده، ارزیابی پیوسته و reliability پایهٔ خود سیستم‌های <bdi dir="ltr" lang="en">AI</bdi>، چارچوب ثابتی در اختیار تیم‌های SRE می‌گذارد تا در این دورهٔ تازه مسیرشان را پیدا کنند و همچنان سرویس‌های بسیار قابل‌اتکا ارائه دهند.</p>
+</div></section>
+<div data-type="footnotes" id="block-47bae345fdf686d5" data-anchor=""><p id="id2853" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/id2853-marker" data-fragment="id2853-marker">1</a></sup> دقت کنید که این موضوع در مورد migrationهای مخرب به کار بیشتری نیاز دارد.</p><p id="id2867" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/id2867-marker" data-fragment="id2867-marker">2</a></sup> اگر میزان اطمینان از آستانه‌ای معین کمتر است، بهتر است اصلاً mitigation را به مهندس on-call ارائه نکنیم.</p></div></div></section></article>

@@ -1,0 +1,1689 @@
+<article><section data-type="chapter" id="block-3daef6687d25363a" data-anchor=""><div id="ch09" class="chapter" data-anchor="">
+<h1 id="block-0e49497d598157b5" data-anchor=""><span class="label">فصل <bdi dir="ltr">9</bdi>. </span>Observability و monitoring</h1>
+
+
+<p class="byline" id="block-17e4275aac8d834b" data-anchor="">نوشتهٔ Alex Bramley، Amber Hillhouse، Boris Arnoux، <span class="keep-together">Brent Bryan،</span> Brian Kudzia، David Bayer، Josh Suereth، Jose Andrade، <span class="keep-together">Kyusoon Lee،</span> Leland Jefferis، Marcin Brodziak، <span class="keep-together">Micah Lerner،</span> <span class="keep-together">Omer Habas،</span> <span class="keep-together">Parker Roth،</span> Pereira Braga، Qin Jia، <span class="keep-together">Ralf Wildenhues، Raphael Menderico،</span> Stevan Malesevic، <span class="keep-together">Yael Evron Sabag،</span> <span class="keep-together">و Ying Wang</span><br> <span class="keep-together">با همکاری Carmela Quinito</span></p>
+
+<p id="block-6f5c51c161b2bf7a" data-anchor="">Monitoring <span id="mon_trad" data-type="indexterm" data-anchor=""></span>در سال‌های اخیر دگرگونی چشمگیری داشته است. در گذشته، هدف اصلی گردآوری دقیق و ذخیرهٔ دادهٔ وضعیت مؤلفه‌های مختلف سیستم‌های توزیع‌شده بود. این مؤلفه‌ها طیف وسیعی از اجزا مانند برنامه‌های <bdi dir="ltr" lang="en">client</bdi>، رابط frontend، سرویس backend، راهکار storage، <bdi dir="ltr" lang="en">pipeline</bdi> داده، زیرساخت سخت‌افزار و سیستم‌های به‌هم‌پیوستهٔ دیگر را در بر می‌گرفتند.</p>
+
+<p id="block-e621057ccf35d982" data-anchor="">عیب‌یابی مشکلات production <span id="trbsht_tradmon" data-type="indexterm" data-anchor=""></span>با دادهٔ monitoring سنتی بیش از حد به موارد زیر متکی بود:</p>
+<dl id="block-8aa93fb4f3aa34b2" data-anchor="">
+<dt id="block-91da21058585e013" data-anchor="">انتقال دانش سازمانی</dt>
+<dd id="block-0e71697a9365cef6" data-anchor="">
+<p id="block-dccac49f24389598" data-anchor="">شناخت حیاتی و ظرافت‌های عملیاتی عمدتاً با تعامل مستقیم منتقل می‌شدند، اغلب از مهندسان باتجربهٔ on-call به همکاران کم‌تجربه‌تر. این روش برای mentoring مستقیم ارزشمند بود، اما ذاتاً برای گسترش دانش در تیم‌های بزرگ ناکارآمد بود و در صورت خروج افراد کلیدی خطر از دست رفتن دانش داشت.</p>
+</dd>
+<dt id="block-f1d6ca1395033784" data-anchor="">یافتن دستی همبستگی برای ساخت فرضیه</dt>
+<dd id="block-6ae2f83e6decdecf" data-anchor="">
+<p id="block-0a6ef7b98d859c32" data-anchor="">وقتی incident رخ می‌داد، مهندسان دستی داده‌های پراکنده را بررسی می‌کردند تا همبستگی احتمالی را پیدا کنند و دربارهٔ مسائل زیربنایی منجر به incident فرضیه بسازند. فرایند وقت‌گیر و از نظر ذهنی سنگین، مستعد خطا و محدود به حجم بالای داده بود.</p>
+</dd>
+<dt id="block-decd02e6812340b0" data-anchor="">تشخیص دستی سرنخ گمراه‌کننده برای رد فرضیه</dt>
+<dd id="block-f6564a70caadf362" data-anchor="">
+<p id="block-f797adb3d8af6731" data-anchor="">بعد از ساخت فرضیه، گام دستی دیگری برای پیدا کردن و کنار گذاشتن اطلاعات نامرتبط یا «سرنخ گمراه‌کننده» لازم بود که شاید به‌اشتباه از فرضیهٔ نادرست پشتیبانی کند. این پالایش حیاتی به‌شدت بر تخصص فردی تکیه داشت و می‌توانست بررسی را طولانی‌تر کند.</p>
+</dd>
+<dt id="block-b4abb7c4ca09c418" data-anchor="">نتیجه‌گیری از بررسی</dt>
+<dd id="block-39091849bdf2eaf1" data-anchor="">
+<p id="block-70b43229d058da1d" data-anchor="">رفع نهایی incident اغلب حاصل فرایند تکرارشونده و دشوار تحلیل دستی داده، آزمودن و اصلاح فرضیه بود که زمان قابل‌توجهی می‌گرفت.</p>
+</dd>
+</dl>
+
+<p id="block-2901f1d3376d544d" data-anchor="">زیربنای <span id="id1629" data-type="indexterm" data-anchor=""></span>این دشواری‌ها مجموعهٔ محدودی از سیگنال‌های telemetry بود که فقط بخشی از تصویر را نشان می‌داد. تمرکز این monitoring مبتنی بر telemetry <span id="id1630" data-type="indexterm" data-anchor=""></span>روی دادهٔ time-series بود، یعنی ثبت و تحلیل metricها در طول زمان برای دیدن روند، تشخیص ناهنجاری و فهم رفتار سیستم. دادهٔ time-series سنگ بنا بود و شکل‌های حیاتی دیگر telemetry جداافتاده و بدون پیوند باقی می‌ماندند.</p>
+
+<p id="block-9a47a95e9443defe" data-anchor="">«چهار سیگنال طلایی» <span id="id1631" data-type="indexterm" data-anchor=""></span><span id="id1632" data-type="indexterm" data-anchor=""></span>monitoring، یعنی <bdi dir="ltr" lang="en">latency</bdi>، ترافیک، خطا و saturation، نقطهٔ شروع بررسی قطعی production هستند. این سیگنال‌ها دادهٔ اولیهٔ حیاتی می‌دهند و اهمیت اصلی در نتیجه‌ای است که از اثر متقابلشان و ترکیب با دادهٔ دیگر در تمام stack فناوری می‌گیریم. مثلاً <bdi dir="ltr" lang="en">latency</bdi> بالا در سیستم معینی که بعد برای مشتری یا سیستم downstream خطا ایجاد می‌کند، اطلاعات ارزشمند است. باید این داده را در بافت گسترده‌تر همهٔ سیگنال‌های موجود در stack دید. تحلیل جامع برای تشخیص عوامل آغازگر مشکل ضروری است. باید روشن کند سرچشمه dependency مربوط به upstream بوده، مؤلفهٔ downstream، استفادهٔ نادرست از محصول یا یکی از بسیاری از حالت‌های دیگر. ارزش واقعی از تفسیر یکپارچهٔ سیگنال‌ها می‌آید که تصویری کامل از سلامت سیستم می‌سازد و راهکارهای <span id="id1633" data-type="indexterm" data-anchor=""></span>قابل‌اقدام را مشخص می‌کند.</p>
+
+<p id="block-60ae33752415e792" data-anchor="">در سال‌های اخیر، هم Google و هم صنعت گسترده‌تر فناوری <span id="id1634" data-type="indexterm" data-anchor=""></span><span id="observ" data-type="indexterm" data-anchor=""></span>تغییر مهمی در رویکرد داشته‌اند و از monitoring سنتی به مفهوم پیشرفته‌تر <em>observability</em> رسیده‌اند. <a href="https://oreil.ly/a-2hq">Structured Events</a> نمونهٔ خوبی‌اند. Observability شیوهٔ تعامل ما با سیستم پیچیده و فهم آن را از پایه تغییر می‌دهد. تمرکز اصلی آن استخراج اطلاعات ارزشمند از طیف جامعی از <span id="id1635" data-type="indexterm" data-anchor=""></span>منابع داده است. این منابع اکنون شامل موارد زیر می‌شوند:</p>
+<dl id="block-f6dcc85286a8edc7" data-anchor="">
+<dt id="block-1b7b81281bc04c2e" data-anchor="">دادهٔ time-series</dt>
+<dd id="block-f5d516c858ae8879" data-anchor="">
+<p id="block-b7079fee7f8e67e2" data-anchor="">Metricهایی <span id="id1636" data-type="indexterm" data-anchor=""></span>که در طول زمان جمع می‌شوند و دید کمّی از رفتار سیستم می‌دهند، مانند CPU utilization و <bdi dir="ltr" lang="en">latency</bdi> درخواست.</p>
+</dd>
+<dt id="block-ccf804a20f8b1df1" data-anchor="">Logging</dt>
+<dd id="block-ee1262a0d89e2093" data-anchor="">
+<p id="block-4af7d194230ee0ef" data-anchor="">ثبت‌های دقیق <span id="id1637" data-type="indexterm" data-anchor=""></span>و دارای timestamp از رویدادهایی<sup><a id="id1638-marker" data-type="noteref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1638" data-fragment="id1638" role="doc-noteref" data-anchor="">1</a></sup> که در سیستم رخ می‌دهند و زمینهٔ جزئی فراهم می‌کنند. <a href="https://oreil.ly/najXW">Wide structured eventها</a> هم از همین نوع‌اند که در Google از راه event logging ثبت می‌شوند.</p>
+</dd>
+<dt id="block-269700358b9f1b64" data-anchor="">Traceها</dt>
+<dd id="block-e7de7d056f831b8c" data-anchor="">
+<p id="block-0dfa638ef002fc29" data-anchor="">نمایش end-to-end <span id="id1639" data-type="indexterm" data-anchor=""></span>درخواست‌ها در مسیرشان در سیستم‌های توزیع‌شده، که جریان اجرا و گلوگاه‌های احتمالی را نشان می‌دهد.</p>
+</dd>
+<dt id="block-ee91df7b41377935" data-anchor="">Continuous profiling</dt>
+<dd id="block-716a8ce3ae86a871" data-anchor="">
+<p id="block-e2470b90095886ce" data-anchor="">تحلیل لحظه‌ای <span id="id1640" data-type="indexterm" data-anchor=""></span><span id="id1641" data-type="indexterm" data-anchor=""></span>اجرای کد برای شناسایی bottleneckهای performance و الگوهای مصرف منابع.</p>
+</dd>
+</dl>
+
+<p id="block-947c4ef097364c06" data-anchor="">این مجموعهٔ غنی داده معمولاً از طریق instrumentation نرم‌افزاری جمع می‌شود که frameworkها و استانداردهایی مانند OpenTelemetry و eBPF اجرای آن را آسان می‌کنند (بخش <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_ingestion_evolution" data-fragment="ch09_ingestion_evolution">«تحول ingestion»</a> را ببینید). مزیت اصلی observability که از instrumentation یکپارچه و جامع نیرو می‌گیرد، کم‌کردن دانش پیشین و فهم عمیق سیستم برای تشخیص و رفع مؤثر قطعی است. با تصویری جامع و دارای زمینه از درون سیستم، مهندسان می‌توانند سریع فرضیه‌های احتمالی متعدد قطعی را فیلتر کنند و زودتر به نتیجهٔ دقیق برسند.</p>
+
+<p id="block-75a0163f848d6c7d" data-anchor="">حوزهٔ observability همچنین فراتر از گردآوری اطلاعات خام تکامل یافته است. تأکید رو‌به‌رشد بر تبدیل این اطلاعات به نتیجه‌گیری پیچیده، با پردازش داده و روش‌های تحلیلی پیشرفته‌تر است. این تحول از موارد زیر بهره گرفته است:</p>
+<dl id="block-d0a380c6ffa5bef4" data-anchor="">
+<dt id="block-a3b2ee392a369011" data-anchor="">Knowledge graphهای production و دسته‌بندی دارایی‌ها</dt>
+<dd id="block-e209d9a51b51c712" data-anchor="">
+<p id="block-0065210502fd068d" data-anchor="">نماهای مشترک <span id="knowgrph_obs" data-type="indexterm" data-anchor=""></span><span id="assettax_obs" data-type="indexterm" data-anchor=""></span>topologyهای production با مجموعه‌های مرجع دارایی production که ترکیب سرویس‌ها، dependencyها و مدل‌های مالکیت را ثبت می‌کنند (<a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_fig01" data-fragment="ch09_fig01">شکل <bdi dir="ltr">9-1</bdi></a>).</p>
+</dd>
+<dt id="block-081cd214b4c4070e" data-anchor="">استفادهٔ بهتر از <bdi dir="ltr" lang="en">data lake</bdi></dt>
+<dd id="block-fe34237d064ad75a" data-anchor="">
+<p id="block-492f66c2888f032f" data-anchor="">Repositoryهای متمرکز <span id="id1642" data-type="indexterm" data-anchor=""></span>برای حجم عظیم دادهٔ خام، که query تحلیلی منعطف‌تر و قدرتمندتر بر مجموعه‌داده‌ها و دارایی‌های گوناگون را ممکن می‌کنند.</p>
+</dd>
+<dt id="block-e09fa991c6a36589" data-anchor="">بررسی incident با کمک <bdi dir="ltr" lang="en">AI</bdi>/ML</dt>
+<dd id="block-5b29818b611446a7" data-anchor="">
+<p id="block-d39636bcc65fec19" data-anchor="">ابزارهای خودکارسازی و تقویت بررسی incident <span id="id1643" data-type="indexterm" data-anchor=""></span>(بخش <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_from_investigation_to_automatic_mitigation" data-fragment="ch09_from_investigation_to_automatic_mitigation">«از بررسی تا mitigation خودکار»</a> را ببینید)، از جمله چارچوب‌های آماری مانند مدل‌ Bayesian برای استنتاج احتمالی و بررسی استفاده از <bdi dir="ltr" lang="en">large language model</bdi> (<bdi dir="ltr" lang="en">LLM</bdi>) برای فهم دادهٔ پیچیدهٔ observability، تشخیص الگو و پیشنهاد راهبردهای remediation.</p>
+</dd>
+</dl>
+
+<figure id="ch09_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0901-7b27fb266b42.jpg" alt="نمودار knowledge graph که ارتباط میان حوزهٔ محصول YouTube و حوزهٔ محصول X و مشکل یک سرورِ مؤثر بر YouTube را نشان می‌دهد." id="block-1b7bdddea6ba0629" data-anchor="">
+<figcaption id="block-8971a1db3bd5dfb7" data-anchor=""><span class="label">شکل <bdi dir="ltr">9-1</bdi>. </span>Knowledge graph که به‌شکل روشن مشکل حوزهٔ محصول YouTube (PA) ناشی از سروری در حوزهٔ محصول X را نشان می‌دهد</figcaption>
+</figure>
+
+<p id="block-34832f9007533437" data-anchor="">دسته‌بندی دارایی‌ها اصول سازمان‌دهی knowledge graph را فراهم می‌کند. Taxonomy سلسله‌مراتب دسته‌بندی می‌سازد و اجازه می‌دهد دارایی‌های سیستم، مثل سیستم‌ها، پایگاه داده یا <bdi dir="ltr" lang="en">pipeline</bdi>های داده را در دسته‌های وسیع‌تر و محدودتر سامان دهید. مثلاً سرور محتوای static می‌تواند زیرمجموعهٔ دستهٔ گسترده‌تر «سیستم‌های زیرساختی» باشد.</p>
+
+<p id="block-7f6df7e43ad46f44" data-anchor="">اغلب knowledge graph روی <bdi dir="ltr" lang="en">data lake</bdi> ساخته می‌شود تا به داده‌هایی که در غیر این صورت خام و بدون دسته‌بندی هستند ساختار و معنا بدهد. knowledge graph در حکم لایهٔ منطقی یا «<bdi dir="ltr" lang="en">index</bdi> هوشمند» روی <bdi dir="ltr" lang="en">dataset</bdi>های عظیم داخل <bdi dir="ltr" lang="en">data lake</bdi> عمل می‌کند، بدون پیوند به مدل خاص storage فیزیکی.</p>
+
+<p id="block-7ffb10d00cb41798" data-anchor="">این تحول برای observability ارزش زیادی دارد، چون دادهٔ خام پرحجم مثل <bdi dir="ltr" lang="en">log</bdi>، time series و trace می‌تواند در <bdi dir="ltr" lang="en">data lake</bdi> بماند و knowledge graph نمای سامان‌یافته و جامعی برای یافتن راه در آن فراهم کند. بررسی‌کننده می‌تواند بدون تخصص در سرویس‌های میانی از نمایش روشن سرویس و <bdi dir="ltr" lang="en">pipeline</bdi> در گراف استفاده کند تا سریع اطلاعاتی مثل نقطهٔ شروع مشکل و محصولاتی را که تحت تأثیرند به دست آورد و تحلیل را به‌طور چشمگیری <span id="id1644" data-type="indexterm" data-anchor=""></span><span id="id1645" data-type="indexterm" data-anchor=""></span>سریع‌تر کند.</p>
+
+<p id="block-a4430049604570ce" data-anchor="">هدف این تحول مداوم این است که incident response را بیشتر خودکار و هوشمند کند، از تحلیل به‌شدت متکی به انسان به توانایی پیش‌دستانه و پیش‌بینانه برسد و در نهایت سیستم‌های resilient و کارآمدتری داشته باشیم. هم‌زمان استفاده از <bdi dir="ltr" lang="en">data lake</bdi>، knowledge graph و دسته‌بندی دارایی‌ها اجازه می‌دهد <bdi dir="ltr" lang="en">AI</bdi><sup><a id="id1646-marker" data-type="noteref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1646" data-fragment="id1646" role="doc-noteref" data-anchor="">2</a></sup> شاید از این <bdi dir="ltr" lang="en">dataset</bdi>ها برای گسترش مدل‌های آموزش‌دیده از طریق رابط Model Context Protocol (MCP) یا <bdi dir="ltr" lang="en">retrieval-augmented generation</bdi> (<bdi dir="ltr" lang="en">RAG</bdi>) یا هر دو استفاده کند.<sup><a id="id1647-marker" data-type="noteref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1647" data-fragment="id1647" role="doc-noteref" data-anchor="">3</a></sup></p>
+
+<p id="block-caf3fba2d6a6eb88" data-anchor="">تحول monitoring باعث گذار از observability متمرکز بر سرویس به <a href="https://sre.google/resources/practices-and-processes/product-focused-reliability-for-sre">observability متمرکز بر محصول</a> شده است، با تأکید بر فهم سیگنال‌هایی که مستقیماً بر مشتریان اثر دارند. شناخت شیوهٔ تعامل مشتری با محصول مهم‌تر از دانستن تعداد دقیق نُه‌های availability تک‌سرویس‌هاست (بخش <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_customer_centric_monitoring" data-fragment="ch09_customer_centric_monitoring">«Monitoring مشتری‌محور»</a> را ببینید).</p>
+
+<p id="block-f803d3a825af0c3f" data-anchor="">Observability به‌عنوان رشته‌ای تخصصی، روند مداوم بهبود در monitoring سیستم و incident response است. این پیشرفت اغلب با گرایش‌ها و دوره‌های تازه‌ای شناخته می‌شود که نام‌هایی مثل <a href="https://oreil.ly/B5XFg">«Observability <bdi dir="ltr">2.0</bdi>»</a> و <a href="https://oreil.ly/rIlWo">نسخه‌های بعدی</a> دارند و به پیشرفت در روش‌ها و دیدگاه‌ها اشاره می‌کنند.</p>
+
+<p id="block-2a8ba432d3a1f893" data-anchor="">هدف حیاتی پشت این پیشرفت‌ها پشتیبانی مؤثرتر و پیشرفته‌تر از مهندسان on-call است. در زمان قطعی، هدف اصلی کوتاه‌کردن چشمگیر time to mitigation (TTM) <span id="id1648" data-type="indexterm" data-anchor=""></span><span id="id1649" data-type="indexterm" data-anchor=""></span>با بهبود توانایی فهم و تشخیص رفتار سیستم است. این metric که در incident management حیاتی است، مدتِ تشخیص مشکل از دید مشتری (بخش <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_customer_centric_monitoring" data-fragment="ch09_customer_centric_monitoring">«Monitoring مشتری‌محور»</a>) تا مهار یا رفع آن را نشان می‌دهد. هدف دوم کم‌کردن time to detect (TTD) <span id="id1650" data-type="indexterm" data-anchor=""></span><span id="id1651" data-type="indexterm" data-anchor=""></span><span id="id1652" data-type="indexterm" data-anchor=""></span>برای incident است که گاهی حتی جلوی اثر بر مشتری فراتر از SLA را می‌گیرد.</p>
+
+<p id="block-3f6597494f7e8a19" data-anchor="">به همین دلیل کاهش TTM مستقیماً به کاهش <span id="id1653" data-type="indexterm" data-anchor=""></span><span id="id1654" data-type="indexterm" data-anchor=""></span>time to resolve (TTR) می‌انجامد. سود نهایی رفع سریع‌تر، بازگشت به عملیات عادی است که در آن ظرفیت، چرخهٔ release و سلامت سیستم مطابق انتظارند. تحول observability به مهندسان توان می‌دهد حتی در مواجهه با <span id="id1655" data-type="indexterm" data-anchor=""></span>اختلال سیستم، تداوم کسب‌وکار و رضایت بالای مشتری را حفظ کنند.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-1d6f9f99c1173420" data-anchor=""><div id="from-monitoring-to-observability:-a-modern-approach" class="sect1" data-anchor="">
+<h1 id="block-789d8c7af8a5e31a" data-anchor="">از monitoring به observability: رویکردی مدرن</h1>
+
+<p id="block-7f6ed065fb77ee4b" data-anchor="">یکی از <span id="id1656" data-type="indexterm" data-anchor=""></span>جنبه‌های کلیدی ادارهٔ موفق SRE توان درک عمیق نحوهٔ کار سیستم است. مرور design document و گفت‌وگو با تیم توسعهٔ محصول در شروع بخش مهمی از آن است. وقتی سیستم در production اجرا می‌شود، برای شناسایی مشکل‌های احتمالی و واقعی به چیز بیشتری نیاز دارید. اینجا observability مدرن وارد می‌شود. امروز باید علاوه بر اینکه چیزی خراب است، بگوید چطور و چرا خراب شده. حتی می‌توان پلتفرم‌های مدرن observability را به کار گرفت تا زمان احتمالی خرابی سیستم را پیش‌بینی کنند.</p>
+
+<p id="block-eec7496abe29e3cb" data-anchor="">با تکامل سیستم‌ها این نیاز پررنگ‌تر شده است. در گذشته سیستم‌ها ساده‌تر بودند و اغلب چند مؤلفهٔ بزرگ monolithic داشتند. راه‌اندازی monitoring برایشان کار دستی زیادی می‌خواست. مثلاً سیستمی مثل Prometheus را دستی پیکربندی می‌کردید و مشخص می‌کردید از کدام سرورها time series را scrape کند. سپس برای هر مؤلفه dashboard دستی می‌ساختید، شاید یکی برای پایگاه داده، یکی برای middleware و احتمالاً یکی برای رفتار سمت <bdi dir="ltr" lang="en">client</bdi>.</p>
+
+<p id="block-d7c15d08e879f4f0" data-anchor="">سیستم‌های مدرن اغلب بسیار پیچیده‌ترند و معماری مبتنی بر microservice رایج است. Microservice مزایای بسیاری مانند releaseهای مستقل، جداسازی بهتر دغدغه‌ها و مدیریت ساده‌تر ظرفیت دارد. از دید observability، این سیستم‌ها چالش دارند. پیکربندی دستی dashboard و هشدار برای صدها یا هزاران سرویس عملاً ناممکن می‌شود. با افزایش شمار مؤلفه‌های درگیر هر درخواست، tracing ارزش بیشتری پیدا می‌کند. دنبال‌کردن یک درخواست در workloadها به فهم جریان داده در سیستم و پیدا کردن bottleneckهای <bdi dir="ltr" lang="en">latency</bdi> و مشکلات دیگر کمک می‌کند.</p>
+
+<p id="block-2497a114124ca12e" data-anchor="">برای مدیریت این پیچیدگی، تجربهٔ ما نشان داده راهبرد مؤثر سه حوزهٔ کلیدی را ترکیب می‌کند:</p>
+
+<ul id="block-004cedc836c5d142" data-anchor="">
+<li id="block-349c3e4901f60cbb" data-anchor="">
+<p id="block-0dd84a5d44212811" data-anchor="">Dashboardهای آمادهٔ استفاده</p>
+</li>
+<li id="block-63390482da73c4b5" data-anchor="">
+<p id="block-f9dae18da46bab61" data-anchor="">Alerting هوشمند</p>
+</li>
+<li id="block-354502eff07eea84" data-anchor="">
+<p id="block-d0dfc0423a4a0628" data-anchor="">Mitigation خودکار</p>
+</li>
+</ul>
+
+<p id="block-95c7b1ba590647fa" data-anchor="">بررسی می‌کنیم در Google چگونه از این راهبردها برای رساندن دادهٔ لازم به تیم‌ها استفاده می‌کنیم تا سیستمشان را کامل بشناسند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-195d17ae68f5470d" data-anchor=""><div id="ch09_from_manual_to_out_of_the_box_dashboards" data-anchor="">
+<h2 id="block-87add49c82da0bd2" data-anchor="">از dashboardهای دستی به dashboardهای آماده</h2>
+
+<p id="block-b2d60fcc8768ee79" data-anchor="">در دوران monolith، dashboardها <span id="ddshtmp" data-type="indexterm" data-anchor=""></span><span id="obsrv_dyndshtemp" data-type="indexterm" data-anchor=""></span><span id="dshbrdtemp_observ" data-type="indexterm" data-anchor=""></span>نقش اصلی را داشتند، اما ساخت و نگه‌داری آن‌ها منشأ toil بود. در دنیای microservice این میزان toil بازدارنده است. برای حل مشکل سیستمی ساختیم که بخش بزرگی از ساخت dashboard را خودکار می‌کند.</p>
+
+<p id="block-2f1c5f5892e60440" data-anchor="">سیستم monitoring داخلی ما، <a href="https://oreil.ly/z2gMQ">Monarch</a>، سرویس‌ها را خودکار پیدا می‌کند. چون microserviceها اغلب از کتابخانه‌های یکسان استفاده می‌کنند، مثلاً برای RPC، storage یا authentication، time seriesهای مشترک خودکار به‌شکلی یکسان میان تمام مؤلفه‌ها نگه داشته می‌شوند. Templateهای پویای dashboard ساختیم تا SRE جنبه‌های گوناگون سرویس را ببیند، مثلاً dashboard مربوط به RPC یا استفاده از حافظه، و سیستمی ساختیم که خودکار تشخیص دهد کدام dashboard برای کدام سرویس کاربرد دارد. این پویایی اجازه می‌دهد dashboard نمای متناسب با زمینه و وضعیت خاص سیستم مورد بررسی کاربر ارائه کند. SRE می‌تواند سرویس مدنظر را انتخاب و مجموعهٔ خودکار dashboardهای احتمالاً سودمند را مرور کند. این تحول مهمی نسبت به دید قبلی ماست که بر انتخاب و ساخت دستی چند dashboard کلیدی برای سرویس تأکید داشتیم.</p>
+
+<p id="block-99f3fdd6a40d7e5b" data-anchor="">این روش همچنین دوباره‌کاری dashboard را کم و mitigation قطعی پیچیده را آسان می‌کند. وقتی تیم‌ها برای رفع قطعی نیاز به همکاری دارند، می‌توانند سیستم‌های یکدیگر را ببینند و مطمئن باشند داده‌ای که می‌بینند هم‌خوان است. این درک مشترک جلوی وضعیتی را می‌گیرد که عددهای سمت <bdi dir="ltr" lang="en">client</bdi> و سرور فقط به‌دلیل تفاوت قرارداد قالب‌بندی dashboardهای دستی همخوان به نظر نرسند. نگه‌دارندگان کتابخانه‌های مشترک هم می‌توانند dashboard مرتبط با آن کتابخانه‌ها را عرضه کنند تا SREهای گردانندهٔ سرویس همیشه به بهترین دادهٔ observability خروجی کتابخانه دسترسی داشته باشند.</p>
+
+<p id="block-c255d410e2c6d10f" data-anchor="">با بلوغ روش‌های observability دیدیم دشوارترین قطعی‌ها اغلب مستلزم شکستن time seriesها بر اساس بعدهایی با cardinality بسیار بالا هستند، یعنی تعداد بسیار زیادی مقدار یکتا از میلیون تا تریلیون یا حتی نامحدود مانند نام کاربر یا آدرس IP. این وضعیت ما را به محدودیت ذاتی stack مانیتورینگ رساند. پلتفرم‌های metric مثل Prometheus و Monarch در دادهٔ ساخت‌یافتهٔ low-cardinality عالی‌اند، اما همان‌طور که خواهیم گفت با حجم عظیم time series پرشمار مشکل دارند. سیستم‌های logging ما می‌توانند این سطح cardinality را ثبت کنند و برای تحلیل موردی لازم حین incident کندتر و پرهزینه‌ترند. دادهٔ high-cardinality برای پیدا کردن عوامل آغازگر failureهای پیچیده بسیار باارزش است. هزینه و اثر performance جای‌دادن اجباری آن در مدل metric باعث می‌شود نگه‌داری همه‌چیز عملی نباشد. این چالش همچنان مهم و حل‌نشده است و دنبال روش‌هایی هستیم که از هر دو سو بهره بگیریم: شناخت عمیق حاصل از دادهٔ high-cardinality بدون فشار بیش از حد <span id="id1657" data-type="indexterm" data-anchor=""></span><span id="id1658" data-type="indexterm" data-anchor=""></span><span id="id1659" data-type="indexterm" data-anchor=""></span>بر سیستم‌های پایه (بخش <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_high_availability_telemetry_versus_analytics_telemetry" data-fragment="ch09_high_availability_telemetry_versus_analytics_telemetry">«Telemetry با availability بالا و telemetry تحلیلی»</a> را ببینید).</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2acf8bbe64502e21" data-anchor=""><div id="ch09_from_static_thresholds_to_intelligent_alerting" data-anchor="">
+<h2 id="block-f34debbef9383aaf" data-anchor="">از threshold ثابت به alerting هوشمند</h2>
+
+<p id="block-c9c355543576bfb5" data-anchor="">داشتن dashboard مشترک <span id="obsrv_intalrt" data-type="indexterm" data-anchor=""></span><span id="alrt_int" data-type="indexterm" data-anchor=""></span><span id="intalrt_obsrv" data-type="indexterm" data-anchor=""></span>شروع بسیار خوبی است. هشدارها چطور؟ همان چالش پیکربندی دستی dashboard اینجا هم وجود دارد. در دنیای microservice، تعریف جداگانهٔ هشدار برای هر سرویس خطر نقطهٔ کور دارد. به‌خصوص دربارهٔ هشدار مبتنی بر علت، مثلاً quota و مصرف منابع، صدق می‌کند که حتی با اولویت دادن به هشدار مبتنی بر SLO همچنان سودمندند. اگر فراموش کنیم برای تمام‌شدن quota در یکی از microserviceها هشدار بگذاریم چه؟</p>
+
+<p id="block-813c2efc2567ba20" data-anchor="">فرض کنید چند microservice داریم و می‌خواهیم وقتی خطای RPC زیادی می‌دهند هشدار بگیریم. می‌توانیم threshold ثابتی مثل <bdi dir="ltr">0.05%</bdi> خطا برای همهٔ سرویس‌ها بگذاریم. این راه آسان ولی کم‌دقت است و نادیده می‌گیرد که بعضی سرویس‌ها ترافیک کمی دارند و بعضی هزاران query در ثانیه پردازش می‌کنند. با threshold ثابت ممکن است نفر on-call را برای سرویسی کم‌ترافیک پس از شکست چند query بیدار کنیم و هم‌زمان برای سرویس پرترافیک بیش از حد آسان بگیریم، جایی که حتی نرخ خطای کم کاربران زیادی را درگیر می‌کند.</p>
+
+<p id="block-484629fb403a3494" data-anchor="">برای همین سیستم‌هایی ساخته‌ایم که از آمار یا machine learning برای تعیین baseline رفتار سیستم و هشدار هنگام مشاهدهٔ انحراف از آن استفاده می‌کنند (<a data-type="xref" data-chapter="app07" href="#/read/site-reliability-engineering/app07/appg" data-fragment="appg">پیوست G</a> را ببینید). این راهکار مستحکم‌تر است و تعادل خوبی بین روش یکسان برای همه و ساخت هشدار سفارشی برای هر جنبه از هر سیستم ایجاد می‌کند. با افزودن تحلیل برای تشخیص زمان حیاتی‌شدن یک علامت، از توصیهٔ سادهٔ «بر اساس نشانه هشدار بدهید» چاپ پیش فراتر می‌رود و خستگی ناشی از هشدار را به‌طور چشمگیری کم می‌کند. هشدارهایی که به‌شکل عمومی برای همهٔ سرویس‌های Google تعریف کرده‌ایم اکنون نزدیک یک‌پنجم هشدارهای رسیدگی‌شده توسط SREها را تشکیل می‌دهند. این automation به مهندسان فرصت می‌دهد روی بهترین کارشان تمرکز کنند: ساخت هشدار برای موارد منحصربه‌فرد و پیچیده و رفتار تازهٔ سیستم‌های جدید. observability خودکار مشکلات متداول هم به بخشی استاندارد و ضروری از جعبه‌ابزار ما تبدیل شده است.</p>
+
+<p id="block-060d6993eb7b16a7" data-anchor="">هشدارهای افقی سراسری <span id="id1660" data-type="indexterm" data-anchor=""></span>قدرتمندند و همین نیاز را در سطح جزئی‌تر هم دیدیم. همهٔ سرویس‌ها از <a href="https://oreil.ly/DhyoW">Tensor Processing Unit (TPU)</a> استفاده نمی‌کنند و برای سرویس‌هایی که استفاده می‌کنند، هشدار مشترک سلامت TPU حیاتی است. به همین شکل، سرویس‌های زیادی ممکن است به کتابخانهٔ مشترک authentication متکی باشند یا کاشی‌های نقشه را نمایش دهند. این شناخت باعث شد سیستم‌هایی برای ساخت هشدار افقی بسازیم که برای <em>زیرمجموعهٔ</em> مشخصی از سازمان اعمال می‌شوند. این ساختار به تیم‌های نگه‌دارندهٔ این مؤلفه‌های مشترک، چه سخت‌افزار و چه نرم‌افزار، امکان می‌دهد خودکار alerting با کیفیت تخصصی به همهٔ کاربرانشان بدهند و monitoring یکپارچه و جامع را برای هر سرویسی که به آن اکوسیستم می‌پیوندد فراهم کنند. ایدهٔ template قابل‌استفادهٔ مجدد هشدار پیشینه دارد (تیم‌ها دو دهه پیش کتابخانه‌های هشدار <span class="keep-together">قابل‌استفادهٔ مجدد</span> ساختند)، اما این رویکرد از بهبودی گاه‌به‌گاه به راهبردی استاندارد، متمرکز و سراسری تکامل یافته است.</p>
+
+<p id="block-90885a569b992eb1" data-anchor="">نتیجه‌گیری معنادار پیش از آنکه مسئله به مشکل بزرگی تبدیل شود، سنگ بنای observability مدرن است. مدل‌های <bdi dir="ltr" lang="en">AI</bdi> می‌توانند با دادهٔ تاریخی آموزش ببینند تا رفتار عادی را یاد بگیرند. وقتی دادهٔ تازه حتی به‌شکلی ظریف اما معنادار از رفتار یادگرفته‌شده دور شود، به‌عنوان ناهنجاری علامت می‌خورد. این کار نویز هشدار را کم می‌کند و threshold پویایی را ممکن می‌کند که خودکار تنظیم می‌شود. Predictive monitoring دادهٔ تاریخی را یک گام فراتر به کار می‌گیرد و با <bdi dir="ltr" lang="en">AI</bdi> رفتار آیندهٔ سیستم، مثل نیاز منابع یا failure احتمالی، را پیش‌بینی می‌کند. تیم‌ها می‌توانند <span id="id1661" data-type="indexterm" data-anchor=""></span><span id="id1662" data-type="indexterm" data-anchor=""></span><span id="id1663" data-type="indexterm" data-anchor=""></span>پیش از وقوع مشکل به آن بپردازند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3683670710c83418" data-anchor=""><div id="ch09_from_investigation_to_automatic_mitigation" data-anchor="">
+<h2 id="block-8da9a5f38a0754ad" data-anchor="">از بررسی تا mitigation خودکار</h2>
+
+<p id="block-1457cd23bfafbfc6" data-anchor="">پیش‌تر وقتی هشداری فعال می‌شد، <span id="id1664" data-type="indexterm" data-anchor=""></span><span id="id1665" data-type="indexterm" data-anchor=""></span><span id="id1666" data-type="indexterm" data-anchor=""></span>SRE می‌توانست چند dashboard را بخواند تا بفهمد چه در جریان است. در معماری مدرن microservice، قطعی شاید ده‌ها مؤلفه را درگیر کند که به روش‌های پیچیده و مرتبط دچار failure شده‌اند و روش دستی را بسیار پرهزینه‌تر کنند. پژوهش ما نشان می‌دهد SREها از الگوهای مشترک بررسی پیروی و مکرر نشانه‌های مشابه را کنترل می‌کنند. این رویکرد ثابت مانده و مقیاس به‌شدت بزرگ‌تر شده است. برای مدیریت این پیچیدگی، اکنون بررسی نشانه‌های رایج هنگام فعال‌شدن هشدار را خودکار می‌کنیم.</p>
+
+<p id="block-f7ca3aeb882aa899" data-anchor="">داریم برای SREها dashboardهایی می‌سازیم که <em>در پاسخ به هشدار</em> تولید می‌شوند. این dashboardها خلاصهٔ متداول‌ترین نشانه‌هایی را دارند که در بررسی قطعی وارسی می‌شوند. Automation این بررسی‌ها، به‌خصوص اگر در صدها microservice وابسته انجام شوند، TTM را به‌طور محسوسی کم می‌کند. SREها با فهرستی از مسائل شناسایی‌شدهٔ خودکار کار را شروع می‌کنند و از همان ابتدا از صفحهٔ خالی و playbook جلوترند. اگر ممکن باشد قدمی فراتر می‌گذاریم و mitigationهایی پیشنهاد می‌کنیم که SREها سریع اعمال کنند. نتیجه playbook سفارشی و خودکاری است که پیش از فعال‌شدن آن هشدار در آن زمینه وجود نداشت.</p>
+
+<p id="block-45d2e3aeb8e03f93" data-anchor="">ساخت dashboard هنگام هشدار کاربرد مستقیم اصل حذف toil در SRE است که هدفش کم‌کردن نظام‌مند بار کار عملیاتی تکراری است. می‌توانیم حتی یک قدم جلوتر برویم و <a href="https://oreil.ly/F334I">راهکارهای عمومی mitigation</a> را خودکار کنیم، یعنی پاسخ‌های ازپیش‌برنامه‌ریزی‌شده‌ای که به طیف گسترده‌ای از مسائل می‌پردازند، بدون اینکه لازم باشد مشکل دقیق فعلی را بدانیم. این کارها مدتی است بخشی از ابزار SRE هستند. اطمینان کنونی به روش‌های monitoring مدرن اکنون امکان automation آن‌ها را می‌دهد.</p>
+
+<p id="block-906cc55e174a7aae" data-anchor="">اگر سیستم بعد از release تازه افزایش معنادار آماری خطا یا <bdi dir="ltr" lang="en">latency</bdi> را تشخیص دهد، می‌تواند خودکار <bdi dir="ltr" lang="en">rollback</bdi> کند. اگر سرویس زیر بار سنگین است، می‌توان خودکار ظرفیتش را بالا برد. اگر cluster نشانهٔ failure دارد، می‌توان خودکار ترافیک را از آن خارج کرد.</p>
+
+<p id="block-a1e265e82b5d663c" data-anchor="">می‌توانیم با پیش‌بینی مسئله و اجرای mitigation پیش از اثر بر کاربران، این automation را بهتر کنیم. این ما را به سمت سیستم‌های self-healing می‌برد که در آن‌ها <bdi dir="ltr" lang="en">agent</bdi>ها برای حفظ سلامت سیستم اقدام می‌کنند، پیش از آنکه نیاز به بازگرداندن سلامت باشد. مثلاً می‌توان از این روش برای درخواست افزایش جزئی quota در پاسخ به هجوم کاربر و کمبود پیش‌بینی‌شدهٔ منابع استفاده کرد. این چیدمان مهندسان را از toil واکنش همیشگی به مشکل شناخته‌شده آزاد می‌کند تا روی بهبود معماری و جنبه‌های بنیادی‌تر reliability تمرکز کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-4908e8e0d791e7e4" data-anchor=""><div id="ch09_moving_forward" data-anchor="">
+<h2 id="block-e0a4ab882e94ab4b" data-anchor="">مسیر پیش رو</h2>
+
+<p id="block-915f76676b7a7435" data-anchor="">بهره‌گیری از شناخت پیش‌دستانه، کاوش پویای داده و automation هوشمند، دید عمیقی از سلامت و رفتار سیستم به SREها می‌دهد. این رویکرد ترکیبی کمک می‌کند بررسی کنیم سیستم آن‌طور که فکر می‌کنیم کار می‌کند یا نه. اگر نه، کجا تفاوت دارد و چه باید کرد؟ چنین ارزیابی‌ای اقدام فوری و آگاهانه را ممکن می‌کند که در نهایت به سرویس باثبات‌تر و قابل‌اتکاتر می‌رسد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4482cbad95263642" data-anchor=""><div id="ch09_high_availability_telemetry_versus_analytics_telemetry" class="sect1" data-anchor="">
+<h1 id="block-bb4e53a0aef25ae4" data-anchor="">Telemetry با availability بالا و telemetry تحلیلی</h1>
+
+<p id="block-6acb9f93b090ee88" data-anchor=""><em>Telemetry تحلیلی</em> که <span id="id1667" data-type="indexterm" data-anchor=""></span><span id="id1668" data-type="indexterm" data-anchor=""></span>تأخیر قابل‌تحملی در پردازش داده (چند ثانیه تا چند دقیقه) می‌پذیرد، زیربنای <em>observability analytics</em> است. منظور کاربرد اطلاعات جامع و تحلیل پیچیده برای نتایج مهم observability مانند درک بهتر نحوهٔ کار یا failure سیستم است. <em>Telemetry با availability بالا</em> بر پاسخ فوری به رویدادهای حیاتی تمرکز دارد. هر دو نوع برای چرخهٔ عمر سیستم و راهبرد پاسخ ضروری‌اند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-16530bfb780f09f1" data-anchor=""><div id="ch09_high_availability_telemetry" data-anchor="">
+<h2 id="block-ab3acd7c39e4f864" data-anchor="">Telemetry با availability بالا</h2>
+
+<p id="block-410f57d9daeedc05" data-anchor="">تمرکز <span id="havtelem" data-type="indexterm" data-anchor=""></span><span id="incmit_havtelem" data-type="indexterm" data-anchor=""></span><span id="miti_hiavtel" data-type="indexterm" data-anchor=""></span>telemetry با availability بالا، ممکن‌کردن تشخیص و پاسخ فوری به مسئلهٔ عملیاتی با تحویل داده با کمترین تأخیر است. این فوریت برای حفظ ثبات و reliability سیستم حیاتی است، چون هشدار را بی‌درنگ فعال می‌کند و اطلاعات لحظه‌ای لازم برای mitigation سریع incident را می‌دهد. هدف اصلی آسان‌کردن اقدام سریع و قاطع است. به همین دلیل پشتوانهٔ راهبرد عملیاتی مؤثر در موقعیت حساس به زمان است.</p>
+
+<p id="block-b52a50bc7bc95513" data-anchor="">کاربردهای متداول telemetry با availability بالا عبارت‌اند از:</p>
+<dl id="block-a5f2eaa8cbe9cc1d" data-anchor="">
+<dt id="block-74380747c12666e0" data-anchor="">Control loopها</dt>
+<dd id="block-260a05e90f06e8f4" data-anchor="">
+<p id="block-b1fa39009baccae5" data-anchor="">کنترل سیستم‌هایی که برای تنظیمات مربوط به availability بالا بازخورد فوری می‌خواهند، مثل مدیریت ترافیک، load balancing و کنترل شبکه</p>
+</dd>
+<dt id="block-e5a28fc5c8795fd6" data-anchor="">Alerting</dt>
+<dd id="block-898a651f07677b6d" data-anchor="">
+<p id="block-a97a65c5c83b7cc2" data-anchor="">فعال‌کردن هشدار وقتی metricهای حیاتی از thresholdهای تعیین‌شده عبور می‌کنند تا پاسخ سریع ممکن باشد</p>
+</dd>
+<dt id="block-71345daa99465440" data-anchor="">Fault detection</dt>
+<dd id="block-797edf4c6635619b" data-anchor="">
+<p id="block-81d358644907ed81" data-anchor="">شناسایی و mitigation خرابی هم‌زمان با رخداد</p>
+</dd>
+<dt id="block-ce116af0cd51e0a6" data-anchor="">Monitoring امنیتی</dt>
+<dd id="block-415346c24e63c330" data-anchor="">
+<p id="block-d017d2c886d227a4" data-anchor="">تشخیص و پاسخ لحظه‌ای به تهدید امنیتی برای کم‌کردن آسیب احتمالی</p>
+</dd>
+<dt id="block-9a841587adcadecb" data-anchor="">Proberها</dt>
+<dd id="block-a8005b97fa3553de" data-anchor="">
+<p id="block-af3133b934a496d3" data-anchor="">استفاده از synthetic monitoring برای دریافت بازخورد با availability بالا از سلامت سرویس با شبیه‌سازی رفتار کاربر</p>
+</dd>
+<dt id="block-f8baacf21864f4e9" data-anchor="">رسیدگی به incident</dt>
+<dd id="block-06fbdde91ad519a0" data-anchor="">
+<p id="block-8aba64a4e651a9e7" data-anchor="">ارائهٔ داده و هشدار کم‌<bdi dir="ltr" lang="en">latency</bdi> برای mitigation سریع و کاهش دامنهٔ اثر و مدت رویداد</p>
+</dd>
+</dl>
+
+<p id="block-7ca48a968ea278d9" data-anchor="">الزامات telemetry با availability بالا بر سرعت و اقدام فوری تمرکز دارند:</p>
+<dl id="block-07a343910709e7ae" data-anchor="">
+<dt id="block-2b4fdafff0de2255" data-anchor=""><bdi dir="ltr" lang="en">Latency</bdi> کم</dt>
+<dd id="block-0dadebae7730d8fb" data-anchor="">
+<p id="block-a7b780fa316814bd" data-anchor="">داده <span id="lat_hiavtel" data-type="indexterm" data-anchor=""></span>باید با کمترین تأخیر، معمولاً از کمتر از یک ثانیه تا چند ثانیه، ثبت و پردازش شود. این برای بازخورد سریع و کنترل واکنشی سیستم‌ها حیاتی است.</p>
+</dd>
+<dt id="block-79aee3d9be48a0a8" data-anchor=""><bdi dir="ltr" lang="en">Throughput</bdi> بالا</dt>
+<dd id="block-859751a9fa3ddfd1" data-anchor="">
+<p id="block-15c615f273635e8d" data-anchor="">سیستم باید حجم بالای داده را پیوسته و کارآمد پردازش کند تا با جریان دارای availability بالا همگام بماند.</p>
+</dd>
+<dt id="block-bf32eff4e424d115" data-anchor="">Reliability بالا</dt>
+<dd id="block-88cd2f721474f59a" data-anchor="">
+<p id="block-34bbe939707a536c" data-anchor="">Data <bdi dir="ltr" lang="en">pipeline</bdi> باید reliability بالایی داشته باشد تا هشدار حیاتی یا سیگنال کنترلی از دست نرود.</p>
+</dd>
+<dt id="block-2efc4d558ed674a1" data-anchor="">پردازش ساده</dt>
+<dd id="block-2b5d2d7659df1565" data-anchor="">
+<p id="block-4965aea4e1588b56" data-anchor="">پردازش باید سبک و متمرکز بر metric و thresholdهای فوری باشد تا <span id="id1669" data-type="indexterm" data-anchor=""></span><span id="id1670" data-type="indexterm" data-anchor=""></span><span id="id1671" data-type="indexterm" data-anchor=""></span>پاسخ سریع به مشکلات ممکن شود.</p>
+</dd>
+</dl>
+<div data-type="note" id="block-0dc47ecf7265f0c9" data-anchor=""><h6 id="block-b907620f29c67989" data-anchor="">نکته</h6>
+<p id="block-d4b454517c854eec" data-anchor="">Ingestion، ذخیره و query مربوط به time series با cardinality بالا برای <bdi dir="ltr" lang="en">latency</bdi> کم و reliability در سیستم‌های دارای availability بالا مهم است که برای metricهای cardinality نامحدود مانند دادهٔ مربوط به تک‌کاربر یا تک‌درخواست ساخته نشده‌اند.</p>
+</div>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a9991954b4458836" data-anchor=""><div id="ch09_analytics_telemetry" data-anchor="">
+<h2 id="block-db26ab47309db9a1" data-anchor="">Telemetry تحلیلی</h2>
+
+<p id="block-7e58b3ee9cd2a4d8" data-anchor="">Telemetry تحلیلی <span id="anatelem" data-type="indexterm" data-anchor=""></span><span id="incinv_anatelem" data-type="indexterm" data-anchor=""></span>می‌تواند تأخیر بیشتری در پردازش داده تحمل کند که معمولاً چند ثانیه تا چند دقیقه و گاهی بیشتر است. این تأخیر پذیرفتنی است چون چنین telemetry بر ارائهٔ اطلاعات جامع و پشتیبانی از تحلیل‌های پیچیده‌ای تمرکز دارد که به راهبرد بلندمدت و بررسی incident جهت می‌دهند. این روش محاسبه و تجمیع پیچیده‌تر داده را ممکن می‌کند و بر شناخت رفتار سیستم تمرکز دارد، در زمانی که لزومی به واکنش فوری نیست.</p>
+
+<p id="block-20516f8d78402c5a" data-anchor="">کاربردهای متداول telemetry تحلیلی عبارت‌اند از:</p>
+<dl id="block-940a9e4dd700e258" data-anchor="">
+<dt id="block-62ac8a2fde83a1a3" data-anchor="">تحلیل روند</dt>
+<dd id="block-f3b3a7b503bd0b5e" data-anchor="">
+<p id="block-ee07d20dc7901395" data-anchor="">شناسایی روندها و الگوهای بلندمدت برای پیش‌بینی مشکلات احتمالی آینده</p>
+</dd>
+<dt id="block-62c695980b5f67fd" data-anchor="">بهینه‌سازی performance</dt>
+<dd id="block-3649b625b17429b2" data-anchor="">
+<p id="block-21f3913722e62cbd" data-anchor="">پیداکردن bottleneckهای سیستم و زمینه‌های بهبود در گذر زمان</p>
+</dd>
+<dt id="block-0395b3c74f4dfc28" data-anchor="">برنامه‌ریزی ظرفیت</dt>
+<dd id="block-b3963329ef977b91" data-anchor="">
+<p id="block-ec36fabf0f886725" data-anchor="">پیش‌بینی نیاز آیندهٔ منابع بر اساس داده و روند تاریخی</p>
+</dd>
+<dt id="block-08e9f1c9d2d7c038" data-anchor="">تحلیل عوامل آغازگر incident</dt>
+<dd id="block-9a5be090ca0cb976" data-anchor="">
+<p id="block-3a3e7ace2232a504" data-anchor="">بررسی incidentهای گذشته با وارسی دادهٔ دقیق و تجمیع‌شده برای درک علت‌های زیربنایی</p>
+</dd>
+<dt id="block-8f0ebb9b168eaa03" data-anchor="">Auditهای امنیتی</dt>
+<dd id="block-eb89c062c8768f8d" data-anchor="">
+<p id="block-815bae98ceda143f" data-anchor="">تحلیل دادهٔ تاریخی برای شناسایی رخنهٔ احتمالی امنیتی یا فعالیت مشکوکی که شاید در لحظه دیده نشده باشد</p>
+</dd>
+<dt id="block-93db5a18902535dc" data-anchor="">تحلیل کسب‌وکار</dt>
+<dd id="block-29ee0c114d0d77b3" data-anchor="">
+<p id="block-f82115b5a0de32ab" data-anchor="">تحلیل time series مربوط به کسب‌وکار برای درک عملکرد، شناسایی <span id="id1672" data-type="indexterm" data-anchor=""></span><span id="id1673" data-type="indexterm" data-anchor=""></span>فرصت‌ها و تصمیم‌گیری داده‌محور</p>
+</dd>
+</dl>
+
+<p id="block-95a1c2133bee7aa9" data-anchor="">الزامات <span id="id1674" data-type="indexterm" data-anchor=""></span>telemetry تحلیلی به تحلیل جامع اولویتی بالاتر از پاسخ فوری می‌دهند:</p>
+<dl id="block-efcb216c9084ec69" data-anchor="">
+<dt id="block-7d6a7740620a175e" data-anchor="">تجمیع و ذخیرهٔ داده</dt>
+<dd id="block-a060676b51cea088" data-anchor="">
+<p id="block-49aaf382d7c71108" data-anchor="">سیستم باید بتواند حجم بالای دادهٔ تاریخی را برای تحلیل بلندمدت تجمیع و ذخیره کند. این الزام از کارهایی مانند تحلیل روند و برنامه‌ریزی ظرفیت پشتیبانی می‌کند.</p>
+</dd>
+<dt id="block-dbdf9af47001309c" data-anchor="">پردازش پیچیده</dt>
+<dd id="block-a3840db72e9d6884" data-anchor="">
+<p id="block-5dc312dbb8260716" data-anchor="">سیستم باید مدل داده و زبان query منعطف داشته باشد تا طیف وسیعی از تحلیل دادهٔ high-cardinality از audit امنیتی تا بهینه‌سازی performance، از جمله محاسبات پیچیده‌ای مثل اعمال مدل‌های machine learning، ممکن شود.</p>
+</dd>
+<dt id="block-49ee12963461b490" data-anchor="">مقیاس‌پذیری</dt>
+<dd id="block-9bbed43be209f822" data-anchor="">
+<p id="block-16b14fb0019cb6a0" data-anchor="">با جمع‌آوری دادهٔ بیشتر برای تحلیل تاریخی، سیستم باید برای پردازش حجم رو‌به‌رشد داده در طول زمان مقیاس‌پذیر باشد.</p>
+</dd>
+<dt id="block-5203250e4fe3d377" data-anchor="">هزینهٔ کم</dt>
+<dd id="block-76908200b9af8d98" data-anchor="">
+<p id="block-b710959e90a96f79" data-anchor="">هزینهٔ کم حیاتی است، عمدتاً برای پشتیبانی از حجم عظیم دادهٔ تولیدشده با metricهای high-cardinality و امکان نگه‌داری آن برای مدت بیشتری تا زمینهٔ تاریخی و درک عمیق به دست آید.</p>
+</dd>
+<dt id="block-d34cda9ce1d8e27b" data-anchor="">کامل‌بودن داده</dt>
+<dd id="block-d9ac72850db29674" data-anchor="">
+<p id="block-dec48982d3c45057" data-anchor="">برای اطلاعات دقیق و تحلیل جامع آفلاین، اطمینان از کامل‌بودن داده (امکان بازیابی کل <bdi dir="ltr" lang="en">dataset</bdi> از سیستم) اغلب بر <bdi dir="ltr" lang="en">latency</bdi> کم اولویت دارد.</p>
+</dd>
+</dl>
+<div data-type="note" id="block-55a39d0f1cd1d5c0" data-anchor=""><h6 id="block-a86622ed42d03498" data-anchor="">نکته</h6>
+<p id="block-441e0b41fe645910" data-anchor="">تحلیل failure پیچیده اغلب نیاز دارد telemetry بر اساس ابعاد با cardinality بسیار بالا تفکیک شود، مثلاً شناسهٔ مشتری، نسخهٔ برنامه یا شناسهٔ session.</p>
+</div>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-bc0645c8e44486e8" data-anchor=""><div id="ch09_design_considerations" data-anchor="">
+<h2 id="block-a37de11b4c2a3fcb" data-anchor="">ملاحظات طراحی</h2>
+
+<p id="block-df3d102e2fd8bbea" data-anchor="">نیازهای متفاوت telemetry با availability بالا و telemetry تحلیلی که پیش‌تر گفتیم، هنگام ارزیابی کل سیستم‌های monitoring ملاحظات طراحی متفاوتی می‌طلبند.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-235295cd74031785" data-anchor=""><div id="ch09_high_availability_monitoring_systems" data-anchor="">
+<h3 id="block-660cb2dd0997d6cf" data-anchor="">سیستم‌های monitoring با availability بالا</h3>
+
+<p id="block-5f4e354a88393362" data-anchor="">Stack <span id="id1675" data-type="indexterm" data-anchor=""></span><span id="id1676" data-type="indexterm" data-anchor=""></span><span id="id1677" data-type="indexterm" data-anchor=""></span>monitoring با availability بالا باید dependency را تا حد ممکن کم کند. مثلاً هر سرویس در Google به monitoring وابسته است. سیستم‌های monitoring هم باید تا حد ممکن از وابستگی به همان سرویس‌های زیربنایی دوری کنند. وگرنه وقتی سرویس production مشکل دارد، احتمالاً monitoring هم هم‌زمان از کار می‌افتد. راهکار open source <a href="https://prometheus.io">Prometheus</a> و سیستم داخلی Google به نام <a href="https://oreil.ly/tTcaV">Monarch</a> نمونهٔ سیستم‌هایی هستند که برای monitoring با availability بالا طراحی شده‌اند.</p>
+
+<p id="block-1e22fa2eefc8bfa6" data-anchor="">سیستم monitoring با availability بالا باید دادهٔ جدیدتر را بر قدیمی‌تر مقدم بدارد. مهم‌ترین سؤال این است که سرویس تحت monitoring <em>حالا</em> درست کار می‌کند؟ با اولویت دادن به تازه‌ترین داده، سیستم برای نقاط دادهٔ واردشده از مدل first-in, first-out (FIFO) پیروی نمی‌کند و می‌تواند فوراً ارائهٔ تازه‌ترین داده را آغاز کند. اگر سیستم monitoring از کار بیفتد، طراحی به این شکل تضمین می‌کند تقریباً فوری با ضروری‌ترین داده‌ها آنلاین شوید.</p>
+
+<p id="block-e3c56b78ff461025" data-anchor="">اگر ناچار به trade-off هستید، تضمین کامل‌بودن داده را آسان‌گیرانه کنید تا availability بالا حفظ شود. در این مورد، برخلاف پایگاه دادهٔ سنتی، حتی دادهٔ ناقص برای کمک به گردانندهٔ سیستم در شرایط اضطراری بسیار مهم است.</p>
+<div data-type="tip" id="block-638b69e5f310d715" data-anchor=""><h6 id="block-d297164e1baa8fe2" data-anchor="">نکته</h6>
+<p id="block-94f6152e8bb5c877" data-anchor="">برای telemetry بهینه با availability بالا و کمترین I/O <bdi dir="ltr" lang="en">latency</bdi>، حافظه، SSD یا معماری حافظهٔ چندسطحی با <bdi dir="ltr" lang="en">latency</bdi> پایین را در نظر بگیرید. Query <bdi dir="ltr" lang="en">latency</bdi> مربوط به alerting را می‌توان با استفادهٔ گسترده از indexing، <a href="https://oreil.ly/vtiUU">hedged read</a> و materialized view باز هم بهتر کرد.</p>
+</div>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-44c8c7f7a94c11f8" data-anchor=""><div id="ch09_analytics_monitoring_systems" data-anchor="">
+<h3 id="block-0c8311205c2fa72a" data-anchor="">سیستم‌های monitoring تحلیلی</h3>
+
+<p id="block-e083f369c06f6800" data-anchor="">موارد استفادهٔ telemetry تحلیلی <span id="ams_descons" data-type="indexterm" data-anchor=""></span><span id="id1678" data-type="indexterm" data-anchor=""></span><span id="id1679" data-type="indexterm" data-anchor=""></span>trade-off متفاوتی دارند. سیستم‌هایی که برای این هدف ساخته می‌شوند اغلب از فناوری طراحی‌شده برای <bdi dir="ltr" lang="en">data warehouse</bdi> و تحلیل در مقیاس بالا بهره می‌برند. مثلاً در Google Cloud، سرویس‌هایی مانند BigQuery برای تحلیل حجم زیادی از دادهٔ <bdi dir="ltr" lang="en">log</bdi> به کار می‌روند.</p>
+
+<p id="block-22d5b4c190971582" data-anchor="">برای رسیدن به هزینهٔ کمِ قابل‌قبول، storage مربوط به telemetry تحلیلی معمولاً بر سیستم‌های ارزان ذخیره‌سازی روی دیسک ساخته می‌شود. اغلب برای محدودیت هزینه به‌طور گسترده از downsampling در دادهٔ time-series استفاده می‌شود.</p>
+
+<p id="block-ad108c0cdb11c2af" data-anchor="">کاربردهای telemetry تحلیلی معمولاً دادهٔ time-series بیشتر با دوره‌های بلندتر دارند، پس باید پردازش داده برای چنین مقیاسی طراحی شود. مثلاً engine پردازش داده برای بهبود مقیاس‌پذیری query به query optimization و برنامه‌ریزی پیشرفته نیاز دارد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-719c95a903559888" data-anchor=""><div id="ch09_seamless_user_experience" data-anchor="">
+<h2 id="block-ed78e29558f126ef" data-anchor="">تجربهٔ کاربری یکپارچه</h2>
+
+<p id="block-c2b3aa704be82683" data-anchor="">Telemetry با availability بالا <span id="id1680" data-type="indexterm" data-anchor=""></span><span id="id1681" data-type="indexterm" data-anchor=""></span><span id="id1682" data-type="indexterm" data-anchor=""></span><span id="id1683" data-type="indexterm" data-anchor=""></span>و telemetry تحلیلی الزام‌های متفاوت دارند. کاربر این سیستم‌ها نباید ناچار باشد برای ذخیره، پیکربندی و query هرکدام روش متفاوتی به کار ببرد. رابطی که با هر دو سیستم تعامل کند و تجربهٔ یکپارچه بدهد توصیه می‌شود.</p>
+
+<p id="block-b966cead9a4564aa" data-anchor="">مثلاً کاربر باید تنها یک کتابخانهٔ <bdi dir="ltr" lang="en">client</bdi> در برنامهٔ تحت monitoring ادغام کند و کتابخانه باید از همان رابط برای ingestion دادهٔ time-series به این سیستم‌ها استفاده کند. باید بتواند پارامترهای data retention، هشدار و تنظیمات دیگر را یکدست از طریق همان framework و UI پیکربندی کند. کاربر همچنین تنها باید برای پردازش داده با یک query endpoint و زبان تعامل داشته باشد. Query endpoint باید بتواند query را بر اساس ویژگی time series، retention policy و metadata دیگر به سیستم‌های storage مربوط هدایت کند.</p>
+
+<p id="block-8a858f3aa2627a9e" data-anchor="">با وجود تفاوت backend و راهبرد storage، ارائهٔ یک کتابخانهٔ ingestion سمت <bdi dir="ltr" lang="en">client</bdi>، framework یکپارچهٔ پیکربندی و query endpoint مشترک به کاربران اجازه می‌دهد با هر دو نوع telemetry بی‌وقفه تعامل کنند. این رویکرد مطمئن می‌شود کاربر هم به تازه‌ترین داده برای شناخت فوری و هم به سابقهٔ تاریخی کامل برای تحلیل عمیق دسترسی دارد، بدون نیاز به مدیریت یا جابه‌جایی بین دو سیستم جدا.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-ca7aaadd4a6e3853" data-anchor=""><div id="ch09_ingestion_evolution" class="sect1" data-anchor="">
+<h1 id="block-76d4f56044906a39" data-anchor="">تحول ingestion</h1>
+
+<p id="block-2417476d06d44aad" data-anchor="">ابزار observability ملاحظه‌ای کلیدی برای هر سرویس production است و تصمیم‌ها اثر سراسری بر سازمان دارند. این بخش بر جنبهٔ محوری ابزار یعنی تولید و ingestion سیگنال observability تمرکز می‌کند. توانمندی‌های این حوزه در دههٔ گذشته مدام تکامل پیدا کرده‌اند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d705f40930a46a27" data-anchor=""><div id="ch09_to_standardize_or_not_to_standardize" data-anchor="">
+<h2 id="block-0ff38358072cd91b" data-anchor="">چه زمانی استانداردسازی کنیم؟</h2>
+
+<p id="block-bf828d303273e5c2" data-anchor="">در بزرگ‌ترین محصولات <span id="obsrv_tolstndcons" data-type="indexterm" data-anchor=""></span><span id="tol_obsrv_stndcons" data-type="indexterm" data-anchor=""></span>Google مانند Search، YouTube و Cloud درجه‌ای از استانداردسازی برای ابزار observability اعمال می‌کنیم. دلایلش ساختار سلسله‌مراتبی عادی سازمان بزرگ، صرفهٔ ناشی از مقیاس و بار شناختی کمتر است. در کنار آن چند تیم SRE محصول مثل Waze SRE نسبتاً مستقل کار می‌کنند و دربارهٔ راهکار و ابزار observability خودشان تصمیم می‌گیرند.<sup><a id="id1684-marker" data-type="noteref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1684" data-fragment="id1684" role="doc-noteref" data-anchor="">4</a></sup></p>
+
+<p id="block-11ce72d0ff1f7566" data-anchor="">در کار با مشتریان Google Cloud با دیدگاه‌ها و الزام‌های بسیار متفاوت دربارهٔ پیاده‌سازی observability روبه‌رو می‌شویم. بعضی مشتریان دنبال راهکار کاملاً managed برای مشکلات مشخص‌اند و بعضی پلتفرم‌های عمومی‌تر، منعطف‌تر و مقرون‌به‌صرفه‌تر می‌خواهند.</p>
+
+<p id="block-da5aedf0ca1145db" data-anchor="">از این مشاهدات یاد گرفته‌ایم با اینکه محصولات observability به‌سرعت پیشرفت کرده‌اند، سازمان‌ها معمولاً توان تغییرهای مداوم لازم برای سازگار شدن با هر روند تازه را ندارند. هر تغییر خطر شکستن monitoring حیاتی را دارد و هزینهٔ migration کد و آموزش دوبارهٔ تیم هم هست. موقع سنجش محصول جدید observability چند سؤال مهم مطرح می‌شوند:</p>
+
+<ul id="block-ef7aac52c19616da" data-anchor="">
+<li id="block-7db8378ca27aa6c1" data-anchor="">
+<p id="block-2cd029fec1a67942" data-anchor="">پشتیبانی محصول چقدر خوب است؟ اگر کتابخانهٔ open source است، جامعهٔ آن سابقهٔ خوبی در نگه‌داری، یعنی رفع bug و پاسخ به پرسش‌ها، دارد؟ اگر محصول SaaS اختصاصی است، ارائه‌دهندگان تعهد جدی و کاربران مشارکت فعال دارند؟</p>
+</li>
+<li id="block-96ebdcdd7e3b9fa3" data-anchor="">
+<p id="block-eebc22391cd52989" data-anchor="">محصول مطابق استاندارد صنعت است؟ گروهی صنعتی مثل <bdi dir="ltr" lang="en">Cloud Native</bdi> Computing Foundation (CNCF) آن را تأیید می‌کند؟</p>
+</li>
+<li id="block-44e86db1c2ba069b" data-anchor="">
+<p id="block-2265ac3dea2b0734" data-anchor="">آیا می‌توان آن را یکسان در همهٔ پلتفرم‌های شرکت، مثل backend، موبایل و وب، به کار برد؟</p>
+</li>
+<li id="block-bb66e0c99db03a13" data-anchor="">
+<p id="block-8b95d6bf55caa50e" data-anchor="">اگر محصول تازه پذیرفته نشود چه اتفاقی می‌افتد؟</p>
+</li>
+</ul>
+
+<p id="block-07086a4dfcf29967" data-anchor="">در بلندمدت migration به محصولات تازهٔ observability نتیجه می‌دهد، ولی تلاش و ریسک مرتبط را باید با دقت در نظر گرفت.</p>
+
+<p id="block-cba54cc895c77bb5" data-anchor="">بر پایهٔ این پرسش‌ها، الگویی که زیاد دیده‌ایم درخواست راهکارهای مطابق استانداردهای باز است که تا حد ممکن از نرم‌افزار open source استفاده و بر فناوری‌های جاافتادهٔ مشخص مثل Prometheus تمرکز می‌کنند. چرا؟ این فناوری‌ها هم کاربرد گسترده دارند و هم سیستم‌های باز مزیت‌های مشخصی می‌دهند. انتظار این است که با پذیرفتن نرم‌افزار open source بر پایهٔ استاندارد باز، کاربر در آینده دوباره مجبور به عوض‌کردن <bdi dir="ltr" lang="en">agent</bdi> مربوط به observability نشود (آن را با <bdi dir="ltr" lang="en">AI agent</bdi> اشتباه نگیرید). معمولاً همین‌طور است و می‌تواند <bdi dir="ltr" lang="en">agent</bdi> فعلی را به backend دلخواهش متصل کند.</p>
+
+<p id="block-24bfa296786eb53a" data-anchor="">بخش بعد دربارهٔ یکی از این <span id="id1685" data-type="indexterm" data-anchor=""></span><span id="id1686" data-type="indexterm" data-anchor=""></span>استانداردهای باز و مزایای آن است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-92167af0163b64be" data-anchor=""><div id="ch09_the_advent_of_opentelemetry" data-anchor="">
+<h2 id="block-a95e9d662bfdea1d" data-anchor="">ظهور OpenTelemetry</h2>
+
+<p id="block-ba829ffe01eea2ab" data-anchor="">بسیاری از سیستم‌های observability <span id="id1687" data-type="indexterm" data-anchor=""></span><span id="id1688" data-type="indexterm" data-anchor=""></span><span id="opstnd_obsrvsol" data-type="indexterm" data-anchor=""></span>از یکی از دو راه آغاز می‌کنند: جمع‌کردن <bdi dir="ltr" lang="en">log</bdi> و تلاش برای گرفتن بیشترین ارزش ممکن از آن، یا instrumentation اختصاصی برای ساخت و جمع‌آوری time series. سیستم observability خود Google به‌شکل کار داخلی و monolithic شروع شد. یاد گرفتیم هزینه و پیچیدگی تولید و ingestion داده از دشوارترین و ماندگارترین مسائل observabilityاند. تصمیم گرفتیم تجربهٔ سیستم داخلیمان Census را به کار بگیریم و با دیگر فروشندگان اصلی observability و سیستم‌های open source برای ایجاد استاندارد جدید صنعت، OpenTelemetry، همکاری کنیم.</p>
+
+<p id="block-7921d5e9e9c9f8cc" data-anchor="">OpenTelemetry (OTel) با در نظر گرفتن اصول کلیدی زیر شکل گرفت:</p>
+<dl id="block-d7581724e4ecb279" data-anchor="">
+<dt id="block-22d79584892f5a52" data-anchor="">باز</dt>
+<dd id="block-97fb3f2c3b34b6cc" data-anchor="">
+<p id="block-fb3ac567f61d0af8" data-anchor="">قالب داده‌ای بسازید که برای تبادل داده میان ارائه‌دهندگان observability و راهکارهای اختصاصی فعلی به‌اندازهٔ کافی منعطف باشد.</p>
+</dd>
+<dt id="block-f53933b1504dba5a" data-anchor="">توسعه‌پذیر</dt>
+<dd id="block-c8bdfe478bea9609" data-anchor="">
+<p id="block-b7cbf005bbbe9436" data-anchor="">سیگنال‌های موجود باید بتوانند از protocol و ابزار OpenTelemetry عبور کنند. هرکس باید بتواند OpenTelemetry را با نیاز observability خودش تطبیق دهد یا تنظیم کند.</p>
+</dd>
+<dt id="block-592a2107431e2ea9" data-anchor="">قابل‌همبسته‌سازی</dt>
+<dd id="block-ba6cdeaa154d72f5" data-anchor="">
+<p id="block-7258e58ca69bdb62" data-anchor="">سیگنال‌هایی که به‌طور سنتی پراکنده بودند (trace، time series، <bdi dir="ltr" lang="en">log</bdi> و غیره) باید راحت به هم وصل شوند تا شناخت تازه ایجاد کنند.</p>
+</dd>
+<dt id="block-a2206681d89e2f76" data-anchor="">همگانی</dt>
+<dd id="block-fd2a5090fea78903" data-anchor="">
+<p id="block-6a0652bdd660b7ed" data-anchor="">همهٔ سیستم‌ها نیاز به observability دارند. OpenTelemetry باید بتواند برای پشتیبانی از آن‌ها به‌شکل عمودی و افقی بزرگ‌تر یا در صورت نیاز کوچک‌تر شود.</p>
+</dd>
+<dt id="block-567a6f66ce2ce1ee" data-anchor="">Loosely coupled</dt>
+<dd id="block-22fd311db67754e6" data-anchor="">
+<p id="block-3a6d88b38ae13813" data-anchor="">کاربران می‌توانند اجزای لازم OpenTelemetry را انتخاب کنند و لازم نیست از همهٔ آن‌ها استفاده کنند.</p>
+</dd>
+</dl>
+
+<p id="block-2f09c6a5838f0d59" data-anchor="">امروزه OpenTelemetry <span id="obsrv_otel_comp" data-type="indexterm" data-anchor=""></span><span id="otel_comp" data-type="indexterm" data-anchor=""></span>چهار مؤلفهٔ اصلی برای پشتیبانی از telemetry ingestion ارائه می‌کند (<a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_fig02" data-fragment="ch09_fig02">شکل <bdi dir="ltr">9-2</bdi></a>): OpenTelemetry Protocol (OTLP)، OpenTelemetry Collector، OpenTelemetry <bdi dir="ltr" lang="en">API</bdi>ها و مجموعه‌ای از instrumentation آماده برای مؤلفه‌های اصلی open source.</p>
+
+<figure id="ch09_fig02" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0902-307fa0ca8561.jpg" alt="نمودار اجزای OpenTelemetry: My Application با Instrumentation و API به OpenTelemetry Collector وصل می‌شود و به Observability Storage می‌رسد. OpenTelemetry Protocol هم مشخص شده است." id="block-7f6625a97593a281" data-anchor="">
+<figcaption id="block-cc41122d0b719c70" data-anchor=""><span class="label">شکل <bdi dir="ltr">9-2</bdi>. </span>اجزای اصلی OpenTelemetry</figcaption>
+</figure>
+
+<p id="block-d38ca11cb2260aae" data-anchor="">OTLP <span id="id1689" data-type="indexterm" data-anchor=""></span><span id="id1690" data-type="indexterm" data-anchor=""></span>از تبادل باز داده میان قالب‌ها پشتیبانی می‌کند. بیشتر فروشندگان اصلی observability و Google Cloud از این protocol برای تبادل دادهٔ observability پشتیبانی می‌کنند. OpenTelemetry Collector این تبادل را تکمیل می‌کند. مؤلفه‌ای است که می‌تواند <bdi dir="ltr" lang="en">pipeline</bdi>های سیگنال observability بسازد. Collector ابزار چندکارهٔ observability است که اجازه می‌دهد با سیگنال‌های موجود مثل logfile و metricهای Prometheus تعامل کنید و آن‌ها را به OTLP تبدیل کنید. حتی می‌توانید تبدیل خودتان را بنویسید. این اجزا پایهٔ ingestion در OpenTelemetry را فراهم می‌کنند. همین دو مؤلفه برای جداکردن منبع سیگنال از مقصدش ارزش دارند.</p>
+
+<p id="block-9b38d0fe6fd3b877" data-anchor="">این زیربنا با OpenTelemetry <bdi dir="ltr" lang="en">API</bdi> و مؤلفه‌های instrumentation گسترش‌پذیر است. طوری طراحی شده‌اند که هنگام توسعهٔ برنامه به‌عنوان dependency اضافه شوند یا در حالت zero-code instrumentation، باینری‌های موجود را مطابق قراردادهای شناخته‌شده با سیگنال‌های قابل‌همبسته‌سازی تکمیل کنند. با OpenTelemetry <bdi dir="ltr" lang="en">API</bdi> می‌توانید برنامهٔ خودتان را توسعه دهید و از همان ابتدا observability باز در آن داشته باشید.</p>
+
+<p id="block-73b430b1a0c5423b" data-anchor="">چرا باید <span id="obsrv_otel_ben" data-type="indexterm" data-anchor=""></span><span id="otel_ben" data-type="indexterm" data-anchor=""></span>OpenTelemetry <bdi dir="ltr" lang="en">API</bdi> و instrumentation را به راهکارهای موجود ترجیح دهید؟ OpenTelemetry همبسته‌سازی سیگنال‌ها میان contextهای مختلف را ممکن می‌کند و سه سطح از همبستگی ارائه می‌دهد:</p>
+<dl id="block-b09fd9303c26d5d8" data-anchor="">
+<dt id="block-236ed5f75aa38bf8" data-anchor="">Runtime</dt>
+<dd id="block-5936db22431ea7c4" data-anchor="">
+<p id="block-b6c470fb92f4f785" data-anchor="">درک اینکه سیگنال‌ها از کجای زیرساخت می‌آیند</p>
+</dd>
+<dt id="block-f84f3d573bfcac45" data-anchor="">علّی</dt>
+<dd id="block-657373e834542aca" data-anchor="">
+<p id="block-707d853ebefc63d9" data-anchor="">ردیابی IDها در سیگنال و رویداد</p>
+</dd>
+<dt id="block-45f66ed7d5df39e2" data-anchor="">کد منبع</dt>
+<dd id="block-834e5a55e7ce4158" data-anchor="">
+<p id="block-05117e674355b983" data-anchor="">درک اینکه سیگنال‌ها از کجای کد می‌آیند</p>
+</dd>
+</dl>
+
+<p id="block-852686b1a1e52f96" data-anchor="">همبستگی runtime از طریق مفهوم <em>resource</em> در OpenTelemetry فراهم می‌شود. هر سیگنال باید به یک resource، یعنی مبدأ داده، متصل باشد. در نتیجه همهٔ سیگنال‌های تولیدشده از یک <bdi dir="ltr" lang="en">API</bdi> یا instrumentation، ویژگی‌های مشترک resource (جفت key-value) دارند که می‌توان برای دسته‌بندی و تحلیل داده بر پایهٔ مبدأ از آن‌ها استفاده کرد.</p>
+
+<p id="block-753892fe10715d45" data-anchor="">همبستگی علّی از طریق context propagation در OpenTelemetry ممکن می‌شود. Trace IDها به <bdi dir="ltr" lang="en">log</bdi> و metricهای time-series وصل می‌شوند. labelهای رشته‌ای key-value هم می‌توانند به‌واسطهٔ مفهوم <a href="https://oreil.ly/XmXoG"><em>baggage</em></a> توزیع‌شده منتقل شوند. از baggage و context برای افزودن label به time series و رویداد در contextهای مختلف استفاده می‌کنیم، مثلاً برای دنبال‌کردن مصرف CPU به‌ازای هر درخواست در سرور HTTP یا فهم اثر یک آزمایش بر <bdi dir="ltr" lang="en">latency</bdi>.</p>
+
+<p id="block-25e8c7e4db79aae9" data-anchor="">همبستگی با کد منبع، دست‌کم در OpenTelemetry امروز، عمدتاً با اتصال stack trace و ثبت نام کتابخانه یا کد instrumentation از طریق مفهومی به نام <a href="https://oreil.ly/EXIla">instrumentation scope</a> انجام می‌شود. هنوز بیشتر از stack trace استفاده می‌کنیم تا رابطهٔ خطا و کد منبع را تا حد ممکن <span id="id1691" data-type="indexterm" data-anchor=""></span><span id="id1692" data-type="indexterm" data-anchor=""></span>سریع پیدا کنیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8085e9ad0d33a958" data-anchor=""><div id="case-study:-waze-telemetry-over-time" data-anchor="">
+<h2 id="block-8eaf80208a157c6e" data-anchor="">مطالعهٔ موردی: telemetry در Waze در طول زمان</h2>
+
+<p id="block-2dbcb5a9e114d8bd" data-anchor="">Waze، <span id="id1693" data-type="indexterm" data-anchor=""></span><span id="id1694" data-type="indexterm" data-anchor=""></span>برنامهٔ محبوب مسیریابی رانندگی، از زمان تأسیس در <bdi dir="ltr">2008</bdi> چندین نسل سیستم telemetry سمت سرور داشته است. در آغاز، مهندسان Waze کتابخانهٔ داخلی telemetry برای export به cloud نوشتند. بعد کتابخانهٔ OpenCensus<sup><a id="id1695-marker" data-type="noteref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1695" data-fragment="id1695" role="doc-noteref" data-anchor="">5</a></sup> وارد برنامه شد، اول از طریق کتابخانهٔ third-party مثل gRPC و بعد به‌دست مهندسان Waze که می‌خواستند آن را با کد برنامهٔ خود تطبیق دهند. Waze اکنون time seriesهای خود را به OpenTelemetry منتقل می‌کند که معمولاً استاندارد مدرن صنعت به شمار می‌آید. برآورد می‌شود این گذار بیش از یک سال طول بکشد.</p>
+
+<p id="block-ad7a8200070c0e0a" data-anchor="">هر مرحلهٔ تازه به‌دلیل تغییر نیازهای مقیاس‌پذیری، بلوغ برنامه و دسترسی به راهکارهای تازهٔ cloud computing پیش می‌رفت. در هر مرحله شور استفاده از قابلیت‌های تازهٔ observability وجود داشت و در کنار آن میل به ماندن روی سیستم قدیمی، چون migration مربوط به telemetry خسته‌کننده و پرریسک است. دوره‌های طولانی‌ای هم بود که Waze از چند سیستم telemetry هم‌پوشان استفاده می‌کرد و توسعه‌دهندگان سردرگم می‌شدند. سؤال تکرارشونده این بود که چقدر محتاط پیش برویم: به هر قیمتی جلوی شکستن هشدار و dashboard را بگیریم یا سریع‌تر حرکت کنیم تا دردسر دورهٔ migration کوتاه‌تر شود. در migration به این پیچیدگی، هزینهٔ toil بسیار بالاست. سود نهایی دسترسی توسعه‌دهندگان به امکانات قدرتمندتر observability و کاهش محسوس هزینهٔ نگه‌داری بود.</p>
+
+<p id="block-7b74eb67400cb044" data-anchor="">این دشواری‌ها اهمیت انتخاب راهکار درست برای بلندمدت را نشان می‌دهند. اگر برنامه در مرحله‌ای است که observability اهمیت زیادی دارد، باید انتخاب محصول observability را تصمیمی <bdi dir="ltr">10</bdi>ساله بدانید که به‌آسانی برگشت‌پذیر نیست. Migration مربوط به telemetry طولانی و دشوار است. هم تصمیم فنی درست حیاتی است و هم باید حمایت تیم را برای هماهنگی <span id="id1696" data-type="indexterm" data-anchor=""></span>و اجرای مؤثر چنین کار بزرگی به دست آورید.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-099a9fbb96371467" data-anchor=""><div id="ch09_present_challenges_and_the_future" data-anchor="">
+<h2 id="block-3c9b5decb17cdb63" data-anchor="">چالش‌های امروز و آینده</h2>
+
+<p id="block-e3c4cda58ca851d1" data-anchor="">پذیرش استانداردهای باز <span id="id1697" data-type="indexterm" data-anchor=""></span>تنها یکی از ملاحظات انتخاب ابزار observability است. عوض‌کردن backend با حفظ <bdi dir="ltr" lang="en">agent</bdi>های یکسان observability به‌ظاهر آسان‌تر از واقعیت است. مثلاً هر پلتفرم حتی با ingestion دادهٔ OpenTelemetry متفاوت کار می‌کند. بنابراین هنگام بررسی backend تازه باید راهکار را دوباره طراحی کرد و پروژه‌های دردناک، طولانی و پرهزینه‌ای برای migration دارایی‌هایی مثل dashboard و هشدار تعریف کرد. با وجود این موانع و toil، سرمایه‌گذاری روی پلتفرم observability آن‌قدر مهم است که ارزش تلاش را دارد. پلتفرم خوب TTD و TTR را کم می‌کند. این به صرفه‌جویی واقعی و بهبود چشمگیر نتیجهٔ مالی سازمان می‌انجامد.</p>
+
+<p id="block-05d91d3635a08a2f" data-anchor="">با توجه به علاقهٔ رو‌به‌رشد و سریع به OpenTelemetry (<a href="https://oreil.ly/88l2-">یکی از پروژه‌های برتر CNCF در <bdi dir="ltr">2025</bdi></a> در کنار Kubernetes)، انتظار داریم observability با سرعت به تکامل ادامه دهد. انتظار می‌رود تغییرها ادغام را ساده‌تر کنند، گزینه‌ها و انعطاف بیشتری بدهند و migration سریع‌تر به پلتفرمی را ممکن کنند که هم سفارشی‌سازی زیاد و هم راهکار مقرون‌به‌صرفهٔ آماده بدهد. این پیشرفت‌ها ذخیره و تحلیل حجم رو‌به‌افزایش داده را هم ممکن می‌کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b1c05a0ee2c693b9" data-anchor=""><div id="ch09_the_opportunity_of_ebpf_with_observability" data-anchor="">
+<h2 id="block-87c59a2231b3587b" data-anchor="">فرصت eBPF در observability</h2>
+
+<p id="block-d8408b4d8cc2421c" data-anchor=""><a href="https://ebpf.io">Extended Berkeley Packet Filters (eBPF)</a> فناوری‌ای است که ابتدا <span id="id1698" data-type="indexterm" data-anchor=""></span><span id="id1699" data-type="indexterm" data-anchor=""></span><span id="id1700" data-type="indexterm" data-anchor=""></span>برای افزودن برنامهٔ سفارشی به kernel لینوکس با هدف شبکه طراحی شد. بعد گسترش یافت تا کاربردهای گوناگونی مانند observability را پشتیبانی کند. در observability، eBPF از تعامل برنامه با سیستم‌عامل و symbolهای موجود در باینری آن استفاده می‌کند و hookهای لازم برای مشاهدهٔ درون برنامه را می‌دهد. مثلاً به‌جای اتکا به پیکربندی اختصاصی پایگاه دادهٔ MySQL برای اینکه <bdi dir="ltr" lang="en">agent</bdi>های observability سیگنال را جمع‌آوری و وارد کنند، eBPF می‌تواند به kernel سیستم‌عامل محلی وصل و metric مشابه جمع کند، <em>بدون تغییر برنامه یا نیاز به پیکربندی اختصاصی</em>.</p>
+
+<p id="block-c7e60090d879486b" data-anchor="">eBPF تاکنون در حوزه‌های زیر برای observability ارزش نشان داده است:</p>
+
+<ul id="block-52dcc1491d95d032" data-anchor="">
+<li id="block-648e848402bc8ee2" data-anchor="">
+<p id="block-cb9fd917838d483b" data-anchor="">استخراج <bdi dir="ltr" lang="en">log</bdi> بدون نیاز به دسترسی دیسک (پروژه‌هایی مانند Groundcover و Traceable)</p>
+</li>
+<li id="block-37b0b50560f96c03" data-anchor="">
+<p id="block-db48f859c4abe8fd" data-anchor="">Profiling برنامه‌ها (مثلاً Parca و OpenTelemetry profiling)</p>
+</li>
+<li id="block-d2d10867abb92c42" data-anchor="">
+<p id="block-224be4464e1d2ef0" data-anchor="">محاسبهٔ metricهای شبکه (مثلاً Cilium/Hubble و Grafana Beyla)</p>
+</li>
+<li id="block-f2f4e8acf1f25fd9" data-anchor="">
+<p id="block-b5e0a81eba948285" data-anchor="">Distributed tracing (مثلاً Odigos و DeepFlow)</p>
+</li>
+<li id="block-4084fe8979658058" data-anchor="">
+<p id="block-ecd98de7c972f163" data-anchor="">انتساب هزینه با tracing در سطح درخواست (مثلاً <bdi dir="ltr">Attrib.io</bdi>)</p>
+</li>
+</ul>
+
+<p id="block-9bfdb3f26f19dd62" data-anchor="">جذاب‌ترین جنبهٔ observability مبتنی بر eBPF امکان مشاهدهٔ امن سیستم‌ها بدون افزودن قبلی instrumentation یا پیکربندی است. پیش از تصمیم برای پذیرش، امکانات observability مبتنی بر eBPF را دقیق با instrumentation موجود مقایسه کنید. اغلب میان performance و سادگی یکپارچه‌سازی eBPF و انعطاف و شناخت عمیق راهکار فعلی trade-off هست. امکانات پیشرفته مانند distributed tracing ممکن است به مجوز امنیتی خاص نیاز داشته باشند و هر گردآوری مبتنی بر eBPF برای ثبت hookها به مجوز در سطح kernel نیاز دارد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-49f7a881ff69db6f" data-anchor=""><div id="ch09_observability_of_ai_systems" data-anchor="">
+<h2 id="block-1fa4fac114de637d" data-anchor="">Observability سیستم‌های <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-2a18cc43ecc862a0" data-anchor="">سخت است <span id="id1701" data-type="indexterm" data-anchor=""></span><span id="id1702" data-type="indexterm" data-anchor=""></span>پیش‌بینی کنیم حوزهٔ <bdi dir="ltr" lang="en">AI</bdi> در گسترده‌ترین معنا در چند سال یا حتی چند ماه آینده چطور تغییر می‌کند. گفتن اینکه همه‌چیز به‌سرعت در تغییر است کم‌گویی است، ولی یک درخواست روشن و مداوم وجود دارد: دید بیشتر به کار مدل‌ها و <bdi dir="ltr" lang="en">agent</bdi>های <bdi dir="ltr" lang="en">AI</bdi>. بیشتر پلتفرم‌های کنونی observability این نیاز را به‌اندازهٔ کافی پوشش نمی‌دهند. جامعهٔ OpenTelemetry برای حل مسائل observability مربوط به <bdi dir="ltr" lang="en">AI agent</bdi> دست به کار شده است. این مسائل مشاهدهٔ درست <bdi dir="ltr" lang="en">multimodal</bdi> payload و رفتار protocolهای تازه مثل MCP و A2A را شامل می‌شوند (<a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20" data-fragment="ch20">فصل <bdi dir="ltr">20</bdi></a> را ببینید).</p>
+
+<p id="block-eea34a539a5fc0d2" data-anchor="">Traceهای سنتی می‌توانند به پرسش «چه <bdi dir="ltr" lang="en">prompt</bdi>ی به <bdi dir="ltr" lang="en">AI agent</bdi> دادیم و پاسخ چه بود؟» جواب دهند. برای درک کیفیت پاسخ به اطلاعات بیشتری نیاز است. پیشنهاد می‌کنیم تغییر این حوزه را دقیق دنبال کنید، چون احتمالاً در سراسر صنعت تحول سریع و مهمی می‌بینیم.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-928d670b2cb6cde9" data-anchor=""><div id="ch09_client_side_telemetry" class="sect1" data-anchor="">
+<h1 id="block-2fbf951986d4f457" data-anchor="">Telemetry سمت <bdi dir="ltr" lang="en">client</bdi></h1>
+
+<p id="block-695212a629dcf799" data-anchor="">Monitoring سمت <bdi dir="ltr" lang="en">client</bdi> <span id="cstel" data-type="indexterm" data-anchor=""></span>روی تعامل‌های پیش‌بینی‌ناپذیر کاربران تمرکز دارد. monitoring سرویس معمولاً بر درخواست <bdi dir="ltr" lang="en">API</bdi> و سلامت container یا باینری متمرکز است. افزودن instrumentation برای ثبت سیگنال سمت <bdi dir="ltr" lang="en">client</bdi> به روش‌های تازهٔ مدل‌سازی و ابزارگذاری فعالیت حیاتی کاربر و دادهٔ تشخیصی سیستم نیاز دارد. Event logging رایج‌ترین روش ثبت فعالیت کاربر است و رویدادهای rendering مانند بارگذاری مؤلفه و صفحه، و همچنین تعامل کاربر با click، swipe و gesture را در بر می‌گیرد.</p>
+
+<p id="block-8e23c767ee9f0522" data-anchor="">این عناصر پایه مدل‌کردن سلامت قابلیت‌های حیاتی را ممکن می‌کنند. مثلاً اگر کاربر روی widget «foo» کلیک کند، انتظار می‌رود widget «bar» با محتوای <bdi dir="ltr" lang="en">API</bdi> call مربوط نشان داده شود. دیدن تعامل با «foo» بدون نمایش متناظر «bar» نشانهٔ مهم مشکل در عملکرد <bdi dir="ltr" lang="en">client</bdi> است.</p>
+
+<p id="block-89e2a0674c5fbbf6" data-anchor="">Telemetry سمت <bdi dir="ltr" lang="en">client</bdi> در کنار فعالیت کاربر باید سیگنال‌های حیاتی سلامت سیستم را هم ثبت کند. از جمله metricهایی مانند <bdi dir="ltr" lang="en">latency</bdi> مربوط به rendering، زمان startup و مصرف باتری که سلامت کلی برنامه را دنبال می‌کنند. ترکیب دادهٔ فعالیت کاربر و سیگنال سلامت سیستم به گردانندگان اجازه می‌دهد مشکلاتی را تشخیص دهند و debug کنند که با instrumentation سنتی سمت سرور آشکار نیستند.</p>
+
+<p id="block-5c500bb1481623eb" data-anchor="">این بخش بررسی می‌کند telemetry <span id="id1703" data-type="indexterm" data-anchor=""></span>سمت <bdi dir="ltr" lang="en">client</bdi> چطور reliability را بهتر می‌کند.</p>
+<div data-type="tip" id="block-58b0949c37c54a85" data-anchor=""><h6 id="block-f58a8e66961ff3fb" data-anchor="">نکته</h6>
+<p id="block-4a5122928a134a39" data-anchor="">همان سیگنال‌هایی که فراوانی نمایش پیام خطا و موفقیت بارگذاری صفحه را نشان می‌دهند، برای product analytics هم سودمندند. این کاربردهای محصول‌محور خارج از بحث ما هستند و با نشان‌دادن میزان درگیری کاربر با محصول و تغییر آن، که شاید پاسخی به بهتر یا بدترشدن reliability باشد، instrumentation مربوط به reliability را کامل می‌کنند.</p>
+</div>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e826d98418b1dbe0" data-anchor=""><div id="ch09_why_client_monitoring" data-anchor="">
+<h2 id="block-a9fc66f95c091485" data-anchor="">چرا monitoring سمت <bdi dir="ltr" lang="en">client</bdi>؟</h2>
+
+<p id="block-b70414aaba49ca26" data-anchor="">Monitoring سمت backend برای تشخیص <span id="cstel_adv" data-type="indexterm" data-anchor=""></span>مسائل داخلی ضروری است، اما از reliability سرویس آن‌طور که کاربر تجربه‌اش می‌کند فقط بخشی از تصویر را می‌دهد.</p>
+
+<p id="block-633acc8dc6dd4e15" data-anchor="">Monitoring سمت <bdi dir="ltr" lang="en">client</bdi> دید حیاتی end-to-end کاربر را فراهم می‌کند. عواملی را ثبت می‌کند که از دید مستقیم backend بیرون‌اند، مثل وضعیت شبکه، پردازش سمت <bdi dir="ltr" lang="en">client</bdi> و rendering <bdi dir="ltr" lang="en">latency</bdi>.</p>
+
+<p id="block-2e7e68040bda79e6" data-anchor="">این دید end-to-end چند مزیت مهم دارد، از جمله:</p>
+<dl id="block-ebf0783de5a91a77" data-anchor="">
+<dt id="block-116146ca36f35a0e" data-anchor="">خطاهای پنهان را آشکار می‌کند</dt>
+<dd id="block-64d9fded0e74eff5" data-anchor="">
+<p id="block-9680672f11ffef01" data-anchor="">Monitoring سمت <bdi dir="ltr" lang="en">client</bdi> دسته‌ای از failureهای اثرگذار بر کاربر را آشکار می‌کند که از backend دیده نمی‌شوند. شاید سرورها کاملاً سالم به نظر برسند و کاربران با مسائل حیاتی مانند موارد زیر روبه‌رو باشند:</p>
+
+<ul id="block-a5e31c20e96dc859" data-anchor="">
+<li id="block-ff418f07f37d4014" data-anchor="">
+<p id="block-66460fecd762ccf2" data-anchor="">مشکلات load balancer یا DNS</p>
+</li>
+<li id="block-e1aceb1130b5a729" data-anchor="">
+<p id="block-ee68b6cfeb43f309" data-anchor="">گواهی‌های SSL منقضی‌شده</p>
+</li>
+<li id="block-da804904f201d68d" data-anchor="">
+<p id="block-bb6673d5a64e81ee" data-anchor="">Failureهایی که retry پنهانشان می‌کند، وقتی کاربر باید عملی را چند بار امتحان کند</p>
+</li>
+<li id="block-ade1506ff0376e87" data-anchor="">
+<p id="block-34af7dc97a1d7e37" data-anchor="">ناسازگاری protocol در <bdi dir="ltr" lang="en">API</bdi> که به خطای parsing داده در <bdi dir="ltr" lang="en">client</bdi> یا rendering نادرست محتوا منجر می‌شود</p>
+</li>
+<li id="block-cc5d37f6e4221709" data-anchor="">
+<p id="block-cfd0c6b6fef0067f" data-anchor="">Crash برنامه‌های موبایل</p>
+</li>
+</ul>
+</dd>
+<dt id="block-6f62017ff3fb0492" data-anchor=""><bdi dir="ltr" lang="en">Latency</bdi> واقعی از دید کاربر را می‌سنجد</dt>
+<dd id="block-2570b107e2bf9c85" data-anchor="">
+<p id="block-ecf0f8b9f85ecefe" data-anchor="">Monitoring سمت <bdi dir="ltr" lang="en">client</bdi> تمام زمان انتظار کاربر را ثبت می‌کند، از جمله تأخیر شبکه، پردازش سمت <bdi dir="ltr" lang="en">client</bdi> و اثر هر retry.</p>
+</dd>
+<dt id="block-7afa798bb392aa6e" data-anchor="">Release ایمن را ممکن می‌کند</dt>
+<dd id="block-257567f48a032f84" data-anchor="">
+<p id="block-e7f21139dfa1602d" data-anchor="">Monitoring سمت <bdi dir="ltr" lang="en">client</bdi> اثر هر تغییر در backend، <bdi dir="ltr" lang="en">client</bdi> یا زیرساخت را بر کاربر مستقیم نشان می‌دهد و اعتبارسنجی فوری و تشخیص زودهنگام اشکال را ممکن می‌کند.</p>
+</dd>
+</dl>
+
+<p id="block-ebcaefb3560c86b2" data-anchor="">نمونه‌ای از monitoring سمت <bdi dir="ltr" lang="en">client</bdi> در YouTube وقتی بود که تیم‌ها تصمیم گرفتند برای سنجش reliability آپلود ویدئو instrumentation اضافه کنند. Metricهای سنتی سمت سرور همواره availability بالای <bdi dir="ltr" lang="en">API</bdi> را نشان می‌دادند، اما این تصویر با گزارش مشتریان و پژوهش کاربر همسو نبود. وقتی تیم‌ها instrumentation را از لایهٔ <bdi dir="ltr" lang="en">API</bdi> به دستگاه <bdi dir="ltr" lang="en">client</bdi> منتقل کردند، دیدند تجربهٔ کاربر <span id="id1704" data-type="indexterm" data-anchor=""></span>به‌شکل محسوسی بدتر است و به سرمایه‌گذاری نیاز دارد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-276a746bca13a0dc" data-anchor=""><div id="ch09_implementation" data-anchor="">
+<h2 id="block-7e3b6d7e14ce0de3" data-anchor="">پیاده‌سازی</h2>
+
+<p id="block-eccfe038b4330050" data-anchor="">ماجرای آپلود YouTube <span id="id1705" data-type="indexterm" data-anchor=""></span>در بخش قبل نشان می‌دهد monitoring سمت <bdi dir="ltr" lang="en">client</bdi> چقدر سریع می‌تواند طرز فکر تیم را از «همه‌چیز عالی است» به «دیگر چه چیزی خراب است؟» تغییر دهد. در monitoring سمت <bdi dir="ltr" lang="en">client</bdi>، برنامه‌های دوردست احتمالاً تحت کنترل مستقیم سازمان شما نیستند. گردآوری و تحلیل داده از این برنامه‌ها به دید گسترده‌تر و تمرکز بر تجربهٔ یکپارچهٔ کاربر نیاز دارد.</p>
+<aside data-type="sidebar" id="block-ffbcac47d6e2784e" data-anchor=""><div id="id1706" class="sidebar" data-anchor="">
+<h1 id="block-b6e03c9e595d5ce5" data-anchor="">گردآوری telemetry سمت <bdi dir="ltr" lang="en">client</bdi> باید <span class="keep-together">تجربهٔ کلی کاربر</span> را در اولویت بگذارد</h1>
+<p id="block-35376dd1bd072f7e" data-anchor="">جمع‌آوری telemetry <em>سرور</em> برای تجربهٔ کاربر <em>ناحسوس</em> است. روی دستگاه <em><bdi dir="ltr" lang="en">client</bdi></em>، تولید، ارسال و پردازش دادهٔ telemetry گاهی می‌تواند compute و حافظهٔ <em>زیادی</em> مصرف کند. پس خود گردآوری telemetry سمت <bdi dir="ltr" lang="en">client</bdi> می‌تواند بر تجربهٔ کاربر اثر بگذارد:</p>
+
+<ul id="block-325d22b2f24a253c" data-anchor="">
+<li id="block-509676ec0890600d" data-anchor="">
+<p id="block-533ec25254a6c102" data-anchor="">کاربران می‌خواهند دستگاه‌های دارای <em>باتری</em> مدت زیادی بدون شارژ دوباره کار کنند.</p>
+</li>
+<li id="block-c9591f715c194f53" data-anchor="">
+<p id="block-070fb869674a44fb" data-anchor="">اتصال <em>شبکه</em> ممکن است برقرار یا محدود باشد و کاربران نمی‌خواهند برنامه‌ای که همان لحظه به کار می‌برند پشت ترافیک telemetry در صف بماند.</p>
+</li>
+<li id="block-ee486b49d7e7f2bc" data-anchor="">
+<p id="block-a30c97f581086054" data-anchor="">اگر برنامه‌ای که کاربر ماهی یک بار استفاده می‌کند به سبب پر بودن <em>storage</em> دستگاه جلوی ثبت ناگهانی ویدئو را بگیرد، احتمالاً کاربر اهمیتی نمی‌دهد که آن برنامه چقدر خوب کار می‌کند.</p>
+</li>
+<li id="block-f4ebed0f479df967" data-anchor="">
+<p id="block-409ec3de417f4415" data-anchor="">ارسال دادهٔ telemetry باید مطابق <em>شرایط استفاده از سرویس</em> حاکم باشد.</p>
+</li>
+</ul>
+
+<p id="block-dd219b75e22826be" data-anchor="">با در نظر گرفتن تجربهٔ کاربر، چگونه observability لازم را به دست آوریم تا بفهمیم سرویس از دید کاربر خوب کار می‌کند، بدون اینکه بی‌جهت مزاحمش شویم؟</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-56d0a31f707584e2" data-anchor=""><div id="ch09_client_telemetry_architecture_overview" data-anchor="">
+<h2 id="block-cb0ca0c4e05f313e" data-anchor="">مرور معماری telemetry سمت <bdi dir="ltr" lang="en">client</bdi></h2>
+
+<p id="block-a1ad303f8dc5d98d" data-anchor="">گردآوری telemetry <span id="id1707" data-type="indexterm" data-anchor=""></span>از دستگاه‌های دور از شبکهٔ production شما بر ترکیب گردآوری سمت سرور و سرویس <bdi dir="ltr" lang="en">API</bdi> عمومی تکیه دارد، همان‌طور که در <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_fig03" data-fragment="ch09_fig03">شکل <bdi dir="ltr">9-3</bdi></a> آمده است.</p>
+
+<figure id="ch09_fig03" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0903-2c9a9c45ab05.jpg" alt="نمودار گردآوری telemetry سمت client، با دستگاه client دارای instrumentation برنامه و uploader که از طریق اینترنت با endpoint عمومی، سپس سرویس telemetry collector و در نهایت observability storage ارتباط دارد." id="block-bc084a50354d792b" data-anchor="">
+<figcaption id="block-3ba274d45b42c444" data-anchor=""><span class="label">شکل <bdi dir="ltr">9-3</bdi>. </span>گردآوری telemetry سمت <bdi dir="ltr" lang="en">client</bdi></figcaption>
+</figure>
+
+<p id="block-e483dcd21a81a965" data-anchor="">در برنامهٔ <bdi dir="ltr" lang="en">client</bdi>، instrumentation داده‌هایی ثبت می‌کند که سیگنال‌هایتان را می‌سازند. کتابخانهٔ instrumentation یک uploader دارد تا داده‌ها را از طریق شبکهٔ عمومی به endpoint عمومی سرویس telemetry collector بفرستد. سرویس collector می‌تواند داده‌ها را پردازش و شاید به <bdi dir="ltr" lang="en">data model</bdi> تازه تبدیل کند و در صورت نیاز نتیجه را به سیستم‌های observability storage بفرستد.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-24eeee16052ce1f8" data-anchor=""><div id="ch09_device_considerations" data-anchor="">
+<h3 id="block-b8e4c2f592213757" data-anchor="">ملاحظات دستگاه</h3>
+
+<p id="block-bb4cc20e56516163" data-anchor="">دستگاه <bdi dir="ltr" lang="en">client</bdi> <span id="cstel_arch_dev" data-type="indexterm" data-anchor=""></span><span id="dev_clntel" data-type="indexterm" data-anchor=""></span>شکل‌های مختلفی دارد. هر شکل محدودیت‌های کمی متفاوتی برای سیستم monitoring سمت <bdi dir="ltr" lang="en">client</bdi> دارد که به تصمیم‌های طراحی سیستم کلی observability جهت می‌دهد. مثلاً دستگاه دستی مانند گوشی موبایل جابه‌جا می‌شود. شاید همیشه به شبکهٔ بدون محدودیت مصرف وصل نباشد. ممکن است وارد و خارج پوشش شبکهٔ سلولی شود یا تمام رابط‌های شبکه‌اش خاموش باشد. روشن نگه‌داشتن ارتباط سلولی یا WiFi وقتی دستگاه شاید به برق نباشد باتری مصرف می‌کند. وسیلهٔ نقلیه ممکن است گهگاهی شبکهٔ سلولی و منبع برق همیشگی داشته باشد. Kiosk شاید هم منبع برق ثابت و هم شبکهٔ همیشگی داشته باشد. شاید کاربر از طریق صفحهٔ وب در مرورگر به سرویس اصلی می‌رسد، روی موبایل یا کامپیوتر رومیزی با برق و اینترنت ثابت. بیشتر مرورگرها <bdi dir="ltr" lang="en">API</bdi> برای durable storage دارند، اما زمان بیشتر دانلود کد لازم برای استفاده از آن در هر بار بارگذاری صفحه شاید برای کاربر محسوس باشد. هر نوع <bdi dir="ltr" lang="en">client</bdi> چالش متفاوتی دارد و mitigation آن‌ها به پیچیدگی کتابخانهٔ instrumentation و سرویس telemetry collector اضافه می‌کند.</p>
+
+<p id="block-e870b11ef75d7386" data-anchor="">Monitoring <span id="id1708" data-type="indexterm" data-anchor=""></span><span id="id1709" data-type="indexterm" data-anchor=""></span>دستگاه‌های موبایل، که اغلب به شبکهٔ ناپیوسته یا سلولی وابسته‌اند، چالش‌های ویژه‌ای دارد. به راهبرد buffering روی خود دستگاه نیاز دارد که زنجیره‌ای از trade-offهای طراحی ایجاد می‌کند:</p>
+<dl id="block-91418b643a0abe03" data-anchor="">
+<dt id="block-433854f2b20f014e" data-anchor="">Buffering برای آپلود batch</dt>
+<dd id="block-6bdf4be4f1221f23" data-anchor="">
+<p id="block-4940eb41c2078d9b" data-anchor="">برای صرفه‌جویی باتری و سازگاری با اتصال غیرقابل‌اتکا، داده buffer و دسته‌ای ارسال می‌شود. این طراحی reliability را بهتر می‌کند و به تأخیر داده و وابستگی به ساعت دستگاه برای timestamp دقیق می‌انجامد. ساعت دستگاه از کنترل سیستم instrumentation بیرون است. <bdi dir="ltr" lang="en">Pipeline</bdi> تحلیل و بررسی incident اغلب بر timestampها تکیه دارند و باید اختلاف احتمالی ساعت را مدیریت کنند.</p>
+</dd>
+<dt id="block-6ee7f01ed6f35faf" data-anchor="">اثر بر storage دستگاه</dt>
+<dd id="block-320e46648d6852b7" data-anchor="">
+<p id="block-f142cacd9ec5de52" data-anchor="">Buffer به storage نیاز دارد و مصرف منابع برنامه را زیاد می‌کند.</p>
+</dd>
+<dt id="block-71c2990e0368a832" data-anchor="">Quota و از دست رفتن اجتناب‌ناپذیر داده</dt>
+<dd id="block-edda35c73081f5e3" data-anchor="">
+<p id="block-4e1b135b1664082a" data-anchor="">برای مصرف کارآمد و مسئولانهٔ منابع، storage quota ضروری است. وقتی quota پر شود، باید بخشی از داده drop شود.</p>
+</dd>
+<dt id="block-352c829e43851b9f" data-anchor="">سوگیری تحلیل در اثر drop داده</dt>
+<dd id="block-60201c09b00cc9ee" data-anchor="">
+<p id="block-08c5c1ee18e2c1d7" data-anchor="">اگر قدیمی‌ترین رکوردها drop شوند، شیوهٔ انتخاب‌شده شاید عامل آغازگر incident را پنهان کند. اگر تازه‌ترین رکوردها drop شوند، ممکن است تحلیل را به زیان رویدادهای فعلی منحرف کند.</p>
+</dd>
+<dt id="block-4d40632fc357fd3a" data-anchor="">Monitoring از دست رفتن داده</dt>
+<dd id="block-d004b007fa6876e5" data-anchor="">
+<p id="block-ca7ab6825c6a9817" data-anchor="">چون از دست رفتن داده موردانتظار است، در نظر بگیرید که کتابخانه‌های telemetry سمت <bdi dir="ltr" lang="en">client</bdi> و uploader شمار رکوردهای ingested و uploaded را گزارش کنند تا حدود اطمینان در تحلیل نهایی روشن شود. شمار رکوردهایی که زیرسیستم سمت <bdi dir="ltr" lang="en">client</bdi> می‌داند drop کرده، همراه با دلیل، به شناخت اتلاف داده کمک می‌کند. در ترکیب با شمار ingestion و آپلود، تعداد موارد drop با دلیل مشخص کمک می‌کند تشخیص دهید چه وقت داده به دلیل غیرمنتظره‌ای از دست می‌رود.</p>
+</dd>
+</dl>
+<div data-type="tip" id="block-d4de204b6bcf990f" data-anchor=""><h6 id="block-a44678b61eff23e9" data-anchor="">نکته</h6>
+<p id="block-7550c3b28303b3bb" data-anchor="">از دست رفتن رکورد telemetry اجتناب‌ناپذیر است. ساختن روش برای سنجش میزان آن، metricها را در تحلیل مفیدتر می‌کند و سیگنال قابل‌اقدام دربارهٔ سلامت سیستم telemetry هم می‌دهد.</p>
+</div>
+
+<p id="block-e67c8f5371d56054" data-anchor="">Race condition ممکن است در مسیر پاسخ رخ دهد. شاید Telemetry Collector تازه ارسال داده به همهٔ مقصدهای observability storage را کامل کرده و در حال ساخت پاسخ موفقیت باشد که دستگاه <bdi dir="ltr" lang="en">client</bdi> اتصال شبکه را از دست بدهد و نتواند پاسخ را بگیرد. اگر اتصال <bdi dir="ltr" lang="en">timeout</bdi> شود، <bdi dir="ltr" lang="en">client</bdi> احتمالاً داده‌ها را دوباره می‌فرستد و شاید نسخهٔ تکراری به‌وجود آید. هرچه سیستم بزرگ‌تر شود، اعمال <bdi dir="ltr" lang="en">idempotency</bdi> در سطح رکورد احتمالاً پیچیده‌تر و از نظر compute پرهزینه‌تر می‌شود.</p>
+
+<p id="block-434ce09b73dd06ac" data-anchor="">هر mitigation معمولاً یک قدم به تجربهٔ بهتر کاربر نزدیک می‌شود و اغلب با پیامد منفی تازه‌ای نیم‌قدم عقب می‌رود. بعضی بهبودها اثر منفی اندکی دارند، مثلاً uploader پیش از تلاش برای آپلود یا retry دسترسی شبکه را در نظر بگیرد. این در Google اتلاف رکوردهای telemetry را به‌شدت کم کرده و اثر منفی کمی روی دستگاه کاربران داشته است.</p>
+<div data-type="note" id="block-f3ea104321c37534" data-anchor=""><h6 id="block-5f4e971fb53ffedb" data-anchor="">نکته</h6>
+<p id="block-89d2f7ab17b9f1d0" data-anchor="">گردآوری telemetry سمت <bdi dir="ltr" lang="en">client</bdi> مسئلهٔ بهینه‌سازی برای ارائهٔ تجربهٔ کلی بهتر به کاربر با کمترین اثر منفی ممکن است.</p>
+</div>
+
+<p id="block-f47f05e5246cb781" data-anchor="">بهبود کتابخانهٔ instrumentation سمت <bdi dir="ltr" lang="en">client</bdi> و uploader می‌تواند بر سرویس telemetry collector و <bdi dir="ltr" lang="en">pipeline</bdi> تحلیل اثر منفی بگذارد. مثلاً batching می‌تواند تحویل رویداد به سیستم تحلیل را بسیار عقب بیندازد. اگر دستگاه اتصال را از دست بدهد یا خاموش شود، رویدادهایی که چند ثانیه از هم فاصله دارند ممکن است با چند ساعت فاصله به سرویس collector برسند. این تأخیر می‌تواند رویداد را به پنجرهٔ تحلیل بعدی ببرد و شاید <bdi dir="ltr" lang="en">pipeline</bdi> مربوط به telemetry سمت <bdi dir="ltr" lang="en">client</bdi> ناچار باشد بسیار دیرتر از telemetry سرور اجرا شود.</p>
+
+<p id="block-7f98f02ec5e97469" data-anchor="">صفحهٔ وب در مرورگر ممکن است از طریق <bdi dir="ltr" lang="en">API</bdi> مرورگر به durable storage دسترسی داشته باشد. مالک برنامه شاید آن را به کار نگیرد چون کد اضافه و کتابخانهٔ بزرگ‌تر می‌خواهد که دانلودش بیشتر طول می‌کشد و rendering <bdi dir="ltr" lang="en">latency</bdi> صفحه را بالا می‌برد. حذف durable storage امکان buffer و آپلود رویداد، از جمله retry، را به عمر صفحهٔ نمایش‌داده‌شده محدود می‌کند، پس چنین <bdi dir="ltr" lang="en">client</bdi>هایی باید بیشتر آپلود کنند. درخواست بیشتر به telemetry collector سربار درخواست را در منابع compute و حافظه بالا می‌برد. درخواست <bdi dir="ltr" lang="en">client</bdi>هایی که تضمین کمتری برای تکرار درخواست دارند در telemetry collector به اولویت بالاتر نیاز دارد و پیچیدگی را بیشتر می‌کند. این ملاحظه محدود به صفحهٔ وب داخل مرورگر نیست. ابزارهای command-line اغلب مدت کوتاهی اجرا می‌شوند و فاصله تا اجرای بعدی نامعلوم است. این باعث می‌شود آپلود به آخرین کار پیش از خاتمه موکول شود.</p>
+
+<p id="block-9544789a2917781c" data-anchor="">اگر به تمایز telemetry با availability بالا و telemetry تحلیلی برگردیم، telemetry سمت <bdi dir="ltr" lang="en">client</bdi> در صورتی که جمعیت دستگاه‌ها به‌اندازهٔ کافی زیاد باشد می‌تواند این دو را به هم وصل کند. ممکن است buffer و آپلودهای تصادفی با زمان‌بندی پخش‌شده داشته باشیم، اما با شمار زیاد احتمالاً دستگاه‌های کافی نزدیک زمان آپلودند تا سیگنال failure به‌اندازهٔ کافی برای alerting لحظه‌ای برسد. جداکردن telemetry هشدار در tier مجزای سرویس در uploader ممکن است تازگی سیگنال را بیشتر کند و اثر بر تجربهٔ کاربر را به حداقل برساند. اگر مشکل <span id="id1710" data-type="indexterm" data-anchor=""></span><span id="id1711" data-type="indexterm" data-anchor=""></span>زیرمجموعهٔ به‌اندازهٔ کافی کوچکی از دستگاه‌ها را درگیر کند، شاید رویکرد دیگری لازم باشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-db54eda511e4b793" data-anchor=""><div id="ch09_privacy_and_security_in_client_telemetry_collection" data-anchor="">
+<h3 id="block-bcdde0354eae50eb" data-anchor="">حریم خصوصی و امنیت در گردآوری telemetry سمت <bdi dir="ltr" lang="en">client</bdi></h3>
+
+<p id="block-e3e220717251c896" data-anchor="">استفاده از <span id="id1712" data-type="indexterm" data-anchor=""></span><span id="id1713" data-type="indexterm" data-anchor=""></span><span id="id1714" data-type="indexterm" data-anchor=""></span>endpoint عمومی ملاحظات سرویس <bdi dir="ltr" lang="en">API</bdi> عمومی را به همراه دارد. Endpoint به روی همه، از جمله افراد بدخواه احتمالی، باز است و باید محافظت شود. کل سیستم telemetry از نظر نظری می‌تواند منبع حملهٔ distributed denial-of-service (DDoS) عظیمی علیه Telemetry Collector خودتان شود. مثلاً اگر stack trace مربوط به crash ثبت می‌شود و برنامه bug ناشناخته‌ای داشته باشد که در سراسر دنیا روی هزاران، میلیون‌ها یا میلیاردها دستگاه آن را به crashloop بیندازد. سیستم باید بتواند برای جلوگیری از overload در حد نیاز از بخش‌هایی از ترافیک sample بگیرد یا آن‌ها را drop کند. در Google، داشتن sampling هم در Telemetry Collector Service و هم با امکان انتشار تنظیم آن به <bdi dir="ltr" lang="en">client</bdi> مفید بوده است.</p>
+
+<p id="block-91fdc9456c07fdcc" data-anchor="">Telemetry سمت <bdi dir="ltr" lang="en">client</bdi> ممکن است اطلاعات حساس را ثبت کند، چه مستقیم از طریق authentication به Telemetry Collector در صورت استفاده از آن، و چه ناخواسته در رکوردهایی مثل stack trace. باید برای این گردآوری برنامه‌ریزی و در رویکرد monitoring سمت <bdi dir="ltr" lang="en">client</bdi> پیش‌دستانه به آن رسیدگی کرد. بخش بعدی فصل ملاحظات حریم خصوصی و امنیت را دقیق‌تر بررسی می‌کند.</p>
+
+<p id="block-baabb56ea9cb8af7" data-anchor="">هدف گردآوری telemetry کمک به کاربر است، اما سیستم‌های telemetry سمت <bdi dir="ltr" lang="en">client</bdi> باید حدود شرایط استفاده از برنامه و سایر مقررات مربوط به دادهٔ تولیدشده توسط کاربر را رعایت کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-ccf0b4e2e54440e6" data-anchor=""><div id="ch09_scaling" data-anchor="">
+<h3 id="block-06aad10d3643b411" data-anchor="">مقیاس‌دادن</h3>
+
+<p id="block-51e3f68eec4e8532" data-anchor="">با گسترده‌تر شدن <span id="cstel_scl" data-type="indexterm" data-anchor=""></span><span id="scl_clntel" data-type="indexterm" data-anchor=""></span>telemetry و رشد جمعیت دستگاه و کاربری که آن را تولید می‌کنند، سیستم monitoring سمت <bdi dir="ltr" lang="en">client</bdi> از extensibility بهره می‌برد.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-66ba63d62aa69210" data-anchor=""><div id="ch09_covering_different_aspects_of_an_application" data-anchor="">
+<h4 id="block-d464c5e9b37bfb25" data-anchor="">پوشش جنبه‌های گوناگون برنامه</h4>
+
+<p id="block-9638fb9146c9f191" data-anchor="">با رشد برنامه‌ها، telemetry باید وظایف متفاوتی مثل trace، milestone، <bdi dir="ltr" lang="en">latency</bdi> و crash را پوشش دهد. object model مشترک ممکن است و اغلب مدل‌های تخصصی پیاده می‌شوند. کتابخانهٔ instrumentation و uploader باید بین object model یکپارچهٔ monolithic، uploaderهای موازی با root objectهای مجزا یا uploader مرکزی که <bdi dir="ltr" lang="en">API</bdi> و wire protocol را از object model جدا می‌کند انتخاب کنند. <bdi dir="ltr" lang="en">Partition</bdi> کردن object model وابستگی متقابل را کم می‌کند و هماهنگی می‌خواهد. این decoupling بدون کم‌کردن سرعت مهندسی، observability را بهبود می‌دهد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-2eaaf239df4129d2" data-anchor=""><div id="ch09_covering_a_user_population" data-anchor="">
+<h4 id="block-b12b3754379fc440" data-anchor="">پوشش جمعیت کاربران</h4>
+
+<p id="block-789e2803c0f4e3ef" data-anchor="">Telemetry collector معمولاً برای reliability و <bdi dir="ltr" lang="en">throughput</bdi>، به‌خصوص با رشد جمعیت کاربر، به چند process و ماشین نیاز دارد. Buffering و batching در telemetry سمت <bdi dir="ltr" lang="en">client</bdi> می‌تواند استخراج لحظه‌ای داده را پیچیده و هزینه را بیشتر کند. بسته به پیاده‌سازی، batch ممکن است مسیر کاربر را چندپاره کند یا بخش‌هایی از مسیر گم یا تکراری شوند. طراحی رکوردهای telemetry برای کم کردن dependency میان رکوردها مفید است و خطر از دست دادن مسیرهایی را دارد که به وضعیت نهایی موردانتظار نمی‌رسند.</p>
+
+<p id="block-e0277f84a72fcd59" data-anchor="">سیگنال‌هایی که اقدام سریع می‌خواهند معمولاً کمتر به هم وابسته‌اند و می‌توان برای پردازش stateful رکوردهای وابسته‌تر از <bdi dir="ltr" lang="en">pipeline</bdi> تحلیلی کندتر استفاده کرد. بیشتر دستگاه‌ها telemetry را منظم آپلود می‌کنند و نادیده‌گرفتن outlierها یا نیاز به پردازش stateful در collector می‌تواند به سیستم telemetry گران و کم‌کیفیت بینجامد.</p>
+
+<p id="block-f241811c78291067" data-anchor="">کمّی کردن اتلاف <bdi dir="ltr" lang="en">log</bdi> با مقیاس‌گرفتن Telemetry Collector میان processها یا محل‌ها دشوارتر و گران‌تر می‌شود.</p>
+
+<p id="block-2ead0d911a3adb72" data-anchor="">Deployment سرویس telemetry collector همراه برنامهٔ اصلی یعنی availability آن پیرو سرویس اصلی است. اگر سرویس اصلی از کار بیفتد احتمال از دست رفتن telemetry سمت <bdi dir="ltr" lang="en">client</bdi> هست، یعنی سرویس‌ها shared fate دارند. اگر hostname جدا برای telemetry سمت <bdi dir="ltr" lang="en">client</bdi> لازم باشد، مثلاً برای allowlisting در محیط سازمانی، deployment مجزای سرویس نتیجهٔ مشابهی از نظر اتصال خواهد داشت.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect4" id="block-34ca1aadeb348ad5" data-anchor=""><div id="ch09_scaling_to_the_ecosystem" data-anchor="">
+<h4 id="block-da208e7c20ca2894" data-anchor="">مقیاس‌دادن به کل اکوسیستم</h4>
+
+<p id="block-46cfd141f7c52e2f" data-anchor="">با گسترش سیستم <bdi dir="ltr" lang="en">Client</bdi> Telemetry به برنامه‌های متعدد، نگرانی‌های دیگری به وجود می‌آیند. در دستگاه شاید process مرکزی برای <bdi dir="ltr" lang="en">durability</bdi> و آپلود برای چند برنامه مناسب باشد. نیاز مهم این است که بتوان این process پس‌زمینه را نصب، روشن و متوقف کرد، در زمانی که برنامهٔ استفاده‌کننده در حال اجراست و شاید همان برنامه‌ای نباشد که شروعش کرده. Telemetry Collector Service باید <bdi dir="ltr" lang="en">isolation</bdi> و <bdi dir="ltr" lang="en">partitioning</bdi> فراهم کند تا crashloop یک برنامه telemetry دیگر برنامه‌ها را تحت‌الشعاع قرار ندهد. اگر هر برنامه مجموعهٔ object modelهای telemetry مختص خود را داشته باشد، با افزایش برنامه‌ها یا objectهای مستقل، اندازهٔ مجموع تعریف object می‌تواند اندازهٔ binary هر برنامه را به‌شدت زیاد کند. برای پشتیبانی از تقسیم objectها بین برنامه‌هایی که از آن‌ها استفاده می‌کنند، wire protocol مربوط به telemetry باید راهی بدهد که فقط تعریف objectهای مورد استفاده در هر برنامه در <span id="id1715" data-type="indexterm" data-anchor=""></span><span id="id1716" data-type="indexterm" data-anchor=""></span>build همان برنامه وارد شوند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-51c775dfbb62febe" data-anchor=""><div id="ch09_a_final_thought_on_client_devices" data-anchor="">
+<h3 id="block-8b80c18971ae24a0" data-anchor="">نکتهٔ پایانی دربارهٔ دستگاه‌های <bdi dir="ltr" lang="en">client</bdi></h3>
+
+<p id="block-cccd3c3c06236854" data-anchor="">چون ارائه‌دهندهٔ سرویس یا برنامه معمولاً دستگاه <bdi dir="ltr" lang="en">client</bdi> را کنترل نمی‌کند، ممکن است releaseها آهسته پذیرفته شوند. بعضی دستگاه‌ها ممکن است هیچ‌وقت build تازه‌ای با instrumentation به‌روز یا تغییر wire protocol نگیرند. ساعت بعضی دستگاه‌ها هم ممکن است دقیق نباشد و timestamp بسیار دور در گذشته یا آینده تولید کند (اگر uploader برداشت خودش از زمان فعلی را بفرستد تا حدی اصلاح‌پذیر است). ساعت حتی ممکن است وسط یک batch عوض شود.</p>
+<div data-type="tip" id="block-1b6fd447bce95300" data-anchor=""><h6 id="block-fcc5a12e85cae994" data-anchor="">نکته</h6>
+<p id="block-ebcd253e79a88710" data-anchor="">Telemetry سمت <bdi dir="ltr" lang="en">client</bdi> و تحلیلش با metadata دربارهٔ موجودیت تحت monitoring، مثل build version، release channel و نام، و همین‌طور پلتفرم اجرا، مانند سیستم‌عامل و نسخه یا نام و نسخهٔ مرورگر، بهتر می‌شوند. این metadata امکان تحلیل دستگاه‌ها و نسخه‌های نصب‌شده برای فهم دامنهٔ مشکل را فراهم می‌کند.</p>
+</div>
+
+<p id="block-990f59cd780c0d7d" data-anchor="">به مثال آپلود YouTube برگردیم. تیم با همهٔ چالش‌های این بخش روبه‌رو شد و از آن‌ها عبور کرد. به‌تدریج به چالش‌ها پرداخت و اجازه داد سیگنال‌های اولیه و پرنویز در اولویت‌بندی راهنمایی کنند. این فرایندِ بهبود تدریجی کیفیت سیگنال برای ایجاد اعتماد کاربر، بدون گیرکردن در جست‌وجوی سیگنال بی‌نقص، برای جلب پذیرش و به‌کارگیری monitoring سمت <bdi dir="ltr" lang="en">client</bdi> ضروری است.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-15c925352c67aa46" data-anchor=""><div id="ch09_customer_centric_monitoring" class="sect1" data-anchor="">
+<h1 id="block-5ac6f3d5675dabe3" data-anchor="">Monitoring مشتری‌محور</h1>
+
+<p id="block-a70e209316fa373d" data-anchor="">در گذشته برای سنجش reliability سیستم Google از <span id="id1717" data-type="indexterm" data-anchor=""></span><span id="id1718" data-type="indexterm" data-anchor=""></span>monitoring متمرکز بر سیستم استفاده می‌کردیم، یعنی روی سرویس‌های مجزا instrumentation می‌گذاشتیم. رویکرد به SLIهای حاصل از time series سمت سرور تکیه داشت تا ببینیم چقدر به SLOها می‌رسیم. این time seriesها سودمندند و همیشه تجربهٔ واقعی مشتری را به‌طور کامل ثبت نمی‌کنند. بنابراین بازتاب ضعیفی از «رضایت کاربر» هستند که فصل قبل به‌عنوان اصل راهنمای تعیین SLO پیشنهاد کرد. failure mode رایج monitoring سیستم‌محور این است که SLOهای برگرفته از time series سمت سرور شاید سیستم را «سالم» نشان دهند، وقتی مشتریان در عمل نمی‌توانند کارهای حیاتی را کامل کنند. مثلاً سرور ایمیل شاید بی‌نقص کار کند، اما اگر دکمهٔ «ارسال» در برنامه غیرفعال باشد، time series سنتی سمت سرور اثر حیاتی بر کاربر را نشان نمی‌دهد.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e67b355aeb3ff5b4" data-anchor=""><div id="ch09_measuring_experienced_reliability" data-anchor="">
+<h2 id="block-55ae11258f83f4be" data-anchor="">سنجش reliability تجربه‌شده</h2>
+
+<p id="block-2ea9dc6833e89bd8" data-anchor="">این شناخت <span id="mon_custcen_rel" data-type="indexterm" data-anchor=""></span><span id="custcen_mon_rel" data-type="indexterm" data-anchor=""></span>باعث شد SLI و SLO مشتری‌محور را بپذیریم. رویکرد بر شناسایی و instrumentation مربوط به <a href="https://sre.google/workbook/implementing-slos/#modeling-user-journeys">critical user journey (CUJ)ها</a> به‌طور مستقیم در برنامه تمرکز دارد. با این کار چارچوب مستحکمی ساخته‌ایم و همچنان بهترش می‌کنیم که کاملاً با ابزار observability ما یکپارچه است و اجازه می‌دهد SLO تعریف کنیم، هشدار به‌موقع بدهیم و سلامت سیستم را بر اساس چیزی که واقعاً مهم است به تصویر بکشیم، یعنی توان مشتریان برای رسیدن به هدف‌هایشان.</p>
+
+<p id="block-de67d9a255523181" data-anchor="">در Google از CUJها، <span id="id1719" data-type="indexterm" data-anchor=""></span>همان‌طور که در <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_fig04" data-fragment="ch09_fig04">شکل <bdi dir="ltr">9-4</bdi></a> می‌بینید، برای <a href="https://sre.google/resources/practices-and-processes/product-focused-reliability-for-sre">درک عمیق نیازهای کاربر</a> استفاده می‌کنیم. هر CUJ دو جزء اصلی دارد: <em>goal</em> و <em>task</em>. Goal دلیل عمیق و زیربنایی تعامل کاربر با محصول است. بیان کوتاه و انگیزه‌بخشی است که روشن می‌گوید کاربر می‌خواهد به چه برسد. Task قدم‌های مشخصی را شرح می‌دهد که کاربر برای رسیدن به goal انجام می‌دهد و اغلب تعامل مستقیم با محصول دارد. کاربر برای انجام task یک یا چند عمل انجام می‌دهد و تکمیل goal ممکن است چند task بخواهد. این ساختار با پیوند عمل مشخص کاربر (task) به نیاز معنادارتر او (goal)، درک غنی‌تری می‌سازد و از تحلیل جداگانهٔ task فراتر می‌رود.</p>
+
+<figure id="ch09_fig04" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0904-61b6903a68e1.jpg" alt="نمودار سلسله‌مراتب critical user journey که نشان می‌دهد هدفی مثل «ارتباط با دوستان» چگونه به کاری مثل «ارسال ایمیل» و تعاملی مثل «کلیک روی نوشتن» وصل و سپس به instrumentation و service level objective پیوند می‌خورد." id="block-788c40d3371ee117" data-anchor="">
+<figcaption id="block-d4604b096b9506c7" data-anchor=""><span class="label">شکل <bdi dir="ltr">9-4</bdi>. </span>نمونهٔ عملی سلسله‌مراتب عمل‌ها، taskها و goalها در یک CUJ</figcaption>
+</figure>
+
+<p id="block-2526663e4f15501d" data-anchor="">هنگام تعریف CUJ، سادگی اهمیت اساسی دارد. آن‌قدر محدودش نکنید که فقط بر task متمرکز شود و آن‌قدر گسترده‌اش نکنید که اتصالش به محصول مشخص دشوار باشد. goal ایدئال آنچه کاربر واقعاً می‌خواهد به دست آورد را ثبت می‌کند و مستقیم به تجربهٔ او با محصول وصل است.</p>
+
+<p id="block-426beb7c0a396a1f" data-anchor="">برای پیوند مؤثر goal و task کاربر با محصول، <em>critical user interaction</em> یا CUI را معرفی می‌کنیم. CUIها <span id="id1720" data-type="indexterm" data-anchor=""></span>عمل‌هایی هستند که چون بسیار متداول یا برای کاربر نهایی ضروری‌اند، حیاتی شمرده می‌شوند. باید حتماً درست انجام شوند. CUI اجزای پایهٔ critical user journey است. در چارچوب CUJ، یک journey نوع کاربر، goalهای حیاتی و taskهای انجام‌شده برای دستیابی به آن‌ها را تعریف می‌کند. هر task هم معمولاً از زنجیره‌ای از CUIها ساخته می‌شود، همان‌طور که در <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_fig04" data-fragment="ch09_fig04">شکل <bdi dir="ltr">9-4</bdi></a> آمده است.</p>
+
+<p id="block-740c7270ac1ef9f1" data-anchor="">بخش بزرگی از رفتار حیاتی محصول، مستلزم تعامل مستقیم کاربر نیست و به کارکرد پایدار محصول مربوط است. مثلاً «به‌عنوان کاربر Google Maps، می‌خواهم هنگام رانندگی راهنمای صوتی مثل <em>در دوراهی به چپ بپیچید</em> بشنوم» رفتاری ضروری از محصول را شرح می‌دهد که لزوماً همان لحظهٔ اعلام شامل تعامل مستقیم نیست. برای ثبت کامل مشخصات کارکرد محصول و تکمیل فهرست CUJها از <em>functional requirement</em> (FR) <span id="frs" data-type="indexterm" data-anchor=""></span><span id="nfrs" data-type="indexterm" data-anchor=""></span>و <em>nonfunctional requirement</em> (NFR) هم استفاده می‌کنیم.</p>
+
+<p id="block-5f7f56d2c7968bbb" data-anchor="">FR می‌تواند مستقل باشد یا با رفتار تعاملی همراه شود تا نتیجهٔ <span class="keep-together">موردنظر تعامل را دقیق‌تر مشخص کند</span>. مثلاً FR «query مسیر میان موقعیت شما و یک نقطهٔ دیدنی در دنیای واقعی باید نتیجه برگرداند» می‌تواند به تعامل «در کادر جست‌وجوی مسیر روی Enter بزنید» وصل شود تا نتیجهٔ موردانتظار را تعریف کند. NFRها انتظار از performance سیستم را بیان می‌کنند و اغلب پایهٔ time seriesهایی هستند که <span class="keep-together">performance سیستم را می‌سنجند (یعنی</span> SLIها). مانند FR، NFR هم می‌تواند مستقل یا با تعامل خاصی <span class="keep-together">مرتبط</span> باشد. این انعطاف اجازه می‌دهد صاحبان محصول میزان جزئیات الزام‌ها را با نیاز خاص محصول <span class="keep-together">دقیق تنظیم کنند</span>. در مثال گرفتن نتیجهٔ جست‌وجو با زدن Enter در کادر جست‌وجو، می‌شود NFRی به تعامل وصل کرد که مشخص کند <span id="id1721" data-type="indexterm" data-anchor=""></span><span id="id1722" data-type="indexterm" data-anchor=""></span><span id="id1723" data-type="indexterm" data-anchor=""></span><span id="id1724" data-type="indexterm" data-anchor=""></span>مسیر باید ظرف X میلی‌ثانیه بارگذاری شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-25a83960e7f5df05" data-anchor=""><div id="ch09_defense_in_depth" data-anchor="">
+<h2 id="block-ea11fff4a652f6b3" data-anchor="">Defense in Depth</h2>
+
+<p id="block-1cadd35a313606be" data-anchor="">بعد از مستندسازی CUJها و نیازمندی‌های <span id="id1725" data-type="indexterm" data-anchor=""></span><span id="id1726" data-type="indexterm" data-anchor=""></span>reliability آن‌ها، پیشنهاد می‌کنیم telemetry بگیرید که معلوم کند تجربهٔ کاربر نهایی درست کار می‌کند یا نه (بخش <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_implementation" data-fragment="ch09_implementation">«پیاده‌سازی»</a> را ببینید). این سیگنال‌ها را به سازوکارهای خودکار پیشگیری و تشخیص وصل کنید که بر پایهٔ رفتار مشکل‌دار CUJ، اقدام‌های change management را تنظیم می‌کنند یا هشدار می‌دهند. نمونه‌های آن‌ها در بخش‌های بعد می‌آید. می‌خواهیم از قطعی‌های مؤثر بر CUJ دوری کنیم، چون احتمالاً اعتماد کاربر را کم می‌کنند و بر metricهای حیاتی کسب‌وکار مانند engagement، adoption و retention اثر منفی می‌گذارند.</p>
+
+<p id="block-8aaffd451be2d9ff" data-anchor="">سرمایه‌گذاری در توانمندی‌های خودکارِ نظارت بر تغییر و تشخیص، بر پایهٔ CUJ، کمک می‌کند مشکل‌ها زودتر دیده شوند و تعداد کاربران درگیر و زمان درگیری به‌طور چشمگیری کمتر شوند.</p>
+
+<p id="block-41159bf7cb6db516" data-anchor="">این روش پیش‌دستانه هزینهٔ رفع مشکلات reliability را هم به‌شدت کم می‌کند، <span class="keep-together">چون مشکلاتی که</span> زودتر در software development lifecycle پیدا می‌شوند، مثلاً حین <span class="keep-together">ثبت تغییر کد</span> یا release، بسیار ارزان‌تر از مشکلات کشف‌شده در production رفع می‌شوند. مثلاً توقف یا <bdi dir="ltr" lang="en">rollback</bdi> خودکار rolloutی که اگر deployment ادامه یابد بر کاربران <span class="keep-together">اثر خواهد گذاشت</span>، بسیار آسان‌تر از بیدار کردن نفرات on-call برای پاسخ است.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-93ddbfa5f75b8623" data-anchor=""><div id="ch09_automated_cuj_change_supervision" data-anchor="">
+<h3 id="block-9d9f7f5417ee3a96" data-anchor="">نظارت خودکار بر تغییر با CUJ</h3>
+
+<p id="block-0696cdd6ae737183" data-anchor="">تغییرها <span id="mon_opdet_autcuj" data-type="indexterm" data-anchor=""></span><span id="ccm_opd_acuj" data-type="indexterm" data-anchor=""></span><span id="cuj_acs" data-type="indexterm" data-anchor=""></span>پیوسته با سیستم‌های خودکار پایش می‌شوند تا در صورت نیاز متوقف شوند و دربارهٔ خرابی قریب‌الوقوع به مهندس‌ها هشدار برسد. این سیستم‌ها telemetry مربوط به CUJ را ingest می‌کنند تا در سراسر چرخهٔ توسعه برای این موارد بازخورد خودکار بدهند:</p>
+
+<ul id="block-9277bc294ea03c32" data-anchor="">
+<li id="block-d2286a5df0614661" data-anchor="">
+<p id="block-ab4e51e5dea42ead" data-anchor="">Release باینری سرور، وقتی نسخهٔ جدید کد سرور در cloud deploy می‌شود</p>
+</li>
+<li id="block-9ab12428f2213ea3" data-anchor="">
+<p id="block-76277c1f2c1c3be1" data-anchor="">پیکربندی سرور، وقتی مجموعهٔ تازه‌ای از مقادیر config که رفتار سرور را کنترل می‌کنند مستقل از خود باینری سرور deploy می‌شود</p>
+</li>
+<li id="block-1032639eb9e5a1c1" data-anchor="">
+<p id="block-b234f6c12a6332a6" data-anchor="">Release باینری برنامهٔ موبایل، وقتی نسخهٔ تازهٔ کد برنامه به فروشگاه برنامهٔ موبایل عرضه می‌شود. اگر این نوع تغییر مسئله‌ای مؤثر بر کاربر داشته باشد، به‌خصوص دشوار است، چون برنامهٔ منتشرشده را نمی‌توان به شیوهٔ سرور cloud <bdi dir="ltr" lang="en">rollback</bdi> کرد.</p>
+</li>
+<li id="block-2208876932a394de" data-anchor="">
+<p id="block-1f445d82067f65a1" data-anchor="">فعال‌سازی تدریجی قابلیت، وقتی تست قابلیت تازه با X% کاربران می‌تواند برای زیرگروه‌های کاربر مشکل ایجاد کند</p>
+</li>
+<li id="block-bab33cd45f1a8c50" data-anchor="">
+<p id="block-7f4348997f86b074" data-anchor="">به‌روزرسانی داده، وقتی تغییر اطلاعات زیربنایی مثل دادهٔ نقشه باعث مسئلهٔ قابل‌مشاهدهٔ کاربر می‌شود</p>
+</li>
+</ul>
+
+<p id="block-bd0d8433b68dfac9" data-anchor="">گاهی می‌توان همان مسیرهای کاربر تحت monitoring در production را به تست پیش از release وصل کرد تا تشخیص باز هم زودتر انجام شود. تشخیص زودهنگام و خودکار «هزینهٔ اصلاح» خرابی را کم می‌کند. automation تغییر را <bdi dir="ltr" lang="en">rollback</bdi> می‌کند و گزارش bug می‌سازد تا نفر on-call بیشتر بررسی کند، بدون اینکه <span id="id1727" data-type="indexterm" data-anchor=""></span><span id="id1728" data-type="indexterm" data-anchor=""></span><span id="id1729" data-type="indexterm" data-anchor=""></span>لازم باشد به او برای incident فوری production پیام page فرستاد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-8bdb84f08b7ad0e8" data-anchor=""><div id="ch09_cuj_focused_slos" data-anchor="">
+<h3 id="block-9af4e67aa2d11d1a" data-anchor="">SLOهای متمرکز بر CUJ</h3>
+
+<p id="block-1c8c6b4987538519" data-anchor="">همچنین پیشنهاد می‌کنیم <span id="mon_cujslo" data-type="indexterm" data-anchor=""></span><span id="ccm_cujslo" data-type="indexterm" data-anchor=""></span><span id="cuj_cujslo" data-type="indexterm" data-anchor=""></span>monitoring به سبک SLO پیاده کنید تا مسائل خارج از rollout تشخیص داده شوند. گاهی تغییرهای بیرون از کنترل ما قطعی ایجاد می‌کنند و می‌خواهیم برای mitigation به‌موقع سریع پاسخ دهیم. اعمال مفاهیم CUJ بر SLO شاید اول انتزاعی و سطح بالا به نظر برسد. پیوند دادنشان به مفاهیم SLI و SLO معرفی‌شده در <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08" data-fragment="ch08">فصل <bdi dir="ltr">8</bdi></a> کار را ساده‌تر می‌کند. ماهیت سلسله‌مراتبی CUI و CUJ یعنی می‌توان CUJ را به SLO تجمیعی وصل کرد و هر CUI در یک یا چند SLO سهم داشته باشد. هدف‌ها از نیازمندی functional و nonfunctional می‌آیند و SLIها بر time seriesهایی تکیه دارند که CUI را می‌سنجند.</p>
+
+<p id="block-f988b4d45600a8c0" data-anchor="">تجمیع SLOها می‌تواند خیلی زود پیچیده شود، ولی رویکرد bad minute نسبتاً ساده است و برای فهم reliability کلی CUJ متشکل از چندین CUI خوب جواب می‌دهد. این رویکرد را با یک مثال روشن کنیم. کاربر Google Maps را در نظر بگیرید که در دنیای واقعی به مقصدی می‌رود و دربارهٔ مشکلات مسیر اطلاعات لحظه‌ای می‌گیرد. بالقوه تعامل‌های زیادی وجود دارد:</p>
+
+<ul id="block-74700ec4a741fd29" data-anchor="">
+<li id="block-b506038be5b0482a" data-anchor="">
+<p id="block-4256cef2e1e394ba" data-anchor="">کاربر باید بتواند query جست‌وجو وارد کند و فهرستی از نتایج را ببیند تا گزینه‌ها را پیدا کند و تصمیم بگیرد.</p>
+</li>
+<li id="block-6444799355f9cea1" data-anchor="">
+<p id="block-494e87c6b19fcf97" data-anchor="">کاربر باید بتواند روی نقشه pan، click و zoom کند تا جای هر گزینه را بفهمد و برنامه هم باید سریع دادهٔ نقشه بگیرد.</p>
+</li>
+<li id="block-3e95bab4de7197bb" data-anchor="">
+<p id="block-f1415c67b7cb47bf" data-anchor="">بعد از انتخاب مقصد، کاربر باید گزینه‌های مسیر به مقصد انتخابی را ببیند.</p>
+</li>
+<li id="block-7f920e524059651b" data-anchor="">
+<p id="block-b30a646af314c25f" data-anchor="">وقتی مسیر انتخاب شد، کاربر باید بتواند روی «شروع مسیریابی» بزند و سفر را آغاز کند.</p>
+</li>
+</ul>
+
+<p id="block-92b7a5a96f6980a5" data-anchor="">می‌توانیم هر تعامل را با SLO مربوط به availability و end-to-end <bdi dir="ltr" lang="en">latency</bdi> پوشش دهیم. سپس برای کل CUJ یک SLI تعریف کنیم که اگر هر SLI تشکیل‌دهنده در بازهٔ monitoring «بد» باشد، آن هم «بد» محسوب شود. بازه معمولاً یک دقیقه است و از همین‌جا نام bad minute می‌آید. هدف SLO سهم بازه‌هایی است که خوب‌اند.</p>
+
+<p id="block-15709d5bd75a5df5" data-anchor="">در سیستم توزیع‌شدهٔ پیچیده، انجام حتی یک CUI ممکن است درخواست از چندین سرویس بخواهد. بسیاری از آن سرویس‌ها فقط با سرویس‌های داخلی دیگر صحبت می‌کنند و با کاربر نهایی ارتباط ندارند. هرچه درخواست در stack پردازش جلوتر برود، فهم اینکه مشغول پاسخ به کدام CUI است سخت‌تر می‌شود. در حالت حاد، پایگاه داده چطور یک درخواست <code translate="no" dir="ltr">SELECT</code> را از دیگری تشخیص دهد؟ Google برای حل این مسئله درخواست ورودی را به CUI یا CUJ شناخته‌شده مرتبط کرد و اطلاعات را در تمام stack پردازش با trace context که از مسیر جانبی RPC منتقل می‌شود منتشر کرد، همان‌طور که در <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_fig05" data-fragment="ch09_fig05">شکل <bdi dir="ltr">9-5</bdi></a> می‌بینید.</p>
+
+<p id="block-b325e198adb0472e" data-anchor="">این فرایند به هر سرویس اجازه می‌دهد time series export کند و <bdi dir="ltr" lang="en">log</bdi> با tag مربوط به metadata مربوط به CUJ بنویسد. در این اندازه‌گیری CUJ هم یکی از ابعاد تفکیک <span id="id1730" data-type="indexterm" data-anchor=""></span><span id="id1731" data-type="indexterm" data-anchor=""></span><span id="id1732" data-type="indexterm" data-anchor=""></span>دادهٔ observability است، مثل «کشور کاربر» یا «cluster پاسخ‌دهندهٔ frontend».</p>
+
+<figure id="ch09_fig05" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0905-eeb33fe30131.jpg" alt="نمودار dependencyهای ناشناس‌شده در CUI با عنوان «ارسال query جست‌وجو» برای Google Maps که سرویس‌های متصل و مسیر ارتباطشان را نشان می‌دهد." id="block-4a6ab54c753b3518" data-anchor="">
+<figcaption id="block-2a05a2e5223b2e87" data-anchor=""><span class="label">شکل <bdi dir="ltr">9-5</bdi>. </span>Dependencyهای ناشناس‌شدهٔ CUI «ارسال query جست‌وجو» در Google Maps (Geo)</figcaption>
+</figure>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-9edbbb28b9946a5f" data-anchor=""><div id="ch09_supporting_infrastructure" data-anchor="">
+<h3 id="block-34055b1317a31431" data-anchor="">زیرساخت پشتیبان</h3>
+
+<p id="block-b72dd1579a5d3b4f" data-anchor="">بسیاری از <span id="mon_supinf" data-type="indexterm" data-anchor=""></span><span id="ccm_supinf" data-type="indexterm" data-anchor=""></span><span id="inf_ccmon" data-type="indexterm" data-anchor=""></span><span id="cuis_supinf" data-type="indexterm" data-anchor=""></span><span id="cuj_supinf" data-type="indexterm" data-anchor=""></span>نوآوری‌های چارچوب CUJ در بنیاد به سیستم متمرکزی نیاز دارند که مرجع واحد و معتبر برای ثبت مشخصات محصول به‌دست تیم‌ها باشد، از جمله CUJ، CUI، هدف کاربر و موارد دیگر. این سیستم باید با باقی زیرساخت observability یکپارچه شود تا instrumentation، گردآوری و visualization کل مسیر را ممکن کند. قویاً پیشنهاد می‌کنیم مسیر روشن و پشتیبانی‌شدهٔ پذیرش به‌شکل کتابخانه یا SDK فراهم کنید که telemetry و ارتباطش با CUJ را منتقل کند و ابزار و زیرساخت را در سراسر سازمان استاندارد سازید.</p>
+
+<p id="block-471a281a2c6c9609" data-anchor="">همان‌طور که در <a data-type="xref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/ch03" data-fragment="ch03">فصل <bdi dir="ltr">3</bdi></a> گفتیم، استانداردسازی زیرساخت به این شکل هزینهٔ آغازین بالا دارد و با رشد سازمان می‌تواند صرفهٔ قابل‌توجهی از مقیاس ایجاد کند. تیم‌ها هنوز باید کار دشوار تعریف CUI و CUJ برای سرویس‌ها و export کردن telemetry لازم برای سنجش SLO متناظر را انجام دهند. اگر همه این کار را <em>به شیوهٔ یکسان</em> انجام دهند، تمام زیرساخت downstream مانند logging، aggregation و visualization می‌تواند با ورودی‌های تقریباً یکسان کار کند. تیم‌های گردانندهٔ این سرویس‌ها می‌توانند آن‌ها را متمرکز و در قالب پلتفرم مشترک سازمان اداره و نگه‌داری کنند. قابلیت تازهٔ observability که برای پلتفرم ساخته شود بلافاصله در اختیار همهٔ تیم‌های استفاده‌کننده قرار می‌گیرد و اثر کار را چند برابر می‌کند. افزون بر این، تیم‌های <bdi dir="ltr" lang="en">client</bdi> انگیزه می‌گیرند به توسعهٔ پلتفرم کمک کنند و قابلیت جداگانهٔ خودشان را نسازند که به‌مرور network effect مثبت دارد. این مزایا توضیح می‌دهند چرا platform engineering که در <a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18" data-fragment="ch18">فصل <bdi dir="ltr">18</bdi></a> بررسی می‌کنیم، در کل صنعت چنین محبوب شده است.</p>
+
+<p id="block-8d456975e69b2d0a" data-anchor="">مهم‌ترین یکپارچه‌سازی در monitoring مشتری‌محور میان سیستم پیگیری CUJ و ابزار تعریف، سنجش و visualization مربوط به SLO است. SLO repository در Google که در فصل قبل شرح دادیم، نمای سلسله‌مراتبی بازتاب‌دهندهٔ ساختار CUJ و CUI و SLOهای جزو آن می‌دهد. در سیستم پیچیده، بیشتر CUJها با چند framework و محصول ساخته می‌شوند که اغلب مالکشان تیم‌های متفاوت در سراسر سازمان‌اند. اگر CUJ شروع به افت کند یا در وضعیت شدیدتر هشدار فعال شود، نشان دادن این پیوندها قدم اول حیاتی است. ابزارها باید با استفاده از مسیر استاندارد و روشن، پیوند مستقیم به ورودی درست سیستم telemetry را آسان کنند. این پیوند به شناسایی عوامل آغازگر خرابی CUJ کمک اساسی می‌کند.</p>
+
+<p id="block-953d7ac009aecbeb" data-anchor="">انتظار داریم تحول <bdi dir="ltr" lang="en">AI</bdi>، به‌خصوص در SLO، کار SRE را عوض کند و <em>بهینه‌سازی به کمک <bdi dir="ltr" lang="en">AI</bdi></em> را ممکن سازد. این <span id="id1733" data-type="indexterm" data-anchor=""></span><span id="id1734" data-type="indexterm" data-anchor=""></span>بهینه‌سازی‌ها شامل تشخیص critical user journey توسط <bdi dir="ltr" lang="en">AI</bdi>، تعیین threshold پویای SLO بر اساس رفتار سیستم و تجربهٔ کاربر و ارائهٔ هشدار دقیق‌تر و قابل‌اقدام از راه anomaly detection پیشرفته در الگوهای رفتاری خاص مشتری‌اند. جزئیات بیشتر در <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_observability_and_ai" data-fragment="ch09_observability_and_ai">«Observability و <bdi dir="ltr" lang="en">AI</bdi>»</a> آمده است.</p>
+
+<p id="block-2660281e8fb9ad60" data-anchor="">برای بهره‌گیری کامل از این پیشرفت‌ها به سمت monitoring واقعاً مشتری‌محور، پیش‌نیاز اساسی سیستم مستحکم telemetry storage با پشتیبانی از high cardinality است (بخش <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_high_availability_telemetry" data-fragment="ch09_high_availability_telemetry">«Telemetry با availability بالا»</a> را ببینید). High cardinality دید جزئی لازم را برای تحلیل تجربهٔ کاربر و یافتن ناهنجاری ظریف به <bdi dir="ltr" lang="en">AI</bdi> می‌دهد. بدون توان ذخیره و query دادهٔ بسیار جزئی، ظرفیت <bdi dir="ltr" lang="en">AI</bdi> برای بهینه‌کردن SLO و ارائهٔ تجربهٔ بهتر مشتری شدیداً محدود می‌شود. چنین سیستمی پیگیری sessionهای ناشناس‌شدهٔ کاربر، تعامل‌ها و metricهای performance متناظر را ممکن می‌کند و <bdi dir="ltr" lang="en">dataset</bdi> غنی لازم را به الگوریتم <bdi dir="ltr" lang="en">AI</bdi> می‌دهد تا رفتار <span id="id1735" data-type="indexterm" data-anchor=""></span><span id="id1736" data-type="indexterm" data-anchor=""></span><span id="id1737" data-type="indexterm" data-anchor=""></span><span id="id1738" data-type="indexterm" data-anchor=""></span><span id="id1739" data-type="indexterm" data-anchor=""></span>کاربر را دقیق مدل کند و انحراف را تشخیص دهد.</p>
+</div></section>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-806abbcfb01f013f" data-anchor=""><div id="how-customer-centric-monitoring-improves-the-user-experience:-a-google-maps-case-study" class="sect1" data-anchor="">
+<h1 id="block-cfca8d1b526b6b8b" data-anchor="">Monitoring مشتری‌محور چطور تجربهٔ کاربر را بهتر می‌کند: <span class="keep-together">مطالعهٔ موردی Google Maps</span></h1>
+
+<p id="block-ebf5f6636606370e" data-anchor="">تضمین تجربهٔ <span id="gog_mpsccmon_cstd" data-type="indexterm" data-anchor=""></span>قابل‌اتکا برای کاربران نهایی محصولی مانند Google Maps که در دستگاه‌ها و پلتفرم‌های مختلف به بیش از دو میلیارد کاربر فعال ماهانه سرویس می‌دهد، چالش فنی مهمی است. در گذشته، monitoring خطا و <bdi dir="ltr" lang="en">latency</bdi> مربوط به RPC اغلب قطعی‌های ظریف اما شدیدی را که مستقیماً تجربهٔ کاربری را تحت تأثیر می‌گذاشتند نمی‌دید. مثلاً monitoring خطا و <bdi dir="ltr" lang="en">latency</bdi> بر اساس RPC نمی‌تواند مشکلی را بگیرد که سرور «با موفقیت از کار می‌افتد»: دادهٔ malformed برمی‌گرداند و به query کاربر هیچ نتیجهٔ جست‌وجویی نمی‌رسد، همان‌طور که در <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_fig06" data-fragment="ch09_fig06">شکل <bdi dir="ltr">9-6</bdi></a> دیده می‌شود. Monitoring مشتری‌محور این موقعیت‌ها را با سنجش برقرار بودن <bdi dir="ltr" lang="en">invariant</bdi> «مشتری نتیجه‌های معتبر با تعداد غیرصفر می‌بیند» پوشش می‌دهد، حتی اگر SLOهای RPC سمت سرور تعامل را موفق بدانند.</p>
+
+<figure id="ch09_fig06" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0906-48b61137c2a0.jpg" alt="تصویر Google Maps که جست‌وجوی «coffee» را بدون نتیجه نشان می‌دهد، با وجود اطلاعات موقعیت مکانی در سمت راست. تصویر مشکل برنامه در بازگرداندن نتیجهٔ مرتبط را برجسته می‌کند." id="block-6d1b717167d331c2" data-anchor="">
+<figcaption id="block-96671d748fa56200" data-anchor=""><span class="label">شکل <bdi dir="ltr">9-6</bdi>. </span>نبود نتیجهٔ جست‌وجو در Google Maps</figcaption>
+</figure>
+
+<p id="block-a88ad506e15ad88a" data-anchor="">به‌مرور reliability مربوط به CUJ را در تحویل قابلیت‌های حیاتی سازمان جا دادیم. در آغاز همکاری با تیم‌های محصول، instrumentation تازهٔ <bdi dir="ltr" lang="en">client</bdi> اغلب مشکل‌هایی را آشکار کرد. اول، سازوکارهای تشخیص بهتر این تصور را ایجاد کردند که قطعی‌ها بیشتر شده‌اند، چون می‌توانستیم مسائل خیلی کوچک و ظریفی را بگیریم که در غیر این صورت شاید پیدا نمی‌شدند. Debugging و اصلاح این قطعی‌ها هم اغلب پرهزینه بود. دربارهٔ صفر بودن نتایج جست‌وجو، همهٔ این عامل‌ها باعث شدند Code Yellow اعلام کنیم، رویدادی که در آن بلافاصله توسعهٔ قابلیت را متوقف و تیم موقتی برای رسیدگی به مسئلهٔ مهم تشکیل می‌دهیم.</p>
+
+<p id="block-36d0021a0216f59d" data-anchor="">یکی از ستون‌های اصلی این کار ساخت توانمندی‌های پایه‌ای بود که در <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_defense_in_depth" data-fragment="ch09_defense_in_depth">«Defense in Depth»</a> شرح دادیم، تا ورود تغییر به production را مشروط کنیم به اینکه نرخ نتیجهٔ جست‌وجوی غیرمنتظره برای کاربران را بالا نبرد. سازوکارهای ایمنی defense in depth جلوی مشکل «نبود نتیجهٔ جست‌وجو» را گرفتند و تشخیص را به مرحله‌های زودتر بردند. مثلاً بعد از Code Yellow، rolloutهای سرور که نرخ نتیجهٔ صفر را بالا می‌بردند در مرحلهٔ canary خودکار متوقف می‌شدند و جلوی قطعی گسترده‌تر گرفته می‌شد. موفقیت این توانمندی‌ها هم برای حامیان ارشد و هم برای ما لحظهٔ کشف بود. تشخیص زودهنگام خودکار هم اثر بر کاربر و هم هزینهٔ رفع را کم کرد، چون روشن بود کدام تغییر مشکل را ایجاد کرده است.</p>
+
+<p id="block-5b236c59454221ad" data-anchor="">موفقیت نظارت بر تغییر مبتنی بر CUJ که در Code Yellow deploy شد، شیوهٔ صحبت ما دربارهٔ reliability کاربرمحور را تغییر داد. وقتی به تیمی پیشنهاد می‌دهیم در monitoring مشتری‌محور قابلیت مشخصی سرمایه‌گذاری کند، اغلب علاوه بر reliability روی تحویل و سرعت تأکید می‌کنیم. دیده‌ایم وقتی این سرمایه‌گذاری را با عبارتی مثل «بیایید همان نظارت خودکاری را که در Code Yellow <span id="id1740" data-type="indexterm" data-anchor=""></span>به کار بردیم برای قابلیت تازه اجرا کنیم» مطرح می‌کنیم پاسخ مثبتی می‌گیریم.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4d26fd80df19fb51" data-anchor=""><div id="ch09_observability_data_value_vs_cost" class="sect1" data-anchor="">
+<h1 id="block-af209ae091ab4e97" data-anchor="">ارزش و هزینهٔ دادهٔ observability</h1>
+
+<p id="block-71ce9b413debff1f" data-anchor="">سنجیدن <span id="id1741" data-type="indexterm" data-anchor=""></span><span id="dat_obsrv_valvcst" data-type="indexterm" data-anchor=""></span>ارزش دادهٔ observability در برابر هزینهٔ ذخیرهٔ آن <a href="https://oreil.ly/sgFob">چالشی حیاتی</a> است، به‌ویژه در محیط بزرگ‌مقیاس. راهبرد سنجیدهٔ telemetry data retention باید ارزش داده را با هزینهٔ storage و محدودیت‌های سیستم متعادل کند.</p>
+
+<p id="block-efffdc8a534c8d80" data-anchor="">دادهٔ observability برای درک رفتار سیستم بسیار ارزشمند است. نگه‌داری نامحدود همهٔ داده‌های تاریخی منابع بسیار زیادی مصرف می‌کند، شاید روی query performance اثر بگذارد و احتمالاً از نظر هزینه عملی نباشد. مدت retention عامل مهمی برای رعایت الزامات حریم خصوصی و compliance هم هست. وضع policy به یافتن تعادل درست میان فایدهٔ داده و هزینهٔ نگه‌داری کمک می‌کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-244269114bd38e0a" data-anchor=""><div id="ch09_observability_data_retention" data-anchor="">
+<h2 id="block-0352cb92388cb939" data-anchor="">نگه‌داری دادهٔ observability</h2>
+
+<p id="block-461c61784ee0b501" data-anchor="">محدودیت منابع <span id="id1742" data-type="indexterm" data-anchor=""></span>جنبه‌ای مهم برای بررسی است. سیستم‌های مدرن معمولاً نوعی quota یا limit اعمال می‌کنند و chargeback دارند، یعنی هزینه را به محصول تحت monitoring نسبت می‌دهند. مثلاً Google Cloud برای هر محصول و سرویس مجموعهٔ quotaیی به هر مشتری می‌دهد تا در برابر خطای انسانی یا کارهای مخرب‌تر، مثل هک برای استخراج bitcoin، محافظت کند. پلتفرم اجازه می‌دهد مشتری مقادیر metadata در قالب <a href="https://oreil.ly/ufqO5">label</a> یا <a href="https://oreil.ly/Ra7Ou">tag</a> به منابع بدهد تا هزینه‌های تحقق‌یافته و chargeback ثبت شوند. این راهبرد انگیزهٔ مالی مستقیمی برای بهینه‌کردن نگه‌داری داده می‌سازد و شاید به تصمیم‌گیری هزینهٔ زیرساخت کمک کند. ذخیرهٔ داده چه در حافظه برای دسترسی سریع، چه روی دیسک یا object storage مثل Google Cloud Storage می‌تواند هزینهٔ زیادی در storage، توان پردازش و پهنای باند شبکه ایجاد کند. برای همین یافتن تعادل درست اهمیت دارد.</p>
+
+<p id="block-c715ca88510a1342" data-anchor="">یک روش کمک به یافتن تعادل، تعیین سودمندی داده است. ارتباط فوری داده با مسائل کنونی به‌مرور کم می‌شود. با قدیمی‌شدن داده ممکن است فایده‌اش کمتر شود، به‌خصوص اگر جداکردن تغییر عادی از ناهنجاری معنادار سخت باشد. Incident response لحظه‌ای معمولاً دادهٔ تازه با resolution بالا می‌خواهد و تحلیل روند بلندمدت می‌تواند از دادهٔ کم‌جزئیات‌تر استفاده کند. بعضی سیستم‌ها دادهٔ تجمیعی یا downsampled به نام <em>precomputation</em> می‌دهند که می‌توان مدت بیشتری نگه داشت. Precomputationها queryهای همیشگی‌اند که پیوسته دادهٔ تجمیعی را از time series خام تولید می‌کنند. حجم کلی داده را کم می‌کنند و query performance نیازهای تحلیلی معمول را بهتر می‌کنند. بنابراین هزینهٔ storage پایین می‌آید و شناخت تاریخی ضروری حفظ می‌شود. <bdi dir="ltr" lang="en">Dataset</bdi>های دیگر مانند trace و <bdi dir="ltr" lang="en">log</bdi> ممکن است برای داده‌ای که مهم ارزیابی می‌شود دورهٔ نگه‌داری طولانی‌تری بگذارند. سیگنال اهمیت می‌تواند از دسترسی قبلی به داده یا نیاز compliance و audit بیاید.</p>
+
+<p id="block-e3430c75f936385e" data-anchor="">محدودیت فنی هم باید در نظر گرفته شود. حتی سیستم storage بزرگ‌مقیاس حدی برای مقدار دادهٔ قابل‌نگه‌داری و کارایی query دارد. در هر سیستم محدودیت‌هایی وجود خواهند داشت. Query روی <bdi dir="ltr" lang="en">dataset</bdi> بسیار بزرگ می‌تواند کند و پرمصرف باشد و توان تحلیل سریع داده در incident را کاهش دهد. سیستم‌ها همچنین باید مدام مقیاس بگیرند تا حجم رو‌به‌افزایش داده را پردازش کنند. این چالش مهندسی مداوم است. با رشد حجم دادهٔ monitoring، مثلاً time-series databaseها ممکن است به بهبود پیوستهٔ مقیاس‌پذیری نیاز داشته باشند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3a9f0f3dc8781710" data-anchor=""><div id="ch09_google_s_strategic_approach_to_data_retention" data-anchor="">
+<h2 id="block-19bdf0f19b7144e8" data-anchor="">رویکرد راهبردی Google به data retention</h2>
+
+<p id="block-b1c16723a3740dc9" data-anchor="">Google برای ایجاد تعادل مؤثر <span id="dat_gogappret" data-type="indexterm" data-anchor=""></span><span id="gog_datretapp" data-type="indexterm" data-anchor=""></span>بین این عوامل چند روش به کار می‌برد. تمام دادهٔ observability افق محدود دارد. نگه‌داری <bdi dir="ltr" lang="en">log</bdi> ممکن است بر پایهٔ اهمیت باشد و برای <bdi dir="ltr" lang="en">log</bdi> ساخت‌یافته بر اساس ستون. Trace ممکن است downsample شود یا بسته به الگوی دسترسی مدت بیشتری بماند. Policy نگه‌داری time series منعطف‌ترین پیکربندی را می‌دهد و این موارد را تعریف می‌کند:</p>
+<dl id="block-4d59a3e725992a93" data-anchor="">
+<dt id="block-cbf379cfcd00b6f6" data-anchor="">رسانهٔ ذخیره‌سازی</dt>
+<dd id="block-353eccaa49e410ba" data-anchor="">
+<p id="block-d67d6537ba82b8b2" data-anchor="">محلی که داده ذخیره می‌شود</p>
+</dd>
+<dt id="block-c564e9575e317f9f" data-anchor="">افق زمانی و sampling rate</dt>
+<dd id="block-5d2d0ceb88b0d960" data-anchor="">
+<p id="block-98e6f8140c77c97c" data-anchor="">داده چه مدت نگه داشته می‌شود و با چه بسامدی sample می‌شود. time series خام اغلب افق کوتاهی در حافظه دارد و دادهٔ تجمیعی با بسامد کمتر مدت بیشتری روی دیسک می‌ماند.</p>
+</dd>
+<dt id="block-80420bfdda9bd8fc" data-anchor="">میزان جزئیات در ابعاد مختلف</dt>
+<dd id="block-890eb5301a9cbd95" data-anchor="">
+<p id="block-e58a4a557404370e" data-anchor="">دادهٔ تجمیعی شاید بسیار کم‌حجم‌تر باشد و رفتار اصلی سیستم‌های مشاهده‌شده را حفظ کند.</p>
+</dd>
+</dl>
+
+<p id="block-933c4bb44ef1bbd0" data-anchor="">داده دوره‌ای downsample می‌شود، یعنی بسامدش کم و در طول زمان تجمیع می‌شود. Downsampling هزینهٔ storage را به‌طور چشمگیری کم و روند کلی را حفظ می‌کند. نرخ sampling را دقیق monitor می‌کنیم. Time seriesهای حیاتی برای بررسی هشدار و نقض SLO با بسامد بالاتر جمع می‌شوند و time seriesهای کم‌اهمیت‌تر شاید با فاصلهٔ بیشتر sample شوند. شاید به‌ندرت time seriesی داشته باشید که بیشتر از یک بار در دقیقه ارزیابی شود، ولی دادهٔ ورودی‌اش ممکن است هر ثانیه گردآوری شود تا مسئلهٔ کوتاه‌مدت مثل جهش کوچک ترافیک ثبت شود. لازم نیست measurementهای SLO را با بالاترین بسامد poll کنید، مگر اینکه تحلیل مشکلات یا اثرهای دیگر بدون دادهٔ بیشتر ممکن نباشد. در آن حالت بیشتر جمع کنید تا تیم‌ها بهترین راه mitigation یا عیب‌یابی را داشته باشند.</p>
+
+<p id="block-88abf6ec9c07afff" data-anchor="">تیم‌ها فعالانه هزینه و میزان مصرف quota را دنبال می‌کنند، بودجه می‌گذارند و دنبال ناکارآمدی می‌گردند تا هزینه را بدون به خطر انداختن observability کم کنند. Policy نگه‌داری دوره‌ای بازبینی می‌شود تا با تغییر رفتار سیستم همچنان مناسب و به‌صرفه بماند.</p>
+
+<p id="block-57272d415b1885ee" data-anchor="">Google با این راهبردها می‌خواهد دید لازم به سلامت سیستم را در اختیار مهندسان بگذارد تا تشخیص سریع و پاسخ کارآمد داشته باشند و هم‌زمان هزینه‌های زیاد زیرساخت <span id="id1743" data-type="indexterm" data-anchor=""></span><span id="id1744" data-type="indexterm" data-anchor=""></span>observability در مقیاس جهانی را مدیریت کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-42d84b045626e270" data-anchor=""><div id="horizontal-monitoring-data:-a-centralized-approach" data-anchor="">
+<h2 id="block-1f8a246e66f1ffd1" data-anchor="">Horizontal Monitoring Data: رویکردی متمرکز</h2>
+
+<p id="block-1cc06286750b2cf1" data-anchor="">در Google <span id="obsrv_datvcst_hmd" data-type="indexterm" data-anchor=""></span><span id="hmd" data-type="indexterm" data-anchor=""></span><span id="hormondat" data-type="indexterm" data-anchor=""></span>برای time seriesهای مشترک از رویکرد افقی استفاده کرده‌ایم که Horizontal Monitoring Data (HMD) نام دارد. این راهبرد اجرای کارآمد best practice را ممکن می‌کند و همچنان برای نیاز خاص سرویس امکان سفارشی‌سازی می‌دهد. اساساً time seriesهای monitoring با کاربرد گسترده به‌صورت متمرکز و با policyهای مدیریت‌شده جمع و نگه‌داری می‌شوند. این روش availability و reliability داده را برای همهٔ سرویس‌ها با طرح و بودجهٔ لازم برای quota و منابع تضمین می‌کند. سرویس تازه‌عرضه‌شده می‌تواند انتظار داشته باشد بیشتر یا همهٔ time seriesهای مفیدش از قبل درست گردآوری و نگه‌داری شوند. این کار خطر فراموش‌شدن یا انجام نادرست راه‌اندازی را کم می‌کند که به monitoring پرهزینه یا غیرقابل‌اتکا می‌انجامد.</p>
+
+<p id="block-23355a7b4a364caf" data-anchor="">در بیشتر موارد HMD دادهٔ خام time series را با دقت دقیقه‌ای جمع می‌کند و مدت کوتاهی در حافظه (چند ساعت) و سپس مدت طولانی‌تری روی دیسک (چند هفته) نگه می‌دارد. ذخیره‌سازی در حافظه پرهزینه‌ترین روش است و امکان query تازه‌ترین داده در چند ثانیه پس از گردآوری را می‌دهد. افق کوتاه در حافظه، ارزیابی کارآمد precomputation بر اساس دادهٔ خام را با تازگی نسبی دادهٔ روی دیسک و هزینهٔ بالای ذخیره در حافظه متعادل می‌کند. Policyهای HMD ممکن است با ماهیت time series یا موجودیت‌هایی که داده از آن‌ها جمع می‌شود عوض شوند.</p>
+
+<p id="block-761c81e143286433" data-anchor="">HMD برای دادهٔ گردآوری‌شده precomputation تعریف می‌کند. این محاسبات معمولاً داده را طوری تجمیع می‌کنند که جزئیات کم‌فایده بیرون از incident حذف شوند، مثل اینکه کدام‌یک از taskهای متعدد یک job در production داده را export کرده است. این aggregation معمولاً صرفه‌جوییِ یک مرتبهٔ بزرگی یا بیشتر به همراه دارد و query تعاملی را به‌شدت کارآمدتر می‌کند. HMD به‌طور معمول دادهٔ precomputed را در حافظه (چند ساعت)، روی دیسک با دقت کامل دقیقه‌ای (چند هفته)، و روی دیسک با دقت downsampled برابر با <bdi dir="ltr">30</bdi> دقیقه (چند سال) نگه می‌دارد. این روش تعادل میان query کارآمد برای گراف تعاملی در incidentهای production، دادهٔ با دقت کامل برای بررسی قطعی اخیر و نوشتن postmortem، و تحلیل <span id="id1745" data-type="indexterm" data-anchor=""></span><span id="id1746" data-type="indexterm" data-anchor=""></span><span id="id1747" data-type="indexterm" data-anchor=""></span>روندهای چندساله را حفظ می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-acc834ffd4e0882f" data-anchor=""><div id="ch09_adapting_for_the_future" data-anchor="">
+<h2 id="block-be7fbf23c1b1a8d2" data-anchor="">سازگارشدن با آینده</h2>
+
+<p id="block-72e5249d6512da3e" data-anchor="">با گذشت زمان نیاز به نگه‌داری بعضی داده‌ها ممکن است عوض شود. با تکامل نرم‌افزار یا موارد استفاده، شاید time series تازه اضافه و به‌شکل افقی نگه‌داری شود و برخی time seriesها اهمیتشان را از دست بدهند. HMD آمار استفادهٔ time series را نگه می‌دارد و مواردی را که طی چند ماه به‌ندرت یا هرگز استفاده نشده‌اند به‌تدریج کنار می‌گذارد. مالک یا ذی‌نفع time series می‌تواند مطمئن شود دادهٔ حیاتی اما کم‌دسترسی در دسترس می‌ماند. در نتیجه منابع monitoring به مفیدترین داده اختصاص می‌یابد و وقتی دیگر لازم نیست برای کاربردهای دیگر آزاد می‌شود.</p>
+
+<p id="block-50a5da08ace4e07e" data-anchor="">علاوه بر این، برای سرویس‌های با نیاز خاص‌تر، مثلاً دورهٔ طولانی‌تر نگه‌داری به‌خاطر compliance، صاحبان سرویس می‌توانند خودشان دورهٔ نگه‌داری داده تعریف کنند. برای پیکربندی retention policy مربوط به سرویس از domain-specific language (DSL) استفاده می‌شود. معمولاً برای time series مختص سرویس یا در مواردی برای بیشتر کردن دقت زمانی یا افق نگه‌داری انجام می‌شود. صاحبان سرویس مسئول اطمینان از quota کافی monitoring برای این داده‌اند. در نبود quota کافی، افق <span id="id1748" data-type="indexterm" data-anchor=""></span>نگه‌داری داده ممکن است کوتاه یا گردآوری داده به‌کلی متوقف شود.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-0aeb45ed9ef586cf" data-anchor=""><div id="ch09_observability_data_privacy_compliance_and_security_concerns" class="sect1" data-anchor="">
+<h1 id="block-9f36fe3174eb1a95" data-anchor="">دادهٔ observability: ملاحظات حریم خصوصی، compliance <span class="keep-together">و امنیت</span></h1>
+
+<p id="block-b21d040f8d38e97c" data-anchor="">مدیریت دادهٔ observability، <span id="id1749" data-type="indexterm" data-anchor=""></span><span id="id1750" data-type="indexterm" data-anchor=""></span>به‌ویژه اطلاعات مشتری، به compliance دقیق با مقررات، دسته‌بندی اصولی داده و اصول compliance by design نیاز دارد. فرایند شامل شناخت مقررات حریم خصوصی در حوزه‌های قضایی گوناگون دنیا، طبقه‌بندی داده بر اساس حساسیت و پیاده‌کردن کنترل قوی دسترسی است. تأمین حریم خصوصی و امنیت end-to-end در سراسر stack مربوط به observability، از دادهٔ درون حافظه در workload تا دادهٔ exportشده به سیستم‌های دیگر، مهم است. با اعمال <bdi dir="ltr" lang="en">client</bdi> و policy متمرکز هم باید جلوی اشتراک بیش از حد گرفته شود.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2ee04422e83d4912" data-anchor=""><div id="ch09_compliance_with_regulatory_requirements" data-anchor="">
+<h2 id="block-34aad091df91cb8d" data-anchor="">رعایت الزامات مقرراتی</h2>
+
+<p id="block-1b7b94bee9c7ccd5" data-anchor="">هر داده‌ای که از مشتریان یا دربارهٔ آن‌ها جمع می‌شود، از جمله دادهٔ observability، تابع مقررات امنیت و حریم خصوصی مانند General Data Protection Regulation (GDPR) اتحادیهٔ اروپا و California Consumer Privacy Act (CCPA) است. دادهٔ کاربر ممکن است تعهدهای قراردادی دیگری هم داشته باشد. سازمان باید پیش از گردآوری هر دادهٔ کاربر مقررات مربوط را بررسی کند، دوره‌ای به آن‌ها برگردد و در حد نیاز policyهای رسیدگی به داده را به‌روز کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6b092e191093d9e5" data-anchor=""><div id="ch09_data_categorization" data-anchor="">
+<h2 id="block-919ecc5906e78635" data-anchor="">دسته‌بندی داده</h2>
+
+<p id="block-6e05f0a186af644f" data-anchor=""><bdi dir="ltr" lang="en">Dataset</bdi>ها <span id="obs_mandat_cat" data-type="indexterm" data-anchor=""></span><span id="dat_cata" data-type="indexterm" data-anchor=""></span><span id="custdat_man" data-type="indexterm" data-anchor=""></span>باید بر اساس میزان حساسیت طبقه‌بندی شوند و این طبقه‌بندی در تمام مسیرهای پردازش یا ذخیرهٔ داده منتقل شود. افزودن metadata به داده برای governance رویه‌ای بنیادی است. Google همهٔ داده‌ها از جمله دادهٔ observability را بر اساس وجود یا نبود دادهٔ مشتری نشانه‌گذاری می‌کند.</p>
+
+<p id="block-217927560db49be5" data-anchor="">نمونه‌هایی از دادهٔ observability که معمولاً فاقد دادهٔ مشتری به شمار می‌آیند عبارت‌اند از:</p>
+
+<ul id="block-bb3433c60cfc46b6" data-anchor="">
+<li id="block-672c0a5ead3b6f1d" data-anchor="">
+<p id="block-08a6adb0feb767ef" data-anchor="">Metricهای سلامت job داخلی، مانند CPU utilization و RAM utilization</p>
+</li>
+<li id="block-19db0d23c51eeb7f" data-anchor="">
+<p id="block-56365ec456b92163" data-anchor="">نرخ RPC ورودی و خروجی بین jobهای داخلی</p>
+</li>
+<li id="block-7c67f031b843c95e" data-anchor="">
+<p id="block-9482f52eef083a41" data-anchor="">نرخ خطای jobهای داخلی</p>
+</li>
+<li id="block-50bdff2a1b392f10" data-anchor="">
+<p id="block-af44955aa7736106" data-anchor="">SLIهای availability و <bdi dir="ltr" lang="en">latency</bdi></p>
+</li>
+</ul>
+
+<p id="block-0a7c67de760e8086" data-anchor="">نمونه‌هایی از دادهٔ observability که احتمالاً دادهٔ مشتری دارند عبارت‌اند از:</p>
+
+<ul id="block-71507c640df297c9" data-anchor="">
+<li id="block-bcc06d9c6674757b" data-anchor="">
+<p id="block-cb4d49b9a9ea7d56" data-anchor="">هرکدام از گونه‌های دادهٔ بالا وقتی دربارهٔ job مشتری جمع شده باشند</p>
+</li>
+<li id="block-7db850ec99b5e484" data-anchor="">
+<p id="block-fbd8b5211c47945f" data-anchor="">نرخ استفادهٔ قابلیت‌ها</p>
+</li>
+<li id="block-0e34a961409c7952" data-anchor="">
+<p id="block-45e5c5b7f6d107e2" data-anchor=""><bdi dir="ltr" lang="en">Log</bdi>های دقیق، مانند error <bdi dir="ltr" lang="en">log</bdi>، request <bdi dir="ltr" lang="en">log</bdi>، audit <bdi dir="ltr" lang="en">log</bdi> و <bdi dir="ltr" lang="en">transaction</bdi> <bdi dir="ltr" lang="en">log</bdi></p>
+</li>
+</ul>
+
+<p id="block-a83a526580b0d503" data-anchor="">وقتی دادهٔ observability مستقیماً از ورودی مشتری جمع می‌شود، آن داده هم دادهٔ مشتری است.</p>
+
+<p id="block-37d305ef2d5c0a6a" data-anchor="">در طبقه‌بندی مجموعه‌دادهٔ تجمیعی بر اساس رفتار مشتریان دقت کنید. مطمئن شوید داده‌ای که از رفتار تجمیعی کاربران گرفته شده به‌اندازهٔ کافی ناشناس است. صرف نگه‌داشتن داده بدون شناسهٔ مشتری شاید کافی نباشد. مثلاً اگر دادهٔ مصرف «ناشناس» را به تفکیک منطقه ذخیره می‌کنید، اما در منطقه‌ای فقط یک مشتری دارید، دادهٔ همان منطقه ناشناس نیست چون همهٔ آن به همان مشتری قابل‌انتساب است.</p>
+
+<p id="block-615ed3e21e9d342d" data-anchor="">حساس شمردن تمام <bdi dir="ltr" lang="en">dataset</bdi> برای data governance می‌تواند مشکل‌ساز باشد، چون اغلب بر پایهٔ حساس‌ترین دادهٔ موجود، محدودیت‌های سخت‌گیرانه بر همه تحمیل می‌کند. طبقه‌بندی جزئی‌تر برای فیلدهای دادهٔ مشخص اغلب لازم است. مثلاً Google اکنون تمام <bdi dir="ltr" lang="en">dataset</bdi> مربوط به telemetry را دارای دادهٔ مشتری می‌داند. همین <bdi dir="ltr" lang="en">dataset</bdi> هم metric داخلی (telemetry مربوط به performance یک job بدون ارتباط با مشتری) و هم دادهٔ واقعی مشتری را بدون تفکیک روشن دارد. این دسته‌بندی اجبار می‌کند تمام سیستم storage با بالاترین ردهٔ طبقه‌بندی دادهٔ مشتری اداره شود. هر ابزاری که به این داده متکی است، مانند alerting برای سیستم داخلی یا monitoring پیشرفته برای مشتریان شریکی که به داده‌شان دسترسی داده‌اند، باید همان استاندارد سخت‌گیرانهٔ حساس‌ترین دادهٔ مشتری را رعایت کند.</p>
+
+<p id="block-59193ad1cb6acc89" data-anchor="">در حالت ایدئال ابزار observability باید از access control list یا ACL ریزدانه پشتیبانی کند تا بتوانید data governance را برای بخش‌های مشخصی از <bdi dir="ltr" lang="en">dataset</bdi> کنترل کنید. اگر چنین امکانی ندارد، تقسیم دستی <bdi dir="ltr" lang="en">dataset</bdi> به <bdi dir="ltr" lang="en">shard</bdi>های مجزای observability را در نظر بگیرید که هرکدام annotation و سطح governance خودشان را دارند. <bdi dir="ltr" lang="en">shard</bdi> جدا برای انواع داده ممکن است در سیستم‌های ملزم به رعایت Digital Markets Act اتحادیهٔ اروپا، مادهٔ <bdi dir="ltr">5</bdi>(<bdi dir="ltr">2</bdi>)، ضرورتی قطعی باشد. آن ماده ترکیب دادهٔ شخصی را در سرویس‌های اصلی پلتفرم <span id="id1751" data-type="indexterm" data-anchor=""></span><span id="id1752" data-type="indexterm" data-anchor=""></span><span id="id1753" data-type="indexterm" data-anchor=""></span>شرکت‌های بزرگ، مثل ترکیب دادهٔ YouTube و Search، منع می‌کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f9e52c7105d5f6b8" data-anchor=""><div id="ch09_compliance_by_design" data-anchor="">
+<h2 id="block-1f37365e4e66c56f" data-anchor="">Compliance by design</h2>
+
+<p id="block-3da663e0e752671f" data-anchor="">دادهٔ observability <span id="obs_mandat_regcomp" data-type="indexterm" data-anchor=""></span><span id="dat_comp" data-type="indexterm" data-anchor=""></span>باید به‌طور پیش‌فرض و در خود طراحی ایمن و سازگار با مقررات باشد، به‌خصوص هنگام کار با دادهٔ مشتری. این بخش نشان می‌دهد چطور حریم خصوصی، امنیت و compliance را پیش‌دستانه در فرایند طراحی جا بدهیم تا سیستم از ابتدا با نیازهای رسیدگی به داده سازگار باشد.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-494d1dd493571fc1" data-anchor=""><div id="ch09_data_minimization" data-anchor="">
+<h3 id="block-0e50973c0e39dc9c" data-anchor="">کمینه‌سازی داده</h3>
+
+<p id="block-f55f77740b9c1b4c" data-anchor="">فقط حداقل دادهٔ observability لازم برای هدف‌های مشروع کسب‌وکار را جمع کنید. دوره‌ای دادهٔ در حال جمع‌آوری را audit و سیگنال‌های بی‌نیاز را حذف کنید. هنگام جمع‌آوری دادهٔ مشتری یا PII از data redaction استفاده کنید تا در طول عیب‌یابی حفاظت بیشتری از داده شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-633a5af25c5aa29c" data-anchor=""><div id="ch09_data_locale" data-anchor="">
+<h3 id="block-b3440e6e985f8ab8" data-anchor="">محل نگه‌داری داده</h3>
+
+<p id="block-92b31294ba79d5f1" data-anchor="">بعضی حوزه‌های قضایی الزام می‌کنند داده‌ای که به قصد ذخیره در مکان مشخصی نوشته شده است در همان محل بماند. پیش‌دستانه در نظر بگیرید چطور تضمین کنید داده در سراسر چرخهٔ عمرش، در حالت سکون، در حال استفاده و هنگام انتقال، در region خودش می‌ماند. مزیت دیگر این است که سیستم‌هایی که در تمام بخش‌ها از الگو و rollout منطقه‌ای استفاده می‌کنند کمتر در معرض ریسک‌هایی‌اند که قطعی سراسری ایجاد می‌کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-f0e6368ddd83da74" data-anchor=""><div id="ch09_data_wipeout" data-anchor="">
+<h3 id="block-c01602b1575c857d" data-anchor="">پاک‌سازی داده</h3>
+
+<p id="block-aa6e8c886292f6ab" data-anchor="">مشابه دیگر سیستم‌های storage، observability باید سازوکاری برای حذف داده‌ای داشته باشد که دیگر برای هدف مشروع کسب‌وکار ضروری نیست. مثلاً Google Cloud <a href="https://oreil.ly/n_jvP">policyهای مشخص حذف داده</a> را منتشر می‌کند. در observability این policyها با تعیین حداکثر دورهٔ نگه‌داری برای <bdi dir="ltr" lang="en">dataset</bdi> دارای دادهٔ مشتری اجرا می‌شوند:</p>
+<dl id="block-2c5b671c382554d6" data-anchor="">
+<dt id="block-234bd398a9c8594a" data-anchor="">Trace و <bdi dir="ltr" lang="en">log</bdi> متنی</dt>
+<dd id="block-de7529fb53b7a480" data-anchor="">
+<p id="block-cdb312bca5649b8e" data-anchor="">این‌ها حساس‌ترین داده‌ها هستند و به عملیات منفرد در حال اجرا نزدیک‌ترند. پس از دورهٔ محدود نگه‌داری، بلافاصله حذف می‌شوند.</p>
+</dd>
+<dt id="block-ece75862f045a8e7" data-anchor=""><bdi dir="ltr" lang="en">Log</bdi> ساخت‌یافته</dt>
+<dd id="block-a51c96ef94b0214d" data-anchor="">
+<p id="block-0521122f69adc929" data-anchor="">اگر برنامهٔ مناسب نگه‌داری نیاز به آن‌ها را توجیه کند، می‌توان مانند داده‌های دیگر و مشروط به policy حذف مختص مشتری زمان بیشتری نگهشان داشت.</p>
+</dd>
+<dt id="block-2ef294e9b6acdd9a" data-anchor="">Time series</dt>
+<dd id="block-3ae0a1182a16db45" data-anchor="">
+<p id="block-275cd2b0c4cd9f6a" data-anchor="">چند policy می‌تواند بر time series اعمال شود. دادهٔ ریزدانه به دورهٔ نگه‌داری کوتاه محدود می‌شود تا نیاز observability و دیگر الزامات قانونی رعایت شوند. دادهٔ تجمیعی و ناشناس‌شده را می‌توان با دلیل روشن کسب‌وکاری بیشتر نگه داشت.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-8dcd708215a2e920" data-anchor=""><div id="ch09_access_control" data-anchor="">
+<h3 id="block-bcf3e9fc00fad39a" data-anchor="">کنترل دسترسی</h3>
+
+<p id="block-944c318759dc38f1" data-anchor="">کنترل دسترسی به <span id="id1754" data-type="indexterm" data-anchor=""></span>دادهٔ observability از طریق ACL حیاتی است. سیستم مؤثر observability باید حفاظت از داده و دسترسی لازم برای مسیرهای مؤثر observability را متعادل کند.</p>
+
+<p id="block-fd016b7b0bd21789" data-anchor="">Security by design استاندارد توصیه‌شده‌ای برای سیستم observability است. شامل مجموعهٔ پیش‌فرض ACL بر اساس الگوهای رایج و طبقه‌بندی داده است. ACL باید قابل‌تنظیم باشد تا در صورت نیاز حساسیت داده، کنترل سخت‌گیرانه‌تر یا با توجه به عوامل بیرونی مثل توافق مشتری، کنترل آسان‌گیرانه‌تر شود. برای دسترسی به دادهٔ حساس‌تر، ACL ممکن است تأیید چند طرف را لازم کند تا فقط با توجیه معتبر کسب‌وکار دسترسی فراهم شود.</p>
+
+<p id="block-e6a122f291be7d3b" data-anchor="">چون دادهٔ observability اغلب از چند <bdi dir="ltr" lang="en">dataset</bdi> با هم join می‌شود، refactor کردن ACL بزرگ ممکن است ناخواسته دسترسی حیاتی را قطع کند. بنابراین از آغاز طراحی سیستم ACL ریزدانه best practice است. سیستم را طوری طراحی کنید که افزایش تعداد ACLها را بپذیرد، تا لازم نباشد اعضای یک ACL را زیاد کنید و ریسک‌ و پیچیدگی refactor بعدی کمتر شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-747ba3eee4a1fdee" data-anchor=""><div id="ch09_encrypted_data" data-anchor="">
+<h3 id="block-bb6a00e39d5d6ebf" data-anchor="">دادهٔ رمزنگاری‌شده</h3>
+
+<p id="block-23fa49a9a56c812e" data-anchor="">ضروری است <span id="id1755" data-type="indexterm" data-anchor=""></span>دادهٔ حساس observability مانند <bdi dir="ltr" lang="en">log</bdi> و trace با همان سازوکار امنیتی دادهٔ دیگر مشتری رمزنگاری شود، چون از telemetry می‌توان اطلاعات کاربر را استنباط کرد. ارائه‌دهندگان cloud رمزنگاری خودکار دارند و customer-managed encryption key (CMEK) امکان کنترل مستقیم کلیدهای رمزنگاری را می‌دهد. این برای تأمین الزامات compliance و بهبود امنیت اهمیت دارد. برای سرویس با دادهٔ بسیار حساس، ارائهٔ CMEK توصیه می‌شود تا <span id="id1756" data-type="indexterm" data-anchor=""></span><span id="id1757" data-type="indexterm" data-anchor=""></span>مشتریان کلیدهای رمزنگاریِ telemetry خودشان را مدیریت کنند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-30a3620f62b6cf6c" data-anchor=""><div id="ch09_e2e_observability_privacy_and_security_considerations" data-anchor="">
+<h2 id="block-0fdd550e97963025" data-anchor="">ملاحظات حریم خصوصی و امنیت end-to-end برای observability</h2>
+
+<p id="block-0d503904d8921e38" data-anchor="">هنگام بررسی <span id="observ_secpriv_ete" data-type="indexterm" data-anchor=""></span><span id="sec_obsrv_ete" data-type="indexterm" data-anchor=""></span><span id="priv_obsrv_ete" data-type="indexterm" data-anchor=""></span>حریم خصوصی و امنیت observability، باید در تمام مؤلفه‌های stack با دقت با داده برخورد کرد. تمرکز صرف بر محل ذخیرهٔ داده می‌تواند چند ناحیه را آسیب‌پذیر بگذارد:</p>
+<dl id="block-646b0864908809fa" data-anchor="">
+<dt id="block-18ad7b8748cadadd" data-anchor="">دادهٔ درون حافظه روی <bdi dir="ltr" lang="en">client</bdi> محلی</dt>
+<dd id="block-8e27667c1ef8f53d" data-anchor="">
+<p id="block-4951558a77537a50" data-anchor="">دادهٔ در حافظهٔ <bdi dir="ltr" lang="en">client</bdi> محلی می‌تواند استخراج شود. برای نمونه OpenTelemetry روش‌هایی برای دریافت دادهٔ درون حافظه در اختیار کاربر می‌گذارد که در نظریه می‌شود با آن‌ها telemetry را بازسازی کرد.</p>
+</dd>
+<dt id="block-773c32a7885ae2b1" data-anchor="">Routing داده از طریق collector</dt>
+<dd id="block-e975e0fa8c80633c" data-anchor="">
+<p id="block-6cfed65012cbe89a" data-anchor="">از نظر فنی collector، مانند OTel Collector، می‌تواند دادهٔ observability را دریافت و به مقصدهای اضافه ارسال کند.</p>
+</dd>
+<dt id="block-104d54cd94a47633" data-anchor="">اشتراک بیش از حد در سازمان بزرگ</dt>
+<dd id="block-037a0fc6938bc743" data-anchor="">
+<p id="block-3d03837809fd5c54" data-anchor="">اشتراک گستردهٔ telemetry می‌تواند زمان mitigation را در سازمان بزرگ کم کند، ولی ممکن است داده را بیشتر از حد نیاز آشکار کند.</p>
+</dd>
+</dl>
+
+<p id="block-3e8f85999f6c6993" data-anchor="">می‌توان بعضی از این ریسک‌ها را با <bdi dir="ltr" lang="en">client</bdi> متمرکز observability مانند OTel SDK کم کرد که policy و امکانات پشتیبانی‌شده در کل شرکت را تعیین می‌کند. استفاده از SDK واحد و قابل‌راستی‌آزمایی، امکان لازم برای annotation داده را به کاربران می‌دهد و به اعمال policy داده کمک می‌کند. Google همچنین از سازوکار راستی‌آزمایی زنجیرهٔ تأمین نرم‌افزار، <a href="https://oreil.ly/156lB">Binary Authorization for Borg</a> یا BAB، استفاده می‌کند که تضمین می‌کند باینری production از منبع قابل‌راستی‌آزمایی آمده است. تیم‌های مرکزی می‌توانند compliance را بررسی و سازوکارهایی برای اجرای متمرکز policy پیاده کنند. در حالت ایدئال تیم اختصاصی بر توسعهٔ <bdi dir="ltr" lang="en">client</bdi> در سراسر شرکت نظارت می‌کند تا کد observability دقیق بررسی شود.</p>
+
+<p id="block-360b03a1679e6ec6" data-anchor="">Policyهای متمرکز برای اطمینان از رسیدگی یکسان به داده در تمام <bdi dir="ltr" lang="en">client</bdi>ها سودمندند. ممکن است شامل این موارد باشند:</p>
+<dl id="block-a1b66df87474ca69" data-anchor="">
+<dt id="block-97b0a6ee9d548d84" data-anchor="">محدودیت دسترسی به debug endpoint</dt>
+<dd id="block-cb3c7e54b7032178" data-anchor="">
+<p id="block-a8baaaa3ff1e4c3c" data-anchor="">Debug endpoint در هر <bdi dir="ltr" lang="en">client</bdi> باید طبق اصل least privilege فقط در دسترس تیم مالک باشد.</p>
+</dd>
+<dt id="block-f683aa3a9db5ce03" data-anchor="">دادهٔ رمزنگاری‌شده در زمان انتقال</dt>
+<dd id="block-729c6b06ed437d83" data-anchor="">
+<p id="block-d33ac6ca1b5ebee7" data-anchor="">کانال ارتباط بین <bdi dir="ltr" lang="en">client</bdi>ها و ابزار متمرکز observability باید رمزنگاری شود تا <bdi dir="ltr" lang="en">client</bdi> غیرمجاز نتواند دادهٔ observability بنویسد. مانند داده در حالت سکون، برای دادهٔ حساس مثل <bdi dir="ltr" lang="en">log</bdi> و trace استفاده از CMEK را در نظر بگیرید.</p>
+</dd>
+<dt id="block-3eb784bd42f54fa4" data-anchor="">راستی‌آزمایی artifact</dt>
+<dd id="block-02497f0db8ea668d" data-anchor="">
+<p id="block-04a12839dc64f9f5" data-anchor="">سازوکارهایی مانند BAB، Notary Project و Sigstore سابقه‌ای می‌سازند که باینری production را به کد deployشده و تغییرهای منجر به عملیات معین پیوند می‌دهد.</p>
+</dd>
+<dt id="block-db967cafb7b5abe2" data-anchor="">Handshake protocol</dt>
+<dd id="block-1dfcb3583d15de90" data-anchor="">
+<p id="block-2587f575b82d985b" data-anchor="">Handshake protocol میان <bdi dir="ltr" lang="en">client</bdi> و سرور می‌تواند performance را بهتر کند و اگر سرور با حفاظت امنیتی مناسب پیکربندی نشده باشد، جلوی ارسال داده از <bdi dir="ltr" lang="en">client</bdi> را بگیرد تا داده ناخواسته نوشته نشود.</p>
+</dd>
+</dl>
+
+<p id="block-ee06e84c6a660993" data-anchor="">با وجود کنترل سخت‌گیرانه، افشای تصادفی دادهٔ محافظت‌شده در سیستم observability ریسک محسوب می‌شود. راهکار observability باید فعالانه دادهٔ نوشته‌شده را monitor کند، ناسازگاری با policy را تشخیص دهد و راهی سریع برای حذف داده فراهم کند. تست منظم این راهکارها برای اثربخشی‌شان حیاتی است، مشابه روال backup و عملیات <span id="id1758" data-type="indexterm" data-anchor=""></span><span id="id1759" data-type="indexterm" data-anchor=""></span><span id="id1760" data-type="indexterm" data-anchor=""></span>حیاتی دیگر.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-18ab246a7ee38f0c" data-anchor=""><div id="ch09_variation_based_monitoring_and_statistics" class="sect1" data-anchor="">
+<h1 id="block-a1b176a38d79b8c0" data-anchor="">Monitoring بر پایهٔ تغییرپذیری و آمار</h1>
+
+<p id="block-5828417e895d3543" data-anchor="">سیستم‌های monitoring نمای ناقص و نمونه‌گیری‌شده از سلامت سرویس می‌دهند. دادهٔ جمع‌آوری‌شده جریان measurementهای جداگانه است که <em>امید داریم</em> واقعیت پیوسته و پیچیدهٔ سیستم توزیع‌شده را دقیق بازتاب دهند. آمار چارچوب رسمی ریاضی تفسیر این دادهٔ ناقص است و کمک می‌کند مطمئن شویم <a href="https://sre.google/sre-book/introduction">امیدواری راهبرد نیست</a>.</p>
+
+<p id="block-1620721d575e7c7b" data-anchor="">این بخش دربارهٔ شیوهٔ نگاه آماری به دادهٔ monitoring است. محدودیت‌های ذاتی داده را می‌بینیم و روش آماری محکمی برای alerting معرفی می‌کنیم که می‌تواند نسبت signal-to-noise سیستم page را به‌شدت بهتر کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6887119580458261" data-anchor=""><div id="ch09_the_imperfect_lens_of_monitoring" data-anchor="">
+<h2 id="block-3d2ffe1a54721826" data-anchor="">تصویر ناقص monitoring</h2>
+
+<p id="block-2d7bf7e05f3b6df1" data-anchor="">تمام دادهٔ monitoring <span id="id1761" data-type="indexterm" data-anchor=""></span>نمایشی ناقص از وضعیت سیستم است. فرایند sampling، گردآوری و aggregation ناگزیر بخشی از اطلاعات را از بین می‌برد.</p>
+
+<p id="block-9853f7ebdf7efc78" data-anchor=""><bdi dir="ltr" lang="en">Latency</bdi> درخواست را در نظر بگیرید. یک سرویس ممکن است هزاران درخواست در ثانیه پردازش کند. اندازه‌گیری و ذخیرهٔ <bdi dir="ltr" lang="en">latency</bdi> دقیق همهٔ درخواست‌ها به‌شدت پرهزینه است. معمولاً با دادهٔ تجمیعی کار می‌کنیم. روش رایج این است که درخواست‌ها را بر اساس <bdi dir="ltr" lang="en">latency</bdi> در bucket بگذاریم تا histogram بسازیم. از دقت کامل می‌گذریم تا توزیع <bdi dir="ltr" lang="en">latency</bdi> را فشرده‌تر و ساده‌تر برای تحلیل نمایش دهیم.</p>
+
+<p id="block-a8f9667f399954ae" data-anchor="">همین دربارهٔ aggregation زمانی صادق است. Metricی که بار CPU را در هر ثانیه نشان می‌دهد دقیق‌تر از میانگین دقیقه‌ای است، ولی حتی دادهٔ ثانیه‌ای جهش مصرف در مقیاس میلی‌ثانیه را هموار می‌کند.</p>
+<div data-type="tip" id="block-92db47609f086962" data-anchor=""><h6 id="block-57704ac00ce9c9cf" data-anchor="">نکته</h6>
+<p id="block-69541ce0660a2351" data-anchor="">دادهٔ monitoring مجموعه‌ای از سرنخ‌هاست و جزئیات کامل آنچه در production رخ داده را ندارد. آمار از این سرنخ‌ها تصویری محتمل از واقعیت می‌سازد. این تغییر طرز فکر برای تفسیر درست دادهٔ monitoring ضروری است.</p>
+</div>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-213bb6c01d4a5c42" data-anchor=""><div id="understanding-the-limits:-cardinality-and-noise" data-anchor="">
+<h2 id="block-5fe236496f816051" data-anchor="">درک محدودیت‌ها: cardinality و نویز</h2>
+
+<p id="block-ffd5a5ac7403a255" data-anchor="">همان‌طور که پیش‌تر <span id="id1762" data-type="indexterm" data-anchor=""></span>در این فصل گفتیم، یکی از مهم‌ترین چالش‌های monitoring مدیریت حجم عظیم داده و تعداد ابعاد آن است. تمایل به دید جزئی می‌تواند باعث رشد شدید cardinality متریک شود. مثلاً اگر خطای درخواست را دنبال و بر اساس دیتاسنتر، cluster، job، نوع RPC و نسخهٔ <bdi dir="ltr" lang="en">client</bdi> تفکیک کنید، تعداد time series می‌تواند از کنترل خارج شود. این سطح جزئیات برای debugging موردی بسیار ارزشمند است و برای زیربنای سیستم alerting مناسب نیست.</p>
+
+<p id="block-4cbcc2010cb332e1" data-anchor="">قاعدهٔ سادهٔ alerting را تصور کنید: «اگر تعداد خطا در هر نسخهٔ منفرد <bdi dir="ltr" lang="en">client</bdi> از <bdi dir="ltr">10</bdi> در دقیقه گذشت، page کنید.» اگر هزاران نسخهٔ <bdi dir="ltr" lang="en">client</bdi> دارید و بسیاری بسیار کم‌ترافیک‌اند، نوسان تصادفی مرتب این هشدار را فعال می‌کند. <bdi dir="ltr" lang="en">Client</bdi>ی که تنها <bdi dir="ltr">20</bdi> درخواست در دقیقه می‌فرستد و یک خطای گذرای شبکه می‌بیند، نرخ خطای <bdi dir="ltr">5%</bdi> دارد که به‌تنهایی شاید نگران‌کننده به نظر برسد. بااین‌حال این رویداد احتمالاً نویز آماری است. مهندسی که برای آن page می‌شود زود یاد می‌گیرد نادیده‌اش بگیرد و ارزش کل سیستم alerting کم می‌شود.</p>
+
+<p id="block-6f1c109669698d92" data-anchor="">اینجا تفکر آماری حیاتی می‌شود. برای ابعاد high-cardinality، هشدار باید روی انحراف معنادار آماری باشد. روشی لازم است که بین نوسان گذرای <bdi dir="ltr" lang="en">client</bdi> کم‌ترافیک و افزایش کوچک اما معنادار نرخ خطا نسبت به baseline در <bdi dir="ltr" lang="en">client</bdi> پرترافیک فرق بگذارد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0d10cc7aa202ccf2" data-anchor=""><div id="ch09_alerting_with_the_binomial_distribution" data-anchor="">
+<h2 id="block-97b01290e936f88a" data-anchor="">Alerting با توزیع binomial</h2>
+
+<p id="block-6af31b5090e8d70b" data-anchor="">بسیاری از رویدادهایی که <span id="mon_alrt_bidist" data-type="indexterm" data-anchor=""></span><span id="alrt_bidist" data-type="indexterm" data-anchor=""></span><span id="binomdist_alrt" data-type="indexterm" data-anchor=""></span>monitor می‌کنید به‌صورت دنباله‌ای از تلاش‌های مستقل قابل‌مدل‌سازی‌اند که هرکدام خروجی دوحالتهٔ موفقیت یا failure دارند. درخواست یا موفق می‌شود یا شکست می‌خورد. Query نسبت به deadline یا سریع است یا کند. این نوع <span id="id1763" data-type="indexterm" data-anchor=""></span>رویداد را <em>Bernoulli trial</em> می‌نامند.</p>
+
+<p id="block-c332e3f595b852d6" data-anchor="">وقتی <em>n</em> آزمایش از این نوع را مشاهده می‌کنیم، مثلاً <em>n</em> درخواست در پنجرهٔ یک‌دقیقه‌ای، تعداد کل failureها یعنی <em>k</em> از توزیع binomial پیروی می‌کند، با این فرض که احتمال failure یعنی <em>p</em> در هر trial ثابت باشد. SLO یک سرویس می‌تواند مقدار هدف این احتمال <em>p</em> را بدهد. مثلاً SLO مربوط به availability برابر با <bdi dir="ltr">99.9%</bdi> یعنی احتمال هدف برای failure، <em>p</em> = <bdi dir="ltr">0.001</bdi>، است.</p>
+
+<p id="block-7e55fc1dbcc8e4fa" data-anchor="">این مدل آماری سیگنال را از نویز جدا می‌کند و هشدار را به موقعیت‌هایی محدود می‌کند که مطمئنید تعداد خطاهای مشاهده‌شده از تغییر رفتار سیستم می‌آید و صرفاً نویز نیست. مدل نسبت به threshold ساده و ثابت، مانند «اگر تعداد خطا &gt; <bdi dir="ltr">10</bdi> بود هشدار بده»، که اغلب بسیار پرنویز است، بهبود بزرگی است.</p>
+
+<p id="block-9830ab8be00ccadb" data-anchor="">در عمل <a href="https://oreil.ly/PgAky">binomial proportion confidence interval</a> ابزاری است که برای تعیین threshold عملی alerting به کار می‌رود. این روش بر اساس تعداد trialهای مشاهده‌شده (<em>n</em>) و failureها (<em>k</em>)، confidence interval احتمال خطا را حساب می‌کند.</p>
+
+<p id="block-15ee602095495b1f" data-anchor="">منطق alerting به این صورت است:</p>
+<ol id="block-51cab51a36011086" data-anchor="">
+<li id="block-593cd42dc93d545e" data-anchor="">
+<p id="block-5e111aee6789117a" data-anchor="">نرخ خطای ناپذیرفتنی <em>p<sub>slo</sub></em> را بر اساس SLO تعیین کنید.</p>
+</li>
+<li id="block-0913eec3eff0ad59" data-anchor="">
+<p id="block-09e5c7794f109bcb" data-anchor="">در هر بازهٔ زمانی، تعداد درخواست‌ها (<em>n</em>) و تعداد failureها (<em>k</em>) را ثبت کنید.</p>
+</li>
+<li id="block-1113b6d03a243947" data-anchor="">
+<p id="block-aa1695fd14f7ea35" data-anchor="">Confidence interval نرخ واقعی failure، یعنی <em>p</em>، را محاسبه کنید.</p>
+</li>
+<li id="block-3892a5b51748a1eb" data-anchor="">
+<p id="block-d3532663503ecc34" data-anchor="">فقط اگر <em>کران پایین</em> این confidence interval از نرخ خطای ناپذیرفتنی، یعنی <em>p<sub>slo</sub></em>، بیشتر است page کنید.</p>
+</li>
+
+</ol>
+
+<p id="block-eebe9243d556cfc7" data-anchor="">این منطق وقتی هشدار را فعال می‌کند که مطمئنید نرخ واقعی خطا از حد مجاز SLO بدتر است. نوسان ترافیک را خودکار در نظر می‌گیرد و بسیاری از هشدارهای اشتباه در ترافیک کم را حذف می‌کند.</p>
+
+<p id="block-33616288eb5e078b" data-anchor="">این مثال ساده نشان می‌دهد چطور با آمار می‌توانید نقص داده، در اینجا اندازهٔ محدود نمونه، را در نظر بگیرید و دربارهٔ رفتار واقعی سیستم استنباط کنید.</p>
+
+<p id="block-353684477af7500b" data-anchor=""><a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_fig07" data-fragment="ch09_fig07">شکل <bdi dir="ltr">9-7</bdi></a> نشان می‌دهد ابزار آماری چگونه به ساخت قاعده‌ای کمک می‌کند که نسبت به دستهٔ مشخصی از نویز مقاوم‌تر است. نرخ خطا به‌رنگ آبی می‌تواند به‌خاطر نویز بارها تغییر کند و از threshold هشدار بگذرد، بدون اینکه هشدار فعال شود. Alerting در واقع از نسخهٔ نویززدایی‌شدهٔ محافظه‌کارانه‌تر نرخ خطا، به‌رنگ سبز، می‌آید که با کران پایین binomial proportion confidence interval محاسبه شده است. وقتی تغییر معنادار آماری رفتار در خط عمودی نقطه‌چین رخ دهد، سیگنال binomial نویززدایی‌شده از threshold هشدار می‌گذرد و هشدار را فعال می‌کند.</p>
+
+<figure id="ch09_fig07" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0907-2ec4af0ffd69.jpg" alt="نمودار نرخ خطا با دادهٔ مشاهده‌شده به‌رنگ آبی و سیگنال نویززدایی‌شده به‌رنگ سبز. نمودار نشان می‌دهد سیگنال نویززدایی‌شده هنگام تغییر معنادار آماری، مشخص‌شده با خط عمودی، از threshold می‌گذرد و هشدار را فعال می‌کند." id="block-5a1d8e14dbab3c54" data-anchor="">
+<figcaption id="block-90f9a2720aac118e" data-anchor=""><span class="label">شکل <bdi dir="ltr">9-7</bdi>. </span>Alerting با binomial proportion confidence interval</figcaption>
+</figure>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-ec6dd7a75ea4fdaa" data-anchor=""><div id="ch09_composing_slos" data-anchor="">
+<h2 id="block-916bd0cbd2167577" data-anchor="">ترکیب SLOها</h2>
+
+<p id="block-fbb9f637f078652b" data-anchor="">راهبرد alerting مبتنی بر binomial <span id="id1764" data-type="indexterm" data-anchor=""></span><span id="id1765" data-type="indexterm" data-anchor=""></span><span id="id1766" data-type="indexterm" data-anchor=""></span>که توضیح دادیم <span id="slo_compstrat" data-type="indexterm" data-anchor=""></span>بر یک سرویس متمرکز است. اینجا می‌بینیم چگونه اصول مشابه را می‌توان بین سرویس‌های مختلف به کار برد و به‌خصوص چطور می‌شود بر اساس تضمین‌های dependencyها SLO واقع‌بینانه پیشنهاد داد.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-f785df0626a00794" data-anchor=""><div id="ch09_reasoning_about_dependencies" data-anchor="">
+<h3 id="block-6dc0f93ba288d07e" data-anchor="">تحلیل dependencyها</h3>
+
+<p id="block-c70fe1213d6d5b8f" data-anchor="">وقتی سرویس شما dependency را فراخوانی می‌کند، performance آن مستقیم بر توان رسیدن به SLO خودتان اثر دارد. برای تعیین هدف‌های واقع‌بینانه، مدل ریاضی تحلیل reliability مربوط به dependency مفید است. میان‌بُر رایج ولی نادرست این است که error budgetهای dependencyها را صرفاً با هم جمع کنیم که اغلب واقع‌بینانه نیست. مدل محکم‌تر این است که بفهمید <bdi dir="ltr" lang="en">workflow</bdi> سرویس با dependencyها چگونه تعامل دارد و reliability آن‌ها چگونه ترکیب و بر reliability سرویس شما اثر می‌گذارد. محاسبه به reliability خود dependencyها و همبستگی بین failure modeهای آن‌ها بستگی دارد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-9d3818e097e9085f" data-anchor=""><div id="ch09_multiple_fail_close_dependencies" data-anchor="">
+<h3 id="block-8bf9a327cd2a64ae" data-anchor="">چند dependency از نوع fail-close</h3>
+
+<p id="block-1bd74bb243935f72" data-anchor="">سرویسی را در نظر بگیرید که درخواست کاربر را با دو فراخوانی ترتیبی پردازش می‌کند. ابتدا Service B و سپس Service C را فرا می‌خواند. برای موفقیت درخواست کاربر، فراخوانی هر دو یعنی B و C باید موفق شود. این الگو رایج است، مثلاً در سرویس‌هایی که از یک backend داده می‌خوانند و در دیگری می‌نویسند.</p>
+
+<p id="block-80ab2ec969b4bc30" data-anchor="">در این سناریو availability سرویس شما از هر dependency به‌تنهایی <em>کمتر</em> است. هر سرویس تازه در زنجیره نقطهٔ failure احتمالی دیگری اضافه می‌کند. اگر availability SLO مربوط به Service B برابر با <bdi dir="ltr">80%</bdi> و برای Service C برابر با <bdi dir="ltr">90%</bdi> باشد، بیشترین availability قابل‌دستیابی برای سرویس شما فقط <bdi dir="ltr">72%</bdi> خواهد بود. این به فرض failure مستقل سرویس‌هاست (<a data-type="xref" data-chapter="app05" href="#/read/site-reliability-engineering/app05/appe" data-fragment="appe">پیوست E</a> را ببینید). این محاسبه سقف ریاضی SLO خودتان را دست‌کم برای این الگوی ساده مشخص می‌کند. وعدهٔ SLO بالاتر از آنچه با dependencyها از نظر ریاضی شدنی است، تیم را پیشاپیش در معرض شکست می‌گذارد. با تغییر الگوی فراخوانی سرویس راه‌هایی برای بهبود احتمالی SLO هست. در ادامه یک نمونه را بررسی می‌کنیم.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-523ae76284418a24" data-anchor=""><div id="ch09_increasing_resilience_with_hedging" data-anchor="">
+<h3 id="block-4890e1ddf13337f9" data-anchor="">افزایش resilience با hedging</h3>
+
+<p id="block-002b8f8a41584f48" data-anchor="">گاهی می‌توان dependencyها را طوری ترکیب کرد که <bdi dir="ltr" lang="en">fault tolerance</bdi> بیشتر شود. الگوی متداول request hedging است،<sup><a id="id1767-marker" data-type="noteref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1767" data-fragment="id1767" role="doc-noteref" data-anchor="">6</a></sup> که در آن سرویس همان درخواست را هم‌زمان به دو یا چند backend می‌فرستد و از اولین پاسخ موفق استفاده می‌کند.</p>
+
+<p id="block-7bd08bbfd42c8f5d" data-anchor="">اگر کل عملیات فقط وقتی شکست بخورد که <em>هر دو</em> فراخوانی موازی شکست بخورند، availability ترکیبی می‌تواند بسیار بیشتر از اجزای منفرد باشد. با مثال پیشین Service B با availability برابر با <bdi dir="ltr">80%</bdi> و Service C با <bdi dir="ltr">90%</bdi>، راهبرد hedging موازی می‌تواند availability نظری <bdi dir="ltr">98%</bdi> بدهد. این راهبرد نشان می‌دهد انتخاب معماری در نحوهٔ کار با dependencyها تا چه حد می‌تواند بر reliability قابل‌عرضهٔ سرویس اثر بگذارد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-0502201f0b5312ce" data-anchor=""><div id="the-important-caveat:-correlation" data-anchor="">
+<h3 id="block-0dd83ab28a083a92" data-anchor="">ملاحظهٔ مهم: همبستگی</h3>
+
+<p id="block-93d49fc11419fd30" data-anchor="">این محاسبات بر فرض مهمی تکیه دارند: failureهای dependencyها از نظر آماری مستقل‌اند. در بسیاری از سیستم‌های واقعی این فرض برقرار نیست. Dependencyها شاید dependencyهای downstream مانند پایگاه داده یا سرویس lock یا زیرساختی مثل network fabric یا دیتاسنتر مشترک داشته باشند. Failure مؤلفهٔ مشترک می‌تواند هر دو سرویس را هم‌زمان از کار بیندازد. همبستگی failureها نقش پیچیده‌ای دارد. می‌تواند reliability را بدتر کند، مثلاً اثربخشی hedging را محدود کند، یا بهتر کند، مثلاً failureهای جداشدهٔ <span id="id1768" data-type="indexterm" data-anchor=""></span>منطقه‌ای که از سرایت خرابی جلوگیری می‌کنند.</p>
+
+<p id="block-563e1f39025b0224" data-anchor="">برای مثال‌های محاسبه‌شدهٔ SLO ترکیبی در حالت ترتیبی و موازی با hedging، <a data-type="xref" data-chapter="app05" href="#/read/site-reliability-engineering/app05/appe" data-fragment="appe">پیوست E</a> را ببینید.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-5864dd88c5fdb454" data-anchor=""><div id="extending-confidence-intervals-to-relative-metrics:-alerting-on-latencies" data-anchor="">
+<h2 id="block-31b37dfb0f059283" data-anchor="">گسترش confidence interval به metric نسبی: <span class="keep-together">alerting روی <bdi dir="ltr" lang="en">latency</bdi></span></h2>
+
+<p id="block-2f97d137e05c8be2" data-anchor="">روش‌های آماری <span id="id1769" data-type="indexterm" data-anchor=""></span><span id="id1770" data-type="indexterm" data-anchor=""></span><span id="id1771" data-type="indexterm" data-anchor=""></span>تا اینجا برای metric دارای تعریف روشن «خوب» و «بد»، مانند نرخ خطا، قدرتمندند. metricهایی مانند <bdi dir="ltr" lang="en">latency</bdi> چطور؟ بدون تعریف عمومی «کند»، چگونه درخواست کند را تشخیص دهیم؟ زمان اجرای هر query به عوامل زیادی مانند اندازهٔ داده، پیچیدگی درخواست و بار کلی سیستم بستگی دارد. <bdi dir="ltr" lang="en">Latency</bdi> یک‌ثانیه‌ای شاید برای lookup ساده عالی و برای خواندن cacheشده بسیار بد باشد. Threshold ثابت مثل «برای query طولانی‌تر از هشت ساعت هشدار بده» برای تشخیص افت معنادار و لحظه‌ای performance عملاً بی‌فایده است.</p>
+
+<p id="block-beb454b5d6987e5f" data-anchor="">راهکار حرکت از threshold مطلق به نسبی است. پرسش مناسب این است: «آیا این query از حد <em>معمول</em> خودش کندتر است؟». اگر query که قبلاً حدود شش ثانیه طول می‌کشید ناگهان بیشتر زمان ببرد، سیگنال قوی‌ای از مشکل احتمالی دارید. این روش از تاریخچهٔ خود workload به‌عنوان baseline پویا استفاده می‌کند و در عمل SLO ضمنی می‌سازد (بخش <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_implicit_slos" data-fragment="ch08_implicit_slos">«SLOهای ضمنی»</a> را ببینید).</p>
+
+<p id="block-1d8fe8aab67a215d" data-anchor="">برای اجرای این راهکار در مقیاس سرویس بزرگ، workloadهای مشابه را به cohort تقسیم می‌کنیم. Cohort گروهی از queryهاست که انتظار می‌رود ویژگی‌های performance مشابه داشته باشند. مثلاً شاید آن‌ها را بر اساس نوع RPC، شناسهٔ مشتری یا ساختار کلی workload دسته‌بندی کنیم. هدف cohortهایی است که اندازهٔ کافی برای سیگنال آماری باثبات دارند و آن‌قدر ریزند که workloadهای واقعاً متفاوت را جدا کنند. اگر cohort خیلی کوچک باشد و workload کمی داشته باشد، احتمالاً پراکندگی performance زیاد و توان آماری کم است. بنابراین cohort باید به‌اندازه‌ای وسیع باشد که بیشتر workloadها پوشش داده شوند و آن‌قدر ریز باشد که تفاوت performance بین cohortها دیده شود.</p>
+
+<p id="block-3087508de476c53f" data-anchor="">وقتی cohortها تعریف شدند، با دادهٔ تاریخی، مثلاً میانگین و standard deviation مربوط به <bdi dir="ltr" lang="en">latency</bdi> در <bdi dir="ltr">30</bdi> روز گذشته، برای هر کدام baseline مربوط به performance می‌سازیم. بعد می‌توانیم performance مربوط به queryهای تازهٔ ورودی را با baseline همان cohort مقایسه کنیم.</p>
+
+<p id="block-fed1340576832e16" data-anchor="">این مقایسه امکان ساخت سیستم alerting قدرتمندی را می‌دهد که با جست‌وجوی تعداد غیرعادی outlierها، regression سرویس را پیدا می‌کند. اگر ناگهان سهم قابل‌توجهی از queryهای یک cohort چندین standard deviation بدتر از میانگین تاریخی عمل کنند، شاخص محکمی از regression سرویس است.</p>
+
+<p id="block-1a2c6e4b7e8add3e" data-anchor="">چون روش، انحراف نسبی بدون واحد را می‌سنجد که اغلب «<em>z</em>-score» نامیده می‌شود، مستقیماً بین cohortهای مختلف و حتی محصولات و سرویس‌های متفاوت قابل‌مقایسه است. رویکرد به ما اجازه می‌دهد یک detector قوی regression بسازیم که به افت‌های ظریف اما گستردهٔ performance حساس باشد، بدون نیاز به تعریف و <span id="id1772" data-type="indexterm" data-anchor=""></span>نگه‌داری دستی هزاران threshold دلبخواه برای <bdi dir="ltr" lang="en">latency</bdi>.</p>
+
+<p id="block-b963d09b66926151" data-anchor="">برای بحث دقیق‌تر این موضوع <a data-type="xref" data-chapter="app06" href="#/read/site-reliability-engineering/app06/appf" data-fragment="appf">پیوست F</a> را ببینید.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4849e9b668ffbbc7" data-anchor=""><div id="ch09_observability_and_ai" class="sect1" data-anchor="">
+<h1 id="block-6962323eb9332e04" data-anchor="">Observability و <bdi dir="ltr" lang="en">AI</bdi></h1>
+
+<p id="block-3afd422c31d25759" data-anchor="">پیشرفت سریع artificial <span id="ai_promon" data-type="indexterm" data-anchor=""></span><span id="promon_aicons" data-type="indexterm" data-anchor=""></span><span id="mon_aicons" data-type="indexterm" data-anchor=""></span>intelligence فرصت حل بعضی کاربردهای کسب‌وکار را پدید آورده است که قبلاً به‌سادگی حل نمی‌شدند. در Google، حوزهٔ observability نامزد مناسبی برای این فرصت است. سیستم‌های ما پیچیده‌اند و شبکهٔ تعاملشان از چند بُعد پیچیده‌تر می‌شود و dependencyهای میان زیرسیستم‌ها بیشتر می‌شوند. با غنی کردن telemetry از منابعی مثل <bdi dir="ltr" lang="en">log</bdi> و trace، حجم سیگنال آن‌قدر سریع زیاد می‌شود که انسان دیگر نمی‌تواند monitoring سنتی را در زمان معقول به‌آسانی تفسیر کند. هم‌زمان باید کیفیت بالاتری برای تأمین نیاز مشتری ارائه دهیم. نتیجه <bdi dir="ltr" lang="en">data lake</bdi> بسیار غنی و بزرگ observability است که محیط خوبی برای گرفتن اطلاعات معنادار و قابل‌اقدام با <bdi dir="ltr" lang="en">AI</bdi> است. کمک <bdi dir="ltr" lang="en">AI</bdi> در چند حوزه به‌خصوص آشکار شده: monitoring پیش‌دستانه با anomaly detection، کاهش toil و تولید اطلاعات برای بهینه‌سازی.</p>
+
+<p id="block-a912dcb682bc7e76" data-anchor="">رویکرد گذشتهٔ ما به observability واکنشی بود. SLI می‌ساختیم، SLO ثابت تعریف می‌کردیم، هشدار پیکربندی می‌کردیم و برای نمایش عملکرد SLO dashboard می‌ساختیم. وقتی incident رخ می‌داد، با dashboardهای ازپیش‌پیکربندی‌شده دستی دنبال عامل آغازگر و mitigation احتمالی می‌گشتیم. در بهترین حالت برای مسئله‌ای که پیش‌بینی کرده یا قبلاً دیده بودیم playbook داشتیم. <bdi dir="ltr" lang="en">AI</bdi> حرکت به سمت مدل پیش‌دستانه‌تر را ممکن می‌کند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-e764321f235a7c32" data-anchor=""><div id="ch09_ai_approaches_to_proactive_monitoring" data-anchor="">
+<h2 id="block-a61e600c1a6d0d55" data-anchor="">روش‌های <bdi dir="ltr" lang="en">AI</bdi> برای monitoring پیش‌دستانه</h2>
+
+<p id="block-d84c1c2242c33669" data-anchor="">Monitoring پیش‌دستانه راهبردی است که بر شناسایی و رفع مشکلات احتمالی قبل از ایجاد اختلال تمرکز دارد. به مفهوم anomaly detection وابستگی زیادی دارد. در عمل incident یعنی سیستم آن‌قدر از steady state عادی خارج شود که اختلال پیش بیاید. با پیگیری مداوم key performance indicator و تحلیل ناهنجاری داده می‌توان برای بهینه‌کردن performance، بهبود reliability و کمینه‌کردن downtime اقدام پیشگیرانه انجام داد.</p>
+
+<p id="block-2322d52ad11ce33f" data-anchor="">ساختن dashboard ثابت از قبل برای هر incident ممکن از توان انسان خارج است. <bdi dir="ltr" lang="en">AI</bdi> می‌تواند query موردی برای سیگنال‌های مختلف تولید کند و آن‌ها را مبنای dashboard آگاه از context قرار دهد. سازوکارهای anomaly detection مداوم داده را تحلیل می‌کنند، تغییرهای ظریفِ احتمالاً مشکل‌دار را پیدا می‌کنند و اطلاعاتی را که مستقیماً به عامل‌های احتمالی اشاره دارند به تیم SRE و سیستم alerting می‌رسانند. این سازوکارها امکان می‌دهند incidentها را در مراحل ابتدایی بگیریم و mitigation کنیم، اغلب پیش از آنکه اثر معناداری رخ دهد.</p>
+
+<p id="block-903b946309a07d7d" data-anchor="">مدل‌ها روی دنباله‌ای از <bdi dir="ltr" lang="en">log</bdi>های سیستم <bdi dir="ltr" lang="en">fine-tune</bdi> می‌شوند، چون دیدن یک خط <bdi dir="ltr" lang="en">log</bdi> در هر نوبت context کافی برای تشخیص anomaly نمی‌دهد. توان <bdi dir="ltr" lang="en">multimodal</bdi> مدل‌های generative <bdi dir="ltr" lang="en">AI</bdi> اجازه می‌دهد screenshot مربوط به dashboard monitoring را به مدل بفرستیم تا در پیداکردن مسئله یا تشخیص anomaly کمک کند.</p>
+
+<p id="block-2357de8797ab0b4b" data-anchor="">Anomaly detection هم امکان پرداختن پیش‌دستانه به مشکل را می‌دهد و هم پیدا کردن «سوزن در انبار کاه»: قطعهٔ کوچک، مشخص و اغلب نادر اطلاعات یا چیزی غیرمنتظره در <bdi dir="ltr" lang="en">dataset</bdi> عظیم. مثلاً سیستم <bdi dir="ltr" lang="en">AI</bdi> ما می‌تواند افزایش کوچک اما ماندگار <bdi dir="ltr" lang="en">latency</bdi> را برای گروه خاصی از taskهای کاربر در منطقهٔ جغرافیایی مشخص تشخیص دهد. شاید leading indicator قطعی احتمالی باشد و برای فعال‌کردن هشدار در monitoring سنتی زیادی کوچک به نظر برسد. وقتی ناهنجاری تشخیص داده شد، می‌توانیم آن را با deploymentهای اخیر کد همبسته کنیم و اطلاعات مشخصی به تیم SRE بدهیم تا تغییر را <bdi dir="ltr" lang="en">rollback</bdi> کند و جلوی اختلال سرویس را بگیرد.</p>
+
+<p id="block-a91062fbcc551fc2" data-anchor="">یکی از مشکلات سنتی monitoring سرویس فهم انتظار واقعی مشتریان است:</p>
+
+<ul id="block-aec4d9cceb8f0703" data-anchor="">
+<li id="block-d72bbe2810189abb" data-anchor="">
+<p id="block-c243c12f82c0d6e0" data-anchor="">افزایش <bdi dir="ltr" lang="en">latency</bdi> از دید مشتری چه وقت بیش از حد محسوب می‌شود؟</p>
+</li>
+<li id="block-5d2ee4aa651660c3" data-anchor="">
+<p id="block-76b4030fdf2c63bb" data-anchor="">با وجود retryهای تعبیه‌شده در <bdi dir="ltr" lang="en">client</bdi>، خطاهای سرویس برای مشتری قابل‌مشاهده‌اند؟</p>
+</li>
+<li id="block-50f65d8026de67e1" data-anchor="">
+<p id="block-55d6ce78d89a8dd7" data-anchor="">مشتریان از قابلیت همان‌طور که طراحی شده استفاده می‌کنند؟</p>
+</li>
+</ul>
+
+<p id="block-7d6aa02cd50e9753" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> همچنین اجازه می‌دهد بازخورد مشتری را در گفت‌وگوهای پشتیبانی تحلیل کنیم یا حتی شکایت‌ها در شبکه‌های اجتماعی را دنبال کنیم. پیوند دادن مشکلات مختلف مشتریان به یک مسئلهٔ زیربنایی و برآورد احساس مشتری برای تشخیص شدت وضعیت ارزش زیادی دارد. اینها به درک عمیق‌تر مشکلات احتمالی و شناسایی و رسیدگی به مشکلاتی کمک می‌کنند که قبلاً نمی‌توانستیم. افزودن این سیگنال observability رویکرد monitoring را بیشتر مشتری‌محور می‌کند.</p>
+
+<p id="block-a15e2076eb5d72de" data-anchor="">چون هنوز در آغاز مسیر <bdi dir="ltr" lang="en">AI</bdi> هستیم، کمک ماشین فعلاً روی مرحلهٔ بررسی متمرکز است. انسان در چرخه می‌ماند و می‌تواند قضاوتش را به‌شکلی هدفمندتر و کارآمدتر اعمال کند. نقش SRE از جست‌وجوی سرنخ در داده به تصمیم‌گیری راهبردی دربارهٔ سیستم تغییر می‌کند. وقتشان کمتر صرف وارسی دستی نمودارها و بیشتر صرف تفسیر جمع‌بندی سیستم <bdi dir="ltr" lang="en">AI</bdi> و تصمیم‌های سطح بالاتری می‌شود که به نتیجهٔ مستقیم برای مشتری نزدیک‌ترند. با بلوغ مدل و بهتر شدن نتیجه‌ها، هدفمان رسیدن به self-healing است تا <bdi dir="ltr" lang="en">AI</bdi> بدون مداخلهٔ انسان مسئله را تشخیص دهد، بررسی کند، عوامل آغازگرش را تعیین کند و mitigation انجام دهد. این گذار همراه با کار روی ساخت <a href="https://saif.google">سیستم‌های <bdi dir="ltr" lang="en">AI</bdi> امن و مسئولانه</a> است. برای عملی‌شدن self-healing به راهکاری بسیار مستحکم و قابل‌اتکا نیاز داریم که جلوی <span id="id1773" data-type="indexterm" data-anchor=""></span><span id="id1774" data-type="indexterm" data-anchor=""></span><span id="id1775" data-type="indexterm" data-anchor=""></span>تغییرهای ناخواستهٔ مدل <bdi dir="ltr" lang="en">AI</bdi> را بگیرد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-92c98a9c5ccdc2b0" data-anchor=""><div id="ch09_ai_for_toil_reduction" data-anchor="">
+<h2 id="block-24cc7377402e4f08" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> برای کاهش toil</h2>
+
+<p id="block-2b6e0218886627bb" data-anchor="">دومین حوزهٔ <span id="id1776" data-type="indexterm" data-anchor=""></span><span id="id1777" data-type="indexterm" data-anchor=""></span><span id="id1778" data-type="indexterm" data-anchor=""></span>کلیدی بهبود با <bdi dir="ltr" lang="en">AI</bdi> کاهش toil است. observability اغلب دانش تخصصی زبان‌های پیکربندی، query و بهینه‌سازی query می‌خواهد. مانند دیگر کارهای تولید کد، <bdi dir="ltr" lang="en">LLM</bdi> می‌تواند خودکار config و query بسازد. مثلاً <bdi dir="ltr" lang="en">LLM</bdi> می‌تواند <bdi dir="ltr" lang="en">prompt</bdi> به زبان طبیعی مانند «میانگین نرخ خطای RPC را برای همهٔ taskهای job به نام <em>foo</em> که در <em>us-region1</em> اجرا می‌شوند در <bdi dir="ltr">24</bdi> ساعت گذشته نشان بده» بگیرد و query درست و بهینه تولید کند. این توان toil و بار شناختی کاربر را کم می‌کند و کیفیت نتیجه‌ها را هم بالا می‌برد.</p>
+
+<p id="block-71faf0f33f82943e" data-anchor=""><bdi dir="ltr" lang="en">LLM</bdi> همچنین با خلاصه‌سازی، دادهٔ پیچیده را ساده می‌کند. این خلاصه‌ها به فهم سریع وضعیت کنونی incident، برجسته‌کردن خطاهای حیاتی در <bdi dir="ltr" lang="en">log</bdi> و حتی جلو افتادن در نوشتن گزارش postmortem از راه خلاصه‌کردن اقدام‌های حین incident کمک می‌کنند.</p>
+<div data-type="note" id="block-3d3ab3a40f0a98c9" data-anchor=""><h6 id="block-949a531cf53a8e3b" data-anchor="">نکته</h6>
+<p id="block-b55d4cda4cd1e6dd" data-anchor=""><bdi dir="ltr" lang="en">AI</bdi> در observability به کجا می‌رود؟ انتظار داریم monitoring سنتی که در آن انسان از راه command-line و dashboard با time series و <bdi dir="ltr" lang="en">log</bdi> query تعامل می‌کند جای خود را به <bdi dir="ltr" lang="en">agent</bdi>های خودگردانی بدهد که سیستم را می‌پایند و اقدامات self-healing پیش‌دستانه اجرا می‌کنند.</p>
+</div>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-678fab2297d5cc06" data-anchor=""><div id="ch09_conclusion" class="sect1" data-anchor="">
+<h1 id="block-129e4f5bd8f5c0b4" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-c062ab0d9d3eabae" data-anchor="">با پذیرفتن اصول observability این فصل، از جمله instrumentation برای critical user journey، سرمایه‌گذاری روی telemetry سمت <bdi dir="ltr" lang="en">client</bdi> و استفاده از روش آماری پیشرفته، می‌توانید به مهندسان امکان دهید خرابی را تشخیص دهند، دلیلش را بفهمند و حتی خرابی احتمالی آینده را پیش‌بینی کنند. این توان در نهایت مسیر سیستم‌های قابل‌اتکاتر، resilientتر و در آینده self-healing را باز می‌کند که پیوسته بهترین تجربهٔ ممکن را به مشتریان می‌دهند.</p>
+</div></section>
+<div data-type="footnotes" id="block-f7346dea8e6d850d" data-anchor=""><p id="id1638" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1638-marker" data-fragment="id1638-marker">1</a></sup> بعضی راهکارها از event به‌طور گسترده‌تر برای نمایش همهٔ نیازهای دادهٔ observability استفاده می‌کنند، هرچند تمرکزشان بر کامل‌کردن trace و spanهای آن است.</p><p id="id1646" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1646-marker" data-fragment="id1646-marker">2</a></sup> اصطلاح «<bdi dir="ltr" lang="en">AI</bdi>» در سراسر این متن به طیف کامل artificial intelligence، از جمله روش‌های machine learning (ML)، اشاره دارد.</p><p id="id1647" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1647-marker" data-fragment="id1647-marker">3</a></sup> <bdi dir="ltr" lang="en">RAG</bdi> شیوه‌ای است که به <bdi dir="ltr" lang="en">LLM</bdi> اجازه می‌دهد اطلاعات تازه را از منبع دادهٔ بیرونی مانند جست‌وجو یا پایگاه داده بگیرد و در نتیجه ادغام کند.</p><p id="id1684" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1684-marker" data-fragment="id1684-marker">4</a></sup> Google در <bdi dir="ltr">2013</bdi>، Waze را خرید. ساختارها و فرایندهای جاافتادهٔ سازمانی Waze پس از خرید حفظ شدند.</p><p id="id1695" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1695-marker" data-fragment="id1695-marker">5</a></sup> OpenCensus کتابخانهٔ open source برای metric و tracing بود که از سیستم داخلی Census در Google آمد. بعد با پروژهٔ دیگری به نام OpenTracing ادغام شد و OpenTelemetry را شکل داد.</p><p id="id1767" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/id1767-marker" data-fragment="id1767-marker">6</a></sup> Jeffrey Dean و Luiz André Barroso، <a href="https://oreil.ly/Iqm7X">«The Tail at Scale»</a>، <em>Communications of the ACM</em>، جلد <bdi dir="ltr">56</bdi>، شمارهٔ <bdi dir="ltr">2</bdi> (فوریهٔ <bdi dir="ltr">2013</bdi>)، صفحات <bdi dir="ltr">74</bdi>–<bdi dir="ltr">80</bdi>.</p></div></div></section></article>

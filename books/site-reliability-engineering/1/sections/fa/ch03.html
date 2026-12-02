@@ -1,0 +1,382 @@
+<article><section data-type="chapter" id="block-772901a09a2c1f6a" data-anchor=""><div id="ch03" class="chapter" data-anchor="">
+<h1 id="block-e25aaeab5951ef7d" data-anchor=""><span class="label">فصل <bdi dir="ltr">3</bdi>. </span>روندهای production</h1>
+
+
+<p class="byline" id="block-9235897057b1f2e9" data-anchor="">نوشتهٔ Derek Remund، Garrett Plasky و Roman Seibel<br> <span class="keep-together">با همکاری David Grizzanti، Faraz Khan، Nick Soda، Oleg Klyudt،</span> <span class="keep-together">Pereira Braga،</span> Pim van Pelt، <span class="keep-together">Saurabh Phaltane،</span> <span class="keep-together">Garrett Holthaus و Carmela Quinito</span></p>
+
+<p id="block-1c706103f4349595" data-anchor="">زمان انتشار چاپ اول این کتاب در <bdi dir="ltr">2016</bdi>، زیرساخت production در Google تفاوت زیادی با زیرساخت کسب‌وکارهای دیگر داشت. در آن کتاب production در Google را بررسی کردیم و دربارهٔ روندهایی گفتیم که در سراسر صنعت پدیدار می‌شدند. از آن زمان، مفاهیمی مثل containerization فراگیر، observability کاربرمحور و پلتفرم‌های همه‌منظورهٔ production به تغییرهای بنیادی و گسترده‌ای در الزامات پایهٔ اجرای نرم‌افزار مدرن در مقیاس بالا منجر شده‌اند.</p>
+
+<p id="block-2b143109de6a11f7" data-anchor="">زمان تأسیس Google و سرعت رشد بعدی‌اش شاید باعث شد شرکت در توسعهٔ بسیاری از فناوری‌ها و الگوها پیشگام باشد که بعدها به‌طور گسترده به کار گرفته شدند یا دست‌کم به‌عنوان روش‌هایی مفید پذیرفته شدند. بااین‌حال بخش بزرگی از این تحول اساسی را باید حاصل کوشش مهندسان بی‌شماری در صنایع مختلف و سراسر دنیا دانست. توجه به این سیر تحول ارزش دارد، هم برای دیدن راهی که طی کرده‌ایم و هم برای درک جهت حرکتمان.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-1eb212e3bee137f9" data-anchor=""><div id="ch03_the_cloud_computing_era" class="sect1" data-anchor="">
+<h1 id="block-4d037a64e7465424" data-anchor="">دوران cloud computing</h1>
+
+<p id="block-209f75b2a6d6261c" data-anchor="">ماندگاری cloud computing <span id="cldcomp" data-type="indexterm" data-anchor=""></span>قطعی است. سازمان‌هایی که به آن مهاجرت کرده‌اند از دردسرهای قدیمی مثل زمان انتظار برای تهیهٔ سرور، محدودیت انرژی محلی و چانه‌زنی‌های بردوباخت بر سر منابع محدود سخت‌افزاری رها شده‌اند. البته گذار از محدودیت‌های فیزیکی به محدودیت‌های منطقی همهٔ مسائل را حل نمی‌کند. چالش‌های عملیاتی تازه‌ای به همراه دارد، از جمله تبدیل برنامه‌ریزی ظرفیت به مهندسی مالی، بالا رفتن مرز abstraction به‌واسطهٔ managed serviceها و ضرورت shared state.</p>
+
+<p id="block-c781c290df1eb598" data-anchor="">Elasticity در public cloud به سازمان‌ها امکان داده است با سرعتی مقیاس بگیرند که پیش‌تر شدنی نبود. برای عبور موفق از این تغییر، جابه‌جایی workload کافی نیست. جعبه‌ابزار اصلی SRE باید با دنیایی سازگار شود که در آن هزینه‌ها متغیرند و control planeها را طرف‌های بیرونی اداره می‌کنند. با اینکه Google پیش از cloud computing به شکل امروزی‌اش تأسیس شد، می‌توان گفت از ابتدا با همین طرز فکر کار کرده است.</p>
+
+<p id="block-b32a99a1c6853163" data-anchor="">چالش‌های مدیریت سیستم‌های بزرگ و توزیع‌شده در صنایع و حوزه‌های مختلف مشترک‌اند، هرچند failure modeها تغییر کرده‌اند. خرابی‌های محلی سخت‌افزار جای خود را به failureهای پیچیده و برآینده در shared state و control planeهای جهانی داده‌اند. با وجود این، مأموریت اصلی SRE، یعنی ساخت سیستم‌های قابل‌اتکا و مقیاس‌پذیر، <span id="id1103" data-type="indexterm" data-anchor=""></span>ثابت مانده است.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3afa95f7f1f896aa" data-anchor=""><div id="ch03_capacity_management_2_0" data-anchor="">
+<h2 id="block-06dd0e2121845b49" data-anchor="">مدیریت ظرفیت <bdi dir="ltr">2.0</bdi></h2>
+
+<p id="block-cf9a8bff44f6506d" data-anchor="">ماهیت <span id="id1104" data-type="indexterm" data-anchor=""></span><span id="id1105" data-type="indexterm" data-anchor=""></span><span id="id1106" data-type="indexterm" data-anchor=""></span>برنامه‌ریزی ظرفیت از فرایند آبشاری تهیهٔ سخت‌افزار به فعالیت مداوم مهندسی مالی تغییر کرده است. برنامه‌ریزی بلندمدت دیگر حول زمان تحویل فیزیکی نمی‌چرخد و موضوعش هزینه‌کرد سنجیده است. برای جهش‌های ازپیش‌معلوم مثل Black Friday و Cyber Monday باید elasticity به‌موقع (JIT) فراهم کرد تا سرمایهٔ بلااستفاده (CapEx)<span id="id1107" data-type="indexterm" data-anchor=""></span> در <bdi dir="ltr">51</bdi> هفتهٔ باقی‌ماندهٔ سال روی دست سازمان نماند.</p>
+
+<p id="block-e9c899a8a738f58b" data-anchor="">بدون مدیریت دقیق، سازمان‌ها اغلب می‌بینند CapEx قابل‌پیش‌بینی را با <span id="id1108" data-type="indexterm" data-anchor=""></span><span id="id1109" data-type="indexterm" data-anchor=""></span>هزینه‌های عملیاتی (OpEx) بسیار پرنوسان عوض کرده‌اند. به همین دلیل <span id="id1110" data-type="indexterm" data-anchor=""></span>FinOps<sup><a id="id1111-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1111" data-fragment="id1111" role="doc-noteref" data-anchor="">1</a></sup> پدید آمده است. FinOps رشته‌ای است که مفاهیم SRE مثل automation و monitoring مشتری‌محور را در نقطهٔ تلاقی reliability، ظرفیت و هزینه به کار می‌گیرد. در این چارچوب، SREها ظرفیت را با trade-offهای مشخص میان هزینه و availability مدیریت می‌کنند و ثبات تعهدهای بلندمدت را در برابر تخفیف زیاد و ماهیت موقت spot instanceها می‌سنجند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-9d16680cb3b0019e" data-anchor=""><div id="ch03_managed_services_and_open_standards" data-anchor="">
+<h2 id="block-2f6729a876bbe00a" data-anchor="">Managed serviceها و استانداردهای باز</h2>
+
+<p id="block-f4d1f949747d951d" data-anchor="">رواج <span id="id1112" data-type="indexterm" data-anchor=""></span><span id="id1113" data-type="indexterm" data-anchor=""></span>managed serviceها، از infrastructure as a service (IaaS)، platform as a service (PaaS)، function as a service (FaaS) و database as a service (DBaaS) گرفته تا موارد دیگر، مرز abstraction را بالاتر برده است. SREها حالا می‌توانند چرخهٔ عمر عملیاتی اجزای پایهٔ زیرساخت، مثل firmware دیسک، patch کردن hypervisor یا موتورهای پایهٔ پایگاه داده را به ارائه‌دهندهٔ cloud بسپارند. این اجازه می‌دهد تیم‌ها تلاش مهندسی را بر مسائل سطح بالاتر reliability، استحکام معماری و failure modeهای پیچیدهٔ خاص business logic خودشان متمرکز کنند.</p>
+
+<p id="block-4b205ae729c94ba3" data-anchor=""><span id="cldcmp_opstnd" data-type="indexterm" data-anchor=""></span><span id="opstnds" data-type="indexterm" data-anchor=""></span>استانداردهای باز مانند Kubernetes و OpenTelemetry به این شتاب کمک می‌کنند و صنعت را به رؤیای «یک بار بنویس، همه‌جا اجرا کن» نزدیک‌تر کرده‌اند. SREها با پیروی از این استانداردها می‌توانند برخی ریسک‌های vendor lock-in را کاهش دهند و انعطاف لازم برای جابه‌جایی workload بین ارائه‌دهندگان و محصولات را با <span id="id1114" data-type="indexterm" data-anchor=""></span><span id="id1115" data-type="indexterm" data-anchor=""></span>تغییر نیازهای هزینه یا reliability حفظ کنند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3245cb2fa3ff9984" data-anchor=""><div id="ch03_shared_state" data-anchor="">
+<h2 id="block-7ae7e1797c0015ab" data-anchor="">Shared state</h2>
+
+<p id="block-192280e4724da933" data-anchor=""><bdi dir="ltr" lang="en">Cloud native</bdi> <span id="id1116" data-type="indexterm" data-anchor=""></span><span id="id1117" data-type="indexterm" data-anchor=""></span><span id="id1118" data-type="indexterm" data-anchor=""></span>به مدل ذهنی تازه‌ای برای عیب‌یابی نیاز دارد: shared state. وقتی یک سرویس <span id="id1119" data-type="indexterm" data-anchor=""></span>از کار می‌افتد، سؤال فوری، علاوه بر «چه چیزی در کد من تغییر کرد؟»، این است که «مشکل از سمت شماست یا از سمت من؟». مدیریت این تغییر نیاز دارد سازمان‌ها ارائه‌دهندگان را شریک بدانند و service level agreement (SLA) را نقطهٔ شروع رابطه بگیرند. مشارکت موفق به عملیات یکپارچه اولویت می‌دهد و بر زمینه‌ای مشترک میان سازمان و ارائه‌دهندهٔ cloud تکیه دارد. جزئیات این مشارکت متفاوت است، اما shared state از طریق dashboardهای سلامت سرویس مختص هر مشتری و telemetry یکپارچه چند نمونه از روندهای رو‌به‌رشد هستند. Control plane ارائه‌دهندهٔ cloud در عمل به امتداد زیرساخت سازمان تبدیل می‌شود. در نتیجه شفافیت و اشتراک state، که در روابط سنتی‌تر با ارائه‌دهنده لازم نبود، اهمیت بیشتری پیدا می‌کند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-36db76794d8bb15c" data-anchor=""><div id="ch03_infrastructure_trends" class="sect1" data-anchor="">
+<h1 id="block-8266cc0e38f320b9" data-anchor="">روندهای زیرساخت</h1>
+
+<p id="block-f1bd4bb93ffd0b2a" data-anchor="">ده سال پیش <span id="infrstr_trnds" data-type="indexterm" data-anchor=""></span>در production اولویت با virtual machine بود. گرچه صنعت <span id="id1120" data-type="indexterm" data-anchor=""></span><span id="id1121" data-type="indexterm" data-anchor=""></span>تازه به بررسی containerها شروع کرده بود، واحد اصلی compute هنوز virtual machine (VM) بود که معمولاً مانند یک موجود خانگی اختصاصی و دیرپا از آن مراقبت می‌کردند.<sup><a id="id1122-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1122" data-fragment="id1122" role="doc-noteref" data-anchor="">2</a></sup> زیرساخت مانند قلعه‌ای صلب بود. Provisioning با اسکریپت‌های پیچیدهٔ configuration management انجام می‌شد که سعی می‌کردند مجموعه‌ای از ماشین‌های مجزای مجازی را سامان دهند. Reliability ذاتاً به سلامت این ماشین‌ها و اتصالاتشان وابسته بود، یعنی firewallها و load balancerهای ثابتی که هماهنگی دستی می‌خواستند.</p>
+
+<p id="block-d1a0c17b9e146bf5" data-anchor="">Deployment معمول یک سازمان بزرگ در <bdi dir="ltr">2016</bdi> را در نظر بگیرید. برنامه روی مجموعهٔ مشخصی از VMها قرار داشت و storage محلی به آن متصل بود یا از طریق یک storage area network (SAN) پیچیده در دسترس قرار می‌گرفت. این زیرسیستم‌های اختصاصی و وابسته به ارائه‌دهنده را متخصص‌هایی با نقش‌هایی عمدتاً مجزا اداره می‌کردند و معمولاً هیچ‌کس مسئولیت یکپارچهٔ کل سیستم production را نداشت. مشکلات شبکه، storage یا compute توجه نیروهای دارای تخصص مربوط را می‌طلبیدند. اگر سخت‌افزار زیربنایی خراب می‌شد، آن قلعه فرو می‌ریخت. دغدغهٔ اصلی مهندس عملیات درگیری با configuration drift و شکنندگی instanceهای stateful و دیرپا بود، آن هم با ابزارهای نسبتاً ابتدایی برای فهم و رفع failure در محیطی با observability کم.</p>
+
+<p id="block-bb70996a7553166f" data-anchor=""><bdi dir="ltr">10</bdi> سال گذشته شاهد گذار بنیادی از معماری <em>سرورمحور</em> به معماری <em>workloadمحور</em> بود. رشد cloud computing این گذار را ممکن و به تعبیر بعضی‌ها ضروری کرد. از الگوی قلعه فاصله گرفتیم و به سیستمی منعطف‌تر با اجزای مجزا رسیدیم که در آن واحد استاندارد production از VM به microserviceهای containerشده و functionهای موقت تغییر کرد. این تحول شیوهٔ بسته‌بندی و واحدی را که reliability برای آن سنجیده می‌شود تغییر داد.</p>
+
+<p id="block-f00e67178ea07744" data-anchor="">در این دهه، سه جداسازی مهم در معماری رخ داد:</p>
+<dl id="block-a85eb375c95471ab" data-anchor="">
+<dt id="block-a0f1f9842f9d555c" data-anchor="">Abstraction در compute</dt>
+<dd id="block-bb0df108d488b376" data-anchor="">
+<p id="block-6b5a3988d1a4e9f9" data-anchor="">Orchestratorها <span id="id1123" data-type="indexterm" data-anchor=""></span>تمرکز را از «سرور کجاست؟» به «workload به چه نیاز دارد؟» منتقل کردند. زیرساخت به مخزنی از منابع با elasticity ظاهراً نامحدود تبدیل شد. مثلاً سرویس streaming امروزی دیگر یک سرور video <bdi dir="ltr" lang="en">encoder</bdi> را مدیریت نمی‌کند. مجموعه‌ای از کارهای encoding را مدیریت می‌کند که در هنگام افزایش بار روی هزاران container موقت پخش می‌شوند و به‌محض پایان کار یا افت تقاضا، بدون مداخلهٔ دستی کوچک‌تر می‌شوند یا به‌کلی از میان می‌روند.</p>
+</dd>
+<dt id="block-c2a43914dfa145f8" data-anchor="">جدایی storage و compute</dt>
+<dd id="block-042b1bd74f14214b" data-anchor="">
+<p id="block-2370c75113638446" data-anchor="">پیوند <span id="id1124" data-type="indexterm" data-anchor=""></span>میان توان پردازش و پایداری داده گسست. پایگاه‌های دادهٔ monolithic سنتی بیش از پیش جای خود را به سیستم‌های توزیع‌شده با <bdi dir="ltr" lang="en">consistency</bdi> سراسری می‌دهند. معماری‌هایی فراگیر شده‌اند که در آن‌ها داده مستقل از موتورهای اجراکنندهٔ query قرار دارد. <bdi dir="ltr" lang="en">data warehouse</bdi>های مدرن نمونهٔ خوبی‌اند. می‌توانید compute را آن‌قدر مقیاس دهید که یک petabyte داده را در چند ثانیه scan کند، سپس آن را کامل خاموش کنید و داده‌ها با هزینه‌ای مناسب در لایهٔ زیربنایی object storage باقی بمانند. این جداسازی هزینهٔ preallocation را رفع کرد که گرفتاری سیستم‌های قدیمی production بود، جایی که مهندسان باید فعالانه اندازهٔ storage بعضی برنامه‌ها را برنامه‌ریزی می‌کردند و با استفادهٔ کمتر از ظرفیت یا تمام‌شدن فضا مبارزه می‌کردند که می‌توانست کل سرویس را فلج کند.</p>
+</dd>
+<dt id="block-9c86d2fa0b086cb8" data-anchor="">اتصال software-defined</dt>
+<dd id="block-026430aceb454769" data-anchor="">
+<p id="block-b7fc14579482f04f" data-anchor="">شبکه <span id="id1125" data-type="indexterm" data-anchor=""></span>از routing ثابت مبتنی بر IP به data planeهای مبتنی بر identity و software-defined رسید. پیشرفت در توسعه‌پذیری در سطح kernel، سیستم‌عامل را از جعبهٔ سیاه به محیطی قابل‌instrumentation تبدیل کرده است. پلتفرم‌های بزرگ‌مقیاس اکنون از این پیشرفت‌ها برای packet filtering پیشرفته و observability مستقیم در لایهٔ اجرای دارای امتیاز میزبان بهره می‌گیرند. در نتیجه چرخه‌های deployment سریع‌تر و امن‌تر می‌شوند، سربار stack سنتی شبکه و وابستگی به patchهای ارائه‌دهنده یا سیستم‌عامل از میان می‌رود و کنترل متمرکز به دست می‌آید. شبکه به لایه‌ای فعال، قابل‌مشاهده و مجری policy در خود برنامه تبدیل شده است.</p>
+</dd>
+</dl>
+
+<p id="block-f5221f26a2ad3385" data-anchor="">در سال‌های آینده انتظار داریم برنامه بیش از پیش از محیط اجرای خود جدا شود. صنعت به سمت runtimeهای همه‌منظوره می‌رود؛ کدِ قابل‌حمل، sandboxed و بسیار کارآمد که می‌تواند در طیفی از محیط‌ها، از دیتاسنترهای عظیم تا دستگاه شخصی و سخت‌افزار edge با <span class="keep-together">منابع اندک</span> اجرا شود. این الگوی اجرا به رابط‌های استاندارد برای compute ایزوله با مصرف حداقلی منابع متکی است و اصول و مزایای containerها را گسترش می‌دهد.</p>
+
+<p id="block-a6593b46a098be5b" data-anchor="">دو محدودیت تازه به این تحول فناوری شکل می‌دهند:</p>
+<dl id="block-f28fc47ed1ca3632" data-anchor="">
+<dt id="block-b6ec997a8e9747a2" data-anchor="">حاکمیت دیجیتال</dt>
+<dd id="block-6e6d0b4e97bac3fb" data-anchor="">
+<p id="block-e36021e6c9e6ff9e" data-anchor="">Workloadها <span id="id1126" data-type="indexterm" data-anchor=""></span>به‌طور فزاینده تابع <em>geopatriation</em> هستند، یعنی <span id="id1127" data-type="indexterm" data-anchor=""></span>تقسیم پویای سیستم‌ها بین zoneهای منطقه‌ای برای برآوردن الزامات پیچیدهٔ قانونی و محل نگه‌داری داده‌ها. برای SRE این به معنای مدیریت محیط جهانی چندپاره‌ای است که در آن یک سرویس ممکن است در <bdi dir="ltr">10</bdi> حوزهٔ قضایی مختلف وجود داشته باشد و هر کدام الزامات محلی خود دربارهٔ compliance و data residency را داشته باشند.</p>
+</dd>
+<dt id="block-8222a1076b5d18cd" data-anchor="">خودبهینه‌سازی مستقل</dt>
+<dd id="block-7551f1b015a47b8a" data-anchor="">
+<p id="block-c27e56d810b76e2f" data-anchor="">ابتدای حرکت <span id="id1128" data-type="indexterm" data-anchor=""></span>به سوی سیستم‌های آگاه از منابع را می‌بینیم و انتظار داریم سیستم‌های آیندهٔ production از control loopهای دارای توان استدلال برای تفسیر مقصود سطح بالا استفاده کنند. سیستم، به‌جای اینکه SRE شخصاً scaling policy را تنظیم کند، performance برنامه را با متغیرهای لحظه‌ای مانند دسترسی به انرژی و دیگر معیارهای هزینه و بازده هر واحد متعادل می‌کند. شاید خودکار کارهای پس‌زمینهٔ غیرفوری را به دیتاسنتری با منابع فراوان منتقل کند یا performance را برای ماندن در محدودهٔ بودجه‌ای معین محدود کند.</p>
+</dd>
+</dl>
+
+<p id="block-5011576290316a1d" data-anchor="">برای نسل بعدی SREها، <span id="id1129" data-type="indexterm" data-anchor=""></span>چالش از تخصیص منابع به نظارت بر policy منتقل می‌شود. وظیفه به تعریف محدودیت‌های سطح بالایی تبدیل می‌شود که به یک سیستم خودبهینه‌شونده و توزیع‌شدهٔ جغرافیایی اجازه می‌دهد تعادل خودش را حفظ کند.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-b7653aa2753bd80e" data-anchor=""><div id="ch03_the_evolution_of_production_platforms" class="sect1" data-anchor="">
+<h1 id="block-d19dc21ae84e1a80" data-anchor="">تحول پلتفرم‌های production</h1>
+
+<p id="block-1c93d580fd746427" data-anchor="">در گذشته، رابط <span id="id1130" data-type="indexterm" data-anchor=""></span><span id="id1131" data-type="indexterm" data-anchor=""></span>بین توسعه و production عمدتاً با مجوزهای دستی تعریف می‌شد. Production محدوده‌ای محافظت‌شده بود که عمدتاً با درخواست از طریق ticket و تحویل دستی به آن راه پیدا می‌کردید. پلتفرم‌ها اگر وجود داشتند، اغلب مجموعه‌هایی پراکنده از اسکریپت‌های سفارشی و مستندات ثابت بودند. برای مهندسی در <bdi dir="ltr">2010</bdi>، provisioning یک سرویس اغلب یعنی ثبت درخواست در صف service desk و انتظار چندروزه یا چند‌هفته‌ای تا تیم متخصص عملیات، بخشی مجازی از سخت‌افزار را دستی پیکربندی کند.</p>
+
+<p id="block-93479437df09fcf2" data-anchor="">در آن دوره، توسعه‌دهندگان نمی‌توانستند از پلتفرم مانند محصولی استفاده کنند که قابلیت‌هایشان را به production ببرد. انتقال فرایندی پیچیده و طولانی بود که runbookهای کاغذی و موانع عملیاتی قابل‌توجهی داشت. نقش‌های عملیاتی اغلب پلی انسانی بودند و کمبود ابزارهای استاندارد را دستی جبران می‌کردند تا نرم‌افزار مرحلهٔ گذار به production را تاب بیاورد. این یک «دیوار سردرگمی» پدید می‌آورد: توسعه‌دهندگان کد را می‌شناختند و گردانندگان محیط را، اما هیچ‌کدام تصویر یکپارچه‌ای از سلامت سیستم نداشتند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-68bfec37659948c8" data-anchor=""><div id="ch03_the_rise_of_the_self_service_ecosystem_2016_2026" data-anchor="">
+<h2 id="block-b90dcfbd903e65d3" data-anchor="">رشد اکوسیستم self-service (<bdi dir="ltr">2016</bdi>–<bdi dir="ltr">2026</bdi>)</h2>
+
+<p id="block-694e15da3ffc850e" data-anchor="">در دههٔ بعد، پلتفرم به سیستمی جامع تبدیل شد که مانند یک محصول ورودی‌هایی مثل کد (کامپایل‌شده) و دستورهای پیکربندی می‌گرفت و آن‌ها را در محیط‌های production قرار می‌داد. با رشد پیچیدگی سیستم‌ها، روشن شد که رویکرد «خودت می‌سازی، خودت هم اداره‌اش می‌کنی» وقتی از هر توسعه‌دهنده انتظار می‌رود متخصص کل stack زیرساخت باشد پایدار نمی‌ماند. برای مقابله با این بار شناختی فزاینده، سازمان‌ها به پلتفرم‌های داخلی توسعه‌دهندگان روی آوردند.</p>
+
+<p id="block-3aa085ffdc037d0c" data-anchor="">این تحول حرکتی <span id="id1132" data-type="indexterm" data-anchor=""></span><span id="id1133" data-type="indexterm" data-anchor=""></span>به سمت <em>golden path</em> بود. Golden path یک <bdi dir="ltr" lang="en">workflow</bdi> استاندارد و خودکار است که پیچیدگی زیربنایی را پنهان می‌کند و ایمنی داخلی، مستندات همراه و مقاومت در برابر خطاهای سهوی مثل غلط تایپی یا املایی دارد. پورتال self-service یا مجموعه‌ای از <bdi dir="ltr" lang="en">API</bdi>های یکپارچه به رابط اصلی توسعه‌دهنده تبدیل شد و جای ticket را گرفت. دستگاه فروش خودکار را تصور کنید. توسعه‌دهنده template ازپیش‌پیکربندی‌شده‌ای شامل سیستم‌عامل، وب‌سرور، runtime، framework برنامه و پایگاه داده انتخاب می‌کند و پلتفرم یک instance آمادهٔ production را با monitoring، <bdi dir="ltr" lang="en">log</bdi>های امنیتی و policyهای backup به‌طور پیش‌فرض تحویل می‌دهد.</p>
+
+<p id="block-8799b607dc1fdfc2" data-anchor="">در این دوره واحد نظارت تغییر کرد. به‌جای ممیزی تک‌تک اقدام‌های انسانی، سازوکارهای محافظتی در خود سیستم ساختیم. نقش‌های عملیاتی به شکلی که امروز به‌عنوان SRE می‌شناسیم درآمدند و محدودهٔ کارشان به معماری پلتفرم تغییر کرد تا reliability و امنیت را مستقیماً در زیربنای مشترک جا دهند. پلتفرم‌ها با <em>shift left</em> این دغدغه‌های عملیاتی کاری کردند که توسعه‌دهندگان بتوانند بدون افزایش ریسک failure فاجعه‌بار سریع‌تر پیش بروند. Reliability از معیاری که در آخر چرخهٔ release بررسی می‌شد، به ویژگی پایهٔ خود پلتفرم تبدیل شد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-28f8e088d2215876" data-anchor=""><div id="ch03_trend_towards_intent_based_coordination_systems" data-anchor="">
+<h2 id="block-92b88af01f983921" data-anchor="">روند حرکت به سمت سیستم‌های هماهنگی intent-based</h2>
+
+<p id="block-d29289e6963cef0a" data-anchor="">وقتی به <span id="prodplat_evolv_inbsd" data-type="indexterm" data-anchor=""></span>آیندهٔ نزدیک، یعنی چند سال پس از انتشار این کتاب نگاه می‌کنیم، تلاش‌های اولیه برای تبدیل پلتفرم از مجموعه‌ای از سرویس‌های شبیه دستگاه فروش خودکار به لایهٔ هماهنگی یکپارچه‌تر را می‌بینیم. صنعت مشغول آزمون الگوهای intent-based است که تمرکز را از انتخاب جزئیات مشخص پیاده‌سازی به اعلام desired state منتقل می‌کنند. در این الگو، مهندس می‌تواند مقصودی کلی‌تر مانند هدف <bdi dir="ltr" lang="en">latency</bdi> برای یک منطقهٔ مشخص یا سقف سخت‌گیرانهٔ بودجه را تعیین کند و نیازی به تنظیم دستی هر scaling policy یا انتخاب نوع هر پایگاه داده نداشته باشد. سپس پلتفرم این اهداف را با زیرساخت موجود تطبیق می‌دهد. برای این کار از گزینه‌هایی مثل انتخاب tier، جداسازی منابع، migration workload و محدودکردن performance استفاده می‌کند.</p>
+
+<p id="block-9a6c614b49d9b119" data-anchor="">سه حوزهٔ تازه به این گذار شکل می‌دهند:</p>
+<dl id="block-9e689efb5a2e3ae9" data-anchor="">
+<dt id="block-3743d156ad0a6639" data-anchor="">فیلتر تطبیقی سیگنال‌ها</dt>
+<dd id="block-c99caf726191e603" data-anchor="">
+<p id="block-c19e062c742553db" data-anchor="">برای مقابله با <span id="id1134" data-type="indexterm" data-anchor=""></span>نویز بسیار زیاد telemetry مدرن، تلاش رو‌به‌رشد این است که رابط‌هایی جای dashboardهای ثابت را بگیرند که اطلاعات را بر اساس وضعیت عملیاتی لحظه اولویت‌بندی می‌کنند، مانند debuggerها و ابزارهای تحلیل آگاه از context. هدف این است که در هر لحظه فقط مهم‌ترین سیگنال‌های وضعیت سیستم را که انسان برای تصمیم‌گیری به آن‌ها نیاز دارد نشان دهند و به این ترتیب زمان تشخیص مشکل را باز هم کمتر کنند.</p>
+</dd>
+<dt id="block-c1976e7b3f356462" data-anchor="">منطق مقرراتی تعبیه‌شده</dt>
+<dd id="block-31a02a3581d25f90" data-anchor="">
+<p id="block-4606c7fa19d996b6" data-anchor="">با چندپاره‌تر شدن <span id="id1135" data-type="indexterm" data-anchor=""></span><span id="id1136" data-type="indexterm" data-anchor=""></span>فضای جهانی، انتظار می‌رود پلتفرم‌های آینده مقررات compliance و data residency را مستقیماً در <bdi dir="ltr" lang="en">workflow</bdi> مربوط به deployment بگنجانند. به این ترتیب محدودیت‌های قانونی و جغرافیایی از ابتدا جزو مقصود سیستم‌اند.</p>
+</dd>
+<dt id="block-d8d29f2996e5951b" data-anchor="">محدودیت‌های منابع و پایداری زیست‌محیطی</dt>
+<dd id="block-ad1e2b184bd9910d" data-anchor="">
+<p id="block-09442d657f1e267c" data-anchor="">روند تازه‌ای <span id="id1137" data-type="indexterm" data-anchor=""></span><span id="id1138" data-type="indexterm" data-anchor=""></span>را می‌بینیم که در آن شدت انتشار کربن، هزینهٔ انرژی و دسترسی به آن محدودیت‌های اصلی مهندسی به شمار می‌آیند. بر این اساس، پلتفرم‌ها ممکن است در آینده بر حسب دسترسی به انرژی یا تغییر قیمت برق در منطقه‌ها به بازتوزیع workloadها کمک کنند.</p>
+</dd>
+</dl>
+
+<p id="block-6e086e2f56ea8174" data-anchor="">این روند نشان می‌دهد نقش SRE ممکن است به‌زودی از ساختن golden path به تعریف محدودیت‌ها و تابع‌های هدفی تغییر کند که به تصمیم‌گیری پلتفرم جهت می‌دهند. به بیان دیگر، ممکن است به سمت نظارت بر policyهای سطح بالا برود. در این دیدگاه، معیار موفقیت بیش از uptime مؤلفه‌های منفرد، توان پلتفرم برای حفظ تعادل پایدار میان performance، هزینه و compliance در محیط جهانی <span id="id1139" data-type="indexterm" data-anchor=""></span>رو‌به‌تغییر است.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-e324ba26c1ef6131" data-anchor=""><div id="ch03_from_components_to_context" class="sect1" data-anchor="">
+<h1 id="block-ca9354970fad80f7" data-anchor="">از مؤلفه‌ها به context</h1>
+
+<p id="block-606f54195c911153" data-anchor="">سپردن زیرساخت به <span id="id1140" data-type="indexterm" data-anchor=""></span>ارائه‌دهندگان public cloud طبیعتاً محدودهٔ عیب‌یابی سیستم را تغییر می‌دهد. وقتی اجزای پایه دیگر تحت مالکیت سازمان نیستند، تمرکز observability از سلامت درونی تک‌مؤلفه‌ها به تعاملات قابل‌مشاهده میان سرویس‌های توزیع‌شده منتقل می‌شود. سازمان‌های موفق این تغییر را می‌پذیرند و طرز فکرشان دربارهٔ ابزارها و فرایندهای observability و حتی فرهنگشان را تغییر می‌دهند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d6097e4a2131e568" data-anchor=""><div id="ch03_the_mythical_single_pane_of_glass" data-anchor="">
+<h2 id="block-570438cc3ef96a2d" data-anchor="">رؤیای نمای واحد</h2>
+
+<p id="block-2f09a48e656c6822" data-anchor="">«نمای واحد»، یعنی یک ابزار <span id="id1141" data-type="indexterm" data-anchor=""></span><span id="id1142" data-type="indexterm" data-anchor=""></span>برای دیدن همه‌چیز، همچنان دست‌نیافتنی برای بیشتر سازمان‌هاست. واقعیت این است که محیط چندارائه‌دهنده‌ای و multicloud به نماهای تخصصی مختلفی نیاز دارد. به جای پیدا کردن یک ابزار واحد، روند فعلی استفاده از استانداردهای باز داده مانند OpenTelemetry است که اجازه می‌دهند گونه‌های مختلف telemetry بدون از دست دادن context میان نماهای مختلف حرکت کنند. البته این استانداردها هنوز نسبتاً تازه‌اند و در عین اینکه حل مسئله را ساده‌تر می‌کنند، context همچنان تا حدی بین پلتفرم‌ها از دست می‌رود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-20dcdeb4c09daabd" data-anchor=""><div id="ch03_distributed_tracing_as_a_critical_primitive" data-anchor="">
+<h2 id="block-781a78e28d7d3761" data-anchor="">Distributed tracing به‌عنوان جزء پایهٔ حیاتی</h2>
+
+<p id="block-903c5a4417fe07dc" data-anchor="">در دنیای <bdi dir="ltr" lang="en">cloud native</bdi> <span id="id1143" data-type="indexterm" data-anchor=""></span><span id="id1144" data-type="indexterm" data-anchor=""></span><span id="id1145" data-type="indexterm" data-anchor=""></span>حتی در یک برنامهٔ سادهٔ سه‌لایه، یک درخواست ممکن است از مرز دوازده سرویس متمایز عبور کند. به همین دلیل distributed tracing درخواست‌ها از قابلیتی پیشرفته به یک نیاز پایه تبدیل می‌شود. بدون trace و context propagation، تشخیص اینکه چه چیزی باعث failure یک درخواست در چنین سیستم توزیع‌شده‌ای شده، به‌مراتب دشوارتر است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-64466c45b373e1d9" data-anchor=""><div id="ch03_quality_over_quantity" data-anchor="">
+<h2 id="block-e9e9347cf1ac27ca" data-anchor="">کیفیت بر کمیت مقدم است</h2>
+
+<p id="block-2c29b6742d913567" data-anchor="">سهولت ingestion در مقیاس cloud <span id="id1146" data-type="indexterm" data-anchor=""></span><span id="id1147" data-type="indexterm" data-anchor=""></span><span id="id1148" data-type="indexterm" data-anchor=""></span>به دام رایجی منجر شده است: این فرض که metric بیشتر نتیجهٔ بهتری می‌دهد. هرچه سیستم‌های production پیچیده‌تر شوند، سیستم‌های monitoring آن‌ها هم از بسیاری جهات باید پیچیده‌تر شوند. مهندسان اگر به دنبال درکی همه‌جانبه از سیستم نباشند، به‌راحتی در انبوه سیگنال‌ها گم می‌شوند. بنابراین راهبردهای نوین observability، SLOها را به‌عنوان سیگنال اصلی سلامت سیستم در اولویت می‌گذارند و فقط در حد نیاز به تشخیص علت نقض هدف سراغ metricهای دقیق‌تر می‌روند.</p>
+
+<p id="block-1b0a197a840bbb52" data-anchor="">پلتفرم‌های امروزی observability چالش‌های <bdi dir="ltr" lang="en">throughput</bdi> و storage را به‌شیوه‌ای مشابه حل مشکل مقیاس زیرساخت در cloud computing برطرف کرده‌اند. با این حال مدیریت <span id="id1149" data-type="indexterm" data-anchor=""></span><span id="id1150" data-type="indexterm" data-anchor=""></span>داده‌های high-cardinality<sup><a id="id1151-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1151" data-fragment="id1151" role="doc-noteref" data-anchor="">3</a></sup> همچنان مهارتی حیاتی است. مقیاس‌دادن به time-series databaseها (TSDB) آسان‌تر شده است، اما cardinality مدیریت‌نشده می‌تواند به هزینه‌های غیرمنتظره، برداشت نادرست یا افت تجربهٔ کاربری منجر شود. به همین دلیل باید همچنان روی این پلتفرم‌ها سرمایه‌گذاری کرد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8e3ed4dd16fea2c5" data-anchor=""><div id="ch03_democratization_of_access" data-anchor="">
+<h2 id="block-929b956c7722c1bc" data-anchor="">گسترش دسترسی</h2>
+
+<p id="block-6e86c4e14c631d5e" data-anchor="">امروز توسعه‌دهندگان، مدیران محصول و حتی تحلیلگران کسب‌وکار می‌توانند با همان telemetry تصمیم‌های <span id="id1152" data-type="indexterm" data-anchor=""></span><span id="id1153" data-type="indexterm" data-anchor=""></span>آگاهانه بگیرند. تا حد زیادی به لطف پلتفرم‌های self-service و cloud computing می‌توان گفت observability وارد دورهٔ فراگیرشدن دسترسی شده است. در مقابل، محصورکردن دسترسی به telemetry در تیم‌های جداگانه همچنان antipattern سرسختی است که از رویه‌های اجتماعی‌ـ‌فنی گذشته به جا مانده است. حصر داده‌های observability عدم تقارن اطلاعاتی ایجاد می‌کند که معمولاً به عملکرد ضعیف‌تر تیم‌ها می‌انجامد. سیاست‌های امنیتی ریسک‌گریز شاید در گذشته این مرزبندی‌ها را ضروری می‌کردند، اما فراگیری کنترل‌های دسترسی مبتنی بر identity امکان دید بازتری را بدون به خطر انداختن امنیت فراهم می‌کند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-4ebafc46b06f829f" data-anchor=""><div id="ch03_organizations_rethinking_reliability" class="sect1" data-anchor="">
+<h1 id="block-64c333f848db865c" data-anchor="">بازنگری سازمان‌ها در reliability</h1>
+
+<p id="block-7d1f54af7fb7fd59" data-anchor="">چندین دهه، <span id="met_defrel" data-type="indexterm" data-anchor=""></span>خود زیرساخت کانون اصلی reliability در سازمان‌های سنتی بود. فلسفهٔ غالب ساده بود: اگر سرورها بالا بودند، مسیرهای شبکه باز بودند و پایگاه‌های داده پاسخ می‌دادند، سیستم قابل‌اتکا بود. در لایه‌های سخت‌افزار redundancy فراوان می‌ساختیم، روی «پنج نُه» availability اجزا حساس بودیم و موفقیت را با uptime تک‌ماشین‌ها تعریف می‌کردیم.</p>
+
+<p id="block-1eb2b836983f3fb7" data-anchor="">همان‌طور که در بخش‌های قبلی دیدیم، دیدگاه زیرساخت‌محور در بهترین حالت منسوخ و در بدترین حالت واقعاً زیان‌بار است. سازمان‌های بزرگ با سرعت از تمرکز صرف بر resilience زیرساخت فاصله می‌گیرند و به اندازه‌گیری کیفیت واقعی تجربهٔ کاربری روی می‌آورند. این تغییر یک ضرورت عملی ناشی از پیچیدگی معماری‌های توزیع‌شدهٔ مدرن است، پیچیدگی‌ای که اغلب صرفاً از مقیاس اینترنت می‌آید و تنها حاصل تصمیم‌های اختیاری طراحی نیست. همین شیوه اکنون به قاعده بدل شده است. در دههٔ گذشته، سازمان‌ها نیاز به تحول را جدی گرفته‌اند.</p>
+
+<p id="block-cd4cc50afb1e147c" data-anchor="">این تغییر دیدگاه مستلزم بازنگری دقیق در metricهایی است که سازمان‌ها برای تعریف reliability به کار می‌گیرند. در گذشته، بحث reliability در سازمان‌ها زیر سلطهٔ دو اصطلاح اختصاری به‌جامانده از دنیای <span id="id1154" data-type="indexterm" data-anchor=""></span><span id="id1155" data-type="indexterm" data-anchor=""></span>business continuity و disaster recovery (BC/DR) بود:</p>
+<dl id="block-c29a4fc3102053a4" data-anchor="">
+<dt id="block-7283c0c8dffee8dc" data-anchor="">Recovery Time Objective (RTO)</dt>
+<dd id="block-f513f43985404819" data-anchor="">
+<p id="block-67489bb4e9903e78" data-anchor="">سیستم <span id="id1156" data-type="indexterm" data-anchor=""></span><span id="id1157" data-type="indexterm" data-anchor=""></span>پس از failure تا چه زمانی باید بازگردانده شود؟</p>
+</dd>
+<dt id="block-c1264bf4e3819f3d" data-anchor="">Recovery Point Objective (RPO)</dt>
+<dd id="block-69df027503eb4e9c" data-anchor="">
+<p id="block-827c1ff183bbdedc" data-anchor="">از دست رفتن <span id="id1158" data-type="indexterm" data-anchor=""></span><span id="id1159" data-type="indexterm" data-anchor=""></span>چه مقدار داده در یک failure قابل‌قبول است؟</p>
+</dd>
+</dl>
+
+<p id="block-631831da1f520b49" data-anchor="">RTO و RPO metricهایی حیاتی برای سناریوهای فاجعه‌بارند. اگر کل یک دیتاسنتر در آتش بسوزد، حتماً باید RPO خود را بدانید. اما این دو در مقام شاخص‌های اصلی reliability عملیاتی در سیستم‌های نرم‌افزاری امروزی دیگر به‌اندازهٔ کافی گویا نیستند. metricهای سنتی failure را دوحالته فرض می‌کنند: سیستم یا «بالا»ست یا «پایین»، و «پایین» یعنی فاجعه‌ای که وسیلهٔ بازیابی می‌خواهد. سیستم‌های توزیع‌شدهٔ مدرن به‌ندرت چنین دوحالته از کار می‌افتند. آن‌ها دچار <em>gray failure</em> می‌شوند: <span id="id1160" data-type="indexterm" data-anchor=""></span><span id="id1161" data-type="indexterm" data-anchor=""></span>افت کیفیت موقت، جهش <bdi dir="ltr" lang="en">latency</bdi> در صدک‌های بالا یا brownout که تنها قابلیت‌های مشخصی را دچار مشکل می‌کند. RTO زبانی برای توصیف سیستمی ندارد که برای <bdi dir="ltr">10%</bdi> کاربران، <bdi dir="ltr">30%</bdi> کندتر شده است.</p>
+
+<p id="block-3827234bb77dfaa1" data-anchor="">رویکردهای قدیمی واکنشی‌اند. RTO زمان‌سنجی است که تنها پس از وقوع فاجعه شروع به کار می‌کند. می‌سنجد سازمان چقدر در رفع اضطراری مشکل مهارت دارد. SRE امروزی می‌خواهد این کار را به مراحل جلوتر منتقل کند و با error budget ریسک‌ها را پیش از تبدیل‌شدن به incidentهای نیازمند بازیابی مدیریت کند. این کار با metricهای جداافتاده از مقصود کاربر ممکن نیست. RTO و RPO metricهایی تجمیعی برای کسب‌وکارند اما دید چندانی به اینکه انتظارات ضمنی و صریح کاربران را برآورده می‌کنیم نمی‌دهند. معمولاً حاصل سابقه و سیاست‌های درونی سازمان‌اند، در حالی که می‌توانند حاصل کار مشترک تیم‌های محصول، مهندسی و عملیات باشند.</p>
+
+<p id="block-705e757ab8423337" data-anchor="">این گذار دشوار است. SREها باید حوزهٔ کسب‌وکار را عمیقاً بشناسند، برای فهمیدن آنچه واقعاً برای کاربر مهم است با صاحبان محصول همکاری نزدیک داشته باشند و instrumentation پیچیده‌تری پیاده کنند. بااین‌حال سود آن بسیار زیاد است. وقتی تیم‌های SRE metricهای reliability را با تجربهٔ کاربر همسو می‌کنند، می‌توانند از محافظت از زیرساخت فراتر بروند و از ارزش تجاری‌ای محافظت کنند که این سیستم‌ها برای فراهم‌کردنش ساخته شده‌اند. سازمان‌ها دارند به این واقعیت پی می‌برند و روند شتاب گرفته است. توان اندازه‌گیری و گزارش SLOها به انتظار <span id="id1162" data-type="indexterm" data-anchor=""></span>بنیادی از پلتفرم‌های امروزی production تبدیل شده است.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d4212c5edeffe991" data-anchor=""><div id="ch03_google_s_production_environment" class="sect1" data-anchor="">
+<h1 id="block-af8851c6c0ddf39c" data-anchor="">محیط production در Google</h1>
+
+<p id="block-121da003bad4a49c" data-anchor="">طراحی اولیهٔ محیط <span id="infrs" data-type="indexterm" data-anchor=""></span><span id="gogl_infrastr" data-type="indexterm" data-anchor=""></span>production در Google فاصلهٔ زیادی با مدیریت سنتی سخت‌افزار داشت. مجموعهٔ عظیمی از ماشین‌های ناهمگون را یک مخزن یکپارچهٔ منابع compute می‌داند. همان‌طور که در <a data-type="xref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/ch03_fig01" data-fragment="ch03_fig01">شکل <bdi dir="ltr">3-1</bdi></a> می‌بینید، در مرکز این رایانهٔ هم‌اندازهٔ یک انبار <span id="id1163" data-type="indexterm" data-anchor=""></span><span id="id1164" data-type="indexterm" data-anchor=""></span>سیستم‌عامل cluster به نام <em>Borg</em><sup><a id="id1165-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1165" data-fragment="id1165" role="doc-noteref" data-anchor="">4</a></sup> قرار دارد که جزئیات ماشین‌ها را پشت یک abstraction پنهان می‌کند. Borg بدون نیاز به سخت‌افزار اختصاصی برای کارهای خاص، <em>jobهایی</em> متشکل از چند <em>task</em> را مدیریت می‌کند و scheduling، تخصیص منابع و بازیابی از failure را خودکار انجام می‌دهد.</p>
+
+<p id="block-0f33969ea99dc7c6" data-anchor="">این abstraction به storage و شبکه هم گسترش پیدا می‌کند. سیستم‌هایی <span id="id1166" data-type="indexterm" data-anchor=""></span><span id="id1167" data-type="indexterm" data-anchor=""></span>مانند <em>Colossus</em><sup><a id="id1168-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1168" data-fragment="id1168" role="doc-noteref" data-anchor="">5</a></sup> (filesystem در سطح cluster) <span id="id1169" data-type="indexterm" data-anchor=""></span><span id="id1170" data-type="indexterm" data-anchor=""></span>و <em>Spanner</em><sup><a id="id1171-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1171" data-fragment="id1171" role="doc-noteref" data-anchor="">6</a></sup> (پایگاه داده با <bdi dir="ltr" lang="en">consistency</bdi> سراسری) <bdi dir="ltr" lang="en">API</bdi>های سطح بالایی ارائه می‌کنند که پیچیدگی زیربنایی خرابی دیسک فیزیکی و <bdi dir="ltr" lang="en">replication</bdi> داده در شبکه‌ای جهانی را پنهان می‌کنند. Google برای کار با <span id="id1172" data-type="indexterm" data-anchor=""></span><span id="id1173" data-type="indexterm" data-anchor=""></span>دادهٔ ساخت‌یافته در مقیاس بسیار بالا از <em>Bigtable</em><sup><a id="id1174-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1174" data-fragment="id1174" role="doc-noteref" data-anchor="">7</a></sup> بهره می‌گیرد؛ یک map مرتب‌شده، چندبعدی و توزیع‌شده که برای مدیریت petabyteها داده روی هزاران سرور معمولی با <bdi dir="ltr" lang="en">latency</bdi> کم طراحی شده است. برای objectهای باینری بزرگ و immutable، مهندسان <span id="id1175" data-type="indexterm" data-anchor=""></span>از <em>Blobstore</em> استفاده می‌کنند که با بهره‌گیری از کارایی لایهٔ storage زیربنایی cluster، رابط ساده‌ای برای ذخیره و بازیابی دادهٔ بی‌ساختار مثل تصویر و ویدئو فراهم می‌کند.</p>
+
+<figure id="ch03_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0301-4a90211e8fbd.jpg" alt="نمودار اجزای اصلی stack ذخیره‌سازی Google که تعامل Blobstore، Spanner و Bigtable با Colossus را برای ذخیرهٔ بایت نشان می‌دهد." id="block-51d06bdce547e709" data-anchor="">
+<figcaption id="block-929278bc9ea670a8" data-anchor=""><span class="label">شکل <bdi dir="ltr">3-1</bdi>. </span>اجزای اصلی stack ذخیره‌سازی Google</figcaption>
+</figure>
+
+<p id="block-4fb94d79591e8039" data-anchor="">برای کار در این محیط متغیر، SREها به معماری service-oriented استواری تکیه دارند <span id="id1176" data-type="indexterm" data-anchor=""></span>که stack شبکهٔ پیشرفته‌ای آن را یکپارچه می‌کند. چون taskها هر زمان می‌توانند بین ماشین‌ها جابه‌جا شوند، ارتباط با <span id="id1177" data-type="indexterm" data-anchor=""></span><span id="id1178" data-type="indexterm" data-anchor=""></span><a href="https://grpc.io"><em>gRPC</em></a> و <a href="https://protobuf.dev"><em>Protocol Buffers</em></a> استاندارد می‌شود تا تبادل داده کارآمد و مستقل از زبان باشد. برای حفظ performance <span id="id1179" data-type="indexterm" data-anchor=""></span><span id="id1180" data-type="indexterm" data-anchor=""></span>در مقیاس بالا، <em>Global Software Load Balancer</em> (GSLB)<sup><a id="id1181-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1181" data-fragment="id1181" role="doc-noteref" data-anchor="">8</a></sup> ترافیک را در سه سطحِ DNS جغرافیایی، سرویس و remote procedure call (RPC) هدایت می‌کند. به این ترتیب، درخواست‌های کاربران در نزدیک‌ترین دیتاسنترِ در دسترس پردازش می‌شوند و هیچ clusterی به‌تنهایی زیر بار بیش از حد نمی‌رود.</p>
+
+<p id="block-13576a1b7f5f8421" data-anchor="">این زیرساخت با <span id="id1182" data-type="indexterm" data-anchor=""></span><em>Piper</em><sup><a id="id1183-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1183" data-fragment="id1183" role="doc-noteref" data-anchor="">9</a></sup> پشتیبانی می‌شود، سیستم version control کد منبع از نوع monorepo که بر سرعت تحویل و <bdi dir="ltr" lang="en">consistency</bdi> تأکید دارد. مهندسان در یک codebase مشترک کار می‌کنند و هر تغییر پیش از deployment تست‌های خودکار دقیق و peer review را پشت سر می‌گذارد. فایل‌های پیکربندی زیرساخت و سرویس مطابق فلسفهٔ infrastructure as code در کنار کد منبع سرویس‌ها در Piper ذخیره می‌شوند.<sup><a id="id1184-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1184" data-fragment="id1184" role="doc-noteref" data-anchor="">10</a></sup></p>
+
+<p id="block-9eac9bd21899b7d4" data-anchor=""><bdi dir="ltr" lang="en">Pipeline</bdi>های continuous integration <span id="id1185" data-type="indexterm" data-anchor=""></span>با بهره‌گیری از توان compute عظیم clusterهای production تست‌ها را موازی اجرا می‌کنند و اغلب deployment از نوع push-on-green را ممکن می‌کنند. ترکیب این چرخهٔ استاندارد توسعه با observability عمیق از طریق <span id="id1186" data-type="indexterm" data-anchor=""></span><em>Monarch</em><sup><a id="id1187-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1187" data-fragment="id1187" role="doc-noteref" data-anchor="">11</a></sup>، سیستم monitoring در مقیاس جهانی، به SREها اجازه می‌دهد هزاران سرویس را با reliability بالا مدیریت کنند و خرابی تک‌قطعه‌های سخت‌افزاری را اتفاقی معمول به شمار آورند.</p>
+
+<p id="block-eb81d4818eedfa3f" data-anchor="">برای بحث دقیق‌تر دربارهٔ زیرساخت production در Google، <a href="https://sre.google/sre-book/production-environment">فصل <bdi dir="ltr">2</bdi> چاپ اول این کتاب</a> را ببینید. اینجا سیر تحول production در Google را به‌عنوان مطالعهٔ موردی روندهایی بررسی می‌کنیم که در فصل شرح دادیم. صنعت طی دههٔ گذشته به‌سرعت cloud computing و container orchestration را پذیرفته و محیط production خود Google تحولی موازی و طبیعی داشته است. بسیاری از روندهای کل صنعت، از رشد پلتفرم‌های داخلی توسعه‌دهندگان تا الزامات حاکمیت دیجیتال، مستقیماً در واقعیت متغیر ادارهٔ سیستم‌ها در مقیاس Google <span id="id1188" data-type="indexterm" data-anchor=""></span><span id="id1189" data-type="indexterm" data-anchor=""></span>دیده می‌شوند.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6eda832c78ccc886" data-anchor=""><div id="ch03_platformization" data-anchor="">
+<h2 id="block-497fe0f0fed284db" data-anchor="">گذار به پلتفرم‌ها</h2>
+
+<p id="block-f612dd3119fd5290" data-anchor="">همگام <span id="id1190" data-type="indexterm" data-anchor=""></span><span id="id1191" data-type="indexterm" data-anchor=""></span>با حرکت صنعت به‌سمت اکوسیستم‌های self-service (<a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18" data-fragment="ch18">فصل <bdi dir="ltr">18</bdi></a>)، Google تا حد زیادی از معماری‌های سفارشی که از محصولی به محصول دیگر فرق داشتند فاصله گرفته است. امروز بیشتر production در Google روی پلتفرم‌های استاندارد اجرا می‌شود. برای رفع محدودیت‌های ادارهٔ انبوه سیستم‌های منحصربه‌فرد و جدا از هم، Google <span id="id1192" data-type="indexterm" data-anchor=""></span><em>P2020</em> را عرضه کرد، برنامه‌ای پلتفرمی که تلاش می‌کند عملیات جداافتاده را در قالب برنامه‌های استاندارد به هم پیوند دهد. P2020 با الزامی‌کردن سطح یکسانی از استانداردها برای کارهای حیاتی مثل CI/CD و observability، الگوهای مشترکی می‌سازد که به SREها اجازه می‌دهد از تعداد بسیار بیشتری از سیستم‌ها پشتیبانی کنند.</p>
+
+<p id="block-950a072bb042d577" data-anchor="">پلتفرم‌هایی <span id="id1193" data-type="indexterm" data-anchor=""></span><span id="id1194" data-type="indexterm" data-anchor=""></span>مانند <em>Boq</em> در کنار این استانداردها کار می‌کنند. Boq در نقش پلتفرم داخلی جامع توسعه‌دهندگان، پیکربندی و deployment برنامه‌های Borg را خودکار می‌کند. Boq تمام چرخهٔ عمر سرور، از طراحی و توسعهٔ سرویس گرفته تا تست و نگه‌داری آن در production، را پوشش می‌دهد. Boq با الزامی‌کردن مجموعهٔ دقیق و سخت‌گیرانه‌ای از قواعد ساخت سرویس، سرعت توسعه را به‌طور چشمگیری بالا می‌برد و رعایت best practiceهای تثبیت‌شده را تضمین می‌کند.</p>
+
+<p id="block-25e2a9e2becb97b4" data-anchor="">gRPC و Protocol Buffers همچنان سازوکار ارتباطی پایهٔ این microserviceهای توزیع‌شده‌اند. پلتفرم‌هایی مثل Boq و P2020 با ارائهٔ hook برای دغدغه‌های عملیاتی رایج مانند مدیریت overload، retry و caching، این پیچیدگی را پشت یک abstraction می‌برند. به این ترتیب golden pathهایی به وجود می‌آورند که توسعه‌دهنده بدون به خطر انداختن reliability می‌تواند در آن‌ها سریع‌تر پیش برود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8af8fcd0e2865ad9" data-anchor=""><div id="ch03_digital_sovereignty_and_embedded_compliance" data-anchor="">
+<h2 id="block-c9fd6a60a6978288" data-anchor="">حاکمیت دیجیتال و compliance تعبیه‌شده</h2>
+
+<p id="block-87bc41fc314664cf" data-anchor="">روند سراسری صنعت به سمت <span id="id1195" data-type="indexterm" data-anchor=""></span><span id="id1196" data-type="indexterm" data-anchor=""></span><span id="id1197" data-type="indexterm" data-anchor=""></span><span id="id1198" data-type="indexterm" data-anchor=""></span>geopatriation و پایبندی سخت‌گیرانه به مقررات، از جمله General Data Protection Regulation (GDPR)، Digital Services Act (DSA)، Digital Markets Act (DMA) و <a href="https://oreil.ly/7thtc">الزامات حاکمیت cloud</a> که پیوسته تغییر می‌کنند، <span id="id1199" data-type="indexterm" data-anchor=""></span>تغییرهای مهمی در نحوهٔ مدیریت محیط‌های production در Google ضروری کرده است. این مقررات به جداسازی دقیق فیزیکی و منطقی داده، امکانات پیشرفته‌تر auditing و کنترل‌های سخت‌گیرانهٔ content moderation نیاز دارند. برای مدیریت این وضعیت، compliance از همان ابتدای deployment <bdi dir="ltr" lang="en">pipeline</bdi> گنجانده شده است.</p>
+
+<p id="block-9dccdbf26523b10d" data-anchor="">تیم‌های عملیات اکنون تکیهٔ زیادی بر policy as code و ابزارهای observability دارند تا محدودیت‌های قانونی و جغرافیایی جزو مقصود پایهٔ سیستم باشند. سازوکارهای policy as code خودکار تعریف‌های زیرساخت را اعتبارسنجی می‌کنند و ابزارهای observability پایبندی به چارچوب‌های policy را می‌پایند. این تغییرها حیاتی‌اند و Google با آن‌ها می‌تواند رعایت مقررات را نشان دهد و هم‌زمان اعتماد کاربر و data integrity را در همهٔ سرویس‌ها حفظ کند.</p>
+
+<p id="block-e03aab5f2004e403" data-anchor="">هم‌زمان، از میان رفتن مرزهای سنتی شبکه، identity را به مرز اصلی امنیت تبدیل کرده است. در نتیجه، معماری‌های zero trust به‌طور گسترده در سیستم‌ها به کار گرفته شده‌اند، همان‌طور که در <a href="https://oreil.ly/jh61E">مجموعهٔ مقاله‌های BeyondCorp شرکت Google</a> شرح داده شده است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-51a7df0f0f047d65" data-anchor=""><div id="ch03_the_ai_infrastructure_explosion" data-anchor="">
+<h2 id="block-7ba2febce44950f5" data-anchor="">رشد انفجاری زیرساخت <bdi dir="ltr" lang="en">AI</bdi></h2>
+
+<p id="block-65069f7ee87bc81f" data-anchor="">شاید چشمگیرترین <span id="ai_intinf" data-type="indexterm" data-anchor=""></span><span id="infrst_integr" data-type="indexterm" data-anchor=""></span><span id="prodinf_aiintgrt" data-type="indexterm" data-anchor=""></span>تغییر در production مدرن، ادغام همه‌جانبهٔ <bdi dir="ltr" lang="en">AI</bdi> باشد (<a data-type="xref" data-chapter="ch20" href="#/read/site-reliability-engineering/ch20/ch20" data-fragment="ch20">فصل <bdi dir="ltr">20</bdi></a>). رواج بی‌سابقهٔ generative <bdi dir="ltr" lang="en">AI</bdi>، زیرساخت Google را با تقاضایی بی‌سابقه روبه‌رو کرده است. در میانهٔ <bdi dir="ltr">2026</bdi>، زیرساخت Google در مجموع محصولات و رابط‌های <bdi dir="ltr" lang="en">AI</bdi> خود بیش از <bdi dir="ltr">3.2</bdi> کوادریلیون <bdi dir="ltr" lang="en">token</bdi> هوش مصنوعی در ماه پردازش می‌کرد. استفاده از <bdi dir="ltr" lang="en">AI</bdi> accelerator در مدت <bdi dir="ltr">24</bdi> ماه <bdi dir="ltr">15×</bdi> شد. دیتاسنترها ناچار شدند خود را با چرخه‌های عمر سریع و چندنسلی TPU و <bdi dir="ltr" lang="en">GPU</bdi> تطبیق دهند و هم‌زمان برای حرکت راهبردی به سمت edge computing با Neural Processing Unit (NPU) آماده شوند.<sup><a id="id1200-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1200" data-fragment="id1200" role="doc-noteref" data-anchor="">12</a></sup></p>
+
+<p id="block-bbf5bf1eb8f607a3" data-anchor="">البته <bdi dir="ltr" lang="en">AI</bdi> در کنار اینکه workloadی <em>روی</em> زیرساخت است، به گردانندهٔ <em>خود</em> زیرساخت هم تبدیل شده است (<a data-type="xref" data-chapter="ch21" href="#/read/site-reliability-engineering/ch21/ch21" data-fragment="ch21">فصل <bdi dir="ltr">21</bdi></a>). Google برای پیش‌بینی خرابی‌های قریب‌الوقوع سخت‌افزار، بهینه‌کردن تخصیص منابع سخت‌افزاری و تشخیص zero-day exploit از مدل‌های ML و تحلیل انبوه telemetry استفاده می‌کند. هم‌زمان <bdi dir="ltr" lang="en">AI</bdi> شرکت DeepMind پیوسته واحدهای سرمایش دیتاسنتر و سرعت فن‌های سرورها را تنظیم می‌کند تا کارایی مصرف انرژی <sup><a id="id1201-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1201" data-fragment="id1201" role="doc-noteref" data-anchor="">13</a></sup> بهتر و ردپای کربن کمتر شود.<sup><a id="id1202-marker" data-type="noteref" data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1202" data-fragment="id1202" role="doc-noteref" data-anchor="">14</a></sup></p>
+
+<p id="block-59a232a8f84bd010" data-anchor="">محیط production در Google علاوه بر استفادهٔ داخلی از <bdi dir="ltr" lang="en">AI</bdi>، از توسعه، deployment و مدیریت مدل‌های <bdi dir="ltr" lang="en">AI</bdi>/ML از طریق <span id="ai_prodpip_stgs" data-type="indexterm" data-anchor=""></span><span id="id1203" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">AI</bdi> production <bdi dir="ltr" lang="en">pipeline</bdi> ما پشتیبانی می‌کند. این <bdi dir="ltr" lang="en">pipeline</bdi> برای کارایی و ارائهٔ سرویس‌های مبتنی بر <bdi dir="ltr" lang="en">AI</bdi> حیاتی است و مراحل زیر را دارد:</p>
+<dl id="block-2ad7fa3158d64923" data-anchor="">
+<dt id="block-799feca2f52c3a6b" data-anchor="">Data ingestion و پردازش</dt>
+<dd id="block-78b802bbc938357b" data-anchor="">
+<p id="block-be5ae04d78bb2882" data-anchor=""><bdi dir="ltr" lang="en">Pipeline</bdi>های استوار <span id="id1204" data-type="indexterm" data-anchor=""></span><span id="id1205" data-type="indexterm" data-anchor=""></span><bdi dir="ltr" lang="en">dataset</bdi>های گوناگون را برای آموزش ML جمع‌آوری، پاک‌سازی و تبدیل می‌کنند. کیفیت و حجم داده حیاتی‌اند و petabyteها داده به validation پیشرفته، <bdi dir="ltr" lang="en">deduplication</bdi> و feature engineering نیاز دارند.</p>
+</dd>
+<dt id="block-3704b0116fc2f935" data-anchor="">آموزش مدل و آزمایش</dt>
+<dd id="block-78046c658bd491c0" data-anchor="">
+<p id="block-1ae0598b1cbb3778" data-anchor="">این مرحله <span id="id1206" data-type="indexterm" data-anchor=""></span>با تکیه بر distributed computing از frameworkهایی مانند TensorFlow و JAX برای آموزش مدل‌های پیچیدهٔ ML بهره می‌گیرد. تنظیم تکرارشوندهٔ <bdi dir="ltr" lang="en">hyperparameter</bdi>، neural architecture search مانند <a href="https://oreil.ly/ZEc6E">AutoML</a> و A/B testing برای بهینه‌کردن performance پیش از deployment در این مرحله انجام می‌شوند.</p>
+</dd>
+<dt id="block-8721294b3c994476" data-anchor="">Deployment و serving مدل</dt>
+<dd id="block-69ec7c886e4afc03" data-anchor="">
+<p id="block-12cd93eb8e6cc38b" data-anchor="">مدل‌های آموزش‌دیده <span id="id1207" data-type="indexterm" data-anchor=""></span><span id="id1208" data-type="indexterm" data-anchor=""></span>روی زیرساختی کارآمد deploy می‌شوند تا پیش‌بینی‌های کم‌<bdi dir="ltr" lang="en">latency</bdi> در مقیاس بالا بدهند. Model versioning، A/B testing زنده و canary deployment از روش‌های کلیدی برای اطمینان از reliability و کمترین اختلال‌اند.</p>
+</dd>
+<dt id="block-46abdfd3d9687980" data-anchor="">Observability و نگه‌داری</dt>
+<dd id="block-336af8d363c39547" data-anchor="">
+<p id="block-9d9a83824139759d" data-anchor="">Monitoring مداوم <span id="id1209" data-type="indexterm" data-anchor=""></span><span id="id1210" data-type="indexterm" data-anchor=""></span>مدل‌های <bdi dir="ltr" lang="en">AI</bdi> مستقر، ناهنجاری‌هایی مثل <bdi dir="ltr" lang="en">data drift</bdi> یا افت کیفیت مدل را تشخیص می‌دهد. سیستم‌های خودکار هشدار می‌دهند و آموزش مجدد را آغاز می‌کنند تا دقت و سازگاری حفظ شوند.</p>
+</dd>
+</dl>
+
+<p id="block-9c87e2fbf60475a2" data-anchor="">این مراحل زیربنای عملیاتی <span id="id1211" data-type="indexterm" data-anchor=""></span><span id="id1212" data-type="indexterm" data-anchor=""></span><span id="id1213" data-type="indexterm" data-anchor=""></span>کارند و به Google امکان می‌دهند <bdi dir="ltr" lang="en">AI</bdi> را با reliability بالا از آزمایش تا آمادگی برای production گسترش دهند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-83b0fd466027da17" data-anchor=""><div id="ch03_conclusion" class="sect1" data-anchor="">
+<h1 id="block-9e205c9e3691fedc" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-9890974947149a72" data-anchor="">روندهای این فصل در شتاب‌دادن به تحول فناوری نقش داشته‌اند. از control loopهای intent-based و پلتفرم‌های داخلی توسعه‌دهنده گرفته تا observability فراگیر و مدیریت پیش‌دستانهٔ ریسک reliability، production با <bdi dir="ltr">10</bdi> سال پیش تفاوت زیادی پیدا کرده است. بعضی سازمان‌ها تازه در آغاز مسیرند، اما بسیاری از سازمان‌ها با پذیرفتن این روندها محیط‌های production خود را تغییر داده‌اند.</p>
+
+<p id="block-77c0b13900c34611" data-anchor="">بسیاری از سازمان‌ها در رویارویی با چالش‌هایی مختص خود اما مشابه یکدیگر، سرانجام به الگوهای مشترکی برای پاسخ به الزامات مقیاس، پیچیدگی و تغییر مداوم رسیده‌اند. مثل هر تکامل و هر قطعی production، سخت است این پدیده را به یک عامل نسبت دهیم. بااین‌حال عواملی مانند چاپ اول این کتاب بی‌تردید نقش مهمی داشته‌اند. این همگرایی و در نهایت این کتاب، داستان دومین دههٔ SRE هستند.</p>
+</div></section>
+<div data-type="footnotes" id="block-5761c5fd66ab1ea6" data-anchor=""><p id="id1111" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1111-marker" data-fragment="id1111-marker">1</a></sup> FinOps یک چارچوب عملیاتی و تحول فرهنگی است که فناوری، مالی و کسب‌وکار را کنار هم می‌آورد.</p><p id="id1122" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1122-marker" data-fragment="id1122-marker">2</a></sup> <bdi dir="ltr">Betsy Beyer</bdi> و همکاران، <a href="https://oreil.ly/ftqYs">«Invent More, Toil Less»</a>، <em>;login:</em>، جلد <bdi dir="ltr">41</bdi>، شمارهٔ <bdi dir="ltr">3</bdi> (<bdi dir="ltr">2016</bdi>)، صفحات <bdi dir="ltr">44</bdi>–<bdi dir="ltr">48</bdi>.</p><p id="id1151" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1151-marker" data-fragment="id1151-marker">3</a></sup> در observability، دادهٔ high-cardinality به فیلدهایی گفته می‌شود که تعداد زیادی مقدار یکتا دارند و این تعداد بالقوه نامحدود است؛ مانند شناسه‌های یکتای کاربر یا درخواست.</p><p id="id1165" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1165-marker" data-fragment="id1165-marker">4</a></sup> Abhishek Verma و همکاران، <a href="https://oreil.ly/eBiRL">«Large-Scale Cluster Management at Google with Borg»</a>، در <em>Proceedings of the 10th European Conference on Computer Systems (EuroSys)</em>، <bdi dir="ltr">2015</bdi>.</p><p id="id1168" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1168-marker" data-fragment="id1168-marker">5</a></sup> Eric Ma، <a href="https://oreil.ly/ZAFf3">«Colossus: Google’s Next-Generation Distributed File System»</a>، <em>SysTutorials</em>، <bdi dir="ltr">29</bdi> نوامبر <bdi dir="ltr">2012</bdi>.</p><p id="id1171" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1171-marker" data-fragment="id1171-marker">6</a></sup> James C. Corbett و همکاران، <a href="https://oreil.ly/eXVRE">«Spanner: Google’s Globally-Distributed Database»</a>، <em>ACM <bdi dir="ltr" lang="en">Transactions</bdi> on Computer Systems (TOCS)</em>، جلد <bdi dir="ltr">31</bdi>، شمارهٔ <bdi dir="ltr">3</bdi> (<bdi dir="ltr">2013</bdi>)، صفحات <bdi dir="ltr">1</bdi>–<bdi dir="ltr">22</bdi>.</p><p id="id1174" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1174-marker" data-fragment="id1174-marker">7</a></sup> Fay Chang و همکاران، <a href="https://oreil.ly/i9Slo">«Bigtable: A Distributed Storage System for Structured Data»</a>، در <em>Proceedings of the 7th Symposium on Operating Systems Design and Implementation (OSDI)</em>، <bdi dir="ltr">2006</bdi>.</p><p id="id1181" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1181-marker" data-fragment="id1181-marker">8</a></sup> Danielle E. Eisenbud و همکاران، <a href="https://oreil.ly/wUsC7">«Maglev: A Fast and Reliable Software Network Load Balancer»</a>، در <em>Proceedings of the 13th USENIX Symposium on Networked Systems Design and Implementation (NSDI)</em>، <bdi dir="ltr">2016</bdi>.</p><p id="id1183" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1183-marker" data-fragment="id1183-marker">9</a></sup> Rachel Potvin و Josh Levenberg، <a href="https://oreil.ly/4e4Dl">«Why Google Stores Billions of Lines of Code in a Single Repository»</a>، <em>Communications of the ACM</em>، جلد <bdi dir="ltr">59</bdi>، شمارهٔ <bdi dir="ltr">7</bdi> (<bdi dir="ltr">2016</bdi>)، صفحات <bdi dir="ltr">78</bdi>–<bdi dir="ltr">87</bdi>.</p><p id="id1184" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1184-marker" data-fragment="id1184-marker">10</a></sup> Kief Morris، <a href="https://www.oreilly.com/library/view/infrastructure-as-code/9781098114664/"><em>Infrastructure as Code</em></a>، ویرایش دوم (O’Reilly، <bdi dir="ltr">2020</bdi>).</p><p id="id1187" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1187-marker" data-fragment="id1187-marker">11</a></sup> Colin Adams و همکاران، <a href="https://oreil.ly/j2xq7">«Monarch: Google’s Planet-Scale In-Memory Time Series Database»</a>، در <em>Proceedings of the VLDB Endowment</em>، <bdi dir="ltr">2020</bdi>.</p><p id="id1200" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1200-marker" data-fragment="id1200-marker">12</a></sup> Parthasarathy Ranganathan و Amin Vahdat، <a href="https://oreil.ly/DKQX0">«Agile <bdi dir="ltr" lang="en">AI</bdi> Architectures: A Fungible Data Center for the Intelligent Era»</a>، <em>وبلاگ Google Cloud</em>، <bdi dir="ltr">14</bdi> اکتبر <bdi dir="ltr">2025</bdi>.</p><p id="id1201" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1201-marker" data-fragment="id1201-marker">13</a></sup> Varun Mehra و Raiden Hasegawa، <a href="https://oreil.ly/ifQpo">«Supporting Power Grids with Demand Response at Google Data Centers»</a>، <em>وبلاگ Google Cloud</em>، <bdi dir="ltr">4</bdi> اکتبر <bdi dir="ltr">2023</bdi>.</p><p id="id1202" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch03" href="#/read/site-reliability-engineering/ch03/id1202-marker" data-fragment="id1202-marker">14</a></sup> Amin Vahdat و Jeff Dean، <a href="https://oreil.ly/oMxG9">«How Much Energy Does Google’s <bdi dir="ltr" lang="en">AI</bdi> Use? We Did the Math»</a>، <em>وبلاگ Google Cloud</em>، <bdi dir="ltr">21</bdi> اوت <bdi dir="ltr">2025</bdi>.</p></div></div></section></article>

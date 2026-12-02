@@ -1,0 +1,363 @@
+<article><section data-type="chapter" id="block-3daef6687d25363a" data-anchor=""><div id="code_review-id00002" class="chapter" data-anchor="">
+<h1 id="block-0e49497d598157b5" data-anchor=""><span class="label">فصل <bdi dir="ltr">9</bdi>. </span>Code review</h1>
+
+<p class="byline" id="block-17e4275aac8d834b" data-anchor="">نوشتهٔ Tom Manshreck و Caitlin Sadowski</p>
+
+<p class="byline" id="block-6f5c51c161b2bf7a" data-anchor="">ویراستهٔ Lisa Carey</p>
+
+<p id="block-e621057ccf35d982" data-anchor="">Code review فرایندی است که طی آن کسی جز نویسنده کد را بررسی می‌کند، اغلب پیش از ورود کد به codebase. <span id="ix_cdrev_chapter" data-type="indexterm" data-anchor=""></span>این تعریف ساده است، ولی نحوهٔ اجرای code review در صنعت نرم‌افزار بسیار متفاوت است. بعضی سازمان‌ها گروه منتخب «gatekeeper»ها را برای review تغییرهای کل codebase دارند. بعضی دیگر فرایند را به تیم‌های کوچک‌تر می‌سپارند و اجازه می‌دهند هر تیم سطح متفاوتی از review بخواهد. در Google عملاً هر تغییر پیش از commit بررسی می‌شود و هر مهندس هم مسئول شروع review و هم بررسی تغییرهاست.</p>
+
+<p id="block-2901f1d3376d544d" data-anchor="">Code review معمولاً هم فرایند لازم دارد و هم ابزاری که از آن پشتیبانی کند. در Google <span id="idm46445105687336" data-type="indexterm" data-anchor=""></span>از Critique، ابزار سفارشی code review، برای پشتیبانی فرایند استفاده می‌کنیم.<sup><a id="ch01fn103-marker" data-type="noteref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn103" data-fragment="ch01fn103" role="doc-noteref" data-anchor="">1</a></sup> Critique در Google آن‌قدر مهم است که فصل خودش را در این کتاب دارد. این فصل روی فرایند code review به شکل اجراشده در Google تمرکز می‌کند. این اصول قدیمی‌تر از ابزارند و بیشتر آموزه‌ها را می‌توانید با هر ابزاری که برای code review دارید وفق دهید.</p>
+
+<div data-type="note" id="block-f7346dea8e6d850d" data-anchor=""><h6 id="block-4d887fff405c3b8f" data-anchor="">نکته</h6>
+<p id="block-6520b37137d78735" data-anchor="">برای اطلاعات بیشتر دربارهٔ Critique، <a data-type="xref" data-chapter="ch19" href="#/read/software-engineering-at-google/ch19/critique_googleapostrophes_code_review" data-fragment="critique_googleapostrophes_code_review">فصل <bdi dir="ltr">19</bdi></a> را ببینید.</p>
+</div>
+
+<p id="block-9a47a95e9443defe" data-anchor="">بعضی <span id="idm46445105681368" data-type="indexterm" data-anchor=""></span>مزیت‌های code review، مثل پیدا کردن bug پیش از ورود به codebase، <sup>جاافتاده‌اند<a id="ch01fn104-marker" data-type="noteref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn104" data-fragment="ch01fn104" role="doc-noteref" data-anchor="">2</a></sup> و نسبتاً بدیهی‌اند، گرچه اندازه‌گیری‌شان دقیق نیست. برخی مزایای دیگر ظریف‌ترند. چون code review در Google فراگیر و گسترده است، بسیاری از این اثرهای ظریف‌تر از جمله اثرهای روان‌شناختی را دیده‌ایم که در گذر زمان و در مقیاس بزرگ نفع زیادی برای سازمان دارند.</p>
+
+<section data-type="sect1" id="block-1d6f9f99c1173420" data-anchor=""><div id="code_review_flow-id00005" class="sect1" data-anchor="">
+<h1 id="block-789d8c7af8a5e31a" data-anchor="">روند code review</h1>
+
+<p id="block-7f6ed065fb77ee4b" data-anchor="">Code review می‌تواند در مرحله‌های مختلف توسعهٔ نرم‌افزار اتفاق بیفتد. <span id="idm46445105675912" data-type="indexterm" data-anchor=""></span>در Google پیش از commit تغییر به codebase انجام می‌شود که <em>precommit review</em> هم می‌نامند. هدف نهایی اصلی این است که مهندس دیگری با تغییر موافقت کند و آن را با «looks good to me» یا LGTM علامت می‌زنیم. <span id="idm46445105673608" data-type="indexterm" data-anchor=""></span>LGTM یک «bit» مجوز لازم است که همراه bitهای دیگر که پایین‌تر گفته‌ایم، commit تغییر را مجاز می‌کند.</p>
+
+<p id="block-eec7496abe29e3cb" data-anchor="">Code review معمول در Google گام‌های زیر را می‌گذراند.</p>
+
+<ol id="block-0d01097907777da0" data-anchor="">
+	<li id="block-ed5f218da0cae3f0" data-anchor="">
+	<p id="block-a54306af175488e5" data-anchor="">کاربر تغییری برای codebase در workspace خود می‌نویسد. این <em>نویسنده</em> بعد <bdi dir="ltr" lang="en">snapshot</bdi>ی از تغییر می‌سازد، یعنی patch و توضیح متناظری که در ابزار code review آپلود می‌شوند. تغییر یک <em>diff</em> نسبت به codebase می‌سازد که برای ارزیابی کد تغییرکرده استفاده می‌شود.</p>
+	</li>
+	<li id="block-43063402413b8200" data-anchor="">
+	<p id="block-a6e9b7d3ba4cf564" data-anchor="">نویسنده می‌تواند در patch اولیه به commentهای review خودکار رسیدگی کند یا خودش آن را review کند. وقتی از diff تغییر راضی شد، تغییر را برای یک یا چند reviewer ایمیل می‌کند. آن‌ها اعلان می‌گیرند و از آن‌ها خواسته می‌شود <bdi dir="ltr" lang="en">snapshot</bdi> را ببینند و نظر بگذارند.</p>
+	</li>
+	<li id="block-2808dad5158ed6ed" data-anchor="">
+	<p id="block-b56e04ba690fa0cd" data-anchor=""><em>Reviewerها</em> تغییر را در ابزار code review باز می‌کنند و روی diff نظر می‌گذارند. بعضی نظرها باید صریحاً حل‌وفصل شوند و بعضی فقط اطلاع‌رسانی‌اند.</p>
+	</li>
+	<li id="block-c7fc1a99049382de" data-anchor="">
+	<p id="block-87a4272fad521001" data-anchor="">نویسنده براساس feedback تغییر را اصلاح می‌کند، <bdi dir="ltr" lang="en">snapshot</bdi>های تازه آپلود می‌کند و به reviewerها پاسخ می‌دهد. گام‌های <bdi dir="ltr">3</bdi> و <bdi dir="ltr">4</bdi> ممکن است چند مرتبه تکرار شوند.</p>
+	</li>
+	<li id="block-d770a1f8aa41964d" data-anchor="">
+	<p id="block-51cb8b6c4d4584c7" data-anchor="">پس از آنکه reviewerها از آخرین وضعیت راضی شدند، موافقت و پذیرششان را با علامت «looks good to me» یا LGTM نشان می‌دهند. به‌طور پیش‌فرض یک LGTM کافی است، هرچند طبق رویهٔ تیم ممکن است موافقت همهٔ reviewerها درخواست شود.</p>
+	</li>
+	<li id="block-4991546c3ca9b71e" data-anchor="">
+	<p id="block-c6678d9d34e129be" data-anchor="">پس از LGTM، نویسنده اجازه دارد تغییر را در codebase، commit کند، به شرطی که <em>همهٔ نظرها را حل‌وفصل کند</em> و تغییر <em>تأیید شده باشد</em>. در بخش بعد به تأیید می‌پردازیم.</p>
+	</li>
+</ol>
+
+<p id="block-d7c15d08e879f4f0" data-anchor="">بعدتر در این فصل فرایند را با جزئیات بیشتر مرور می‌کنیم.</p>
+
+<aside data-type="sidebar" id="block-f99933dd27f0d390" data-anchor=""><div id="code_is_a_liability" class="sidebar" data-anchor="">
+<h5 id="block-94a6932cf474463b" data-anchor="">کد بار نگهداری دارد</h5>
+
+<p id="block-6d1ae459f7da1b67" data-anchor="">مهم است به یاد داشته باشیم و بپذیریم که خود کد تعهد نگهداری می‌آورد. <span id="idm46445105660184" data-type="indexterm" data-anchor=""></span><span id="idm46445105658840" data-type="indexterm" data-anchor=""></span>شاید تعهدی ضروری باشد، ولی کد به‌خودی‌خود کاری برای نگهداری است که زمانی به عهدهٔ کسی می‌افتد. مثل سوخت هواپیما وزن دارد، هرچند البته <a href="https://oreil.ly/TmoWX">برای پرواز آن هواپیما لازم است</a>.</p>
+
+<p id="block-4441953a0609e92d" data-anchor="">Feature تازه اغلب ضروری است، ولی پیش از نوشتن کد باید مطمئن شویم وجودش توجیه دارد. کد تکراری هم اتلاف تلاش است و هم ممکن است بیشتر از نبودن کد وقت بگیرد. تغییرهایی که با یک الگوی کد آسان‌اند، با وجود تکرار در codebase زحمت بیشتری می‌خواهند. نوشتن کد کاملاً تازه آن‌قدر ناپسند است که بعضی از ما می‌گوییم «اگر از صفر می‌نویسی، احتمالاً روش اشتباهی در پیش گرفته‌ای!»</p>
+
+<p id="block-38ade4684560a05d" data-anchor="">این به‌خصوص دربارهٔ کد library و utility درست است. اگر utility می‌نویسید، احتمالاً کسی جایی در codebaseی به بزرگی Google کاری مشابه کرده است. ابزارهایی مثل موارد <a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">فصل <bdi dir="ltr">17</bdi></a> هم برای پیدا کردن چنین utilityهایی مهم‌اند و هم برای پیشگیری از کد تکراری. در حالت ایدئال جست‌وجو از قبل انجام شده و طرح هرچه تازه است پیش از نوشتن کد با گروه‌های مربوط به اشتراک گذاشته شده است.</p>
+
+<p id="block-a8d71ed9ad006a31" data-anchor="">البته پروژهٔ تازه پیش می‌آید، روش تازه معرفی می‌شود و component تازه لازم می‌شود. با وجود این، code review فرصتی برای باز کردن دوبارهٔ تصمیم‌های قبلی طراحی نیست. تصمیم طراحی اغلب وقت می‌گیرد، پیشنهادها باید بگردند و دربارهٔ طرح در <bdi dir="ltr" lang="en">API</bdi> review یا جلسهٔ مشابه بحث شود و شاید prototype هم ساخته شود. همان‌قدر که code review کد کاملاً تازه نباید ناگهان از ناکجا برسد، خود فرایند code review هم نباید فرصت مرور دوبارهٔ تصمیم‌های قبلی به حساب بیاید.</p>
+</div></aside>
+</div></section>
+
+<section data-type="sect1" id="block-4482cbad95263642" data-anchor=""><div id="how_code_review_works_at_google" class="sect1" data-anchor="">
+<h1 id="block-bb4e53a0aef25ae4" data-anchor="">Code review در Google چگونه کار می‌کند؟</h1>
+
+<p id="block-6acb9f93b090ee88" data-anchor="">تصویری کلی از فرایند معمول code review دادیم، ولی ریزه‌کاری‌ها مهم‌اند.<span id="ix_cdrevhow" data-type="indexterm" data-anchor=""></span> در این بخش دقیق‌تر می‌گوییم در Google چطور کار می‌کند و این رویه‌ها چگونه به مقیاس‌پذیری آن در گذر زمان کمک می‌کنند.</p>
+
+<p id="block-6cb21f710a9a00c7" data-anchor="">در <span class="keep-together">Google</span> برای هر تغییر سه جنبهٔ review <span id="idm46445105648008" data-type="indexterm" data-anchor=""></span>به «تأیید» نیاز دارند.</p>
+
+<ul id="block-4f2797cc5db8e38c" data-anchor="">
+	<li id="block-9137c015216ee039" data-anchor="">
+	<p id="block-474e1741ea2d58b8" data-anchor="">بررسی درستی و قابل‌فهم بودن به دست مهندسی دیگر که می‌سنجد آیا کد مناسب است و کاری را که نویسنده گفته انجام می‌دهد. reviewer اغلب عضو تیم است، ولی الزام نیست.<span id="idm46445105644792" data-type="indexterm" data-anchor=""></span> این بررسی در «bit» مجوز LGTM منعکس می‌شود و پس از موافقت همکار با اینکه کد «خوب به نظر می‌رسد» تنظیم می‌شود.</p>
+	</li>
+	<li id="block-623f6b39d8385327" data-anchor="">
+	<p id="block-62a4f6c59060db04" data-anchor="">تأیید یکی از ownerهای کد که کد برای این بخش از codebase مناسب است و می‌تواند در directory تعیین‌شده check in شود. اگر نویسنده خودش owner باشد، تأیید می‌تواند ضمنی باشد. codebase گوگل ساختار درختی با ownerهای سلسله‌مراتبی برای directoryهای مشخص دارد. (<a data-type="xref" data-chapter="ch16" href="#/read/software-engineering-at-google/ch16/version_control_and_branch_management" data-fragment="version_control_and_branch_management">فصل <bdi dir="ltr">16</bdi></a> را ببینید.) Ownerها gatekeeper مربوط به directoryهای خودشان‌اند. <span id="idm46445105640808" data-type="indexterm" data-anchor=""></span>هر مهندس می‌تواند تغییر پیشنهاد بدهد و هر مهندس دیگری می‌تواند LGTM بدهد، ولی owner همان directory هم باید ورود تغییر به بخش codebase خود را <em>تأیید کند</em>. این owner شاید tech lead یا مهندس دیگری باشد که در آن بخش از codebase متخصص به شمار می‌رود. معمولاً هر تیم تصمیم می‌گیرد اختیار ownership را چقدر گسترده یا محدود تخصیص دهد.</p>
+	</li>
+	<li id="block-e184dfeb102e7879" data-anchor="">
+	<p id="block-0e4e511bbef10a3b" data-anchor="">تأیید فردی که «readability» آن زبان را دارد<sup><a id="ch01fn106-marker" data-type="noteref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn106" data-fragment="ch01fn106" role="doc-noteref" data-anchor="">3</a></sup> و بررسی می‌کند کد با style و <span id="idm46445105635192" data-type="indexterm" data-anchor=""></span>رویه‌های مطلوب زبان سازگار است و به شکلی که انتظار داریم نوشته شده. این تأیید هم اگر نویسنده خود readability داشته باشد می‌تواند ضمنی باشد. این مهندسان از گروه سراسری افرادی انتخاب می‌شوند که readability آن زبان برنامه‌نویسی را دارند.</p>
+	</li>
+</ul>
+
+<p id="block-d35a00888f11b6e6" data-anchor="">این مقدار کنترل سخت‌گیرانه به نظر می‌رسد و گاهی هم هست، ولی در بیشتر reviewها یک نفر هر سه نقش را می‌گیرد و کار خیلی سریع‌تر پیش می‌رود. مهم است که خود نویسنده هم می‌تواند دو نقش آخر را بگیرد و برای check in در codebase خودش فقط LGTM مهندس دیگری لازم دارد، به شرطی که readability آن زبان را داشته باشد که ownerها اغلب دارند.</p>
+
+<p id="block-f5a2e4f5b80f46fe" data-anchor="">این الزام‌ها فرایند code review را بسیار منعطف می‌کنند. tech leadی که owner پروژه است و readability زبانش را دارد، می‌تواند تغییر کد را تنها با LGTM مهندسی دیگر submit کند.<span id="idm46445105631624" data-type="indexterm" data-anchor=""></span> کارآموزی که چنین اختیاری ندارد می‌تواند همان تغییر را به همان codebase بفرستد، اگر از ownerی با readability تأیید بگیرد. سه «bit» مجوز را به هر ترکیبی می‌توان با هم داشت. نویسنده حتی می‌تواند از چند نفر LGTM بخواهد و تغییر را صریحاً طوری tag کند که از همهٔ reviewerها LGTM می‌خواهد.</p>
+
+<p id="block-aceb0e5da0f4a077" data-anchor="">در عمل بیشتر code reviewهایی که بیش از یک تأیید می‌خواهند دو مرحله دارند. LGTM از همکار مهندس گرفته می‌شود و سپس تأیید owner مناسب کد یا reviewerهای readability درخواست می‌شود. این اجازه می‌دهد هر نقش روی جنبه‌ای از code review تمرکز کند و وقت review کم شود. reviewer اصلی می‌تواند روی درستی و اعتبار کلی تغییر تمرکز کند. owner می‌تواند روی مناسب بودن تغییر برای بخش خودش تمرکز کند، بی‌آنکه به جزئیات هر خط برسد. کسی که تأیید می‌کند اغلب چیز متفاوتی از همکار reviewer می‌خواهد. بالاخره یکی می‌خواهد در پروژه یا directory او کد check in کند. بیشتر به پرسش‌هایی از این جنس فکر می‌کند. «نگهداری کد آسان است یا دشوار؟ technical debt را زیاد می‌کند؟ در تیم تخصص نگهداری‌اش را داریم؟»</p>
+
+<p id="block-ac054b8b0f69d28e" data-anchor="">اگر هر سه نوع review می‌توانند با یک reviewer انجام شوند، چرا همهٔ code reviewها را به همین افراد نسپاریم؟ جواب مقیاس است. جدا بودن نقش‌ها به code review انعطاف می‌دهد. اگر با همکار روی function تازه‌ای در utility library کار می‌کنید، از کسی در تیم بخواهید کد را از نظر درستی و قابل‌فهم بودن review کند. بعد از چند دور، شاید طی چند روز، کد reviewer همکار را راضی می‌کند و LGTM می‌گیرید. حالا فقط باید <em>owner</em> آن library تغییر را تأیید کند و ownerها اغلب readability مناسب را دارند.<span id="idm46445105626856" data-type="indexterm" data-anchor=""></span></p>
+
+<aside data-type="sidebar" id="block-bbbc50a0fbad2d50" data-anchor=""><div id="ownership" class="sidebar" data-anchor="">
+<h5 id="block-426e1ead216dd023" data-anchor="">Ownership</h5>
+
+<p class="byline" id="block-6d04be9665553ff2" data-anchor="">Hyrum Wright</p>
+
+<p id="block-0c46172d0d0dd678" data-anchor="">در تیم کوچک با <span id="ix_cdrevown" data-type="indexterm" data-anchor=""></span>repository اختصاصی معمول است که کل تیم به همه‌چیز در repository دسترسی داشته باشد. <span id="ix_own" data-type="indexterm" data-anchor=""></span>همکارانتان را می‌شناسید، دامنه آن‌قدر محدود است که هرکس می‌تواند متخصص باشد و تعداد کم آدم‌ها دامنهٔ اثر خطاهای احتمالی را محدود می‌کند.</p>
+
+<p id="block-e7555a9c09f342b2" data-anchor="">با بزرگ شدن تیم، شاید این رویکرد مقیاس نگیرد. نتیجه یا شکستن نامرتب repository است یا روشی متفاوت برای ثبت اینکه چه کسی در هر بخش چه دانش و مسئولیتی دارد. در Google به این مجموعهٔ دانش و مسئولیت <em>ownership</em> و به افرادی که آن را به عهده دارند <em>owner</em> می‌گوییم. منظور مالکیت مجموعه‌ای از source code نیست و بیشتر حس نگهداری و تصمیم‌گیری به نفع شرکت دربارهٔ یک بخش از codebase است. (اگر قرار بود دوباره انتخاب کنیم، «steward» احتمالاً اصطلاح بهتری بود.)</p>
+
+<p id="block-d3e2709ab71598d8" data-anchor="">فایل‌های ویژهٔ OWNERS نام کاربری افراد مسئول یک directory و زیرمجموعه‌هایش را فهرست می‌کنند. شاید به فایل‌های OWNERS دیگر یا access control list بیرونی هم ارجاع دهند ولی در نهایت به فهرستی از افراد تبدیل می‌شوند. هر subdirectory می‌تواند فایل OWNERS مستقل داشته باشد و رابطهٔ سلسله‌مراتبی افزایشی است. ownerهای یک فایل عموماً اجتماع اعضای همهٔ فایل‌های OWNERS بالای آن در درخت directory هستند. تیم‌ها می‌توانند هر تعداد که خواستند در OWNERS ثبت کنند، ولی فهرست نسبتاً کوچک و متمرکز را تشویق می‌کنیم تا مسئولیت روشن بماند.</p>
+
+<p id="block-4a2693177ab8190f" data-anchor="">Ownership کد Google حق تأیید بخش تحت اختیار را می‌دهد، ولی همراه آن مسئولیت‌هایی هم می‌آید. باید کد تحت ownership را بفهمید یا بدانید چطور کسی را که می‌فهمد پیدا کنید. معیار تیم‌ها برای دادن ownership به عضو تازه متفاوت است. عموماً تشویق می‌کنیم از آن به‌عنوان آیین ورود استفاده نکنند و اعضای در حال رفتن به‌محض امکان ownership را پس بدهند.</p>
+
+<p id="block-c1d46be879dc52d2" data-anchor="">این ساختار ownership توزیع‌شده بسیاری از رویه‌های دیگر کتاب را شدنی می‌کند. مثلاً افراد فایل OWNERS ریشه می‌توانند تغییرهای بزرگ را در سطح سراسری تأیید کنند (رجوع کنید به <a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a>) بی‌آنکه برای تیم‌های محلی مزاحمتی باشد. فایل‌های OWNERS نوعی مستندات هم هستند و افراد و ابزارها با بالا رفتن در درخت directory به‌آسانی مسئول کد معین را پیدا می‌کنند. با ساخت پروژهٔ تازه هیچ مرجع مرکزی لازم نیست مجوزهای ownership را ثبت کند. یک فایل OWNERS تازه کافی است.</p>
+
+<p id="block-4f9c0bb10e1e6d8a" data-anchor="">این سازوکار ownership ساده و قدرتمند است و طی دو دهه خوب مقیاس گرفته است. یکی از راه‌هایی است که Google با آن مطمئن می‌شود ده‌ها هزار مهندس می‌توانند با کارایی روی میلیاردها خط کد <span id="idm46445105612408" data-type="indexterm" data-anchor=""></span>در یک <span id="idm46445105610904" data-type="indexterm" data-anchor=""></span>repository کار کنند.</p>
+</div></aside>
+</div></section>
+
+<section data-type="sect1" id="block-ca7aaadd4a6e3853" data-anchor=""><div id="code_review_benefits" class="sect1" data-anchor="">
+<h1 id="block-76d4f56044906a39" data-anchor="">مزایای code review</h1>
+
+<p id="block-2417476d06d44aad" data-anchor="">در صنعت، خود code review بحث‌برانگیز نیست، هرچند همه‌جا هم انجام نمی‌شود.<span id="ix_cdrevben" data-type="indexterm" data-anchor=""></span> بسیاری و شاید بیشتر شرکت‌ها و پروژه‌های open source شکلی از review دارند و بیشترشان آن را بررسی اولیهٔ مهمی پیش از ورود کد تازه به codebase می‌دانند. مهندسان نرم‌افزار بعضی مزیت‌های آشکار code review را می‌شناسند، حتی اگر شخصاً فکر نکنند در همهٔ موارد کاربرد دارد. این فرایند در Google معمولاً دقیق‌تر و فراگیرتر از بیشتر شرکت‌هاست.</p>
+
+<p id="block-dfe0fed22b33172d" data-anchor="">فرهنگ Google، مثل خیلی از شرکت‌های نرم‌افزاری، به مهندسان اختیار زیادی می‌دهد کار را به شیوهٔ خودشان انجام دهند.<span id="idm46445105604312" data-type="indexterm" data-anchor=""></span> پذیرفته‌ایم فرایندهای سفت‌وسخت معمولاً برای شرکت پویایی که باید سریع به فناوری تازه واکنش بدهد خوب عمل نمی‌کنند و قواعد بوروکراتیک برای متخصصان خلاق مناسب نیستند. با وجود این، code review اجباری است و یکی از معدود فرایندهای سراسری است که همهٔ مهندسان نرم‌افزار Google باید در آن شرکت کنند. Google <sup>تقریباً<a id="ch01fn107-marker" data-type="noteref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn107" data-fragment="ch01fn107" role="doc-noteref" data-anchor="">4</a></sup> همهٔ تغییرهای codebase را، هرقدر کوچک باشند، review می‌کند. این الزام هزینه دارد و بر سرعت مهندسی اثر می‌گذارد، چون ورود کد تازه به codebase را کند می‌کند و ممکن است زمان رسیدن تغییر به production را طولانی‌تر کند. (هر دو از گلایه‌های رایج مهندسان دربارهٔ فرایندهای سخت‌گیرانهٔ code review است.) چرا این فرایند را الزام می‌کنیم؟ چرا معتقدیم در بلندمدت به نفعمان است؟</p>
+
+<p id="block-45bb55a27163107c" data-anchor="">فرایند خوب طراحی‌شدهٔ code review و فرهنگی که آن را جدی می‌گیرد مزیت‌های زیر را دارند.</p>
+
+<ul id="block-c7d77947a451fab7" data-anchor="">
+	<li id="block-62dc491acf80cb8e" data-anchor="">
+	<p id="block-be9b2b8ce8f9e9dc" data-anchor="">درستی کد را بررسی می‌کند</p>
+	</li>
+	<li id="block-32a6c5b5b4b72050" data-anchor="">
+	<p id="block-14dfc9f6d2710e29" data-anchor="">مطمئن می‌شود تغییر کد برای سایر مهندسان قابل‌فهم است</p>
+	</li>
+	<li id="block-8ab104f6840ab287" data-anchor="">
+	<p id="block-a90287c45313d4e8" data-anchor="">یکدستی را در سراسر codebase برقرار می‌کند</p>
+	</li>
+	<li id="block-095c8e22c9f3a9c0" data-anchor="">
+	<p id="block-38035cb87bdd9408" data-anchor="">حس ownership تیم را تقویت می‌کند</p>
+	</li>
+	<li id="block-07ee0fbfd6238fc6" data-anchor="">
+	<p id="block-8910ce2716502698" data-anchor="">اشتراک دانش را ممکن می‌کند</p>
+	</li>
+	<li id="block-54275f5129e85697" data-anchor="">
+	<p id="block-ab857233c899b3ce" data-anchor="">سابقهٔ تاریخی خود code review را نگه می‌دارد</p>
+	</li>
+</ul>
+
+<p id="block-1772582b8e870242" data-anchor="">بسیاری از این مزیت‌ها با گذشت زمان برای سازمان نرم‌افزاری حیاتی‌اند و هم به نویسنده و هم به reviewerها سود می‌رسانند. بخش‌های بعد هر مورد را دقیق‌تر بررسی می‌کنند.</p>
+
+<section data-type="sect2" id="block-d705f40930a46a27" data-anchor=""><div id="code_correctness" class="sect2" data-anchor="">
+<h2 id="block-0ff38358072cd91b" data-anchor="">درستی کد</h2>
+
+<p id="block-bf828d303273e5c2" data-anchor="">مزیت آشکار code review این است که reviewer می‌تواند «درستی» تغییر کد را بسنجد. <span id="idm46445105591592" data-type="indexterm" data-anchor=""></span><span id="idm46445105590488" data-type="indexterm" data-anchor=""></span>نگاه نفر دوم کمک می‌کند مطمئن شویم تغییر کار موردنظر را انجام می‌دهد. reviewerها معمولاً می‌بینند آیا تغییر test مناسب دارد، طراحی مناسبی دارد و درست و کارآمد عمل می‌کند. در بسیاری موارد بررسی درستی یعنی بفهمیم آیا تغییر معین می‌تواند bug وارد codebase کند.</p>
+
+<p id="block-11ce72d0ff1f7566" data-anchor="">گزارش‌های زیادی به اثربخشی code review در پیشگیری از bugهای آینده اشاره می‌کنند. پژوهشی در IBM نشان داد، همان‌طور که انتظار می‌رود، پیدا کردن زودتر عیب در فرایند باعث می‌شود بعداً برای رفع آن وقت کمتری لازم باشد.<sup><a id="ch01fn108-marker" data-type="noteref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn108" data-fragment="ch01fn108" role="doc-noteref" data-anchor="">5</a></sup> زمانی که صرف code review می‌شد، از زمانی کم می‌کرد که در غیر این صورت صرف testing، debugging و regression test می‌شد، به شرطی که خود فرایند review ساده و سبک بماند. شرط آخر مهم است. code review سنگین یا غیرمقیاس‌پذیر پایدار نمی‌ماند.<sup><a id="ch01fn109-marker" data-type="noteref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn109" data-fragment="ch01fn109" role="doc-noteref" data-anchor="">6</a></sup> بعدتر در فصل چند رویهٔ مطلوب برای سبک نگه داشتن فرایند می‌آوریم.</p>
+
+<p id="block-da5aedf0ca1145db" data-anchor="">برای اینکه ارزیابی درستی تابع سلیقه نشود و عینی بماند، معمولاً انتخاب رویکرد، چه در طراحی و چه عملکرد تغییر، با نویسنده است. reviewer نباید صرفاً از روی نظر شخصی جایگزین پیشنهاد بدهد. پیشنهاد وقتی موجه است که درک را بهتر کند، مثلاً پیچیدگی را کم کند، یا عملکرد را بهتر کند، مثلاً کارایی را بالا ببرد. عموماً مهندسان را تشویق می‌کنیم تغییرهایی را که codebase را بهتر می‌کنند تأیید کنند و منتظر توافق بر سر راه‌حل «بی‌نقص‌تر» نمانند. این تمرکز معمولاً code review را سریع‌تر می‌کند.</p>
+
+<p id="block-07086a4dfcf29967" data-anchor="">با قوی‌تر شدن ابزارها، بسیاری از بررسی‌های درستی با <span id="idm46445105581640" data-type="indexterm" data-anchor=""></span>روش‌هایی مثل static analysis و <span id="idm46445105580088" data-type="indexterm" data-anchor=""></span>testing خودکار انجام می‌شوند. البته شاید ابزار هیچ‌وقت کاملاً جای بررسی انسان را نگیرد. برای اطلاعات بیشتر <a data-type="xref" data-chapter="ch20" href="#/read/software-engineering-at-google/ch20/static_analysis-id00082" data-fragment="static_analysis-id00082">فصل <bdi dir="ltr">20</bdi></a> را ببینید. با اینکه ابزار محدودیت دارد، نیاز به تکیه بر code review انسانی برای سنجش <span class="keep-together">درستی کد</span> را کم کرده است.</p>
+
+<p id="block-cba54cc895c77bb5" data-anchor="">بررسی نقص‌ها در code review اولیه همچنان بخشی اساسی از راهبرد کلی «shift left» است. هدف کشف و رفع هرچه زودتر مشکلات است تا در بخش‌های بعدی چرخهٔ توسعه به هزینه و منابع بیشتری نیاز نداشته باشند. code review یکی از لایه‌های defense in depth برای بررسی درستی کد است و در کنار روش‌های دیگرِ کشف مشکل فایده دارد. برای نتیجه گرفتن لازم نیست review «بی‌نقص» باشد.</p>
+
+<p id="block-24bfa296786eb53a" data-anchor="">با اینکه شاید غافلگیرکننده باشد، بررسی درستی کد مهم‌ترین فایدهٔ code review برای Google نیست. بررسی درستی معمولاً اطمینان می‌دهد تغییر کار می‌کند، ولی مهم‌تر است تغییر قابل‌فهم باشد و با گذشت زمان و بزرگ شدن codebase منطقی بماند. برای سنجش این جنبه‌ها باید فراتر از درستی منطقیِ صرف یا فهم اولیهٔ کد را بررسی کنیم.</p>
+</div></section>
+
+<section data-type="sect2" id="block-92167af0163b64be" data-anchor=""><div id="comprehension_of_code" class="sect2" data-anchor="">
+<h2 id="block-a95e9d662bfdea1d" data-anchor="">قابل‌فهم بودن کد</h2>
+
+<p id="block-ba829ffe01eea2ab" data-anchor="">Code review معمولاً اولین فرصت بررسی یک تغییر برای کسی جز نویسنده است. <span id="idm46445105572856" data-type="indexterm" data-anchor=""></span><span id="idm46445105571208" data-type="indexterm" data-anchor=""></span>این زاویهٔ دید اجازه می‌دهد reviewer کاری کند که حتی بهترین نویسنده نمی‌تواند، یعنی بدون سوگیری ناشی از نگاه نویسنده feedback بدهد. <em>Code review اغلب نخستین آزمون فهم‌پذیری تغییر برای مخاطبان گسترده‌تر است</em>. این نگاه بسیار مهم است چون کد بارها بیشتر از آنکه نوشته شود خوانده می‌شود و درک آن ضروری است.</p>
+
+<p id="block-7921d5e9e9c9f8cc" data-anchor="">اغلب خوب است reviewer دیدگاهی متفاوت از نویسنده داشته باشد، به‌خصوص کسی که شاید در کارش لازم باشد از کد پیشنهادی استفاده یا آن را نگهداری کند. اختیار تصمیم طراحی را به نویسنده بدهید، اما در سؤال‌های فهم کد، اصل «همیشه حق با مشتری است» معمولاً مفید است. از جهتی، هر سؤال امروز در گذر زمان بارها تکرار خواهد شد. پس هر سؤال دربارهٔ فهم کد را معتبر بدانید. شاید لازم نباشد پاسخ به انتقاد، عوض کردن رویکرد یا منطق باشد، ولی ممکن است توضیح روشن‌تری بخواهد.</p>
+
+<p id="block-2f09c6a5838f0d59" data-anchor="">بررسی درستی و فهم‌پذیری کد با هم معیارهای اصلی LGTM مهندس دیگرند که یکی از مجوزهای لازم برای تأیید code review است. مهندس با LGTM می‌گوید کد کاری را که ادعا می‌کند انجام می‌دهد و قابل‌فهم است. Google می‌خواهد کد به‌شکل پایدار نگهداری شود، بنابراین در مواردی تأییدهای بیشتری می‌خواهد.</p>
+</div></section>
+
+<section data-type="sect2" id="block-8085e9ad0d33a958" data-anchor=""><div id="code_consistency" class="sect2" data-anchor="">
+<h2 id="block-8eaf80208a157c6e" data-anchor="">یکدستی کد</h2>
+
+<p id="block-2dbcb5a9e114d8bd" data-anchor="">در مقیاس بزرگ، فردی دیگر به کدی که می‌نویسید وابسته می‌شود و بالاخره نگهداری‌اش را بر عهده می‌گیرد.<span id="idm46445105565048" data-type="indexterm" data-anchor=""></span><span id="idm46445105563688" data-type="indexterm" data-anchor=""></span> افراد زیادی باید کدتان را بخوانند و بفهمند چه کار کرده‌اید. دیگران و حتی ابزارهای خودکار ممکن است مدت‌ها پس از انتقالتان به پروژهٔ دیگر لازم باشد کدتان را refactor کنند. پس کد باید تابع استانداردهای یکدستی باشد تا خواندن و نگهداری‌اش ممکن باشد. از پیچیدگی بیش از اندازه هم دوری کنید. فهم و نگهداری کد ساده برای دیگران آسان‌تر است. reviewer می‌تواند در review بسنجد کد چقدر با استانداردهای codebase سازگار است. پس code review باید به حفظ <em>سلامت کد</em> کمک کند.</p>
+
+<p id="block-ad7a8200070c0e0a" data-anchor="">برای نگهداری‌پذیری، LGTM در <span id="idm46445105560472" data-type="indexterm" data-anchor=""></span>code review که نشان درستی و فهم‌پذیری کد است از تأیید readability جداست. فقط افراد موفق در فرایند آموزش readability کد به زبان برنامه‌نویسی معین می‌توانند آن را تأیید کنند. مثلاً کد Java به تأیید مهندسی با «Java readability» نیاز دارد.</p>
+
+<p id="block-7b74eb67400cb044" data-anchor="">کسی که readability را تأیید می‌کند، <span id="idm46445105558056" data-type="indexterm" data-anchor=""></span>کد را review می‌کند تا مطابق رویه‌های پذیرفته‌شدهٔ آن زبان باشد، با codebase همان زبان در repository گوگل سازگار باشد و زیادی پیچیده نباشد. کد ساده و یکدست بهتر فهمیده می‌شود و در زمان refactoring، ابزارها آن را آسان‌تر به‌روز می‌کنند. در نتیجه تاب‌آورتر است. اگر الگویی در کل codebase همیشه یک‌جور باشد، نوشتن ابزار refactor آن آسان‌تر است.</p>
+
+<p id="block-7d571912856ec73c" data-anchor="">کد شاید فقط یک بار نوشته شود، ولی ده‌ها، صدها یا هزاران بار خوانده می‌شود. یکدستی در کل codebase فهمش را برای همهٔ مهندسان بهتر می‌کند و حتی بر خود فرایند code review اثر می‌گذارد. گاهی یکدستی با قابلیت‌ها تعارض پیدا می‌کند. reviewer مربوط به readability ممکن است تغییر ساده‌تری را ترجیح دهد که از نظر عملکرد «بهتر» نیست، اما فهمش آسان‌تر است.</p>
+
+<p id="block-dc0f7eca21e08ecf" data-anchor="">با codebase یکدست‌تر، مهندسان راحت‌تر در پروژهٔ دیگران وارد می‌شوند و کد را review می‌کنند. گاهی لازم است برای code review از بیرون تیم کمک بخواهند. وقتی می‌توانید از متخصصان review بخواهید و می‌دانید کد یکدست است، آن‌ها بهتر می‌توانند روی درستی و فهم‌پذیری تمرکز کنند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-099a9fbb96371467" data-anchor=""><div id="psychological_and_cultural_benefits" class="sect2" data-anchor="">
+<h2 id="block-3c9b5decb17cdb63" data-anchor="">مزایای روان‌شناختی و فرهنگی</h2>
+
+<p id="block-e3c4cda58ca851d1" data-anchor="">Code review مزایای فرهنگی مهمی هم دارد و به مهندسان نرم‌افزار یادآوری می‌کند کد بخشی از کاری مشترک است و به شخص خاصی تعلق ندارد.<span id="idm46445105552232" data-type="indexterm" data-anchor=""></span><span id="idm46445105550792" data-type="indexterm" data-anchor=""></span><span id="idm46445105549672" data-type="indexterm" data-anchor=""></span> مزایای روان‌شناختی می‌توانند ظریف باشند و همچنان اهمیت دارند. بدون code review، بیشتر مهندسان به‌طور طبیعی به‌سمت سبک شخصی و رویکرد خودشان به طراحی می‌روند. فرایند review نویسنده را ملزم می‌کند به نظر دیگران جا بدهد و به نفع کار جمعی سازش کند.</p>
+
+<p id="block-05d91d3635a08a2f" data-anchor="">طبیعی است آدم به کارش افتخار کند و از اینکه کدش را در معرض انتقاد دیگران بگذارد اکراه داشته باشد. پذیرفتن feedback انتقادی دربارهٔ کدی که نوشته هم به‌طور طبیعی سخت است. code review سازوکاری برای آرام کردن تعاملی می‌دهد که ممکن است بار عاطفی داشته باشد. Code review در بهترین حالت فرض‌های مهندس را به‌شیوه‌ای مشخص و خنثی به چالش می‌کشد و تندی انتقادی را کم می‌کند که اگر ناخواسته ارائه شود شاید متوجه شخص نویسنده باشد. فرایند review انتقادی را <em>الزام می‌کند</em> و حتی نام ابزار ما «Critique» است، پس نمی‌شود reviewer را سرزنش کرد که کارش را انجام داده و نقد کرده است. خود فرایند می‌تواند نقش «پلیس بد» را داشته باشد و reviewer همچنان «پلیس خوب» بماند.</p>
+
+<p id="block-b1a06ef355555ebd" data-anchor="">همهٔ مهندسان و حتی بیشترشان به چنین تمهیدهایی نیاز ندارند. بااین‌حال، منتقل کردن نقد از راه code review اغلب بیشتر مهندسان را ملایم‌تر با انتظارهای تیم آشنا می‌کند. مهندسان زیادی که به Google یا تیمی تازه می‌پیوندند از code review می‌ترسند. آسان است فکر کنید بررسی انتقادی بازتابی منفی بر عملکرد شغلیتان است. ولی به‌مرور تقریباً همه انتظار دارند وقتی چیزی را برای review می‌فرستند، به چالش کشیده شوند و برای توصیه‌ها و سؤال‌های این فرایند ارزش قائل می‌شوند، هرچند گاهی مدتی طول می‌کشد.</p>
+
+<p id="block-a8d67e154a6dd5fb" data-anchor="">فایدهٔ روان‌شناختی دیگر code review، تأیید شدن کار است. حتی تواناترین مهندسان شاید impostor syndrome داشته باشند و بیش از اندازه از خودشان انتقاد کنند. فرایندی مثل code review کار شخص را تأیید می‌کند و به رسمیت می‌شناسد. اغلب با ردوبدل کردن ایده و اشتراک دانش، که در بخش بعد می‌آید، به reviewer و نویسنده سود می‌رساند. با بیشتر شدن دانش متخصص، گرفتن feedback مثبت دربارهٔ اینکه چطور پیشرفت کرده گاهی دشوار است. Code review می‌تواند چنین سازوکاری فراهم کند.</p>
+
+<p id="block-cfe96fd88074143c" data-anchor="">آغاز code review همهٔ نویسنده‌ها را هم وامی‌دارد کمی بیشتر مراقب تغییرهایشان باشند. بسیاری از مهندسان کمال‌گرا نیستند و بیشترشان می‌پذیرند کدی که «کار را راه می‌اندازد» از کد بی‌نقصی که ساختنش بیش از حد طول می‌کشد بهتر است. بدون code review طبیعی است میان‌بُر بزنیم، حتی اگر جدی قصد داشته باشیم نقص‌ها را بعداً اصلاح کنیم. «باشد، همهٔ unit testها را تمام نکرده‌ام، بعداً می‌کنم.» Code review مهندس را وادار می‌کند آن مشکلات را قبل از فرستادن تغییر رفع کند. جمع‌وجور کردن بخش‌های تغییر برای review، ذهن مهندس را به‌سمت مرتب کردن همهٔ جزئیات می‌برد. مکث کوتاه پیش از ارسال وقت بسیار خوبی است که تغییرتان را بخوانید و مطمئن شوید چیزی از قلم نیفتاده.</p>
+</div></section>
+
+<section data-type="sect2" id="block-b1c05a0ee2c693b9" data-anchor=""><div id="knowledge_sharing-id00052" class="sect2" data-anchor="">
+<h2 id="block-87c59a2231b3587b" data-anchor="">اشتراک دانش</h2>
+
+<p id="block-d8408b4d8cc2421c" data-anchor="">یکی از مهم‌ترین مزایای code review که کم‌تر به آن بها می‌دهیم اشتراک دانش است.<span id="idm46445105540440" data-type="indexterm" data-anchor=""></span><span id="idm46445105539048" data-type="indexterm" data-anchor=""></span> بیشتر نویسندگان reviewerهایی را انتخاب می‌کنند که در بخش مورد بررسی متخصص یا دست‌کم آگاه باشند. فرایند review اجازه می‌دهد reviewer دانش حوزه‌اش را به نویسنده منتقل کند و پیشنهاد، روش تازه یا راهنمایی بدهد. (reviewer حتی می‌تواند بعضی commentها را «FYI» بزند، یعنی اقدامی لازم نیست و برای کمک به نویسنده آمده.) نویسنده‌هایی که در بخشی از codebase مهارت زیادی پیدا کنند، اغلب owner هم می‌شوند و سپس می‌توانند نقش reviewer برای مهندسان دیگر را بگیرند.</p>
+
+<p id="block-c7e60090d879486b" data-anchor="">بخشی از feedback و تأیید در code review پرسیدن این است که چرا تغییر به شیوهٔ معینی انجام شده. این تبادل اطلاعات اشتراک دانش را آسان می‌کند. درواقع در بسیاری از code reviewها اطلاعات در هر دو جهت ردوبدل می‌شود و هم نویسندگان و هم reviewerها روش و الگوی تازه یاد می‌گیرند. در Google، reviewerها می‌توانند ویرایش پیشنهادی را مستقیماً در ابزار code review با نویسنده به اشتراک بگذارند.</p>
+
+<p id="block-9bfdb3f26f19dd62" data-anchor="">مهندس ممکن است هر ایمیلش را نخواند، ولی معمولاً به هر code review که برایش فرستاده‌اند جواب می‌دهد. اشتراک دانش می‌تواند در چند منطقهٔ زمانی و پروژه جریان داشته باشد و از مقیاس Google برای رساندن سریع اطلاعات به مهندسان سراسر codebase استفاده کند. Code review وقت بسیار خوبی برای انتقال دانش است، چون به‌موقع است و می‌توان براساس آن عمل کرد. (در Google مهندسان زیادی نخست از طریق code review با یکدیگر «آشنا» می‌شوند!)</p>
+
+<p id="block-ba1d2b81e696b05e" data-anchor="">با زمانی که مهندسان Google در code review می‌گذارند، دانش زیادی جمع می‌شود. کار اصلی مهندس Google همچنان برنامه‌نویسی است، ولی بخش قابل‌توجهی از وقتش در code review می‌گذرد. این فرایند یکی از راه‌های اصلی تعامل مهندسان نرم‌افزار با هم و ردوبدل کردن اطلاعات دربارهٔ روش‌های کدنویسی است. الگوهای تازه اغلب در بافت code review معرفی می‌شوند، گاهی با refactoringهایی مثل تغییرهای بزرگ.</p>
+
+<p id="block-f052bb5f23f3595c" data-anchor="">گذشته از آن، چون هر تغییر بخشی از codebase می‌شود، code review سابقهٔ تاریخی است. هر مهندس می‌تواند codebase گوگل را نگاه کند، زمان ورود الگوی معین را بفهمد و خود code review <span class="keep-together">مربوط به آن</span> را باز کند. این کاوش اغلب برای افراد بسیار بیشتری از نویسنده و reviewerهای اصلی نکته دارد.<span id="idm46445105532456" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-928d670b2cb6cde9" data-anchor=""><div id="code_review_best_practices" class="sect1" data-anchor="">
+<h1 id="block-2fbf951986d4f457" data-anchor="">رویه‌های مطلوب code review</h1>
+
+<p id="block-695212a629dcf799" data-anchor="">Code review می‌تواند در سازمان اصطکاک <span id="ix_cdrevbp" data-type="indexterm" data-anchor=""></span>و تأخیر ایجاد کند. بیشتر این مشکل‌ها از خود code review نمی‌آیند و به روش اجرای آن مربوط‌اند. برای روان نگه داشتن code review در Google هم مجموعه‌ای از رویه‌های مطلوب می‌خواهیم که مطمئنمان می‌کنند ارزش تلاش انجام‌شده را دارد. بیشتر این رویه‌ها به سبک و سریع نگه داشتن فرایند می‌پردازند تا review درست مقیاس بگیرد.</p>
+
+<section data-type="sect2" id="block-e826d98418b1dbe0" data-anchor=""><div id="be_polite_and_professional" class="sect2" data-anchor="">
+<h2 id="block-a9fc66f95c091485" data-anchor="">مؤدبانه و حرفه‌ای رفتار کنید</h2>
+
+<p id="block-b70414aaba49ca26" data-anchor="">همان‌طور که در بخش فرهنگ کتاب گفته‌ایم، Google فرهنگ اعتماد و احترام را جدی پرورش می‌دهد. <span id="idm46445105524744" data-type="indexterm" data-anchor=""></span><span id="idm46445105523608" data-type="indexterm" data-anchor=""></span>این نگاه به code review هم می‌رسد. مثلاً برای برآوردن شرط فهم‌پذیری کد، مهندس نرم‌افزار فقط LGTM یک مهندس دیگر را می‌خواهد. بسیاری نظر می‌گذارند و LGTM می‌دهند با این درک که بعد از اعمال آن اصلاح‌ها، تغییر بدون دور دیگری از review می‌تواند submit شود. با وجود این، code review می‌تواند حتی در تواناترین مهندسان اضطراب و فشار ایجاد کند. بسیار مهم است همهٔ feedback و انتقاد کاملاً حرفه‌ای بماند.<span id="idm46445105521208" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-633acc8dc6dd4e15" data-anchor="">معمولاً reviewer باید انتخاب رویکرد را به نویسنده بسپارد و فقط وقتی جایگزین مطرح کند که رویکرد نویسنده نقصی داشته باشد. اگر نویسنده نشان بدهد چند روش به یک اندازه معتبرند، reviewer باید ترجیحش را بپذیرد. حتی در آن موارد اگر در روشی عیب پیدا شد، review را فرصت یادگیری برای هر دو طرف بدانید. همهٔ نظرها باید کاملاً حرفه‌ای بمانند. reviewer نباید از روی شیوهٔ نویسنده زود نتیجه بگیرد. پیش از فرض نادرست بودن رویکرد، بهتر است بپرسد چرا کار به آن شکل انجام شده.</p>
+
+<p id="block-2e7e68040bda79e6" data-anchor="">Reviewerها باید feedback را سریع بدهند. در Google انتظار داریم feedback ظرف <bdi dir="ltr">24</bdi> ساعت کاری برسد. اگر reviewer نمی‌تواند در آن زمان review را تمام کند، بهتر است و انتظار می‌رود جواب بدهد که دست‌کم تغییر را دیده و در اولین فرصت سراغش می‌رود. reviewer باید از پاسخ‌ دادن تکه‌تکه پرهیز کند. برای نویسنده چیزهای کمی از این آزاردهنده‌تر است که feedback بگیرد و به آن رسیدگی کند و بعد در همان فرایند مرتب feedback تازه و بی‌ربط برسد.</p>
+
+<p id="block-ebcaefb3560c86b2" data-anchor="">از نویسنده به همان اندازهٔ reviewer رفتار حرفه‌ای می‌خواهیم. یادتان باشد هویت شما از کدتان جداست و این تغییر مال تیم است. وقتی آن قطعه را در codebase، check in کردید، در هر حال دیگر مال شما نیست. از <span class="keep-together">سؤال‌های</span> مربوط به رویکردتان استقبال کنید و آماده باشید توضیح بدهید چرا بعضی کارها را آن‌طور انجام دادید. بخشی از مسئولیت نویسنده این است که کد برای آینده قابل‌فهم و نگهداری‌پذیر باشد.</p>
+
+<p id="block-c282c722d3f0a5d5" data-anchor="">هر comment در code review را به چشم TODO ببینید. لزومی ندارد هر نظری را بی‌چون‌وچرا بپذیرید، ولی باید دست‌کم به آن رسیدگی کنید. اگر مخالفید خبر بدهید، دلیل را بگویید و تا وقتی هر طرف فرصتی برای پیشنهاد جایگزین نداشته، آن را resolved نزنید. راه رایج حفظ ادب در اختلاف این است که نویسنده جایگزین پیشنهاد کند و از reviewer بخواهد PTAL یا please take another look. Code review فرصت یادگیری هر دو طرف است. همین نگرش معمولاً احتمال اختلاف را کم می‌کند.</p>
+
+<p id="block-5f83d461803999fa" data-anchor="">به همین ترتیب، اگر owner کد هستید و به code review در codebase خودتان جواب می‌دهید، پذیرای تغییرهای نویسندهٔ بیرون تیم باشید. تا وقتی تغییر codebase را بهتر می‌کند، نظر نویسنده را جدی بگیرید که می‌گوید چیزی هست که می‌تواند و باید بهتر شود.</p>
+</div></section>
+
+<section data-type="sect2" id="block-276a746bca13a0dc" data-anchor=""><div id="write_small_changes" class="sect2" data-anchor="">
+<h2 id="block-7e3b6d7e14ce0de3" data-anchor="">تغییرهای کوچک بنویسید</h2>
+
+<p id="block-eccfe038b4330050" data-anchor="">احتمالاً مهم‌ترین رویه برای چابک نگه داشتن code review کوچک نگه داشتن تغییرهاست. <span id="idm46445105512376" data-type="indexterm" data-anchor=""></span><span id="idm46445105511000" data-type="indexterm" data-anchor=""></span>در حالت ایدئال، code review برای reviewer و نویسنده آسان و متمرکز بر یک مسئله است. فرایند Google تغییرهای عظیم شامل کل پروژهٔ کامل را تشویق نمی‌کند و reviewer حق دارد آن را برای یک review بیش از اندازه بزرگ بداند و رد کند. تغییرهای کوچک‌تر باعث می‌شوند مهندسان وقتشان را به انتظار review بزرگ از دست ندهند و زمان بیکاری کمتر شود. در بخش‌های بعدی توسعه هم مزیت دارند. اگر تغییر به‌اندازه‌ای کوچک باشد که دامنهٔ بررسی محدود بماند، پیدا کردن منشأ bug آسان‌تر است.</p>
+
+<p id="block-6ec5e624c32aa967" data-anchor="">بااین‌حال code review مبتنی بر تغییر کوچک گاهی با ورود featureهای عمده به‌سختی سازگار می‌شود. مجموعه‌ای از تغییرهای کوچک پله‌پله شاید جداگانه آسان‌تر درک شوند، ولی فهمشان در طرح کلی دشوارتر باشد. بعضی مهندسان Google طرف‌دار اولویت دادن به تغییر کوچک نیستند. برای ادارهٔ چنین تغییرهایی روش‌هایی هست، مانند توسعه روی integration branch یا مدیریت تغییر با diff base متفاوت از HEAD، ولی ناگزیر overhead بیشتری دارند. کوچک نگه داشتن تغییر را یک بهینه‌سازی بدانید و اجازه دهید گاهی فرایند تغییری بزرگ‌تر را هم بپذیرد.</p>
+
+<p id="block-5aa257ca5f9a253e" data-anchor="">تغییر «کوچک» عموماً باید به حدود <bdi dir="ltr">200</bdi> خط کد محدود شود. باید برای reviewer سبک باشد و تقریباً به همان اندازه مهم است که بررسی گستردهٔ آن بقیهٔ تغییرها را عقب نیندازد. در Google انتظار می‌رود بیشتر تغییرها ظرف حدود یک روز review شوند.<sup><a id="ch01fn110-marker" data-type="noteref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn110" data-fragment="ch01fn110" role="doc-noteref" data-anchor="">7</a></sup> (لزوماً review تا آن موقع تمام نمی‌شود، ولی feedback اولیه می‌رسد.) حدود <bdi dir="ltr">35%</bdi> تغییرها در Google به یک فایل محدودند.<sup><a id="ch01fn111-marker" data-type="noteref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn111" data-fragment="ch01fn111" role="doc-noteref" data-anchor="">8</a></sup> سبک بودن کار reviewer تغییر codebase را سریع‌تر می‌کند و به نویسنده هم سود می‌رساند. نویسنده review سریع می‌خواهد و یک هفته انتظار برای review مفصل احتمالاً کارهای بعدی را عقب می‌اندازد. review اولیهٔ کوچک می‌تواند از صرف تلاش بسیار پرهزینه در ادامهٔ رویکرد اشتباه هم جلوگیری کند.</p>
+
+<p id="block-47997eb62ead5a44" data-anchor="">چون code reviewها معمولاً کوچک‌اند، در Google تقریباً همه را یک نفر review می‌کند. اگر انتظار داشتیم تیم دربارهٔ همهٔ تغییرهای codebase مشترک نظر بدهد، فرایند اصلاً مقیاس نمی‌گرفت. با کوچک نگه داشتن review این بهینه‌سازی ممکن می‌شود. غیرعادی نیست که چند نفر نظر بدهند. بیشتر reviewها برای یک عضو تیم می‌روند و تیم‌های مرتبط هم CC می‌شوند. ولی همچنان LGTM از reviewer اصلی خواسته می‌شود و برای هر تغییر تنها یک LGTM لازم است.<span id="idm46445105502632" data-type="indexterm" data-anchor=""></span> نظرهای دیگر مهم‌اند، ولی دریافتشان اختیاری است.</p>
+
+<p id="block-d758a35ed890f2a3" data-anchor="">تغییر کوچک به reviewerهای نقش «تأیید» هم اجازه می‌دهد زودتر تأیید کنند. سریع می‌بینند reviewer اصلی با دقت لازم بررسی کرده و فقط به این می‌پردازند که تغییر codebase را بهتر می‌کند و سلامت کد را در گذر زمان نگه می‌دارد.</p>
+</div></section>
+
+<section data-type="sect2" id="block-56d0a31f707584e2" data-anchor=""><div id="write_good_change_descriptions" class="sect2" data-anchor="">
+<h2 id="block-cb0ca0c4e05f313e" data-anchor="">برای تغییر توضیح خوبی بنویسید</h2>
+
+<p id="block-a1ad303f8dc5d98d" data-anchor="">توضیح تغییر باید در خط اول، خلاصه‌وار، نوع تغییر را نشان بدهد.<span id="idm46445105498344" data-type="indexterm" data-anchor=""></span><span id="idm46445105496952" data-type="indexterm" data-anchor=""></span><span id="idm46445105495288" data-type="indexterm" data-anchor=""></span> خط اول جای ارزشمندی است. برای نمایش خلاصه در خود ابزار review، به‌عنوان subject ایمیل‌های مرتبط و به‌عنوان خط قابل مشاهده در خلاصهٔ تاریخچه در Code Search به کار می‌رود (رجوع کنید به <a data-type="xref" data-chapter="ch17" href="#/read/software-engineering-at-google/ch17/code_search" data-fragment="code_search">فصل <bdi dir="ltr">17</bdi></a>). برای همین خط اول مهم است.<span id="idm46445105492552" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-e483dcd21a81a965" data-anchor="">گرچه خط اول باید خلاصهٔ کل تغییر باشد، در توضیح هنوز باید روشن شود چه چیز عوض می‌شود <em>و چرا</em>. «رفع bug» به reviewer یا کسی که در آینده تاریخچهٔ کد را می‌کاود کمکی نمی‌کند. اگر تغییر چند اصلاح مرتبط دارد، آن‌ها را در فهرستی کوتاه و مرتبط بیاورید. توضیح سابقهٔ تاریخی تغییر است و ابزارهایی مثل Code Search نشان می‌دهند هر خط را چه کسی در کدام تغییر نوشته. رسیدن به تغییر اصلی هنگام رفع bug اغلب مفید است.</p>
+
+<p id="block-c94026a6c196b910" data-anchor="">شرح تغییر تنها راه افزودن مستندات نیست. در <bdi dir="ltr" lang="en">API</bdi> عمومی عموماً نمی‌خواهید جزئیات implementation نشت کند، اما در خود implementation دستتان باز است و می‌توانید comment کافی بگذارید. اگر reviewer نمی‌فهمد چرا کاری کرده‌اید، حتی اگر درست باشد، نشانهٔ خوبی است که کد به ساختار بهتر، comment بهتر یا هر دو نیاز دارد. اگر در طول code review تصمیم تازه‌ای گرفته شد، توضیح را به‌روز کنید یا در implementation، comment مناسب بگذارید. Code review کار امروزتان را برای آینده هم ثبت می‌کند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-fb0dd200f0061f50" data-anchor=""><div id="keep_reviewers_to_a_minimum" class="sect2" data-anchor="">
+<h2 id="block-ecd02b3e8605f81d" data-anchor="">تعداد reviewerها را کم نگه دارید</h2>
+
+<p id="block-d295a060624de280" data-anchor="">بیشتر code reviewها در <span id="idm46445105486952" data-type="indexterm" data-anchor=""></span>Google دقیقاً یک reviewer دارند.<sup><a id="ch01fn112-marker" data-type="noteref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn112" data-fragment="ch01fn112" role="doc-noteref" data-anchor="">9</a></sup> چون فرایند <span id="idm46445105484120" data-type="indexterm" data-anchor=""></span>اجازه می‌دهد یک نفر تمام bitهای درستی کد، پذیرش owner و readability زبان را بدهد، code review در سازمانی به اندازهٔ Google به‌خوبی مقیاس می‌گیرد.</p>
+
+<p id="block-1891fd926a6f734e" data-anchor="">در صنعت و میان افراد گرایشی هست که از جمعی متنوع از مهندسان نظر بیشتر و توافق همگانی بخواهند. هر reviewer اضافه می‌تواند دیدگاه خودش را به review بیاورد. ولی دیده‌ایم بازده آن پیوسته کمتر می‌شود. مهم‌ترین LGTM اولی است و بعدی‌ها آن‌قدر که فکر می‌کنید ارزش اضافه نمی‌کنند. هزینهٔ reviewer اضافی به‌سرعت از ارزش آن بیشتر می‌شود.</p>
+
+<p id="block-6475e3a5ebaac10d" data-anchor="">Code review براساس اعتمادی بهینه شده که به مهندسانمان داریم تا کار درست را انجام دهند. در موارد معین شاید بررسی تغییر به دست چند نفر مفید باشد، ولی حتی آن وقت بهتر است آن‌ها روی جنبه‌های متفاوت همان تغییر تمرکز کنند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-6766a12ad9801398" data-anchor=""><div id="automate_where_possible" class="sect2" data-anchor="">
+<h2 id="block-9423c3f2aa020469" data-anchor="">هرجا شدنی است خودکار کنید</h2>
+
+<p id="block-07694b90954e338c" data-anchor="">Code review فرایندی انسانی است و نظر انسان اهمیت دارد، ولی اگر بخشی از فرایند را می‌شود خودکار کرد، سعی کنید آن را انجام دهید.<span id="idm46445105479080" data-type="indexterm" data-anchor=""></span> ارزش دارد فرصت خودکارسازی کارهای مکانیکی را بررسی کنید. سرمایه‌گذاری روی ابزار مناسب بازده دارد.<span id="idm46445105477208" data-type="indexterm" data-anchor=""></span> ابزار code review در Google به نویسنده اجازه می‌دهد پس از تأیید، تغییر را خودکار submit و با سیستم source control همگام کند. این معمولاً برای تغییرهای نسبتاً ساده است.</p>
+
+<p id="block-c394d9bd558b241a" data-anchor="">یکی از مهم‌ترین بهبودهای فناوری در خودکارسازی طی چند سال گذشته static analysis خودکار روی تغییر کد مشخص است (رجوع کنید به <a data-type="xref" data-chapter="ch20" href="#/read/software-engineering-at-google/ch20/static_analysis-id00082" data-fragment="static_analysis-id00082">فصل <bdi dir="ltr">20</bdi></a>). ابزار code review گوگل بیشتر توان test، linter و formatter را خودش فراهم می‌کند تا لازم نباشد نویسنده آن‌ها را دستی اجرا کند. این کار از راه <span id="idm46445105473752" data-type="indexterm" data-anchor=""></span><em>presubmitها</em> انجام می‌شود. وقتی تغییر را برای نخستین بار به reviewer می‌فرستید، فرایند presubmit اجرا می‌شود. قبل از آنکه تغییر ارسال شود می‌تواند مشکلات گوناگون را پیدا کند، تغییر فعلی را رد کند و جلوی ایمیلی دست‌وپاگیر به reviewer را بگیرد و از نویسنده بخواهد اول تغییر را درست کند. این خودکارسازی هم به فرایند code review کمک می‌کند و هم به reviewer اجازه می‌دهد روی موضوع‌های مهم‌تر از formatting تمرکز کند.<span id="idm46445105471624" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-15c925352c67aa46" data-anchor=""><div id="types_of_code_reviews" class="sect1" data-anchor="">
+<h1 id="block-5ac6f3d5675dabe3" data-anchor="">انواع code review</h1>
+
+<p id="block-a70e209316fa373d" data-anchor="">همهٔ code reviewها شبیه هم نیستند! نوع‌های <span id="ix_cdrevtyp" data-type="indexterm" data-anchor=""></span>مختلف، تمرکز متفاوتی بر جنبه‌های فرایند می‌خواهند. تغییرهای کد در Google معمولاً در گروه‌های زیر جا می‌گیرند، هرچند گاهی هم‌پوشانی هست.</p>
+
+<ul id="block-a833dfb3bf378d56" data-anchor="">
+	<li id="block-453ab12a28e44286" data-anchor="">
+	<p id="block-7de4c755137eabf7" data-anchor="">Code review در پروژهٔ greenfield و توسعهٔ feature تازه</p>
+	</li>
+	<li id="block-9befdf1f8522b823" data-anchor="">
+	<p id="block-b36c381279f1a7d9" data-anchor="">تغییر رفتار، بهبود و بهینه‌سازی</p>
+	</li>
+	<li id="block-9f0e614b76c6c408" data-anchor="">
+	<p id="block-668cabc06cd1f66a" data-anchor="">رفع bug و <bdi dir="ltr" lang="en">rollback</bdi></p>
+	</li>
+	<li id="block-2cb182f6676575ef" data-anchor="">
+	<p id="block-6ef2be9c9db2fd80" data-anchor="">Refactoring و تغییرهای بزرگ</p>
+	</li>
+</ul>
+
+<section data-type="sect2" id="block-e67b355aeb3ff5b4" data-anchor=""><div id="greenfield_code_reviews" class="sect2" data-anchor="">
+<h2 id="block-55ae11258f83f4be" data-anchor="">Code review پروژهٔ greenfield</h2>
+
+<p id="block-2ea9dc6833e89bd8" data-anchor="">کم‌تکرارترین نوع code review مربوط به کد کاملاً تازه است که <em>greenfield review</em> می‌نامیم.<span id="idm46445105459576" data-type="indexterm" data-anchor=""></span><span id="idm46445105458440" data-type="indexterm" data-anchor=""></span> در این review بیش از هر زمان باید سنجید آیا کد در گذر زمان دوام می‌آورد و با تغییر فرض‌هایش به‌دلیل زمان و مقیاس، نگهداری‌اش آسان می‌ماند. البته معرفی کد کاملاً تازه نباید غافلگیرکننده باشد. همان‌طور که پیش‌تر گفتیم کد بار نگهداری دارد، پس کد کاملاً تازه عموماً باید مسئله‌ای واقعی را حل کند و صرفاً جایگزین دیگری برای چیزی که داریم نباشد. <span id="idm46445105456168" data-type="indexterm" data-anchor=""></span>در Google معمولاً برای کد یا پروژهٔ تازه، جدا از code review، یک design review مفصل می‌خواهیم. وقت code review زمان بحث دوباره دربارهٔ تصمیم‌های قبلی طراحی یا معرفی طراحی <bdi dir="ltr" lang="en">API</bdi> پیشنهادی نیست.</p>
+
+<p id="block-de67d9a255523181" data-anchor="">برای پایدار ماندن کد، greenfield review باید مطمئن شود <bdi dir="ltr" lang="en">API</bdi> با طراحی مورد توافق جور است که شاید بررسی سند طراحی را لازم کند. همچنین باید <em>به‌طور کامل</em> test شود، همهٔ endpointهای <bdi dir="ltr" lang="en">API</bdi> نوعی unit test داشته باشند و با تغییر فرض‌های کد، testها fail شوند. (<a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">فصل <bdi dir="ltr">11</bdi></a> را ببینید.) <span id="idm46445105452200" data-type="indexterm" data-anchor=""></span>کد باید ownerهای مناسب هم داشته باشد. یکی از اولین reviewها در پروژهٔ تازه اغلب review فقط یک فایل OWNERS برای directory تازه است. کد باید comment کافی و در صورت نیاز مستندات تکمیلی داشته باشد.<span id="idm46445105450424" data-type="indexterm" data-anchor=""></span> شاید greenfield review اضافه کردن پروژه به سیستم Continuous Integration را هم لازم کند. (<a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/continuous_integration" data-fragment="continuous_integration">فصل <bdi dir="ltr">23</bdi></a> را ببینید.)</p>
+</div></section>
+
+<section data-type="sect2" id="block-25a83960e7f5df05" data-anchor=""><div id="behavioral_changescomma_improvementscom" class="sect2" data-anchor="">
+<h2 id="block-ea11fff4a652f6b3" data-anchor="">تغییر رفتار، بهبود و بهینه‌سازی</h2>
+
+<p id="block-1cadd35a313606be" data-anchor="">بیشتر تغییرهای Google در گروه کلی اصلاح کد موجود در codebase جا می‌گیرند.<span id="idm46445105445768" data-type="indexterm" data-anchor=""></span> این تغییرها ممکن است اصلاح endpointهای <bdi dir="ltr" lang="en">API</bdi>،<span id="idm46445105443896" data-type="indexterm" data-anchor=""></span> بهبود implementation موجود یا بهینه‌سازی عوامل دیگری مثل کارایی باشند.<span id="idm46445105442440" data-type="indexterm" data-anchor=""></span> نان و آب بیشتر مهندسان نرم‌افزار همین تغییرهاست.</p>
+
+<p id="block-8aaffd451be2d9ff" data-anchor="">در همهٔ این موردها، دستورالعمل greenfield review هم صادق است. آیا تغییر لازم است و آیا codebase را بهتر می‌کند؟ بعضی از بهترین تغییرهای codebase در واقع حذف‌اند! حذف کد مرده یا منسوخ از بهترین راه‌های بهبود سلامت کلی codebase است.</p>
+
+<p id="block-41159bf7cb6db516" data-anchor="">تغییر رفتار <span id="idm46445105439912" data-type="indexterm" data-anchor=""></span>باید با تغییر testهای مربوط به هر رفتار تازهٔ <bdi dir="ltr" lang="en">API</bdi> همراه باشد. افزودنی‌های implementation باید در Continuous Integration یا CI آزموده شوند تا مطمئن شویم هیچ فرض زیربنایی testهای فعلی را نمی‌شکنند. بهینه‌سازی‌ها هم باید مواظب باشند بر آن testها اثر نگذارند و شاید لازم باشد benchmarkهای کارایی را برای مراجعهٔ reviewer بیاورند. بعضی بهینه‌سازی‌ها خودشان test بنچمارک هم لازم دارند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-958dda749167d977" data-anchor=""><div id="bug_fixes_and_rollbacks" class="sect2" data-anchor="">
+<h2 id="block-0a50efb9b2cd981d" data-anchor="">رفع bug و <bdi dir="ltr" lang="en">rollback</bdi></h2>
+
+<p id="block-7620cbc4cca7640f" data-anchor="">بالاخره لازم می‌شود تغییری برای <span id="idm46445105435864" data-type="indexterm" data-anchor=""></span>رفع bug به <span id="idm46445105434088" data-type="indexterm" data-anchor=""></span>codebase بفرستید. <em>در همان حال از وسوسهٔ رسیدگی به مشکل‌های دیگر دوری کنید</em>. این کار هم review را بزرگ‌تر می‌کند و هم regression testing یا <bdi dir="ltr" lang="en">rollback</bdi> تغییر را برای دیگران سخت‌تر می‌کند. رفع bug باید فقط روی bug مشخص و معمولاً به‌روزرسانی testهای مربوط برای پیدا کردن همان خطا تمرکز کند.</p>
+
+<p id="block-22651c3978f0ad26" data-anchor="">اغلب لازم است همراه رفع bug، test اصلاح شود. bug به این دلیل ظاهر شده که testهای موجود کافی نبوده‌اند یا فرض‌هایی در کد بوده‌اند که برآورده نشده‌اند. هنگام review رفع bug، در صورت مصداق، درخواست به‌روزرسانی unit test مهم است.</p>
+
+<p id="block-297e5f99c29915dc" data-anchor="">گاهی تغییر در codebaseی به بزرگی Google یک dependency را از کار می‌اندازد که testها درست تشخیصش نداده‌اند، یا بخش testنشده‌ای از codebase را آشکار می‌کند. <span id="idm46445105430664" data-type="indexterm" data-anchor=""></span>در این موارد Google اجازه می‌دهد تغییر <bdi dir="ltr" lang="en">rollback</bdi> شود، معمولاً به دست مشتریان downstream که تحت تأثیرند. <bdi dir="ltr" lang="en">rollback</bdi> تغییری است که عملاً تغییر قبلی را خنثی می‌کند. ساختنش ممکن است چند ثانیه طول بکشد چون فقط تغییر قبل را به وضعیت شناخته‌شده برمی‌گرداند، ولی همچنان code review لازم دارد.</p>
+
+<p id="block-562b0c4badac6ed7" data-anchor="">هر تغییری که شاید کار را به <bdi dir="ltr" lang="en">rollback</bdi> بکشاند و این شامل همهٔ تغییرهاست، باید تا جای ممکن کوچک و <bdi dir="ltr" lang="en">atomic</bdi> باشد. اگر <bdi dir="ltr" lang="en">rollback</bdi> لازم شد، نباید خرابی بیشتری در dependencyهای دیگر ایجاد کند که باز کردن گره‌شان دشوار است. در Google دیده‌ایم توسعه‌دهندگان خیلی زود پس از submit به کد تازه تکیه می‌کنند و <bdi dir="ltr" lang="en">rollback</bdi> گاهی کارشان را خراب می‌کند. تغییر کوچک هم به خاطر <bdi dir="ltr" lang="en">atomicity</bdi> و هم به خاطر سرعت بیشتر review این نگرانی‌ها را کم می‌کند.</p>
+</div></section>
+
+<section data-type="sect2" id="block-fa50bc05e3bf20c8" data-anchor=""><div id="refactorings_and_large-scale_changes" class="sect2" data-anchor="">
+<h2 id="block-865b05abba485385" data-anchor="">Refactoring و تغییرهای بزرگ</h2>
+
+<p id="block-935e513dd55a736d" data-anchor="">در Google تغییرهای زیادی خودکار تولید می‌شوند و نویسندهٔ تغییر ماشین است.<span id="idm46445105426216" data-type="indexterm" data-anchor=""></span><span id="idm46445105424504" data-type="indexterm" data-anchor=""></span> در <span id="idm46445105423000" data-type="indexterm" data-anchor=""></span><a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">فصل <bdi dir="ltr">22</bdi></a> دربارهٔ فرایند large-scale change یا LSC بیشتر می‌گوییم، ولی حتی تغییر تولیدشده با ماشین هم review لازم دارد. اگر تغییر کم‌خطر باشد، reviewerهای مشخصی که برای کل codebase اختیار تأیید دارند review می‌کنند. اگر پرخطر باشد یا تخصص محلی لازم داشته باشد، از مهندسان مربوط می‌خواهند در <bdi dir="ltr" lang="en">workflow</bdi> معمولشان تغییر تولیدشده را review کنند.</p>
+
+<p id="block-e3bfb9b91a5f7cba" data-anchor="">در نگاه اول، review تغییر خودکار باید مثل هر code review دیگر انجام شود و reviewer درستی و مربوط بودن تغییر را بسنجد. بااین‌حال تشویق می‌کنیم commentها را محدود کنند و فقط نگرانی دربارهٔ کد خودشان را علامت بزنند. ابزار یا LSC زیربنایی که تغییرها را می‌سازد از قبل در قالب فرایند کلی review شده و تیم‌های جداگانه نمی‌توانند آن را وتو کنند. در غیر این صورت چنین تغییرهایی در کل سازمان مقیاس نمی‌گیرند. اگر نگرانی دربارهٔ ابزار یا فرایند زیربنایی باشد، reviewer می‌تواند خارج از روند همان review با گروه نظارت LSC تماس بگیرد و اطلاعات بیشتر بخواهد.</p>
+
+<p id="block-ce4a0f724a43b235" data-anchor="">Reviewerهای تغییر خودکار را هم تشویق می‌کنیم دامنهٔ تغییر را بزرگ‌تر نکنند. در review یک feature تازه یا تغییر هم‌تیمی، اغلب منطقی است از نویسنده بخواهیم مسئله‌های مرتبط را در همان تغییر رفع کند، به شرطی که توصیهٔ قبلی کوچک نگه داشتن تغییر را رعایت کنیم. این دربارهٔ تغییرهای تولیدشدهٔ خودکار صدق نمی‌کند. ممکن است فردی که ابزار را اجرا می‌کند صدها تغییر در جریان داشته باشد و حتی درصد کمی از تغییرها با commentهای review یا سؤال‌های بی‌ربط، مقیاسی را که می‌تواند ابزار را مؤثر اجرا کند محدود می‌کند.<span id="idm46445105417768" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-806abbcfb01f013f" data-anchor=""><div id="conclusion-id00013" class="sect1" data-anchor="">
+<h1 id="block-cfca8d1b526b6b8b" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-ebf5f6636606370e" data-anchor="">Code review یکی از حیاتی‌ترین فرایندهای Google است. مهندسان را به هم وصل می‌کند و <bdi dir="ltr" lang="en">workflow</bdi> اصلی توسعه‌دهنده است که تقریباً همهٔ فرایندهای دیگر، از testing و static analysis تا CI، به آن متصل‌اند. Code review باید درست مقیاس بگیرد. برای همین رویه‌هایی مثل تغییرهای کوچک، feedback سریع و تکرار برای حفظ رضایت توسعه‌دهندگان و سرعت مناسب رساندن کار به production مهم‌اند.</p>
+</div></section>
+
+<section data-type="sect1" id="block-4d26fd80df19fb51" data-anchor=""><div id="tlsemicolondrs-id00110" class="sect1" data-anchor="">
+<h1 id="block-af209ae091ab4e97" data-anchor="">نکته‌های کلیدی</h1>
+
+<ul id="block-4de7b59b7001f208" data-anchor="">
+	<li id="block-cc7272116777a988" data-anchor="">
+	<p id="block-04cd1746a0042003" data-anchor="">Code review مزایای بسیاری دارد، از جمله اطمینان از درستی، فهم‌پذیری و یکدستی کد در سراسر codebase.</p>
+	</li>
+	<li id="block-94e659886550e694" data-anchor="">
+	<p id="block-799198fa9c49e114" data-anchor="">همیشه بگذارید فرد دیگری فرض‌هایتان را بررسی کند و خواننده را در اولویت بگذارید.</p>
+	</li>
+	<li id="block-1a87cb07ce708ee9" data-anchor="">
+	<p id="block-8ad356073b00466e" data-anchor="">فرصت feedback انتقادی بدهید و حرفه‌ای بمانید.</p>
+	</li>
+	<li id="block-792e70d4610eeea7" data-anchor="">
+	<p id="block-974a8828f6220856" data-anchor="">Code review برای اشتراک دانش در سراسر سازمان مهم است.</p>
+	</li>
+	<li id="block-3626853fb87842b8" data-anchor="">
+	<p id="block-03d541159c929a1c" data-anchor="">خودکارسازی برای مقیاس‌پذیری فرایند ضروری است.</p>
+	</li>
+	<li id="block-5e0bc5c2e7e5560a" data-anchor="">
+	<p id="block-afd04174a3964b72" data-anchor="">خود code review سابقهٔ تاریخی فراهم می‌کند.<span id="idm46445105406264" data-type="indexterm" data-anchor=""></span></p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-873dc93414a60e1a" data-anchor=""><p id="ch01fn103" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn103-marker" data-fragment="ch01fn103-marker">1</a></sup> از <a href="https://www.gerritcodereview.com">Gerrit</a> هم برای review کد Git، عمدتاً پروژه‌های open source، استفاده می‌کنیم. ابزار اصلی مهندس معمولی Google، Critique است.</p><p id="ch01fn104" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn104-marker" data-fragment="ch01fn104-marker">2</a></sup> Steve McConnell، <em>Code Complete</em> (ردموند، Microsoft Press، <bdi dir="ltr">2004</bdi>).</p><p id="ch01fn106" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn106-marker" data-fragment="ch01fn106-marker">3</a></sup> در Google اصطلاح «readability» علاوه بر فهم‌پذیری به مجموعهٔ styleها و رویه‌های مطلوبی اشاره می‌کند که نگهداری کد را برای مهندسان دیگر ممکن می‌کنند. <a data-type="xref" data-chapter="ch03" href="#/read/software-engineering-at-google/ch03/knowledge_sharing" data-fragment="knowledge_sharing">فصل <bdi dir="ltr">3</bdi></a> را ببینید.</p><p id="ch01fn107" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn107-marker" data-fragment="ch01fn107-marker">4</a></sup> بعضی تغییرهای مستندات و configurationها شاید code review لازم نداشته باشند، ولی اغلب گرفتن review بهتر است.</p><p id="ch01fn108" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn108-marker" data-fragment="ch01fn108-marker">5</a></sup> «Advances in Software Inspection»، <em>IEEE <bdi dir="ltr" lang="en">Transactions</bdi> on Software Engineering</em>، SE-<bdi dir="ltr">12</bdi>(<bdi dir="ltr">7</bdi>)، صفحات <bdi dir="ltr">744</bdi> تا <bdi dir="ltr">751</bdi>، ژوئیهٔ <bdi dir="ltr">1986</bdi>. مطالعه پیش از مهم شدن ابزارهای مقاوم و testing خودکار در توسعهٔ نرم‌افزار انجام شد، ولی نتیجه‌ها در دوران جدید نرم‌افزار هم مرتبط به نظر می‌رسند.</p><p id="ch01fn109" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn109-marker" data-fragment="ch01fn109-marker">6</a></sup> Rigby, Peter C. و Christian Bird. <bdi dir="ltr">2013</bdi>. «Convergent software peer review practices.» ESEC/FSE <bdi dir="ltr">2013</bdi>، <em>Proceedings of the <bdi dir="ltr">2013</bdi> 9th Joint Meeting on Foundations of Software Engineering</em>، اوت <bdi dir="ltr">2013</bdi>، صفحات <bdi dir="ltr">202-212</bdi>. <a href="https://dl.acm.org/doi/10.1145/2491411.2491444"><em>https://dl.acm.org/doi/10.1145/2491411.2491444</em></a>.</p><p id="ch01fn110" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn110-marker" data-fragment="ch01fn110-marker">7</a></sup> Caitlin Sadowski، Emma Söderberg، Luke Church، Michal Sipko و Alberto Bacchelli، <a href="https://oreil.ly/m7FnJ">«Modern code review: a case study at Google.»</a></p><p id="ch01fn111" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn111-marker" data-fragment="ch01fn111-marker">8</a></sup> همان منبع.</p><p id="ch01fn112" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/ch01fn112-marker" data-fragment="ch01fn112-marker">9</a></sup> همان منبع.</p></div></div></section></article>

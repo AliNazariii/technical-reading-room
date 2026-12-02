@@ -1,0 +1,651 @@
+<article><section data-type="chapter" id="block-f7c35f0fa2a4c581" data-anchor=""><div id="ch08" class="chapter" data-anchor="">
+<h1 id="block-e823fa76705ee049" data-anchor=""><span class="label">فصل <bdi dir="ltr">8</bdi>. </span>Service Level Objectives</h1>
+
+
+<p class="byline" id="block-10b667412b0b6576" data-anchor="">نوشتهٔ Alex Bramley، Brett Beekley، Chris Jones، <span class="keep-together">David Huska،</span> <span class="keep-together">Derek Remund،</span> Ethan Truong، Faraz Khan، <span class="keep-together">Jose Andrade،</span> <span class="keep-together">Micah Lerner،</span> Niall Richard Murphy، <span class="keep-together">Parker Roth و Yuri Grinshteyn</span><br> <span class="keep-together">با همکاری Carmela Quinito</span></p>
+
+<p id="block-6ddcdf40b4d1e20a" data-anchor="">چاپ اول <em>Site Reliability Engineering</em> نقش بزرگی در رواج چارچوب SLO و آغاز پذیرش آن در صنعت گسترده‌تر کامپیوتر داشت. دیگران به‌سرعت کار را ادامه دادند و طیف گسترده‌ای از مطالب مقدماتی، میانی و پیشرفته را تقریباً در هر قالبی تولید کردند. این بازتاب نیاز مداوم به مدل‌های مؤثر برای همهٔ سطوح تجربه است تا افراد بفهمند سیستم‌های تحت مسئولیتشان چگونه رفتار می‌کنند، چه سطحی از سرویس باید به کاربران بدهند، چقدر تلاش برای رسیدن به آن توجیه دارد و وقتی انتظار برآورده نمی‌شود چه کنند. هنگام نوشتن این چاپ، SLOها همچنان پرجست‌وجوترین موضوع نسخهٔ آنلاین چاپ اول بودند.</p>
+
+<p id="block-b48f1be311941890" data-anchor="">چالش فصل این است که منابع مقدماتی فراوان‌اند، اما بسیاری از مطالب پیشرفته بدون درک پایهٔ مفاهیم SLO قابل‌فهم نیستند. بنابراین با مروری کوتاه شروع می‌کنیم و سپس سراغ موضوع‌های زیر می‌رویم که در چاپ اول یا نیامده بودند یا مختصر به آن‌ها پرداخته بودیم:</p>
+
+<ul id="block-3fd7167e86f83772" data-anchor="">
+<li id="block-7fba068471ef4441" data-anchor="">
+<p id="block-2c56a0a4bc3d69f7" data-anchor="">دام‌های پذیرش SLO</p>
+</li>
+<li id="block-670330fc1bb413eb" data-anchor="">
+<p id="block-f5d6d632877c7e66" data-anchor="">Critical user journeyها</p>
+</li>
+<li id="block-c30122970c610302" data-anchor="">
+<p id="block-33babcdf6cb245ee" data-anchor="">SLOهای زیردست</p>
+</li>
+<li id="block-510d09f7d9a7b122" data-anchor="">
+<p id="block-dd065d39a472f7bb" data-anchor="">SLOها برای کسب‌وکارهای B2B (و SLO مختص هر مشتری)</p>
+</li>
+<li id="block-dd1f44ec885a03c7" data-anchor="">
+<p id="block-9a55f87ea0850951" data-anchor="">SLOهای ضمنی</p>
+</li>
+<li id="block-e17fc7492e6b8a15" data-anchor="">
+<p id="block-c3f8d47e4c7295ab" data-anchor="">SLOهای سمت <bdi dir="ltr" lang="en">client</bdi></p>
+</li>
+<li id="block-6f93629fb1546ecb" data-anchor="">
+<p id="block-6805ba790ad02b1f" data-anchor="">ابزارهای SLO</p>
+</li>
+<li id="block-9c48397a8088d7f4" data-anchor="">
+<p id="block-ce997ee817e89b3a" data-anchor="">تشخیص و اولویت‌بندی نقض‌ها در مجموعه‌ای بزرگ از SLOها</p>
+</li>
+<li id="block-f72d3c88c57d7c75" data-anchor="">
+<p id="block-8ac51d8c1c7fd245" data-anchor="">نقاط ضعف مدل SLO و چند پیشنهاد برای مواجهه با آن‌ها</p>
+</li>
+</ul>
+
+<p id="block-1938429317cf4cd7" data-anchor="">خوانندگانی که با SLO آشنایند شاید بخواهند از بخش بعد بگذرند. با این دامنهٔ گسترده مطمئنیم تقریباً همهٔ خوانندگان <em>نکته‌ای</em> برای کمک به مسیر SLO خود پیدا می‌کنند.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-f7b6212c85ca18aa" data-anchor=""><div id="ch08_the_basics_of_slos" class="sect1" data-anchor="">
+<h1 id="block-db5acf6ebd65ec59" data-anchor="">مبانی SLO</h1>
+
+<p id="block-17ed719c4368d1a9" data-anchor="">SLO البته مخفف <span id="slos" data-type="indexterm" data-anchor=""></span>service level objective است. این اصطلاح به چارچوب گسترده‌تری برای فهم رفتار سیستم و تصمیم دربارهٔ نحوهٔ واکنش به آن هم اشاره می‌کند.<sup><a id="id1546-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1546" data-fragment="id1546" role="doc-noteref" data-anchor="">1</a></sup> اجزای فنی و سازمانی دارد. محبوبیت گستردهٔ SLO تا حدی از سادگی مدل فنی پایه می‌آید، هرچند همان‌طور که می‌بینیم جزئیات و حالت‌های متنوع زیادی دارد. در بسیاری موارد اجزای سازمانی دست‌کم به همان اندازه مهم‌اند.</p>
+
+<p id="block-fb61d6cf4985ea1f" data-anchor="">با چند تعریف شروع کنیم:</p>
+<dl id="block-822a32fc9c294304" data-anchor="">
+<dt id="block-4df08f97506b8b8d" data-anchor="">Metric</dt>
+<dd id="block-fbbc5efef00d946b" data-anchor="">
+<p id="block-7a3368027a932660" data-anchor="">اندازه‌گیری یک جنبه از رفتار سیستم که معمولاً عددی است.</p>
+
+<p id="block-cec0f15e0e7c3cbf" data-anchor="">نمونهٔ متداول <span id="id1547" data-type="indexterm" data-anchor=""></span><code translate="no" dir="ltr">http_responses_total_count</code> است. هر بار که سیستم به درخواست وب پاسخ می‌دهد، مقدار metric یک واحد بالا می‌رود. امروزه اغلب نرم‌افزارهای متداول، مثلاً نرم‌افزار سرور در محیط cloud، به‌طور پیش‌فرض چند metric سطح پایین دارند. اگر metric لازم را ندارید، خودتان می‌توانید آن را بسازید.</p>
+</dd>
+<dt id="block-68033951d3172cb7" data-anchor="">Service level indicator (SLI)</dt>
+<dd id="block-70346ea25a100f6a" data-anchor="">
+<p id="block-80c7835601b1e6e8" data-anchor="">سنجهٔ کمّی performance سرویس.</p>
+
+<p id="block-16da9ea6cffb7813" data-anchor="">SLIها <span id="id1548" data-type="indexterm" data-anchor=""></span><span id="id1549" data-type="indexterm" data-anchor=""></span>از ترکیب metricها یک سنجهٔ سطح بالاتر می‌سازند که نشان می‌دهد سرویس چطور کار می‌کند. هنر ساختن SLI خوب انتخاب metricهای درست و تبدیلشان به‌شکلی است که تجربهٔ کاربر از سرویس را دقیق بازتاب دهد. در کل پیشنهاد می‌کنیم آن‌ها را نسبت دو عدد بیان کنید: تعداد رویدادهای خوب تقسیم بر تعداد کل رویدادها. در ادامهٔ مثال قبلی، اگر <code translate="no" dir="ltr">http_responses_200_count</code> / <code translate="no" dir="ltr">http_responses_total_count</code> را حساب کنیم، یک SLI داریم. احتمالاً اسمی مانند <code translate="no" dir="ltr">http_success_ratio</code> یا <code translate="no" dir="ltr">http_availability</code> برایش می‌گذاریم، اما نام‌گذاری اغلب به حوزه بستگی زیادی دارد.</p>
+</dd>
+<dt id="block-eb957e0c927755b5" data-anchor="">Service level objective (SLO)</dt>
+<dd id="block-4a1d034392de86a3" data-anchor="">
+<p id="block-4ba95cc03bea112a" data-anchor="">مقدار هدف برای یک SLI.</p>
+
+<p id="block-6acd4a840720edbf" data-anchor="">SLO <span id="id1550" data-type="indexterm" data-anchor=""></span>یک یا چند SLI را با مقدار هدف ترکیب می‌کند. اگر طبق پیشنهاد قبلی SLIها را به‌شکل نسبت بیان کنید، هدف SLO معمولاً جایی کمی پایین‌تر از <bdi dir="ltr">100%</bdi> خواهد بود. برای مثال <bdi dir="ltr">99.9%</bdi> یا «سه نُه». عددهای ختم‌شده به <bdi dir="ltr">9</bdi> یا <bdi dir="ltr">5</bdi> در این زمینه بسیار رایج‌اند. SLOها همیشه بازهٔ زمانی یا measurement window دارند. مثلاً می‌توانید SLO برابر با <bdi dir="ltr">99.9%</bdi> در ساعت، روز، <bdi dir="ltr">30</bdi> روز، <bdi dir="ltr">90</bdi> روز و به همین ترتیب داشته باشید. (SLO برای کل طول عمر عملی نیست، اما SLO یک‌ساله دیده‌ایم.)</p>
+</dd>
+<dt id="block-8a6e155e7b64fda5" data-anchor="">Service level agreement (SLA)</dt>
+<dd id="block-0735eb139f8aafe5" data-anchor="">
+<p id="block-2f3288254e22da59" data-anchor="">توافقی دربارهٔ آنچه در صورت برآورده‌نشدن هدف رخ می‌دهد.</p>
+
+<p id="block-40d8efbb8eef0ccb" data-anchor="">همیشه نمی‌توان به هدف‌ها <span id="id1551" data-type="indexterm" data-anchor=""></span><span id="id1552" data-type="indexterm" data-anchor=""></span>رسید. SLA توافقی بین ارائه‌دهنده و مصرف‌کنندهٔ سرویس است که مشخص می‌کند اگر SLO نقض شود چه اتفاقی می‌افتد. (معمولاً جریمهٔ مالی برای ارائه‌دهنده به نفع مصرف‌کنندهٔ سرویس است.)</p>
+</dd>
+<dt id="block-2baa8582cce81785" data-anchor="">Error budget</dt>
+<dd id="block-fbbefd0ca36ffe52" data-anchor="">
+<p id="block-36bb2056ab729843" data-anchor="">حد مجاز غیرقابل‌اتکا بودن سرویس.</p>
+
+<p id="block-bd9415adc2f8c42f" data-anchor="">Error budget <span id="id1553" data-type="indexterm" data-anchor=""></span><span id="id1554" data-type="indexterm" data-anchor=""></span>فاصلهٔ میان reliability کامل (<bdi dir="ltr">100%</bdi>) و هدف SLO سرویس است. بیشترین مقدار افت reliability یا خطایی را نشان می‌دهد که سرویس می‌تواند در یک measurement window انباشته کند پیش از اینکه برای رسیدگی به نقض هدف داخلی، تمرکز مهندسی تغییر کند. مثلاً اگر SLO مربوط به availability در بازهٔ <bdi dir="ltr">30</bdi>روزه <bdi dir="ltr">99.9%</bdi> باشد، error budget شما در آن مدت حداکثر <bdi dir="ltr">0.1%</bdi> درخواست ناموفق یا <bdi dir="ltr">43.2</bdi> دقیقه downtime اجازه می‌دهد.</p>
+</dd>
+<dt id="block-c7e5f5638e4e384f" data-anchor="">Burn rate</dt>
+<dd id="block-cfdabb8925084051" data-anchor="">
+<p id="block-3281aaf7f4f8695b" data-anchor="">سرعت مصرف error budget توسط سرویس.</p>
+
+<p id="block-f6a0df4a41760169" data-anchor="">Burn rate برابر با <bdi dir="ltr">1</bdi> <span id="id1555" data-type="indexterm" data-anchor=""></span>یعنی بودجه دقیقاً به‌اندازه‌ای دوام می‌آورد که انتظار دارید، یک هفته، یک ماه یا هر measurement windowی که بر آن تعریف شده است. Burn rate بالاتر یعنی زودتر از انتظار بودجه تمام می‌شود. به‌کارگیری burn rate در alerting برای SLO اجازه می‌دهد از thresholdهای پرنویز و دلبخواه دور شوید و هشدار را بر مبنای شدت واقعی incident بدهید.<sup><a id="id1556-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1556" data-fragment="id1556" role="doc-noteref" data-anchor="">2</a></sup></p>
+</dd>
+</dl>
+<dl id="block-f68b37bc61ec6cd8" data-anchor="">
+<dt id="block-1bea3942f8e9165c" data-anchor="">Critical user journey (CUJ)</dt>
+<dd id="block-3fe45af26c2681b6" data-anchor="">
+<p id="block-82efe369eb7f63c8" data-anchor="">مجموعهٔ <span id="id1557" data-type="indexterm" data-anchor=""></span>گام‌هایی که کاربر در سرویس طی می‌کند تا کاری را که برایش اهمیت دارد انجام دهد.</p>
+
+<p id="block-25e4ac1ee529f639" data-anchor="">CUJها معمولاً برخلاف SLI یا SLO یک سرویس منفرد، در زیرِ کار چندین فراخوانی از سرویس‌های مختلف یا محاسبه‌های متعدد یا هر دو را در بر می‌گیرند، هرچند برای کاربر شبیه یک کار به نظر می‌رسند، مثلاً ورود. سنجش performance سرویس در CUJها معمولاً راه بهتری برای فهم تجربهٔ واقعی کاربران از آن سرویس است.</p>
+</dd>
+</dl>
+
+<p id="block-539b446916af08fd" data-anchor="">شاید همهٔ این‌ها این‌طور القا کنند که SLO تمرینی کاملاً فنی یا حتی فن‌سالارانه است. در واقع یکی از بهترین ویژگی‌های SLO جنبهٔ سازمانی آن است. SLO راهی است که بخش تجاری و فنی دربارهٔ سرویسی که عرضه می‌کنند، چگونگی کارکرد آن و از همه مهم‌تر تجربه‌ای که مشتری باید داشته باشد با یکدیگر حرف بزنند. توافق دربارهٔ کارهای لازم برای محقق‌شدن آن تجربه به همان اندازه مهم است. (برای جزئیات <a data-type="xref" data-chapter="ch07" href="#/read/site-reliability-engineering/ch07/ch07" data-fragment="ch07">فصل <bdi dir="ltr">7</bdi></a> را ببینید.)</p>
+
+<p id="block-11b85ebba9ad7e1b" data-anchor="">مهم است همه بفهمند چرا هدف <bdi dir="ltr">100%</bdi> نیست و سخت‌تر یا آسان‌تر کردن آن چه trade-offهایی دارد. در ادامهٔ فصل بیشتر به این موضوع می‌پردازیم. راه‌های زیادی برای رسیدن به این درک هست و نکتهٔ تا حدی دور از انتظار این است که تصمیم تنها با <em>مهندسی</em> نیست. گروهی از بخش‌های گوناگون شامل نمایندگان کسب‌وکار، محصول، مهندسی و عملیات باید جمع شوند و بحث کنند و کل گروه، یا به‌طور کلی کسب‌وکار، تصمیم را بگیرد. دلیلش این است که SLOها با تجربهٔ مشتری پیوند نزدیک دارند، اغلب از CUJها تأثیر می‌گیرند و در نتیجه اثر مستقیم تجاری دارند. کسب‌وکار باید این پیامدها را بفهمد و برای عمل به آن‌ها آماده باشد.</p>
+
+<p id="block-a7ac7bcb410e9bba" data-anchor="">جای تعجب نیست که در این بخش فرایند تنوع زیادی هست. تصمیم‌های SLO را می‌توان به روش‌های مختلف بیان کرد. مثلاً جلسه می‌تواند <span class="keep-together">با توافقی</span> مثل «سه نُه برای همه‌چیز به‌جز checkout سبد خرید که چهار نُه است» یا «ورود و checkout کردن repository برابر با <bdi dir="ltr">99.95%</bdi>، اعمال تغییر repository برابر با <bdi dir="ltr">99.5%</bdi> و هر بایت دادهٔ هر مشتری با <bdi dir="ltr">11</bdi> نُه در سال بازیابی‌پذیر است» تمام شود. (توجه کنید <span class="keep-together">این <bdi dir="ltr">11</bdi> نُه</span> یک SLO مربوط به <bdi dir="ltr" lang="en">durability</bdi> است، نه availability.) هنگام گرفتن <span class="keep-together">این تصمیم‌ها</span> لازم نیست همهٔ metricها یا SLIهای لازم کاملاً پیاده شده باشند یا حتی هنوز وجود داشته باشند. معمولاً در شروع کار زیادی هست، به‌خصوص در پیاده‌سازی greenfield. در کل پذیرش SLO فرایندی پایدار و <span class="keep-together">مداوم</span> است و هم از تنظیم پیاده‌سازی زیربنایی مانند metric و انتخاب SLI و هم از بازخورد منظم بهره می‌برد. در تجربهٔ ما معمولاً کمتر از پنج SLO سطح بالا برای بازتاب کافی انتظار کاربران از reliability بیشتر سرویس‌ها لازم است. این تعداد برای استفادهٔ کسب‌وکار عملی می‌ماند و همچنان سیگنال معناداری به تیم مهندسی می‌دهد تا انتخاب‌های طراحی را محدود و عملیات را هدایت کند.<sup><a id="id1558-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1558" data-fragment="id1558" role="doc-noteref" data-anchor="">3</a></sup></p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-fbec838f646da566" data-anchor=""><div id="ch08_external_versus_internal" data-anchor="">
+<h2 id="block-7ff76c6020043fd6" data-anchor="">SLOهای بیرونی و داخلی</h2>
+
+<p id="block-b4e2916f3a4f5571" data-anchor="">بیشتر آنچه همین حالا <span id="id1559" data-type="indexterm" data-anchor=""></span>پوشش دادیم دربارهٔ SLOهایی است که به کاربران عرضه می‌شوند، یعنی رو به بیرون‌اند. SLOهای داخلی هم برای اجرای سرویس خوب بسیار مهم‌اند و در دو جنبه تفاوت دارند. اول اینکه SLO معمولاً روی اجزای کوچک‌تر مسیر مشتری تعریف می‌شود. مثلاً یک سرویس ورود و امنیت ممکن است با سرویس storage داخلی برای دسترسی به دادهٔ گذرواژه SLO داشته باشد. دوم، معمولاً جریمهٔ مالی در داخل شرکت در نظر نمی‌گیرند چون جابه‌جایی بودجه بین بخش‌های یک شرکت چندان فایده ندارد. البته پیامدهای دیگری می‌تواند وجود داشته باشد. روش رایج این است که طرف متأثر از نقض بتواند مطمئن شود طرفی که SLO را نقض کرده برای رفع مشکل وقت مهندسی می‌گذارد. این کار اغلب به قیمت عقب افتادن کار عادی توسعه انجام می‌شود.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2dcc2c8187e48d42" data-anchor=""><div id="ch08_selecting_slis_and_thresholds" data-anchor="">
+<h2 id="block-d57c0f9805b0e8dd" data-anchor="">انتخاب SLI و threshold</h2>
+
+<p id="block-19d084cc12dde00b" data-anchor="">بخش مهمی از <span id="id1560" data-type="indexterm" data-anchor=""></span><span id="id1561" data-type="indexterm" data-anchor=""></span>تعریف SLO این است که SLI را چگونه انتخاب و threshold را چگونه تعیین کنید. در فضای این فصل نمی‌توانیم به‌اندازهٔ لازم به آن بپردازیم، ولی می‌توانیم چند نقطهٔ شروع ارائه دهیم.</p>
+
+<p id="block-25373fbb1c42a5e4" data-anchor="">دو مجموعه پیشنهاد داریم. اولی راهنمای پایهٔ انتخاب SLI می‌دهد تا در حوزهٔ گسترده‌تر جهت پیدا کنید. دومی پیاده‌سازی‌های مشخص‌تری نشان می‌دهد که شاید برای تازه‌کاران بدون شناخت زمینهٔ آن‌ها دشوار باشند. هر دو را آورده‌ایم تا خواننده بسته به تجربه‌اش مسیر مناسب را دنبال کند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-7b2d4386dc7e1292" data-anchor=""><div id="id126" data-anchor="">
+<h2 id="block-18d8894f9cd95c0e" data-anchor="">پیشنهادهایی برای شروع</h2>
+
+<p id="block-b7595d5ba424c9ff" data-anchor="">برای شروع، خلاصهٔ یک‌جمله‌ای <span id="slo_sli_recom" data-type="indexterm" data-anchor=""></span><span id="sli_sel_rec" data-type="indexterm" data-anchor=""></span>رویکرد اولیهٔ انتخاب SLI می‌تواند این باشد: «سرویس‌های مرتبط با رایج‌ترین یا مهم‌ترین کارهایی را که کاربر می‌خواهد انجام دهد انتخاب کنید و SLIها را بر اساس happy path کارکرد آن سرویس‌ها تعیین کنید.» فرض کنید SLO این است که «کاربران باید در <bdi dir="ltr">99.9%</bdi> مواقع بتوانند وارد شوند.» ساده‌ترین راه این است که نقطهٔ ورود سرویس login را در load balancer یا frontend پیدا و return code کلی را بررسی کنید. بخشی از جزئیات علت دقیق failure را از دست می‌دهید، اما از نداشتن SLI بسیار بهتر است. روش پیچیده‌تری که خارج از دامنهٔ این بحث است، تعریف SLI برای هر remote procedure call یا فراخوانی تابع در یک درخواست موفق ورود، مثل سرویس‌های authentication، وضعیت کاربر و caching، و سپس تعریف SLO ورود بر اساس آن SLIهاست.</p>
+
+<p id="block-e37a45c1e7abfc12" data-anchor="">علاوه بر انتخاب مجموعه‌ای از <span id="id1562" data-type="indexterm" data-anchor=""></span>metricها، باید چند <em>threshold</em> انتخاب کنید. اینجا دو نوع را در نظر می‌گیریم. اولی threshold مربوط به availability است که مشخص می‌کند رفتار مدنظر با چه پیوستگی باید ارائه شود. دومی <span id="id1563" data-type="indexterm" data-anchor=""></span><span id="id1564" data-type="indexterm" data-anchor=""></span>goodness threshold است که رفتار قابل‌قبول را تعریف می‌کند، مثلاً <bdi dir="ltr" lang="en">latency</bdi> مطلوب سرویس.</p>
+
+<p id="block-cc09c4c7d8a492d1" data-anchor="">Thresholdهای availability معمولاً بر حسب تعداد نُه بیان می‌شوند، مانند <bdi dir="ltr">99.9%</bdi>. به‌اختصار انتخاب مهم معمولاً این است که در کدام سوی <bdi dir="ltr">99.9%</bdi> باشید. <bdi dir="ltr">99%</bdi> آسان‌گیرانه و <bdi dir="ltr">99.99%</bdi> سخت‌گیرانه است. بیشتر افراد حدود <bdi dir="ltr">99.9%</bdi> را انتخاب می‌کنند و گروه کوچک‌تری حدود <bdi dir="ltr">99.95%</bdi>. اگر دنبال عددی می‌گردید که بدون بررسی کار را با آن شروع کنید، <bdi dir="ltr">99.9%</bdi> نقطهٔ شروع بدی نیست، هرچند در کل انتخاب بدون فکر را توصیه نمی‌کنیم.</p>
+
+<p id="block-2cb1f61611a90028" data-anchor="">بخش مهم تعیین threshold به آستانه‌های <em>goodness</em> و به‌خصوص <em><bdi dir="ltr" lang="en">latency</bdi></em> مربوط است. <span id="id1565" data-type="indexterm" data-anchor=""></span><span id="id1566" data-type="indexterm" data-anchor=""></span>کندی سرویس هم بر میزان استفاده و هم بر رضایت افراد از استفاده اثر می‌گذارد. <a href="http://WPOstats.com">WPOstats.com</a> مرجع خوبی است که مطالعات فراوانی دربارهٔ performance وب و رفتار کاربر فهرست می‌کند. مهندسان frontend از این موضوع‌ها کاملاً آگاه‌اند، اما متأسفانه اغلب کسانی نیستند که در عمل SLO می‌سازند.</p>
+
+<p id="block-b0dac394efb80d75" data-anchor="">پیشنهاد می‌کنیم برای سرویس‌ها با SLI مربوط به <bdi dir="ltr" lang="en">latency</bdi> و البته SLO متناظر شروع کنید، چون ندیدن مشکل <bdi dir="ltr" lang="en">latency</bdi> و اقدام‌نکردن به ضرر کاربران است. اگر تازه شروع می‌کنید، دو نقطهٔ مرجع مفید این‌اند که <bdi dir="ltr">100 ms</bdi> برای بیشتر افراد فوری حس می‌شود، و بالاتر از <bdi dir="ltr">1,000 ms</bdi> معمولاً کند و آزاردهنده به نظر می‌رسد. می‌توانید نرخ رهاکردن کار را بسیار دقیق‌تر بسنجید، اما اگر هیچ داده‌ای ندارید این‌ها نقاط شروع مناسبی‌اند. یک نکته نحوهٔ ساخت این SLOهاست. SLO مربوط به <bdi dir="ltr" lang="en">latency</bdi> با درصد درخواست‌هایی تعریف می‌شود که threshold را برآورده می‌کنند، مثلاً <bdi dir="ltr">99%</bdi> درخواست‌ها در کمتر از <bdi dir="ltr">100 ms</bdi> به پایان برسند. به بیان دیگر، از الگوی معمول SLO پیروی می‌کنید: درخواست‌ها را در دستهٔ «خوب» و مجموعهٔ «همه» در نظر می‌گیرید و سهم درخواست‌های خوب را می‌سنجید.</p>
+
+<p id="block-45c1026e8409679b" data-anchor="">روش عمومی دیگری، با کاستی‌های مهم و در اصل مناسب آزمایش اولیه، بررسی performance سیستم فعلی و تبدیل آن به SLO است. مزیتش این است که می‌دانید رویه‌های فعلی برای این سطح performance کافی‌اند، چون تا حالا همان را تحویل داده‌اند. این مزیت به سازمان می‌رسد و سودی برای کاربر ندارد. کاستی‌ها زیادند و مهم‌ترینشان این است که شاید خودتان را قانع کنید سطح فعلی سرویس مناسب است، صرفاً چون با performance امروز برابر است. همچنین از گفت‌وگو دربارهٔ اینکه سطح مناسب <em>واقعاً</em> چه باید باشد دوری می‌کنید، درحالی‌که این گفت‌وگو مزیت اصلی سازمانی پرداختن به SLO است.</p>
+
+<p id="block-2b1dd062dc2c5fbc" data-anchor="">اگر با مبانی انتخاب SLI آشنایید، <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_table_01" data-fragment="ch08_table_01">جدول <bdi dir="ltr">8-1</bdi></a> چند پیشنهاد برای نوع SLI و روش اندازه‌گیری دارد که معمولاً مناسب گونه‌های مختلف <span id="id1567" data-type="indexterm" data-anchor=""></span>سیستم‌اند.</p>
+<table id="ch08_table_01" data-anchor="">
+<caption id="block-4ec18033ea993799" data-anchor=""><span class="label">جدول <bdi dir="ltr">8-1</bdi>. </span>SLIهای متداول برای تعامل‌های متفاوت کاربر</caption>
+<thead>
+<tr>
+<th id="block-12ca878591ecadc3" data-anchor="">نوع تعامل کاربر</th>
+<th id="block-789ce389f6ff59ac" data-anchor="">نوع SLI پیشنهادی</th>
+<th id="block-71a71e42b9b51e0f" data-anchor="">روش‌های پیشنهادی اندازه‌گیری</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td id="block-00480e76f8e9385e" data-anchor=""><p id="block-31b1346f2257e6f5" data-anchor="">Request/response</p></td>
+<td id="block-0877888fb2ce2b1b" data-anchor=""><p id="block-9c710148c93e68d7" data-anchor="">Availability<br> <bdi dir="ltr" lang="en">Latency</bdi><br> Quality</p></td>
+<td id="block-5023c464d77c72d4" data-anchor=""><p id="block-ea611d910dc11774" data-anchor="">درصد درخواست‌های معتبر که با موفقیت پردازش شده‌اند.<br> درصد درخواست‌های معتبر که سریع‌تر از threshold پردازش شده‌اند.<br> درصد درخواست‌های معتبر که بدون افت کیفیت پردازش شده‌اند.</p></td>
+</tr>
+<tr>
+<td id="block-44f71545e326a2aa" data-anchor=""><p id="block-a461515555245e98" data-anchor="">پردازش batch یا داده</p></td>
+<td id="block-dcda9e5ae55e489a" data-anchor=""><p id="block-cfcdaa4c681a636a" data-anchor="">Coverage<br> Correctness<br> Freshness<br> <bdi dir="ltr" lang="en">Throughput</bdi></p></td>
+<td id="block-91a55b15b8816eee" data-anchor=""><p id="block-d7ad41edd8662acf" data-anchor="">درصد ورودی‌های معتبر که با موفقیت پردازش شده‌اند.<br> درصد ورودی‌های معتبر که خروجی درست داده‌اند.<br> درصد خروجی‌های معتبر که از threshold تعیین‌شده تازه‌ترند.<br> درصد زمانی که نرخ پردازش ورودی‌ها بالاتر از threshold است.</p></td>
+</tr>
+<tr>
+<td id="block-1d27c0031360160f" data-anchor=""><p id="block-375bcc0aebc15f83" data-anchor="">Storage</p></td>
+<td id="block-8608fb8de7e9bd89" data-anchor=""><p id="block-58715a8fe0dfa9c4" data-anchor=""><bdi dir="ltr" lang="en">Throughput</bdi><br> <bdi dir="ltr" lang="en">Latency</bdi><br> <bdi dir="ltr" lang="en">Durability</bdi></p></td>
+<td id="block-a629a30f4aa588c1" data-anchor=""><p id="block-3a6f8a3618337256" data-anchor="">درصد زمانی که نرخ خواندن یا نوشتن بالاتر از threshold است.<br> درصد خواندن‌ها یا نوشتن‌های معتبر که سریع‌تر از threshold تمام می‌شوند.<br> درصد خواندن‌های معتبر که دادهٔ درست و قبلاً ذخیره‌شده را برمی‌گردانند.</p></td>
+</tr>
+</tbody>
+</table>
+
+<p id="block-35f6ff33113aecd1" data-anchor="">انتخاب از این فهرست ساده می‌تواند تصمیم دربارهٔ اینکه کدام جنبه‌های تعامل کاربر را بسنجید آسان‌تر کند. همهٔ شکل‌های تعامل کاربر را اینجا پوشش نداده‌ایم، اما ترکیبی از روش‌های جدول احتمالاً نقطهٔ شروع خوبی است. مثلاً سیستم version control کد منبع جنبه‌هایی از همهٔ آن‌ها را دارد. تعامل کم‌<bdi dir="ltr" lang="en">latency</bdi> برای بعضی کارها مهم است، freshness دادهٔ repository حیاتی است و storage زیربنای تقریباً همه‌چیز است. برای storage <bdi dir="ltr" lang="en">durability</bdi> و ماندگاری commit هم الزام‌هایی دارد که مثلاً سیستم checkout فروشگاه آنلاین <span id="id1568" data-type="indexterm" data-anchor=""></span><span id="id1569" data-type="indexterm" data-anchor=""></span>ندارد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2e234111b24001a1" data-anchor=""><div id="ch08_why_not_100" data-anchor="">
+<h2 id="block-638a591d9813d64b" data-anchor="">چرا <bdi dir="ltr">100%</bdi> نباشد؟</h2>
+
+<p id="block-a555f10561550bbd" data-anchor="">چرا افراد <span id="slo_trgtprcnt" data-type="indexterm" data-anchor=""></span>مستقیماً <bdi dir="ltr">100%</bdi> را به‌عنوان هدف SLO انتخاب نمی‌کنند؟ در این باره زیاد نوشته شده، اما پاسخ کوتاه شیب هزینه است: reliability بیشتر هم پول و هم زمان بیشتری می‌خواهد. رسیدن به <bdi dir="ltr">100%</bdi> بسیار بسیار پرهزینه و در عمل دست‌نیافتنی است، چون عوامل اتلاف اندکی وجود دارند که در عملیات عادی تقریباً آشکارشدنی نیستند و اصولاً نمی‌توان آن‌ها را حذف کرد، مانند <a href="https://oreil.ly/_B-_1">پرتوهای کیهانی</a>. چون هیچ اقدامی availability برابر با <bdi dir="ltr">100%</bdi> را تضمین نمی‌کند، ناچار باید جایی در طیف trade-off انتخاب کنید.</p>
+
+<p id="block-cfccf284bb4fd360" data-anchor="">اگر هدف <bdi dir="ltr">100%</bdi> نباشد، پس چقدر باشد؟ هستهٔ feedback loop خودتقویت‌کننده‌ای که باعث بهبود reliability سرویس می‌شود <em>error budget</em> است. اگر reliability بالاتر از هدف رضایت کاربر را فقط اندکی بیشتر کند، فاصلهٔ مطمئن بالای هدف به سرویس اجازه می‌دهد ریسک بیشتری بپذیرد، مثلاً سریع‌تر deploy یا A/B test را روی بخش کوچک ترافیک زنده اجرا کند. فاصلهٔ زیاد از پایین هدف نشانهٔ آن است که <em>بیش از حد</em> ریسک پذیرفته‌اید و ممکن است برای احیای اعتماد کاربران به دوره‌ای از ثبات نیاز باشد.</p>
+
+<p id="block-99f1262b639ab21a" data-anchor="">در دنیای ایدئال، SLO مرز میان دو حالت است: وقتی error budget اضافه دارید، کار عادی و توسعهٔ قابلیت تازه ادامه دارد و وقتی ندارید، reliability سرویس را بهتر می‌کنید. بیشتر سازمان‌های مهندسی واقعی بر اساس اولویت کسب‌وکار، میزان تلاش مهندسی اختصاص‌یافته به reliability را در نقاط مشخصی از طیف میان این دو سر تغییر می‌دهند. این سناریو می‌تواند شبیه <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_fig01" data-fragment="ch08_fig01">شکل <bdi dir="ltr">8-1</bdi></a> باشد:</p>
+
+<ul id="block-6a736208a67f151d" data-anchor="">
+<li id="block-99c1be888790784a" data-anchor="">
+<p id="block-31d47f2701576fe7" data-anchor="">در حالت پایه، مثلاً <bdi dir="ltr">10</bdi> تا <bdi dir="ltr">15%</bdi> از تلاش صرف reliability می‌شود، از جمله نوبت‌بندی pager، bug triage هفتگی و غیره.</p>
+</li>
+<li id="block-181410c7e31ff356" data-anchor="">
+<p id="block-262457571600da3c" data-anchor="">وقتی error budget باقی‌مانده از حدود <bdi dir="ltr">25%</bdi> پایین‌تر برود، سهم کار مهندسی برای نگه‌داشتن reliability سرویس به‌سرعت بالا می‌رود و وقتی error budget تمام شود به حدود <bdi dir="ltr">50%</bdi> می‌رسد.</p>
+</li>
+<li id="block-ecff69a5d7f24e36" data-anchor="">
+<p id="block-06288063b78efd96" data-anchor="">وقتی سرویس به‌وضوح در وضعیت قرمز باشد، تلاش در حدود <bdi dir="ltr">90%</bdi> ثابت می‌ماند.</p>
+</li>
+</ul>
+
+<p id="block-05eae2f1d30ca38d" data-anchor="">این سناریو صرفاً برای نشان‌دادن مفهوم است.</p>
+
+<figure id="ch08_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-0801-78fba777a5bf.jpg" alt="نمودار رابطهٔ زمان مهندسی صرف‌شده برای reliability و error budget باقی‌مانده، با مرحله‌های «feature freeze»، «افزایش trade-off» و «کار طبق روال»." id="block-698e36bf89cdc37d" data-anchor="">
+<figcaption id="block-57b6872dc58fc998" data-anchor=""><span class="label">شکل <bdi dir="ltr">8-1</bdi>. </span>نمونهٔ تغییر تلاش مهندسی با توجه به error budget</figcaption>
+</figure>
+
+<p id="block-1b29a478427e59fe" data-anchor="">سازوکاری که این trade-off میان کار روی قابلیت و reliability را خوب نشان می‌دهد این است که ارزیابی error budget باقی‌ماندهٔ سرویس را مستقیماً به چرخهٔ توسعه وصل کنید. دیده‌ایم این روش برای بسیاری از مشتریان cloud خوب جواب می‌دهد. برای مثال، sprintهای دوهفته‌ای توسعهٔ Agile را در نظر بگیرید. نگاهی سریع به عملکرد سرویس در قبال SLO در جلسهٔ retrospective می‌تواند نشان دهد در sprint بعد چقدر کار reliability باید برنامه‌ریزی شود. ارزش روش این است که همهٔ بخش‌های سازمان را حول هدف مشترک همسو می‌کند: ارائهٔ سرویسی که برای تحقق هدف <span id="id1570" data-type="indexterm" data-anchor=""></span>موردتوافق <em>به‌اندازهٔ کافی قابل‌اتکا</em> باشد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-39053d8bc6333ddb" data-anchor=""><div id="ch08_pitfalls_and_remedies_in_slo_adoption" class="sect1" data-anchor="">
+<h1 id="block-962ee5e4f2bf1275" data-anchor="">دام‌های پذیرش SLO و راه حل آن‌ها</h1>
+
+<p id="block-4b7dd870ce1f713b" data-anchor="">دربارهٔ اهمیت پشتیبانی هنگام پیاده‌سازی SLO <a href="https://sre.google/resources/practices-and-processes/art-of-slos">جای دیگری</a> نوشته‌ایم. هیچ پروژه‌ای <span id="slo_adptchlng" data-type="indexterm" data-anchor=""></span>که تمام بخش‌های اصلی کسب‌وکار را گرد هم می‌آورد و به تصمیم‌های جدی دربارهٔ تخصیص منابع نیاز دارد، نباید دست‌کم گرفته شود. اگر پشتیبانی داخلی متزلزل شود، رسیدن به مقصد ممکن است عقب بیفتد یا حتی نامحدود به تعویق افتد. این هم در برنامه‌ریزی و هم در پیاده‌سازی صدق می‌کند.</p>
+
+<p id="block-d102ca0726108b29" data-anchor="">پرسش اساسی در برنامه‌ریزی «چرا»ست. چون بیشتر پروژه‌های پیچیده بدون هدفی که بتوان روشن بیان کرد از هم می‌پاشند، بهتر است پروژهٔ پیاده‌سازی SLO به اهداف کسب‌وکار متصل باشد. در بعضی بخش‌ها مانند مالی، سلامت و خرده‌فروشی، اثر مثبت بهبود reliability آشکار است و اگر لحظه‌به‌لحظه احساس نشود، روزبه‌روز دیده می‌شود. شرکت‌های صنایع با نظارت سخت‌گیرانه اغلب از داشتن برنامهٔ رسمی با هدف، سنجش و چیزهای مشابه استقبال می‌کنند که بتوان آن را به اولویت‌های سازمانی آشنا برای همه پیوند زد. شاید قطعی تازه یا چند قطعی پشت‌سرهم موقعیتی بسازد که شروع پروژه را آسان کند. همان‌طور که می‌گویند، «هیچ بحران خوبی را هدر ندهید.» توجه کنید که اگر مشکل‌ها فروکش کنند، شتاب سازمان برای رسیدگی به آن‌ها هم می‌تواند کم شود. مانع احتمالی دیگر وقتی است که برنامهٔ پذیرش SLO برای همهٔ تیم‌ها اولویت قطعی سازمان است و نقاط عطف آن برای سال‌های بعد تعریف شده، اما rollout در تیم یا سیستم به‌خصوص حیاتی گیر می‌کند و آن تلاش شکست تلقی می‌شود. اگر SLO با پیاده‌سازی ناموفق تیمی حیاتی گره بخورد، شاید به‌خاطر rollout عجولانه‌تر یا بی‌برنامه‌تر از معمول، می‌تواند زود شهرت شکست پیدا کند. این نسبت شاید منصفانه نباشد، اما اغلب باقی می‌ماند.</p>
+
+<p id="block-7aa22ac15166c63f" data-anchor="">این ریسک‌ها در کنار دام‌های رایج دیگری در سازمان وجود دارند، مثل ترس بیش از حد از شکست و در نتیجه جلو نرفتن. توصیهٔ ما برای همهٔ این موقعیت‌ها یکسان است: به‌شکل تکرارشونده پیش بروید، موفقیت‌ها را ثبت و اطلاع‌رسانی کنید و پیوسته سهم افراد را به رسمیت بشناسید. شاید در فرهنگ کنونی شما سخت باشد و این کارها در تجربهٔ ما ریشهٔ موفقیت‌اند. ترس از شکست و بی‌میلی به رویارویی با نگرش‌های جاافتاده را می‌توان با شکل‌گیری فرهنگ نوآوری، با حمایت مدیران و پیشبرد متخصصان رفع کرد. گاهی آسان‌ترین کار این است که به‌عنوان مدیر صریحاً دربارهٔ این موضوع حرف بزنید و به افراد اجازهٔ روشن بدهید کاری تازه را امتحان کنند.</p>
+
+<p id="block-afec81f9469ab767" data-anchor="">حتی اگر تیم‌ها پذیرای SLO باشند، چالش اولیهٔ انتخاب SLI، تعیین هدف یا حتی فقط تشخیص رویداد «خوب» و «بد» می‌تواند سرعت کار را کم کند. اگر زود حل نشود، ممکن است افت اولیهٔ بهره‌وری (بخش فرورفتهٔ <a href="https://oreil.ly/ieRlt">منحنی J</a>) بیشتر طول بکشد و پیشرفت کند شود. بر اساس تجربه می‌توانیم چند راهکار برای دوری از دام‌های رایج پذیرش SLO در سازمان بزرگ‌تر پیشنهاد کنیم.</p>
+
+<p id="block-d27cfac3b6d0cb18" data-anchor="">اولین <span id="id1571" data-type="indexterm" data-anchor=""></span>پیشنهاد این است که program manager هدف روشنی داشته باشد تا تیم‌ها آسان‌تر قدم‌های کلیدی پیاده‌سازی SLO را بردارند. باید مشخص شود چه چیزی در این سیستم برای کسب‌وکار اهمیت دارد، metricهای موجود بررسی شوند، SLI انتخاب و reliability سنجیده شود. مثل خیلی چیزهای دیگر، بخش نرم‌افزاری اغلب آسان‌ترین قسمت است. در بسیاری سازمان‌ها نرم‌افزار لازم برای monitoring، alerting و گزارش SLO، چه داخلی، چه سفارشی یا تجاری، حاضر یا به‌آسانی در دسترس است. اگر اکنون monitoring دارید، تقریباً حتماً بخش زیادی از این امکانات را دارید. در کل جنبه‌های غیرنرم‌افزاری سخت‌ترند. ساخت templateهای قابل‌استفادهٔ مجدد، ارائهٔ راهنمای روشن با دسترسی گسترده و در دسترس گذاشتن متخصصان برای کمک به تیم‌ها همواره مفید است و سردرگمی در پیاده‌سازی را کم می‌کند (<a data-type="xref" data-chapter="ch04" href="#/read/site-reliability-engineering/ch04/ch04" data-fragment="ch04">فصل <bdi dir="ltr">4</bdi></a> را ببینید).</p>
+
+<p id="block-eb23ac186f060301" data-anchor="">جزء اصلی این کار، پشتیبانی مهندسی SREها در صورت امکان است. پشتیبانی مستقیم SRE برای تیم‌های درگیر چالش یا سرویس حیاتی کسب‌وکار می‌تواند پذیرفتن SLOهای production را آسان کند. الزام‌های بدون منابع کافی معمولاً سربار دیده می‌شوند. از الزام‌های SLO همراه با کمک مهندسی استقبال بیشتری می‌شود و معمولاً موفق‌ترند.</p>
+
+<p id="block-b14a1c6413947900" data-anchor="">دام دیگر پیچیدگی dependencyهای میان سرویس‌ها و سلسله‌مراتب بلند است. این می‌تواند نوشتن SLI و SLO اولیه را حل‌نشدنی جلوه دهد. راهی برای ساده‌ترکردن کار این است که «از هر دو سر پیش برویم»: با SLOهای متمرکز بر کاربر نهایی <em>و</em> SLOهای رایج‌ترین اجزای اصلی سیستم شروع کنید. تیم‌ها معمولاً با پذیرفتن SLO در حوزهٔ خودشان راحت‌ترند. از دامنهٔ محدودتر شروع می‌کنید و به سمت میانه می‌روید و در طول مسیر دربارهٔ مرزها و هدف‌ها توافق می‌کنید.</p>
+
+<p id="block-dc425ea79becc2e1" data-anchor="">گاهی مسئلهٔ مرغ و تخم‌مرغ پیش می‌آید. تیم‌ها telemetry لازم برای تلاش SLO ندارند و برای تولید آن telemetry باید بدانند کدام سرویس‌ها را نیاز است مشاهده کنند. چارچوب‌هایی مانند <em>RED</em> که performance سرویس روبه‌کاربر را با Request rate، Error rate و Duration می‌سنجد، و <em>USE</em> که سلامت منابع زیربنایی سخت‌افزار را با Utilization، Saturation و Errors می‌پاید، نقطهٔ شروعی فراهم می‌کنند. با این حال پیشنهاد می‌کنیم هر وقت تیم محصول بر پایهٔ فهم عمیق‌تر نیازهای reliability کاربران metricهای بهتری پیدا کرد، با خیال راحت این چارچوب‌ها را کنار بگذارید.</p>
+
+<p id="block-8586279bf6a5b8c2" data-anchor="">در پایان دربارهٔ پیاده‌سازی: مثل بیشتر کارها، زمان هر دور طراحی SLI و SLO پس از چند بار انجام، معمولاً به‌شدت کم می‌شود. وقتی سازمان توان توسعهٔ سریع observability را به دست آورد، معمولاً آن را <span id="id1572" data-type="indexterm" data-anchor=""></span>پیوسته به کار می‌گیرد و تقریباً همه از آن سود می‌برند.</p>
+
+<p id="block-cd868a69247be3e2" data-anchor="">در بخش‌های بعد چند موضوع پیشرفته‌تر SLO را بررسی می‌کنیم.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-a09ce871a6f91fcf" data-anchor=""><div id="ch08_critical_user_journeys" class="sect1" data-anchor="">
+<h1 id="block-244f5d2c7c79285c" data-anchor="">Critical User Journey</h1>
+
+<p id="block-5081f4b2c6a65a5e" data-anchor="">CUJها <span id="id1573" data-type="indexterm" data-anchor=""></span><span id="id1574" data-type="indexterm" data-anchor=""></span>با کمک به تعریف <bdi dir="ltr" lang="en">workflow</bdi>هایی که برای کاربران نهایی مهم‌ترند، مفهوم SLO را در حوزهٔ تجربهٔ کاربر گسترش می‌دهند. ایدهٔ پایه این است که کاربر موقع تعامل با محصول، عملاً مسیرهایی می‌پیماید تا کاری را که از نرم‌افزار می‌خواهد انجام دهد. ورود، checkout و جست‌وجو در فروشگاه آنلاین نمونه‌اند. بعضی مسیرها مهم‌ترند و از این رو critical نامیده می‌شوند. شرط اصلی این است که از دید کاربر تعریف شوند.</p>
+
+<p id="block-ba2968d5251dd2ac" data-anchor="">یکی از راه‌های به مشکل خوردن فرایند SLO این است که همه یا تقریباً همهٔ آن را SREهای مسئول اصلی سیستم‌های backend پیش ببرند، که وضعیت بسیار رایجی است. در نتیجه SLOهای انتخابی عمدتاً دغدغه‌های backend، مثلاً <bdi dir="ltr" lang="en">latency</bdi> لایهٔ storage در زیرسیستم X یا زمان end-to-end ingestion در <bdi dir="ltr" lang="en">pipeline</bdi> پیشنهادها، را بازتاب می‌دهند. این نگاه تا جایی مفید است، اما در محدودهٔ یک بخش می‌ماند و جزء مهم کاربرمحوری را از دست می‌دهد: تجربهٔ کاربر همیشه چند سیستم را درگیر می‌کند. برای فراهم‌کردن SLOهای معنادار که قابل‌اتکا کار کنند و موفقیت کسب‌وکار را ممکن کنند، frontend، backend و هر لایهٔ میانی باید با هم در نظر گرفته شوند. نبود SLO برای frontend نقص رایج فرایندی است که تنها SREها آن را پیش می‌برند.</p>
+
+<p id="block-13f3b2eee3426185" data-anchor="">SLO برای CUJ بر اساس موفقیت کلی و performance آن مسیر تعریف می‌شود. مثلاً می‌توانید SLO مربوط به availability برای «افزودن به سبد» را <bdi dir="ltr">99.9%</bdi> بگذارید و با trace کردن درخواست‌های موفق در frontend آن را بسنجید. این رویکرد کاربرمحور اندازه‌گیری بسیار دقیق‌تری از <span id="id1575" data-type="indexterm" data-anchor=""></span>reliability از دید کاربر فراهم می‌کند و کمک می‌کند کار مهندسی بر چیزهای مهم‌تر متمرکز شود. روش کلیدی دیگر تکمیل اندازه‌گیری معمول ترافیک backend با SLI سمت <bdi dir="ltr" lang="en">client</bdi> و instrumentation آن (بخش <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_client_side_slos" data-fragment="ch08_client_side_slos">«SLOهای سمت <bdi dir="ltr" lang="en">client</bdi>»</a> را ببینید) و استفاده از synthetic monitoring، یعنی درخواست ساختگی، برای اجرای کل CUJ است. مورد آخر اهمیت ویژه دارد. اگر درخواست ساختگی فقط معادل <code translate="no" dir="ltr">GET /</code> را انجام دهد، تنها بخشی از چیزهای مهم در CUJ را تست می‌کنید. باید کل مسیر کد را تست کنید.</p>
+<aside data-type="sidebar" id="block-894d32c62be577de" data-anchor=""><div id="ch08_case_study_catching_breakages_with_user_centric_slos" class="sidebar" data-anchor="">
+<h1 id="block-c68f0c6b45b44543" data-anchor="">مطالعهٔ موردی: تشخیص خرابی‌ها با SLO کاربرمحور</h1>
+<p id="block-3a940d806cb54bb3" data-anchor="">Google از <a href="https://oreil.ly/c1qsQ">access proxy</a> استفاده می‌کند که برای اجرای policyهای امنیتی zero trust همهٔ درخواست‌های داخلی تمام کارکنان در سراسر دنیا را proxy می‌کند. در گذشته، یک SLO واحدِ سرویس‌محور برای availability برابر با <bdi dir="ltr">99.99%</bdi> داشت. SLI آن مبتنی بر synthetic probe بود که یک درخواست HTTP را به backend ثابت می‌فرستاد. ترکیب monitoring مبتنی بر SLO و monitoring داخلی بیشتر قطعی‌ها را می‌گرفت. در چند قطعی، کاربران با مشکل مواجه شدند و monitoring و SLOها به‌اشتباه سبز ماندند. Access proxy تعداد زیادی protocol درخواست و نوع مقصد را پوشش می‌دهد. postmortemها نشان دادند چند مورد استفاده آن‌قدر کم‌حجم بودند که حتی خرابی کاملشان برای فعال‌کردن alerting مبتنی بر SLO یا monitoring داخلی کافی نبود.</p>
+
+<p id="block-0ffd7c4f62fd7874" data-anchor="">برای رفع مشکل سراغ مدل کاربرمحور اندازه‌گیری performance رفتیم. هر ترکیب protocol و نوع مقصد را CUJ جدا تعریف کردیم و برای هر CUJ یک synthetic monitoring ساختیم تا SLI کاربرمحور تازه باشد. تا زمان نگارش، alerting مبتنی بر SLO تمام قطعی‌های مهم بعدی access proxy را گرفته است.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-5c28185e6a47d449" data-anchor=""><div id="ch08_per_customer_slos" class="sect1" data-anchor="">
+<h1 id="block-9e4659b075d16f2b" data-anchor="">SLOهای مختص هر مشتری</h1>
+
+<p id="block-4fa861bbb1c0ca7d" data-anchor="">به‌طور سنتی، best practiceهای SLO <span id="slo_percust" data-type="indexterm" data-anchor=""></span><span id="percustslo" data-type="indexterm" data-anchor=""></span>از monitoring بسیار جزئی برای هر مشتری پرهیز می‌دادند، به‌خصوص در محیط business-to-consumer (B2C) با میلیون‌ها یا حتی میلیاردها کاربر. دو دلیل داشت: یکی از انگیزه‌های اصلی SLO این است که بتوانید اطلاعات کم‌اهمیت را کنار بگذارید تا توجه سازمان و تجربهٔ کاربر حفظ شود. همچنین کثرت کاربر اغلب monitoring تجربهٔ تک‌تک مشتریان را غیرعملی می‌کرد. در نتیجه معمولاً SLO مبتنی بر CUJ در سطح محصول، همراه با metric و هشدار سطح سرویس، کافی دانسته می‌شد.</p>
+
+<p id="block-c2edbf374d720b91" data-anchor="">SLOها در حوزه‌های متعدد سودمند بوده‌اند و کاربرد رو‌به‌گسترششان چالش تازه‌ای را برجسته کرده است: نیاز به تعریف metric دقیق‌تری که با زیرگروه‌های جامعهٔ موردسنجش متفاوت برخورد کند. این به‌خصوص وقتی اهمیت مشتریان از <a href="https://oreil.ly/fefn7">توزیع Pareto</a> پیروی می‌کند مطرح است. در این مدل، درصد کوچکی از مشتریان ممکن است بخش بزرگی از درآمد را بسازند یا ریسک اعتباری چشمگیری داشته باشند. مثلاً در محیط سازمانی، شاید یک مشتری به‌تنهایی درصد دورقمی از درآمد شرکت باشد. وقتی چنین روابط حیاتی‌ای دارید، ادامهٔ برخورد کاملاً یکسان با هر مشتری دیگر عملی نیست. failure برای این مشتریان ممکن است هشدار SLO کلی محصول را فعال نکند ولی برایشان مشکل ایجاد کند و به کسب‌وکارشان آسیب بزند.</p>
+
+<p id="block-9f8c53fe008a4c7d" data-anchor="">بنابراین سازمان‌ها باید انتخاب کنند؛ با پذیرش هزینه، سربار و پیچیدگی بیشتر از ارزشمندترین مشتریان پشتیبانی کنند، یا به سازوکار موجود تکیه کنند و محدودیت‌هایش را بپذیرند.<sup><a id="id1576-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1576" data-fragment="id1576" role="doc-noteref" data-anchor="">4</a></sup> به نظر ما ارائه‌دهندگان B2B باید این تحول راهبرد monitoring را در نظر بگیرند؛ مسیری که Google Cloud از قبل شروع کرده است. تجربهٔ ما نشان می‌دهد عملیاتی‌کردن SLO مختص هر مشتری حتی برای درصد کوچکی از حیاتی‌ترین مشتریان می‌تواند به‌صرفه باشد و به نگه‌داری مداوم و بازبینی منظمِ تناسب نتیجه با هزینهٔ بالای عملیات نیاز دارد.</p>
+
+<p id="block-2f214b1f4d095621" data-anchor="">در تعریف، SLOهای مختص هر مشتری مانند SLOهای معمول‌اند، با این تفاوت که برای هر مشتری جداگانه نگه‌داری می‌شوند و تغییر می‌کنند. گاهی می‌توان روی همان metric زیربنایی از tag نام مشتری استفاده کرد. گاهی metricهای با نام جدا یا حتی گروه‌های کاملاً متفاوتی از metric که فقط برای مشتری معینی وجود دارند لازم می‌شوند. البته با افزایش تعداد مشتریان، <span id="id1577" data-type="indexterm" data-anchor=""></span><span id="id1578" data-type="indexterm" data-anchor=""></span>مقیاس‌دادن این کار دشوار می‌شود.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-312b28c5dcb22e5a" data-anchor=""><div id="ch08_the_motivation_for_per_customer_reliability" data-anchor="">
+<h2 id="block-bc4bbc2254c763e8" data-anchor="">انگیزهٔ سنجش reliability برای هر مشتری</h2>
+
+<p id="block-2ab0c20bc220a0fa" data-anchor="">SLO مختص هر مشتری و <span id="slo_percustben" data-type="indexterm" data-anchor=""></span><span id="percustsloben" data-type="indexterm" data-anchor=""></span>monitoring مربوط به آن مزایای بسیاری دارند. یکی از سودمندترینشان تشخیص پیش‌دستانهٔ incident است. پیش از SLOهای مختص مشتری، اگر مشتری مشکل خودش را پیدا نمی‌کرد، تقریباً به‌یقین SLOهای سطح کسب‌وکار یا سرویس آن را نمی‌گرفتند، چون SLO بنا بر طراحی اطلاعات failureهای پایین‌تر از threshold را کنار می‌گذارد. با SLO مختص مشتری، ارائه‌دهنده گاهی می‌تواند پیش از اینکه مشتری متوجه مشکل شود به او خبر بدهد. در Google Cloud این رویکرد پیش‌دستانه که عمدتاً از <span id="id1579" data-type="indexterm" data-anchor=""></span><span id="id1580" data-type="indexterm" data-anchor=""></span><span id="id1581" data-type="indexterm" data-anchor=""></span>alerting مشتری‌محور استفاده می‌کند به موارد زیادی از تشخیص و mitigation زودهنگام incident انجامیده، اغلب قبل از گزارش رسمی مشتری. (ارزش بسیار زیاد ارتباط زودهنگام و پیوسته با مشتری را فراموش نکنید.) با تجمیع سیگنال‌ها نمی‌توانید تشخیص دهید میانگین burn rate مربوط به error budget برابر با <bdi dir="ltr">10</bdi> از یک مشتری با burn rate برابر با <bdi dir="ltr">10</bdi> آمده، یا از یک مشتری با <bdi dir="ltr">100</bdi> و نُه مشتری با <bdi dir="ltr">0</bdi>، یا از <bdi dir="ltr">20</bdi> مشتری که همگی burn rate برابر با <bdi dir="ltr">10</bdi> دارند. این محدودیت یعنی حتی قطعی شدیدِ عملی برای مشتری اصلی می‌تواند در metricهای کلی سرویس دیده نشود.</p>
+
+<p id="block-a9753a5838d10dd2" data-anchor="">هشدار به‌موقع مختص مشتری ارتباط و mitigation را هم سریع‌تر می‌کند. به‌جای شروع از هشدار عمومی دربارهٔ مشکلی در performance کل و جست‌وجو میان احتمال‌های بسیار بیشتر، نقض SLO مختص مشتری نقطهٔ شروع بهتری می‌دهد. در Google Cloud، قبل از اینکه مشتری به ما خبر بدهد، هشدار ما را از workload درگیر آگاه کرده و کمک می‌کند دامنهٔ عوامل مؤثر را سریع کوچک کنیم. اعلان فوری برای تیم‌های مربوط ارسال می‌شود تا تیم پشتیبانی، SRE یا on-call توسعهٔ محصول سریع‌تر وارد کار شود. این ارتباط بهتر و متناسب‌تری با مشتری درگیر ممکن می‌کند. درک مشترک از محدودهٔ مشکل هم عیب‌یابی و رفع آن را شتاب می‌دهد.</p>
+
+<p id="block-5f9b4a195c4da980" data-anchor="">در نهایت، SLO مختص هر مشتری امکان می‌دهد به workloadهایی که برای او حیاتی‌اند توجه بیشتری شود. رویکرد روی workload و SLOهای مشخصی متمرکز می‌شود که برای هر مشتری اصلی مهم‌ترند. metricهای تجمیعیِ کل سرویس ممکن است قطعی یک مشتری را بپوشانند. این سطح جزئیات به تیم اجازه می‌دهد قطعی‌های عملی را که تأثیر نامتناسبی بر یک مشتری ارزشمند دارند شناسایی کند و پاسخ دهد، حتی اگر کل سرویس برای کاربران دیگر در محدودهٔ SLO به نظر برسد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8af42a529dae3722" data-anchor=""><div id="ch08_how_to_implement_per_customer_slos" data-anchor="">
+<h2 id="block-ea03d89e789bb7ad" data-anchor="">پیاده‌سازی SLOهای مختص هر مشتری</h2>
+
+<p id="block-31d53e45c8d59549" data-anchor="">پیاده‌سازی <span id="slo_percustimp" data-type="indexterm" data-anchor=""></span><span id="percustsloimp" data-type="indexterm" data-anchor=""></span>SLO جزئی برای هر مشتری معمولاً انتخاب‌های سنجیده‌ای دربارهٔ پوشش، threshold و سازوکار alerting می‌خواهد، هم برای کارایی و هم برای اینکه بار عملیاتی اداره‌پذیر بماند.<sup><a id="id1582-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1582" data-fragment="id1582" role="doc-noteref" data-anchor="">5</a></sup> چند best practice در ادامه می‌بینید.</p>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-14adfe38ff23fb13" data-anchor=""><div id="ch08_scope_selecting_workloads_and_slis" data-anchor="">
+<h3 id="block-b5e073cef9e1b7c3" data-anchor="">دامنه: انتخاب workload و SLI</h3>
+
+<p id="block-66ce951c5fc492b9" data-anchor="">از اندازه‌گیری همهٔ SLIها برای تک‌تک مشتریان بپرهیزید. این موارد را در نظر بگیرید:</p>
+<dl id="block-c818d81da3c04543" data-anchor="">
+<dt id="block-32a940786de913c1" data-anchor="">تمرکز بر اهمیت</dt>
+<dd id="block-b420c225fe931696" data-anchor="">
+<p id="block-f3b7576967e3f00b" data-anchor="">پوشش monitoring و alerting را برای workloadهای حیاتی مشتری اولویت دهید. در حالت ایدئال، خود مشتری می‌گوید چه چیز مهم‌تر است. این تمرکز اغلب نیاز به repository مرکزی metadata مشتری دارد (بخش <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_operationalizing_per_customer_slos" data-fragment="ch08_operationalizing_per_customer_slos">«عملیاتی‌کردن SLO مختص هر مشتری»</a> را ببینید) که workloadهای حیاتی و پروژه‌های مربوط را با جزئیات ثبت کند.</p>
+</dd>
+<dt id="block-98c4038bd74c7efc" data-anchor="">استفاده از SLI برآوردی یا proxy</dt>
+<dd id="block-55592274615008c1" data-anchor="">
+<p id="block-fc1033bf4dd85eb7" data-anchor="">اگر نتوانید از مشتری بفهمید مهم‌ترین چیز چیست یا در خود سازمان مشتری پاسخ واحدی نباشد، شاید لازم شود حدس بزنید. SLIهای موجودی را انتخاب کنید که به نظر می‌رسد تجربهٔ مشتری را در آن workload خوب بازتاب می‌دهند یا دست‌کم proxy بدی نیستند. همکاران صنعت اغلب زودتر این مسیر را رفته‌اند و شاید ایده‌های مفیدی داشته باشند که بتوانید در مورد خودتان به کار بگیرید.</p>
+</dd>
+<dt id="block-9a72a004c5361209" data-anchor="">استثنا</dt>
+<dd id="block-022031cc74e0670b" data-anchor="">
+<p id="block-bc7474517982ba64" data-anchor="">در حالت ایدئال تمرکز بر داده‌های حیاتیِ انتخاب‌شده است. اگر دادهٔ لازم را نتوانید از مشتری بگیرید، شاید چاره این باشد که workload او را monitor کنید. سیگنال‌های مفید شامل این‌هاست: روی چه پروژه‌هایی وقت می‌گذارد، برای چه مواردی بیشترین ticket پشتیبانی ثبت شده و کدام موارد بیشترین ترافیک دارند. برای جزئیات بیشتر <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_operationalizing_per_customer_slos" data-fragment="ch08_operationalizing_per_customer_slos">«عملیاتی‌کردن SLO مختص هر مشتری»</a> را ببینید.</p>
+</dd>
+</dl>
+</div></section>
+
+
+
+
+
+
+
+
+
+
+<section data-type="sect3" id="block-fe472d6ca11e0621" data-anchor=""><div id="ch08_slo_thresholds_and_burn_rate" data-anchor="">
+<h3 id="block-23736b12891202a8" data-anchor="">Thresholdهای SLO و burn rate</h3>
+
+<p id="block-f2822210aeb218cd" data-anchor="">برای اینکه نویز alerting اصلاً قابل‌مدیریت باشد، باید هشدارهایی تعریف کنیم که نشان دهند workload مشتری واقعاً از کار افتاده و فقط دچار افت جزئی نشده است. برای تشخیص این وضعیت چند راه وجود دارد:</p>
+<dl id="block-baff310ebb981763" data-anchor="">
+<dt id="block-cd804d660593b794" data-anchor="">Threshold سفارشی</dt>
+<dd id="block-db1e1457c371f9e7" data-anchor="">
+<p id="block-b6dd77085376576d" data-anchor="">SLO مختص هر مشتری ممکن است به threshold تنظیم‌شدهٔ دستی نیاز داشته باشد، هرچند به بار نگه‌داری اضافه می‌کند. می‌توانید با threshold عمومی شروع کنید، اما سفارشی‌سازی تنظیمات برای مشتریان ارزشمند اغلب ضروری است.</p>
+</dd>
+<dt id="block-1f98f49cd055a073" data-anchor="">استفاده از burn rate</dt>
+<dd id="block-1e67aae80857702e" data-anchor="">
+<p id="block-42164a0bfa958784" data-anchor="">Burn rate معمولاً برای alerting استفاده می‌شود. در SLO مختص هر مشتری هم شدنی است، با این ملاحظه که مشتری باید بزرگ باشد یا سیگنال کافی تولید کند تا تفاوت‌های کوچک و معمول آماری <span id="id1583" data-type="indexterm" data-anchor=""></span><span id="id1584" data-type="indexterm" data-anchor=""></span>نویز alerting بر اساس burn rate را بیش از حد زیاد نکنند.</p>
+</dd>
+</dl>
+</div></section>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8f7d1b9993393ea8" data-anchor=""><div id="ch08_operationalizing_per_customer_slos" data-anchor="">
+<h2 id="block-06cbd9dbcd286cd9" data-anchor="">عملیاتی‌کردن SLO مختص هر مشتری</h2>
+
+<p id="block-a38f714430b48416" data-anchor="">عملیاتی‌کردن <span id="id1585" data-type="indexterm" data-anchor=""></span><span id="id1586" data-type="indexterm" data-anchor=""></span>SLO مختص هر مشتری نیازمند مدیریت دقیق چند حوزه است. اول، سیستم مستحکم مدیریت اطلاعات workload ضروری است که معمولاً repository متمرکزی از metadata مشتری، workloadهای حیاتی و منابع لازم برای اولویت‌بندی دارد. باید بدانید مشتری چه چیزی اجرا می‌کند تا SLO باکیفیتی برایش داشته باشید. اگر دادهٔ انتخاب‌شده در دسترس نباشد، رویکرد عمومی مبتنی بر مدل شاید کافی باشد. دوم، رسیدگی درست به دادهٔ حساس حیاتی است، چون monitoring مختص مشتری می‌تواند اطلاعات شناسایی فرد (PII) و دادهٔ اختصاصی را آشکار کند. سیستم‌های monitoring باید با حفاظت‌هایی مانند شناسهٔ ناشناس compliance را رعایت کنند. سوم، حفظ دقت هشدار حیاتی است چون هشدار با تغییر workload هر مشتری سریع قدیمی یا پرنویز می‌شود. هشدار باکیفیت و قابل‌اقدام برای دوری از toil لازم است. چهارم، پیوند SLO مختص مشتری به پیامد، با policy داخلی error budget فرق دارد. هنگام نقض SLO مشتری، ارائه‌دهنده باید از دخالت در تصمیم‌های داخلی کسب‌وکار مشتری دوری کند و پاسخ را بر مذاکره و مدیریت رابطه بنا کند.</p>
+
+<p id="block-facf914c06c45ced" data-anchor="">چالش‌های دیگر شامل میزان جزئیات داده، <bdi dir="ltr" lang="en">latency</bdi> دسترسی به metric، جلب مشارکت مشتری و تضمین همسویی سازمان با پشتیبانی مدیران ارشدند. پایداری بلندمدت سرمایه‌گذاری مداوم روی ابزار و automation می‌خواهد.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-ad7b5b8e026aa106" data-anchor=""><div id="ch08_implicit_slos" class="sect1" data-anchor="">
+<h1 id="block-7cf8c6d87999ccf9" data-anchor="">SLOهای ضمنی</h1>
+
+<p id="block-caaa8406533c3260" data-anchor="">همان‌طور که تا اینجا <span id="slo_impimp" data-type="indexterm" data-anchor=""></span><span id="ompslo_imp" data-type="indexterm" data-anchor=""></span>می‌دانید، SLOها ماهیتی دوگانه دارند: سازمانی و فنی. زمان زیادی دربارهٔ جنبه‌های فنی گفتیم. همان‌قدر که از تعداد failureها استفاده می‌کنید و دربارهٔ error budget و سرعت تمام‌شدنش نگرانید، SLOها را برای <em>فرستادن سیگنال</em> دربارهٔ سرویس به مخاطبان مختلف هم به کار می‌گیرید.</p>
+
+<p id="block-17872e3df16138ee" data-anchor="">مثل بیشتر ارتباط‌های انسانی، این سیگنال‌ها ممکن است اشتباه منتقل یا فهمیده شوند. مثلاً تیم‌ها شاید فکر کنند SLO سخت‌گیرانه نشان می‌دهد سرویس مهم است و چون سرویس آن‌ها البته مهم است، باید SLO سخت‌گیرانه داشته باشد.</p>
+
+<p id="block-832e1f3d96c14f7d" data-anchor="">بااین‌حال یک نوع سیگنال و یک گروه مخاطب هست که در آن اشتباه فهمیدن پیام واقعاً سخت است. پیام همان <em>سطح سرویسی است که تا حالا ارائه کرده‌اید</em> و مخاطب <em>کاربران فعلی سرویس‌اند</em>.</p>
+
+<p id="block-06d7a3d6ff3df5e8" data-anchor="">از دید تجربهٔ خودتان از کار با کامپیوتر نگاه کنید. وقتی از چیزی مثل <bdi dir="ltr" lang="en">API</bdi>، سرویس وب یا برنامه استفاده می‌کنید، در ذهنتان تصویری از سودمندی و reliability آن می‌سازید و رفتارتان را مطابقش تغییر می‌دهید. اگر هرگز خراب نشود، احتمالاً هر بار که به چیزی نیاز دارید که سرویس عرضه می‌کند از آن استفاده می‌کنید. اگر به‌اندازهٔ کافی پرقدرت یا همگانی باشد، احتمالاً آن را به سرویس‌های کمتر قابل‌اتکا هم ترجیح می‌دهید.</p>
+
+<p id="block-4954d7f936d1481e" data-anchor="">Performance تاریخی سرویس همان چیزی است که <em>SLO ضمنی</em> می‌نامیم. مردم به‌مرور انتظار پیدا می‌کنند آنچه قبلاً انجام می‌دادید در آینده هم ادامه یابد. خطر وقتی پیش می‌آید که رفتارتان را عوض کنید و انتظارات مردم را زیر پا بگذارید.</p>
+
+<p id="block-1e9d322583a31f57" data-anchor="">ساده‌ترین حالت را در نظر بگیریم. اگر برای چیزی که پیش‌تر اندازه‌گیری نمی‌شد SLO پیاده کنید و SLO ضمنی و صریح در یک سطح قرار بگیرند، کسی ناراضی نمی‌شود چون کسی تفاوتی حس نمی‌کند. کاربران همان سطح سرویس قبلی را می‌گیرند. شاید performance واقعی در گزارشی سراسری ثبت شود که قبلاً ثبت نمی‌شد، ولی در باقی موارد تقریباً هیچ‌چیز عوض نمی‌شود.</p>
+
+<p id="block-f436d5201eebcae2" data-anchor="">وقتی چیزها در <em>هر جهت</em> عوض می‌شوند ممکن است کار پیچیده شود.</p>
+
+<p id="block-5e9ae15ed858c129" data-anchor="">مثال دیگری بزنیم. تا حالا دو نُه ارائه کرده‌اید و ناگهان تصمیم گرفته می‌شود حالا پنج نُه بدهید. ذاتاً تغییر بعیدی است، اما فرض کنیم به آن می‌رسید. قطعاً بعضی کاربران خوشحال‌تر خواهند شد. شاید عجیب باشد که احتمالاً بعضی دیگر ناراضی می‌شوند. چرا؟ فرض کنید برخی مصرف‌کنندگان سرویس با ساخت زیرساختی دور آن توانسته‌اند دو نُه را برای کاربرد خود قابل‌استفاده کنند، با caching، error handling پیچیده، retry زیاد، رابطهٔ نزدیک با خدمات مشتری و موارد مشابه. با سطح تازهٔ performance، استفاده از آن کارها حدود هزار برابر کمتر می‌شود، اما اجرا و نگه‌داری تقریباً همان هزینه را دارد. حذفشان هم تلاش می‌خواهد و شاید از ابتدا ساختشان هدر دادن تلاش به نظر برسد. اگر گذار بدون اطلاع‌رسانی پیشاپیش انجام شود اوضاع بدتر است.</p>
+
+<p id="block-83fea9c90765bc60" data-anchor="">در اصل، هر وقت الگوی هزینه <em>در هر جهت</em> به‌شدت تغییر کند، کاربران به‌حق ممکن است حس کنند با آن‌ها منصفانه برخورد نشده است. اگر تغییر تدریجی باشد هم ممکن است احساس کنند نادیده گرفته شده‌اند. اینجا ارتباطی با <a href="https://oreil.ly/H81tN">پارادوکس Jevons</a> در اقتصاد هست که در اصل می‌گوید اگر استفاده از چیزی کارآمدتر شود، مردم بیشتر از آن استفاده می‌کنند و معمولاً همان ذخیرهٔ منابعی را مصرف می‌کنند که فکر می‌کردید با افزایش کارایی ساخته‌اید. در دنیای SLO و سرویس آنلاین، اگر چیزی به‌شدت قابل‌اتکاتر شود، کاربران downstream ممکن است به‌خاطر reliability بیشتر تصمیم بگیرند بسیار بیش از قبل از سرویس مصرف کنند که می‌تواند بی‌ثباتی ایجاد کند.</p>
+
+<p id="block-dcdeabf99b610bee" data-anchor="">بااین‌حال آنچه واقعاً مردم را ناراحت می‌کند حالت عکس است، یعنی کاهش چشمگیر performance مشاهده‌شده. پنج نُه بودید، مجبور به کاهش هزینه یا تغییر اولویت شدید و حالا مثلاً سه نُه هستید. حتی اگر گذار را روان اداره کنید که بعید است، وقتی <bdi dir="ltr">100×</bdi> بیشتر از گذشته failure داشته باشید، مردم متوجه می‌شوند. شاید حس کنند باید زیرساخت اضافه بسازند تا سطح تازهٔ SLO شما را تحمل کنند و در عمل شما پیامد صرفه‌جویی خود را به آن‌ها منتقل می‌کنید. حق با آن‌هاست.</p>
+
+<p id="block-2e8aca6e6b107dfc" data-anchor="">این مفهوم نقض انتظار برای درک شوک و گاهی خشم همراه با انتشار <a href="https://sre.google/sre-book/service-level-objectives">داستان Chubby در چاپ اول این کتاب</a> کلیدی است. Chubby سرویس بسیار مهمی با SLO بالا بود که معمولاً از آن فراتر می‌رفت. SRE عمداً قطعی‌های کنترل‌شدهٔ منظم ایجاد کرد تا reliability «در حد SLO» بماند و بالاتر نرود. همان‌طور که گفتیم، اگر به مردم SLO ضمنی X بدهید، اینکه بگویید X نیست تفاوتی ندارد. سرویس مثل X رفتار می‌کند و همان در ذهنشان می‌ماند. (پروژهٔ «در حد SLO» در پیشگیری از dependencyهای انباشته و پنهانی که مثل صدف به بدنهٔ کشتی می‌چسبند و reliability کل سرویس‌های production را دشوارتر می‌کنند بسیار موفق بود.)</p>
+
+<p id="block-01bfb0c6f638463f" data-anchor="">راه دیگری برای فکرکردن دربارهٔ SLOهای ضمنی به یکی از کارکنان سابق Google، <a href="https://www.hyrumwright.org">Hyrum Wright</a>، و <a href="https://www.hyrumslaw.com">قانون هم‌نامش</a> مربوط است:</p>
+<blockquote id="block-928722a2eb797ca8" data-anchor=""><strong>قانون Hyrum:</strong> اگر یک <bdi dir="ltr" lang="en">API</bdi> <span id="id1587" data-type="indexterm" data-anchor=""></span><span id="id1588" data-type="indexterm" data-anchor=""></span>به‌اندازهٔ کافی کاربر داشته باشد، وعده‌ای که در قرارداد داده‌اید تعیین‌کننده نیست. هر رفتار قابل‌مشاهدهٔ سیستم شما چیزی خواهد بود که کسی به آن وابسته است.</blockquote>
+
+<p id="block-199ac112c0b4457f" data-anchor="">می‌خواهیم نتیجه‌ای را از <span id="id1589" data-type="indexterm" data-anchor=""></span>Alex Hidalgo، متخصص شناخته‌شدهٔ SLO، بررسی کنیم:</p>
+<blockquote id="block-db9a4883e2c62ae3" data-anchor=""><strong>نتیجهٔ Hidalgo از قانون Hyrum:</strong> می‌بینیم <span id="id1590" data-type="indexterm" data-anchor=""></span>که سطح reliability هم رفتاری قابل‌مشاهده از سیستم است.</blockquote>
+
+<p id="block-60ba2907ee72cb13" data-anchor="">پس به‌مرور افراد به SLO ضمنی شما تکیه می‌کنند و هرچه آن را <em>ضمنی‌تر</em> بگذارید، تغییرش دشوارتر است. مراقب این موضوع باشید. راه‌حل ضمنی بودن، صریح‌کردن است. بیشتر اطلاع‌رسانی کنید، به‌خصوص موقع گذار، و منظم توجه کنید مردم performance واقعی و SLO را چطور می‌فهمند. به‌احتمال زیاد بدون دشواری زیاد عبور می‌کنید.<sup><a id="id1591-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1591" data-fragment="id1591" role="doc-noteref" data-anchor="">6</a></sup> اگر سازمانتان تمایلی به ارتباط ندارد، SLO ضمنی احتمالاً برای <span id="id1592" data-type="indexterm" data-anchor=""></span><span id="id1593" data-type="indexterm" data-anchor=""></span>شما و مشتریانتان دام جدی می‌شود.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-7ca60563b18b0094" data-anchor=""><div id="ch08_client_side_slos" class="sect1" data-anchor="">
+<h1 id="block-060ef4e763e8e329" data-anchor="">SLOهای سمت <bdi dir="ltr" lang="en">client</bdi></h1>
+
+<p id="block-7cdf36458bcfb566" data-anchor="">به‌روزرسانی دیگر <span id="id1594" data-type="indexterm" data-anchor=""></span><span id="id1595" data-type="indexterm" data-anchor=""></span>مدل کلاسیک SLO، SLOهای سمت <bdi dir="ltr" lang="en">client</bdi> هستند. این دسته بر SLIهای برگرفته از <bdi dir="ltr" lang="en">client</bdi> تعریف می‌شوند، یعنی دستگاه کاربر نهایی یا برنامه‌های روی آن دستگاه، مثل Google Maps روی تلفن کاربر. SLIها سیگنال‌های مهم سلامت را که در telemetry مربوط به backend دیده نمی‌شوند ثبت می‌کنند، مانند crash برنامه، قطع ارتباط شبکه، اشکال rendering و مسیر کاربری ازکارافتاده. برای جزئیات ساخت این SLIها، <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_client_side_telemetry" data-fragment="ch09_client_side_telemetry">«Telemetry سمت <bdi dir="ltr" lang="en">client</bdi>»</a> و <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_customer_centric_monitoring" data-fragment="ch09_customer_centric_monitoring">«Monitoring مشتری‌محور»</a> را ببینید.</p>
+
+<p id="block-96ac6e6eddf745e1" data-anchor="">با فرض اینکه مبانی telemetry سمت <bdi dir="ltr" lang="en">client</bdi> را دارید، تبدیل آن به SLI دقیق و قابل‌اقدام نیازمند پرداختن به <span class="keep-together">چالش‌های</span> زیر است.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-2f8fc2a0f69fb768" data-anchor=""><div id="ch08_complex_instrumentation" data-anchor="">
+<h2 id="block-7cc518e8e225521a" data-anchor="">Instrumentation پیچیده</h2>
+
+<p id="block-ff6928ac2738e1a3" data-anchor="">زنجیره‌های بزرگ یا <span id="id1596" data-type="indexterm" data-anchor=""></span><span id="id1597" data-type="indexterm" data-anchor=""></span>آبشاریِ رویدادهای <bdi dir="ltr" lang="en">asynchronous</bdi> که در برنامه‌نویسی سمت <bdi dir="ltr" lang="en">client</bdi> رایج‌اند، تشخیص آنچه در جریان است را به‌خصوص سخت می‌کنند. چون روش استاندارد backend یا سمت سرور به‌آسانی به این موقعیت منتقل نمی‌شود، رویکرد متفاوتی نیاز است.</p>
+
+<p id="block-80523f15a86b4db9" data-anchor="">یک راهکار استفاده از مدل instrumentationی است که شروع و پایان تعامل را به‌طور صریح ثبت کند. به این ترتیب می‌فهمید چند درصد تعامل‌ها به وضعیت نهایی مشخص (موفقیت یا failure) می‌رسند. اگر کد برنامه یک مسیر خطا را ثبت نکند و instrumentation تعامل فعال را خاتمه ندهد، این نقص به شکل کاهش «کامل‌بودن» تعامل دیده می‌شود. تعیین policy روشن برای کیفیت instrumentation به ذی‌نفعان اطمینان می‌دهد اعداد performance گزارش‌شده قابل‌اتکا و بازتاب دقیق تجربهٔ کلی کاربرند.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8a83af0e5853183c" data-anchor=""><div id="ch08_high_noise_floor" data-anchor="">
+<h2 id="block-27213b1fa66f9263" data-anchor="">Noise floor بالا</h2>
+
+<p id="block-07f7797951498560" data-anchor="">چالش قابل‌توجه <span id="slo_clsd_nfc" data-type="indexterm" data-anchor=""></span><span id="csslo_nfc" data-type="indexterm" data-anchor=""></span>در تعریف SLO وجود noise floor بالاست، یعنی سطح پایهٔ خطاها <span id="err_csslo" data-type="indexterm" data-anchor=""></span>یا اختلال‌های اجتناب‌ناپذیر سیستم. این نویز در metricهای سمت <bdi dir="ltr" lang="en">client</bdi> به‌خصوص مشکل‌ساز است، چون failure شبکه و غیرقابل‌اتکا بودن ذاتی دستگاه‌های قدیمی‌تر یا رده‌پایین می‌تواند نرخ خطای مشاهده‌شده را به‌شدت بالا ببرد. عملیات سمت سرور اغلب به نرخ خطای نزدیک صفر می‌رسد و در عمل این وضعیت سمت <bdi dir="ltr" lang="en">client</bdi> دیده نمی‌شود. این تفاوت بنیادی انتظار میان <bdi dir="ltr" lang="en">client</bdi> و سرور اثر عمیقی بر error budget دارد. در SLO کلاسیک سمت سرور که noise floor حداقلی است، بیشتر error budget معمولاً در قطعی‌های واقعی مصرف می‌شود. در SLO سمت <bdi dir="ltr" lang="en">client</bdi>، بخش زیادی از error budget به خطاهای پس‌زمینهٔ موردانتظاری اختصاص می‌یابد که همیشه هستند. این تفاوت اغلب SLO بسیار آسان‌گیرانه با نُه‌های کمتر reliability را ضروری می‌کند و فرض‌های رایج دربارهٔ استفاده از SLO، مثلاً برای تعیین threshold هشدار، دیگر برقرار نیست. SLO بسیار آسان‌گیرانه می‌تواند وضعی بسازد که فعال‌کردن هشدار page برای fast burn ناممکن باشد.</p>
+
+<p id="block-7733919a661c1254" data-anchor="">نگرانی دیگر این است که پاسخ عادی به افزایش خطای سمت <bdi dir="ltr" lang="en">client</bdi>، یعنی انتشار نسخهٔ تازه، معمولاً در اختیار ارائه‌دهندهٔ نرم‌افزار دستگاه <bdi dir="ltr" lang="en">client</bdi> است و ممکن است بسیار طولانی‌تر از هر بازهٔ مرتبط با SLO دو نُه یا بیشتر شود. (گاهی دخالت سمت سرور فرصتی می‌دهد تا انتشار سمت <bdi dir="ltr" lang="en">client</bdi> انجام شود.)</p>
+
+<p id="block-ecc32b3d040226fc" data-anchor="">یک راهکار ممکن حذف یا لحاظ کردن نویز است. در بعضی سرویس‌ها noise floor نوسان زیادی دارد که اغلب از ویژگی performance مختص مشتری یا query یا خصیصه‌های دیگر سیستم می‌آید. این نوسان باعث اثر تغییر ترکیب می‌شود، یعنی اختلاف‌های performance مشاهده‌شده اغلب حاصل تغییر ترکیب ترافیک‌اند. برای راهبردهای مدیریت این نوسان‌ها <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09_variation_based_monitoring_and_statistics" data-fragment="ch09_variation_based_monitoring_and_statistics">«Monitoring بر پایهٔ تغییرپذیری و آمار»</a> را ببینید.</p>
+
+<p id="block-726af93559750920" data-anchor="">با این حال اگر <span id="id1598" data-type="indexterm" data-anchor=""></span>noise floor نسبتاً ثابت باشد، مثلاً حدود <bdi dir="ltr">5%</bdi> نرخ خطا، می‌شود با مدل <em>bad minute</em> آن را در تعریف SLO در نظر گرفت. در <span id="id1599" data-type="indexterm" data-anchor=""></span>این روش، performance سرویس در بازه‌های یک‌دقیقه‌ای ارزیابی می‌شود. مالک SLO thresholdی برای «بد» بودن یک <span class="keep-together">دقیقه</span> تعیین می‌کند، مثلاً بیش از <bdi dir="ltr">6%</bdi> نرخ خطا. بعد بودجهٔ SLO تعداد مجاز bad minuteهاست، مثلاً <bdi dir="ltr">43</bdi> در دورهٔ گزارش <bdi dir="ltr">30</bdi>روزه. با قراردادن threshold مربوط به bad minute درست بالاتر از noise floor مشاهده‌شده، می‌توانید SLO سخت‌گیرانه‌تری تعریف کنید که تغییر ناگهانی performance را بهتر بگیرد؛ تغییری که شاید در error budget ساده‌تر پنهان بماند. نمونه، <bdi dir="ltr">99.9%</bdi> دقیقه‌های خوب است اگر <span id="id1600" data-type="indexterm" data-anchor=""></span><span id="id1601" data-type="indexterm" data-anchor=""></span>حداکثر سهم ممکن درخواست‌های موفق در حالت دیگر <span class="keep-together">&lt;<bdi dir="ltr">95%</bdi></span> باشد.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3efe5490b54e4f7a" data-anchor=""><div id="ch08_undefined_denominators" data-anchor="">
+<h2 id="block-1300142729c89ea4" data-anchor="">مخرج‌های تعریف‌نشده</h2>
+
+<p id="block-5427c5373d4e5eb3" data-anchor="">برخی رویدادهای <bdi dir="ltr" lang="en">client</bdi> مانند <span id="slo_clsd_undenom" data-type="indexterm" data-anchor=""></span><span id="csslo_undenom" data-type="indexterm" data-anchor=""></span>click یا crash شاخص‌های قدرتمند سلامت سرویس‌اند. زیاد شدن crash یا کم شدن click روی قابلیت‌های پرطرفدار اغلب نشانهٔ <span id="id1602" data-type="indexterm" data-anchor=""></span>اختلال سرویس است. این metricها سیگنال روشن سلامت می‌دهند و تبدیلشان به SLI معمولاً به مخرج مرتبط نیاز دارد که در SLO سمت <bdi dir="ltr" lang="en">client</bdi> تشخیصش سخت است. بدون مخرج، تعداد فرصت‌های رخداد failure نامشخص است و threshold ثابت، مثلاً کمتر از X crash در روز، دارید که با نوسان استفاده از سرویس باید پیوسته تنظیم شود.</p>
+
+<p id="block-a69f02aeb607ed10" data-anchor="">راهکاری که تیم‌های زیادی در Google به کار می‌برند برای پرداختن به مخرج تعریف‌نشده از sessionization استفاده می‌کند و SLI را «درصد sessionها، یعنی کاربران، که در یک <code translate="no" dir="ltr">$period</code> یک <code translate="no" dir="ltr">$event</code> تجربه کرده‌اند» تعریف می‌کند. <code translate="no" dir="ltr">$event</code> به هر رخداد قابل‌مشاهدهٔ سمت <bdi dir="ltr" lang="en">client</bdi> اشاره دارد، مانند crash برنامه، خطای Application Not Responding (ANR)، صفحهٔ اصلی خالی یا پیام خطا. می‌توان این صورت‌بندی SLI را برای ترکیب‌های پیچیدهٔ رویدادها گسترش داد و SLIهایی در سطح محصول مثل «درصد sessionهای دارای failure حیاتی» ساخت. این metric سطح بالا abstraction ارزشمندی <span class="keep-together">می‌دهد</span> چون پیچیدگی‌های فنی و محصول را که در غیر این صورت حذف می‌شدند یا metric نهایی را پیچیده می‌کردند پنهان می‌کند. تیم‌هایی که این صورت‌بندی را می‌پذیرند باید با دقت مطمئن شوند رویدادهای این گروه‌ها شدت قابل‌مقایسه‌ای دارند تا مصرف‌کنندهٔ SLI سردرگم نشود یا هنگام regression جایی برای تعبیر مبهم نماند. اگر صرف سنجش زمان فعال‌بودن سرویس و دسترس‌پذیری آن برای کار مفید، تجربهٔ reliability کاربر را <span id="id1603" data-type="indexterm" data-anchor=""></span><span id="id1604" data-type="indexterm" data-anchor=""></span>به‌خوبی منعکس نمی‌کند، این رویکرد تخصصی سودمند است.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-0482df5d1c89bcd0" data-anchor=""><div id="ch08_trustworthy_slis" data-anchor="">
+<h2 id="block-b02c8f37021ecf38" data-anchor="">SLIهای قابل‌اعتماد</h2>
+
+<p id="block-7e04281706b64c70" data-anchor="">پیچیدگی ذاتی <span id="id1605" data-type="indexterm" data-anchor=""></span>SLIهای سمت <bdi dir="ltr" lang="en">client</bdi> طبیعتاً می‌تواند دربارهٔ اینکه دقیقاً چه چیزی monitor می‌شود سردرگمی ایجاد کند. سردرگمی اعتماد به SLI و در نهایت فایدهٔ SLO متناظر را کم می‌کند. مثلاً SLI طراحی‌شده برای سنجش rendering قابلیت شاید جزئیات حیاتی را در نظر نگیرد، از جمله اینکه قابلیت «بالای خط تا» بوده، یعنی بی‌نیاز از scroll بلافاصله دیده می‌شده، یا اهمیت نسبی آن در قیاس با اجزای دیگر صفحه چه بوده است. این عوامل اغلب برای فهم واقعی تجربهٔ کاربر مهم‌اند و گنجاندنشان پیچیدگی زیادی به تعریف metric اضافه می‌کند. پیچیدگی بیشتر می‌تواند توضیح SLI به ذی‌نفعان را سخت و میزان اعتماد به اعداد گزارش‌شدهٔ reliability را نامشخص کند، چون روشن نیست دقیقاً چه چیزی بازتاب پیدا می‌کند.</p>
+
+<p id="block-17054db9069c0a63" data-anchor="">برای پیشگیری باید استاندارد و راهنمای روشن تعریف SLI ایجاد کرد. این شامل تعریف اصطلاحات مشترک، ساخت روش‌های هماهنگ گردآوری و تجمیع داده و ارائهٔ نمونه‌های خوبِ مستند از SLI مؤثر است. استانداردکردن تعریف metric ابهام را کم می‌کند، کمک می‌کند همهٔ ذی‌نفعان بفهمند چه چیزی سنجیده می‌شود و در نهایت اعتماد بیشتری به دادهٔ reliability می‌سازد.</p>
+
+<p id="block-64db668e49449043" data-anchor="">رویکرد استاندارد به تعریف SLI همچنین می‌تواند ذی‌نفعان را بر سر تفسیر نتیجهٔ performance مربوط به SLO همسو کند. این استانداردها باید مطمئن شوند تعریف‌ها metadata کافی برای مشخص‌کردن قابلیت اندازه‌گیری‌شدهٔ محصول، روش اندازه‌گیری و ملاحظات مربوط به مصرف‌کنندگان metric دارند. اجرای مؤثر استانداردسازی باعث می‌شود نقض SLO بلافاصله به بحث تخصیص منابع برای حل مشکل برسد و نیازی به بررسی بیشتر برای اثبات دوبارهٔ وجود مسئله نماند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-9707169f7968a91e" data-anchor=""><div id="ch08_slo_tooling_and_support_mechanisms" class="sect1" data-anchor="">
+<h1 id="block-fed36b7b5bc594fe" data-anchor="">ابزارها و سازوکارهای پشتیبانی SLO</h1>
+
+<p id="block-3dabec868e866566" data-anchor="">با توجه به <span id="slo_tolsup" data-type="indexterm" data-anchor=""></span><span id="tol_slo" data-type="indexterm" data-anchor=""></span>نیاز رو‌به‌رشد به تعریف و مدیریت SLO، همهٔ ارائه‌دهندگان اصلی cloud و عملاً همهٔ سرویس‌های اصلی application monitoring آشکارا استفاده از SLO را تشویق می‌کنند. سرویس‌های اختصاصی حتی می‌توانند دادهٔ monitoring را از این ابزارهای پایش برنامه بگیرند و best practiceهای SLO را روی آن پیاده کنند. یک روش تضمین‌شده برای موفقیت وجود ندارد و عرضه‌کنندگان ابزار SLO امکانات بسیار متفاوتی دارند. با وجود هم‌پوشانی مفاهیم اصلی SLO، ارائه‌دهندگان مختلف observability پایگاه دادهٔ time-series و زبان query مخصوص خودشان را برای دادهٔ time-series زیربنای تعریف SLO دارند. تفاوت‌های اصلی SLO اغلب از storage و پردازش زیربنایی می‌آیند. موارد مشترکی مثل توافق بر alerting بر اساس burn rate هست، اما تفاوت‌های ظریفی هم بین ارائه‌دهندگان وجود دارد. خوانندهٔ باتجربه تعجب نمی‌کند که تنوع گزینه‌ها باعث شود بعضی تیم‌ها به‌جای صرف وقت برای ارزیابی گزینه‌های دیگر، پلتفرم مدیریت SLO خودشان را بسازند.</p>
+
+<p id="block-34ebdd15af45276f" data-anchor="">شاید تنها یک بهترین ابزار SLO وجود نداشته باشد، اما حیاتی است که دست‌کم ابزار SLO <em>داشته باشید</em>. متمرکز و استانداردکردن ابزار در آغاز مسیر، دردسرهای بعد را بسیار کم می‌کند، چون یکپارچه‌کردن چند سیستم متفاوت با رشد داده‌هایشان پیچیده‌تر و گران‌تر می‌شود. ابزار داخلی Google به نام SLO Repository نرم‌افزاری با بودجهٔ متمرکز است که تعریف self-service مربوط به SLI و SLO بر مبنای metric یا تحلیل <bdi dir="ltr" lang="en">log</bdi> را ممکن می‌کند. سطح‌های مختلفی از trade-off میان سادگی و پیچیدگی دارد، از SLO سادهٔ سرویس RPC حاصل از یک جفت metric درخواست و خطا تا monitoring پیشرفتهٔ مسیر کاربر در محصول مصرفی پیچیده مانند Gmail. وقتی مهندسان تیم عوض می‌کنند، تیم‌ها تجدید ساختار می‌شوند یا مهندسان در کارهایی مانند بررسی postmortem همکاری می‌کنند، همه می‌توانند مجموعه ابزار یکسانی به کار ببرند.</p>
+
+<p id="block-b435291e282c469e" data-anchor="">اگر هر تیم سرویس راهکار SLO خودش را راه بیندازد، هر کدام قابلیت‌ها، bugها و ویژگی‌های خاص خودش را دارد و توان همکاری مهندسان در عبور از مرز سرویس‌ها بسیار کم می‌شود. همسو با ارزش همگرایی یا استانداردسازی پلتفرم که جای دیگری از کتاب شرح داده‌ایم (<a data-type="xref" data-chapter="ch18" href="#/read/site-reliability-engineering/ch18/ch18" data-fragment="ch18">فصل <bdi dir="ltr">18</bdi></a> را ببینید)، پیشنهاد می‌کنیم تیم‌ها در انتخاب <span id="id1606" data-type="indexterm" data-anchor=""></span><span id="id1607" data-type="indexterm" data-anchor=""></span>ابزار SLO همگرا شوند تا پراکندگی کم و همکاری آسان شود.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d7a6cb3ed2a788dd" data-anchor=""><div id="ch08_automatic_alert_configurations_on_slos" data-anchor="">
+<h2 id="block-7b4391471d4a69ae" data-anchor="">پیکربندی خودکار هشدار روی SLO</h2>
+
+<p id="block-5b474023d12f60bd" data-anchor="">با تمام <span id="slo_tolsup_aac" data-type="indexterm" data-anchor=""></span><span id="tol_slo_aac" data-type="indexterm" data-anchor=""></span><span id="id1608" data-type="indexterm" data-anchor=""></span>ملاحظات تعریف SLO خوب، تعیین قواعد alerting برای هر SLO شاید کار سنگینی به نظر برسد. طبیعی است بپرسید آیا خود SLO قواعد مناسب هشدار را به‌طور ضمنی تعریف می‌کند. SLO از قبل SLI و threshold دارد و <em>The Site Reliability Workbook</em> فصل کاملی (<a href="https://sre.google/workbook/alerting-on-slos">فصل <bdi dir="ltr">5</bdi></a>) دربارهٔ ظرافت‌های ساخت policy مستحکم هشدار دارد.</p>
+
+<p id="block-7028b273aaeafdc0" data-anchor="">از انتشار Workbook به این سو، Google پیرامون بسیاری از شیوه‌های آن فصل همگرا شده است، مثل هشدار multiwindow و multiburn rate برای SLOها. سرویس متمرکز <span id="cacs" data-type="indexterm" data-anchor=""></span>پیکربندی هشدار ساخته‌ایم که تعریف SLO را می‌گیرد و به‌شکل deterministic یک <span id="sba" data-type="indexterm" data-anchor=""></span><span id="fba" data-type="indexterm" data-anchor=""></span>هشدار slow burn می‌سازد که ticket باز می‌کند، و یک هشدار fast burn که به نفر on-call پیام page می‌فرستد. تعریف slow burn rate و fast burn rate تقریباً همان تعریف Workbook است. هشدار fast burn وقتی فعال می‌شود که SLO ظرف یک ساعت <bdi dir="ltr">2%</bdi> از error budget را مصرف کند و هشدار slow burn وقتی فعال می‌شود که در پنجرهٔ سه‌روزه <bdi dir="ltr">10%</bdi> از error budget مصرف شده باشد (و کل پنجرهٔ SLO برابر با <bdi dir="ltr">30</bdi> روز باشد). قاعدهٔ تولیدشدهٔ هشدار محاسبه‌های پنجره‌ای گوناگونی را هم که در <a href="https://sre.google/workbook/alerting-on-slos/#6-multiwindow-multi-burn-rate-alerts">«Multiwindow, Multi-Burn-Rate Alerts» در فصل <bdi dir="ltr">5</bdi> کتاب <em>The Site Reliability Workbook</em></a> آمده‌اند دارد. این امکان می‌دهد سیگنال هشدار همراه با بازیابی سرویس زیربنایی به حالت عادی برگردد. ترکیب این روش‌ها پیکربندی هشدار با چندین ده شرط پدید می‌آورد که با AND و <span id="id1609" data-type="indexterm" data-anchor=""></span><span id="id1610" data-type="indexterm" data-anchor=""></span>ORهای مختلف به هم وصل شده‌اند.</p>
+
+<p id="block-eedbac25ae158620" data-anchor="">روش‌های alerting شرح‌داده‌شده در Workbook چنان قابل‌تعمیم‌اند که برای بسیاری از SLOهای Google قواعد هشدار خودکار و deterministic می‌سازند. اگر به‌دنبال نقطهٔ شروع هستید، انتظار داریم بتوانید برخی از این رویکردها را در وضعیت خودتان با موفقیت به کار ببرید.</p>
+
+<p id="block-d06e2794af6db6e6" data-anchor="">یکی از بهبودهای بزرگ نسبت به رویه‌های منتشرشده، برخورد بهتر با سرویس کم‌ترافیک است، مانند سرویسی که کمتر از <bdi dir="ltr">100</bdi> درخواست در ساعت پردازش می‌کند. این رویکرد برای سرویس‌های کمی بالاتر از آن میزان ترافیک هم می‌تواند سود داشته باشد.</p>
+
+<p id="block-2fab36d98107b6a0" data-anchor="">سرویس‌های کم‌ترافیک دسته‌ای از مسائل‌اند <span id="id1611" data-type="indexterm" data-anchor=""></span>که Workbook پیش‌تر شناسایی کرده بود. سرویس پیکربندی متمرکز هشدار در Google راه تازه‌ای برای آن دارد: به‌کارگیری آزمون binomial برای اندازه‌گیری سطح اطمینان اینکه سرویس در شرایط کم‌ترافیک به SLO نمی‌رسد. می‌توانیم حدس بزنیم کم‌ترافیکی معادل اندازهٔ نمونهٔ کوچک است و هرچه نمونه کوچک‌تر باشد، نتیجه‌گیری قطعی از داده سخت‌تر می‌شود. پیش از سرویس متمرکز، بعضی قواعد هشدار دستی با همین شهود، آزمون binomial را با دسته‌های متفاوت حجم ترافیک و سنجه‌های آسان‌گیرانه‌تر burn برای دسته‌های کم‌ترافیک تقریب می‌زدند. تاریخچهٔ version control این پیکربندی‌ها نشان می‌دهد دسته‌ها به‌مرور عوض شدند، احتمالاً برای دوری از false positive (هشدار پرنویز) و false negative (هشدار ازدست‌رفته) که مالک SLO با آن روبه‌رو شده بود. آزمون binomial مانند <a href="https://oreil.ly/Du0bX">Wilson score interval</a> که در کادر بعد بررسی می‌شود، به این درک شهودی دقت بیشتری می‌دهد و اکنون استاندارد هشدار SLO در Google است، چون استفاده از سرویس پیکربندی متمرکز هشدار هم <span id="id1612" data-type="indexterm" data-anchor=""></span><span id="id1613" data-type="indexterm" data-anchor=""></span><span id="id1614" data-type="indexterm" data-anchor=""></span>رویهٔ استاندارد است.</p>
+<aside data-type="sidebar" id="block-30da5135444ecb64" data-anchor=""><div id="ch08_using_binomial_testing" class="sidebar" data-anchor="">
+<h1 id="block-59a7710e8daf88c2" data-anchor="">استفاده از آزمون binomial</h1>
+<p id="block-96a2f5e550a9f1be" data-anchor="">برای تعریف threshold مناسب فعال‌شدن هشدار در هر سطح ترافیک می‌توان از بعضی روش‌های <span id="id1615" data-type="indexterm" data-anchor=""></span><span id="id1616" data-type="indexterm" data-anchor=""></span>hardcoded و پرهزینه در نگه‌داری پرهیز کرد. با آزمون binomial می‌توان thresholdهای هشدار را به‌شکل سنجیده‌تری انتخاب کرد. کران پایین Wilson score interval را شرط هشدار قرار می‌دهیم تا لازم نباشد thresholdهای متعدد تعریف کنیم:</p>
+<div data-type="equation" id="block-920cb867c3c82d39" data-anchor="">
+<math dir="ltr" xmlns="http://www.w3.org/1998/Math/MathML" display="block" id="block-71241538e534e17b" data-anchor=""><mrow><mi>T</mi><mi>R</mi><mi>I</mi><mi>G</mi><mi>G</mi><mi>E</mi><mi>R</mi><mi>_</mi><mi>E</mi><mi>R</mi><mi>R</mi><mi>O</mi><mi>R</mi><mi>_</mi><mi>R</mi><mi>A</mi><mi>T</mi><mi>E</mi><mo>=</mo><mi>P</mi><mo>+</mo><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mfrac><mrow><mi>Z</mi></mrow><mrow><mi>N</mi></mrow></mfrac><mo>×</mo><msqrt><mrow><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mi>N</mi><mo>×</mo><mi>P</mi><mo>×</mo><mrow><mo fence="true" form="prefix" stretchy="true">(</mo><mn>1</mn><mo>−</mo><mi>P</mi><mo fence="true" form="postfix" stretchy="true">)</mo></mrow><mo fence="true" form="postfix" stretchy="true">)</mo></mrow></mrow></msqrt><mo fence="true" form="postfix" stretchy="true">)</mo></mrow></mrow></math>
+</div>
+
+<p id="block-f47427f9827f4f1f" data-anchor="">فرض کنید می‌خواهید قبل از فعال‌شدن هشدار اطمینان بالایی داشته باشید. برای سطح اطمینان <bdi dir="ltr">99%</bdi>، <em>z</em>-score را برای <bdi dir="ltr">0.99</bdi> در توزیع نرمال استاندارد دوطرفه پیدا کنید و <em>Z</em> را مطابقش قرار دهید (در این مثال <bdi dir="ltr">2.575</bdi>). <em>P</em> نرخ خطایی است که می‌خواهید مطمئن باشید حتی در شرایط کم‌ترافیک، یعنی با اندازهٔ نمونهٔ کوچک، تشخیص می‌دهید.</p>
+
+<p id="block-f95b567db63ef3ca" data-anchor="">در نمونهٔ <a href="https://sre.google/workbook/alerting-on-slos">فصل <bdi dir="ltr">5</bdi> از <em>The Site Reliability Workbook</em></a>، می‌توانید در پنجرهٔ یک‌ساعته دنبال burn rate برابر با <bdi dir="ltr">14.4</bdi> باشید و اگر SLO شما <bdi dir="ltr">99%</bdi> است، وقتی <em>P</em> = <bdi dir="ltr">14.4%</bdi> شد هشدار دهید. در هر پنجرهٔ یک‌ساعته شاید تعداد متفاوتی رویداد اندازه بگیرید. اگر <em>N</em> = <bdi dir="ltr">1,000</bdi>، کران پایین Wilson score interval تعداد مشخصی رویداد failure می‌دهد تا با اطمینان <bdi dir="ltr">99%</bdi> بگویید نرخ خطای واقعی بیشتر یا مساوی <bdi dir="ltr">14.4%</bdi> است. مقدار مشخص <bdi dir="ltr">17.3%</bdi> یا <bdi dir="ltr">173</bdi> رخداد failure از <bdi dir="ltr">1,000</bdi> رویداد است. اگر فقط <bdi dir="ltr">200</bdi> رویداد در یک ساعت اندازه‌گیری شده باشد چه؟ دنبال <bdi dir="ltr">42</bdi> رویداد failure می‌گردید. اگر تنها <bdi dir="ltr">100</bdi> رویداد اندازه‌گیری شده باشد، پیش از فعال‌شدن هشدار دنبال <bdi dir="ltr">24</bdi> رویداد failure خواهید بود.</p>
+
+<p id="block-0c78f254550c59f0" data-anchor="">این رویکرد روش دقیقی برای تشخیص خطرهای SLO در گسترهٔ شرایط کم‌ترافیک می‌دهد و می‌توانید سطح اطمینان را در موقعیت‌های متفاوت تنظیم کنید. مثلاً می‌توانید سطح اطمینان و <em>z</em>-score را در پیکربندی هشدار کم کنید و با اجازه‌دادن <span id="id1617" data-type="indexterm" data-anchor=""></span>به فعال‌شدن هشدارهای با اطمینان کمتر، حساسیت را بالا ببرید.</p>
+</div></aside>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-b73cae17f39ddacb" data-anchor=""><div id="ch08_slo_taxonomy" data-anchor="">
+<h2 id="block-dd4668adabce7ec1" data-anchor="">دسته‌بندی SLOها</h2>
+
+<p id="block-001b59dc8d452e46" data-anchor="">با گسترش استفاده از SLOها <span id="slo_lab" data-type="indexterm" data-anchor=""></span><span id="tax_slo" data-type="indexterm" data-anchor=""></span><span id="lab_slo" data-type="indexterm" data-anchor=""></span>در Google، نیاز به سامان‌دهی همهٔ SLOها هم رشد کرد. Google هزاران تیم دارد که هرکدام ممکن است ده‌ها یا صدها SLO با اهمیت متفاوت داشته باشند. در نتیجه دیدن تصویر کلی سلامت production دشوار است، به‌خصوص برای مدیرانی که مسئول تیم‌های زیادند یا واحدهای کسب‌وکار با محصول و مدیر زیاد.</p>
+
+<p id="block-beaa1296832a5eeb" data-anchor="">برای حل این مسئله از <em>label</em> استفاده کردیم. Labelها tagهایی هستند که به تعریف SLO اضافه می‌کنید و مالکیت سازمانی SLO و چرخهٔ عمر آن را نشان می‌دهند. اجزای قدرتمندی برای سامان‌دهی SLOها هستند. مثلاً حوزهٔ محصول مانند Google Cloud شاید محصولات زیادی داشته باشد، محصولی مثل BigQuery شاید حوزه‌های قابلیت زیادی داشته باشد، حوزهٔ قابلیت مثل Cloud Storage شاید تیم‌های قابلیت زیادی داشته باشد، و تیم قابلیت SLOهایی دارد که امکانات و سرویس‌های ساخته‌شده باید رعایت کنند، مثلاً availability برابر با <bdi dir="ltr">99.9%</bdi> در هر منطقه برای درخواست‌های streaming write. SLOها با label تیم قابلیت، حوزهٔ قابلیت، محصول و حوزهٔ محصول مشخص می‌شوند. این ساختار به مدیران دیدی کلی از SLOها در سطح سازمانی خود می‌دهد. این labelگذاری برای تعیین اهمیت گونه‌های مشخص failure در سازمان‌های مختلف، مانند افت کیفیت dependency مشترک، و برای ارزیابی اثر علت‌های ریشه‌ای مشترک و blast radius خرابی‌ها بر اساس SLOها مفید بوده است. راه مناسبی برای تجمیع دادهٔ زیاد است.</p>
+
+<p id="block-5e0eb248e81c931a" data-anchor="">Tag کردن صریح مرحلهٔ چرخهٔ عمر SLO هم در تجربهٔ ما مفید بوده است. مثلاً تعریف SLO می‌تواند <em>آزمایشی</em>، <em>آرمانی</em>، <em>متعهدشده</em> یا <em>منسوخ</em> باشد. label آزمایشی به ذی‌نفعان خبر می‌دهد SLI زیربنایی یا هدف انتخابی هنوز در حال اصلاح است. SLO متعهدشده سطح سرویسی را منتقل می‌کند که تیم آن را دست‌یافتنی و قابل‌دفاع می‌داند. شاید policy مربوط به error budget تیم فقط برای SLOهای متعهد اعمال شود. برای سطح سرویسی که دست‌یافتن به آن شاید ارزشمند باشد و تیم هنوز برای دفاع از آن آماده نیست، تیم می‌تواند SLO آرمانی اضافه برای پیگیری نقاط عطف بعدی performance و reliability تعریف کند. این SLOهای آرمانی برای alerting مناسب نیستند و نباید مبنای آن قرار گیرند، ولی برای سنجش امکان‌پذیری و ارزش SLO سخت‌گیرانه‌تر حیاتی‌اند. با مرتب‌کردن SLOها از نظر فاصله تا تحقق، ذی‌نفعان می‌توانند پیشرفت یا افت سطح سرویس را <span id="id1618" data-type="indexterm" data-anchor=""></span><span id="id1619" data-type="indexterm" data-anchor=""></span><span id="id1620" data-type="indexterm" data-anchor=""></span>تشخیص دهند، حتی اگر سرویس هنوز SLOهای متعهدشده را رعایت کند.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-86d11979f794f731" data-anchor=""><div id="ch08_measuring_slo_failure_concentration" class="sect1" data-anchor="">
+<h1 id="block-f747f25b84fabc35" data-anchor="">سنجش تمرکز failureهای SLO</h1>
+
+<p id="block-700986bcfe92bb01" data-anchor="">یکی از <span id="slo_avalrep_falcon" data-type="indexterm" data-anchor=""></span><span id="avarep_slo" data-type="indexterm" data-anchor=""></span>ضعف‌های گزارش availability در SLO این است که یک عدد نمی‌تواند جزئیات مهم برای cardinality بالا را نشان دهد.</p>
+
+<p id="block-28f5c132a0f30f09" data-anchor="">مثالی در نظر بگیریم. وقتی جمعیت کاربران از اندازه‌ای بگذرد، پایبندی کامل به SLO سه یا چهار نُه اطلاعات معناداری دربارهٔ اینکه قطعی دقیقاً چه کسی یا چه چیزی را درگیر کرده نمی‌دهد. اگر شمار کاربران یا حجم سرویس زیربنایی به‌اندازهٔ کافی زیاد باشد، قطعی می‌تواند شمار چشمگیری از مشتریان یا queryها را درگیر کند و SLO همچنان نقض نشود. در واقع اینکه نقضی «گسترده» است به اندازهٔ جمعیت کاربران وابسته است <em>و خود SLO آن را تعیین نمی‌کند</em>.</p>
+
+<p id="block-cec4d280cff1ad4c" data-anchor="">مهم‌تر اینکه در گزارش تک‌عددی SLO نمی‌توان <em>توزیع</em> failureها را فهمید. اگر قطعی بر بخش خاص و کوچکی از جمعیت کاربران اثر بگذارد، شاید حتی چند بار تکرار شود، گزارش تک‌عددی SLO اجازهٔ کشفش را نمی‌دهد. هر گروه مشخصی که به‌شکل سیستماتیک آسیب می‌بیند احتمالاً churn بسیار بالاتری خواهد داشت. (می‌توان گفت SLO به‌تنهایی به حلش کمک نمی‌کند، اما برای این بحث فرض می‌کنیم می‌خواهید تا حد ممکن در چارچوب SLO بمانید.)</p>
+
+<p id="block-3a027d575b325d0e" data-anchor="">پیش‌تر SLO مختص هر مشتری را بررسی کردیم که بخشی از این مسئله را حل می‌کند. روش ممکن دیگر این است که سنجه‌ای برای درجهٔ تمرکز failure داشته باشیم که به‌شکل عددی ساده در کنار رقم تک‌عددی متداولِ رعایت SLO نشان داده شود. بیننده بلافاصله می‌فهمد failureها چقدر متمرکزند. برای نمونه standard deviation، سنجهٔ آماری میزان پراکندگی نسبت به میانگین در جامعه با توزیع نرمال را در نظر بگیرید. بدون تکرار مفصل مطالب جاافتاده، مثالی شاید کمک کند. قد متوسط مردان در اروپا <bdi dir="ltr">178</bdi> cm با standard deviation برابر با <bdi dir="ltr">7</bdi> cm است. یعنی قد <bdi dir="ltr">68%</bdi> مردان بین <bdi dir="ltr">171</bdi> cm و <bdi dir="ltr">185</bdi> cm است و قد <bdi dir="ltr">95%</bdi> بین <bdi dir="ltr">164</bdi> cm و <bdi dir="ltr">192</bdi> cm. ویژگی‌های خاص توزیع نرمال چنین اظهار دقیقی را ممکن می‌کنند. در این مثال، اگر standard deviation بسیار بالاتر بود، انتظار تنوع قد بسیار بیشتری می‌رفت و اگر پایین‌تر بود، انتظار تنوع کمتر. از بعضی جنبه‌ها سنجهٔ تمرکز است.</p>
+
+<p id="block-4ef526a7f9ca2527" data-anchor="">پیاده‌کردن همین روش برای سرویس آنلاین به‌جای قد، به‌شدت به metricهای labelدار وابسته است. یعنی دادهٔ monitoringی که هر مشاهده در آن با یک یا چند label یا ویژگی متمایز tag شده است. این کار تشکیل cohort یا گروه در داده را ممکن می‌کند و اجازه می‌دهد تمرکز failure بین آن گروه‌ها را بسنجید.</p>
+
+<p id="block-222c88afaec55add" data-anchor="">با مثال مبتنی بر Prometheus، فرض کنید metricی داریم که با labelهایی مثل زبان درخواست‌شدهٔ مرورگر، IP مبدأ، منطقهٔ میزبانی و مانند آن همراه است. در نگاه اول می‌توان میزان تمرکز را از یکنواختی توزیع نقاط داده در هر label حساب کرد، ولی برای دادهٔ low-cardinality جواب نمی‌دهد. مثلاً وقتی فقط یک یا دو زبان پشتیبانی می‌کنید یا همهٔ ترافیک ظاهراً از مجموعهٔ محدودی load balancer می‌آید. به labelهای high-cardinality و در حالت ایدئال metric زیربنایی با تغییرپذیری بالقوهٔ بالا مانند <bdi dir="ltr" lang="en">latency</bdi> نیاز دارید. در این صورت چون <bdi dir="ltr" lang="en">partition</bdi>های ممکن بیشتری برای تشخیص دارید، تمرکز را بهتر می‌گیرید.</p>
+
+<p id="block-d7e116d2dac5c3c4" data-anchor="">روشن‌ترین روش پیاده‌سازی استفاده از <em>entropy loss</em> است. نمونهٔ دقیق در <a href="https://oreil.ly/D3Slh">repository پروژهٔ twinslo</a> آمده است. می‌توانیم از decision treeها، مشخصاً روش <a href="https://oreil.ly/1-dV-"><code translate="no" dir="ltr">DecisionTreeClassifier</code></a> در <a href="https://oreil.ly/GbE24">ماژول scikit-learn</a>، برای مقایسهٔ توزیع failureها استفاده کنیم. (به‌لحاظ فنی <bdi dir="ltr" lang="en">log</bdi> loss را می‌سنجد و اثر کلی یکسان است.) از آن می‌توان برای رتبه‌بندی عوامل گوناگون loss و برجسته‌کردن عاملی که مشخصاً از بقیه متمایز است هم استفاده کرد.</p>
+
+<p id="block-9dcd11b0a0fd409c" data-anchor="">راه دیگر نگاه به موضوع این است که فرض کنیم مجموعه‌ای از داده با دسته‌بندی label شده داریم. <bdi dir="ltr" lang="en">Classifier</bdi> دادهٔ تازهٔ بدون label را می‌گیرد و می‌کوشد دسته‌اش را پیش‌بینی کند. Regressor مقدار را پیش‌بینی می‌کند. مطابق رویکرد کلاسیک ML و data science، دادهٔ آموزش به دو مجموعه تقسیم می‌شود: A که در آن <em>f</em><sub><bdi dir="ltr">1</bdi></sub> ≥ <em>x</em> و B که در آن <em>f</em><sub><bdi dir="ltr">1</bdi></sub> &gt; <em>x</em>. <bdi dir="ltr" lang="en">Classifier</bdi> آن feature (<em>f</em><sub><bdi dir="ltr">1</bdi></sub>) و threshold (<em>x</em>) را انتخاب می‌کند که entropy یا squared loss را کمینه کنند. در نهایت هیچ <bdi dir="ltr" lang="en">partition</bdi> از <bdi dir="ltr" lang="en">dataset</bdi> نباید افت بزرگ entropy داشته باشد. به بیان کم‌دقت‌تر اما شهودی‌تر، هیچ splitی نباید غافلگیرتان کند. اگر چنین شد، یعنی یکی از featureها بسیار متفاوت با بقیه رفتار می‌کند و باید به‌عنوان عامل قطعی نشان داده شود. مثلاً <code translate="no" dir="ltr">DecisionTreeClassifier</code> را روی <code translate="no" dir="ltr">region</code>، <code translate="no" dir="ltr">browser</code> و <code translate="no" dir="ltr">user_type</code> آموزش داده‌اید. یک split برای مثلاً <code translate="no" dir="ltr">browser = 'Firefox'</code> نرخ خطای <bdi dir="ltr">80%</bdi> می‌دهد، و split دیگری با <code translate="no" dir="ltr">user_type = 'Enterprise'</code> و <code translate="no" dir="ltr">browser = 'Firefox'</code> برای آن cohort نرخ خطای <bdi dir="ltr">95%</bdi> دارد. مدل تعامل شدیدی بین <span id="id1621" data-type="indexterm" data-anchor=""></span><span id="id1622" data-type="indexterm" data-anchor=""></span>آن ویژگی‌ها پیدا کرده است.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-8b7cac93f55c5536" data-anchor=""><div id="ch08_weaknesses_of_the_slo_model" class="sect1" data-anchor="">
+<h1 id="block-a003901b5c2e6e3a" data-anchor="">نقاط ضعف مدل SLO</h1>
+
+<p id="block-0e497be528b3d6f3" data-anchor="">مثل هر مدل، مدل SLO <span id="slo_wknss" data-type="indexterm" data-anchor=""></span>پیچیدگی موجود در دنیای واقعی را کنار می‌گذارد تا چیزی را که معمولاً برای هدف مشخصی مفید است ساده‌تر کند. خود SLOها هم به‌شکل چشمگیری پیشنهاد می‌کنند اطلاعات را کنار بگذارید تا روی موضوع مهم متمرکز بمانید. بیشتر اوقات این رویکرد جواب می‌دهد و به‌مرور برای چیزهایی که قبلاً خوب کار نمی‌کردند راهکار پیدا کرده‌ایم. گاهی ویژگی‌هایی از دنیای واقعی که مدل برای ساده نگه‌داشتن مسئله حذف کرده مهم از آب درمی‌آیند.</p>
+
+<p id="block-45b319479b13e618" data-anchor="">یک فرض صریح و محوری زیربنای مدل SLO است: چیزی که می‌سنجیم قابل‌شمارش است، یعنی از رویدادهای discrete ساخته شده که می‌توان به موفقیت یا failure دسته‌بندی‌شان کرد. فرض ضمنی مرتبط این است که این اندازه‌گیری‌ها می‌توانند به پاسخ مفید بینجامند. این برای فروشگاه آنلاینی که از پروتکل HTTP استفاده می‌کند خوب است، اما برای فرایند محاسباتی پیوسته مانند کنترل پرواز یا سیستم‌های پویا در حالت کلی کمتر مناسب است. لایهٔ abstraction مرتبط در آنجا معادلهٔ دیفرانسیل است. نوشتن SLO هنوز ممکن است و داشتن metricهای پشتیبانی که از شمارش رویدادها به دست آیند سخت می‌شود.</p>
+
+<p id="block-875d678935f6e1dc" data-anchor="">بعضی موقعیت‌ها حتی دسته‌های موفقیت و failure را زیر سؤال می‌برند. مثلاً اگر مدل <bdi dir="ltr" lang="en">AI</bdi> اجرا می‌کنید و «موفقیت» یعنی مدل پاسخی به کاربر برگرداند، لایهٔ پروتکل ممکن است پاسخ اشتباه، ناپذیرفتنی یا واقعاً زیان‌بار را هم با خیال راحت موفقیت حساب کند و لایهٔ برنامه شاید این‌طور حساب نکند. هنوز می‌توان مدل را به کار برد، اما abstraction در لایهٔ دیگری است و به‌مرور شاید عضویت رویدادها در دسته‌های خاص ثابت نماند.</p>
+
+<p id="block-879fc834a661b674" data-anchor="">اگر از نحوهٔ <em>تعریف</em> SLO بگذریم، بعضی فرض‌های سمت <em>پاسخ</em>، یعنی اینکه موقع نقض SLO چه رخ می‌دهد، گاهی مشکل دارند. اول اینکه شواهد اندکی هست که سنجش reliability با درصدهای شامل نُه‌های تکراری برای انسان معنادار است. مرز طبیعی‌ای نداریم که نشان دهد <bdi dir="ltr">4</bdi> دقیقه و <bdi dir="ltr">23</bdi> ثانیه downtime در ماه، یعنی availability چهار نُه، به thresholdی که انسان تجربه می‌کند مربوط است. با این حال این قرارداد در بیشتر صنعت استاندارد شده و جابه‌جاکردنش عملاً ناممکن است.</p>
+
+<p id="block-b2009fa44a0ad76d" data-anchor="">با وجود همهٔ پیچیدگی مدل‌سازی CUJ، انتخاب SLI و نحوهٔ تجمیع، سمت پاسخ بسیار ساده‌تر است. اساساً یک threshold مهم است: آیا پاسخ انسانی ممکن یا اصلاً مطلوب است؟ اقدامات دیگر در قلمرو automation هستند. اگر انتظار داشتید SLO امکان پاسخ مرحله‌ای یا متناسب به tail risk را فراهم کند، پیاده‌سازی رایج به تحققش کمک نمی‌کند. ماهیتش Boolean است: وضع بد است و همه یا بخشی از نیروها وارد می‌شوند، یا وضع خوب است و کسی وارد نمی‌شود. به همین دلیل چارچوب الگوی دندانه‌اره‌ای پاسخ سازمانی را جا می‌اندازد که شاید برای «همه‌چیز از کار افتاده» خوب باشد، اما سود پاسخ‌های میانی یا پیشگیری را خوب نشان نمی‌دهد.</p>
+
+<p id="block-b3181c79df2bc4fd" data-anchor="">در نهایت، ویژگی error budget <span id="id1623" data-type="indexterm" data-anchor=""></span>در مدل SLO که برای انتقال ریسک و همسو کردن ذی‌نفعان مفید است، یک ضعف اصلی دارد: اگر به میزان زیادی از error budget فراتر بروید، همیشه سؤال این است که چطور به آن رسیدگی کنید. مثلاً تیم‌هایی دیده‌ایم که در ژانویه error budget <em>سالانهٔ</em> خود را پشت سر گذاشتند. واقع‌بینانه نیست فرض کنیم باقی سال عرضهٔ قابلیت نخواهند داشت. افت بزرگ reliability هم نمی‌تواند بدون پیامد بماند، چون سازمان در عمل می‌گوید تجربهٔ کاربر مهم نیست. یکی از سازوکارهای کم‌هزینهٔ سازمانی که دیده‌ایم خوب جواب می‌دهد این است که تازه‌سازی error budget را ماهانه کنید تا فارغ از شدت وضعیت reset شود. پروژه‌های رفع علت زیربنایی و به‌ویژه تعهد محصول و مهندسی محصول به پشتیبانی از آن‌ها می‌تواند از مرز ماه عبور کند تا ریسک تکرار را کم کند. اگر سازمانتان ظرفیت داشته باشد، پاسخ‌های فراوان دیگری هم ممکن‌اند، مثل <a href="https://oreil.ly/8ZVtk">Code Yellow</a><sup><a id="id1624-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1624" data-fragment="id1624" role="doc-noteref" data-anchor="">7</a></sup>، برنامه‌های واکنشی یا پیشگیرانه (گاهی باید واکنش نشان داد و پیشگیری معمولاً جهت بهتری برای برنامهٔ مرتبط با مشکل حیاتی reliability است)، یا برنامه‌های سبک burndown برای «انجام فهرست بلندی از کارها با ترتیبی <span id="id1625" data-type="indexterm" data-anchor=""></span>معقول».<sup><a id="id1626-marker" data-type="noteref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1626" data-fragment="id1626" role="doc-noteref" data-anchor="">8</a></sup></p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-59cfaf6769e32918" data-anchor=""><div id="ch08_additional_resources" class="sect1" data-anchor="">
+<h1 id="block-41b86250e72901e4" data-anchor="">منابع تکمیلی</h1>
+
+<p id="block-af4314969e4ec18b" data-anchor="">اگر می‌خواهید دربارهٔ SLO بیشتر بدانید، بهترین راهنمای جامع کتاب <a href="https://www.oreilly.com/library/view/implementing-service-level/9781492076803/"><em>Implementing Service Level Objectives</em></a> اثر Alex Hidalgo است که آن را هم O’Reilly منتشر کرده است. جامعهٔ گسترده‌تر هم فراوان دربارهٔ موضوع نوشته و ارائه داده و فهم جمعی ما را پیش برده است. نمونه‌ها بیش از آن‌اند که اینجا فهرست شوند. دو مجموعهٔ منابع SRE که جامعه نگه می‌دارد و موارد زیادی دربارهٔ SLO دارند، <a href="https://oreil.ly/nUB16">فهرست Awesome Site Reliability Engineering</a> و <a href="https://oreil.ly/JuCDc"><em>How They SRE</em></a> هستند.</p>
+
+<p id="block-4af3ea62120f94e1" data-anchor="">Google هم منابع زیادی دربارهٔ موضوع، به‌خصوص سازوکار SLO، دارد. <em>The Site Reliability Workbook</em> یک فصل پیاده‌سازی، یعنی <a href="https://sre.google/workbook/implementing-slos">فصل <bdi dir="ltr">2</bdi></a>، دارد و هم چاپی و هم رایگان آنلاین در دسترس است. برای یادگیری فردی خودآموز، کارگاه مناسب گروه بزرگ با مجوز Creative Commons به نام <a href="https://sre.google/resources/practices-and-processes/art-of-slos">«The Art of SLOs»</a> مقدمه‌ای جامع بر استفاده از SLI و SLO دارد که همه می‌توانند مستقیماً استفاده کنند یا برای آموزش کل سازمان به دلخواه بازآفرینی کنند. اگر پادکست را ترجیح می‌دهید، <em>Google Cloud Platform Podcast</em> یک <a href="https://oreil.ly/9xKQm">قسمت دربارهٔ SLO</a> دارد، <a href="https://sre.google/prodcast"><em>SRE Prodcast</em></a> (حرف «r» اضافه عمدی است) قسمت‌های مرتبط زیادی دارد، و همین موضوع‌ها با جزئیات بیشتر در مجموعهٔ سه‌قسمتی <a href="https://www.case-podcast.org">پادکست <em>Conversations about Software Engineering (CaSE)</em></a> بررسی شده‌اند. وبلاگ <a href="https://oreil.ly/FNXIE"><em>CRE Life Lessons</em></a> هم آرشیوی از مطالعات موردی دقیق‌تر دربارهٔ کاربردهای مشخص SLO دارد.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-d012f40c7a28e8f8" data-anchor=""><div id="ch08_conclusion" class="sect1" data-anchor="">
+<h1 id="block-acbccd2b6290aae4" data-anchor="">جمع‌بندی</h1>
+
+<p id="block-f7f935785baf9601" data-anchor="">SLO ابزاری برای رسیدن به هدف است: سرویس‌هایی با سطحی از reliability که انتظارات کاربر و نیاز کسب‌وکار را متعادل کنند.</p>
+
+<p id="block-a3924da84cbb76a2" data-anchor="">آسان است زیاده‌روی کنید و برای هر <bdi dir="ltr" lang="en">API</bdi> که می‌بینید یا هر تعامل کاربر در برنامه SLO بگذارید. همه‌چیز به SLO نیاز ندارد و هر SLO هم به هشدار نیاز ندارد. هدف این تلاش‌ها داشتن ابزاری است که توافق سازمانی دربارهٔ performance پذیرفتنی را ممکن کند و هنگام نیاز منابع مهندسی را برای بهبود آن به کار بیندازد. بنابراین بهترین SLO آن است که نیاز کاربر و کسب‌وکار را بهتر مدل کند. پایبندی متعصبانه به ساختار ثابت به‌خودی‌خود مزیت نیست.</p>
+
+<p id="block-507d06f9bc2bc873" data-anchor="">در <bdi dir="ltr">10</bdi> سال پس از انتشار چاپ اول این کتاب، دربارهٔ بعضی جنبه‌های SLO به دید تازه‌ای رسیده‌ایم. یک چیز ثابت مانده است: توان SLO در ساخت درک مشترک از موفقیت میان مهندسی، عملیات، توسعهٔ محصول و کسب‌وکار است. وقتی سنجیده طراحی شوند، پیوسته با پیامد مناسب اجرا و منظم به‌روز شوند، ابزار قدرتمندی برای اولویت‌بندی کار مهندسی می‌شوند. کمک می‌کنند منابع مهندسی به ارزشمندترین بهبودهای reliability برای کاربر و کسب‌وکار بروند.</p>
+</div></section>
+<div data-type="footnotes" id="block-f6dcb0b4c07c85c8" data-anchor=""><p id="id1546" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1546-marker" data-fragment="id1546-marker">1</a></sup> SLOها یک بخش از چارچوب‌اند و اغلب به‌طور ضمنی به کل چارچوب اشاره می‌کنند.</p><p id="id1556" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1556-marker" data-fragment="id1556-marker">2</a></sup> برای جزئیات بسیار بیشتر <a href="https://sre.google/workbook/alerting-on-slos">فصل <bdi dir="ltr">5</bdi> از <em>The Site Reliability Workbook</em></a> را ببینید.</p><p id="id1558" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1558-marker" data-fragment="id1558-marker">3</a></sup> در کل SLO کمتر را ترجیح دهید، چون توجه و اثرگذاری در محدودهٔ کوچک‌تر مؤثرتر است. البته مواقعی <span id="id1627" data-type="indexterm" data-anchor=""></span>هست که می‌شود شمار زیادی SLO را با موفقیت مدیریت کرد، همان‌طور که در ادامهٔ فصل می‌بینیم.</p><p id="id1576" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1576-marker" data-fragment="id1576-marker">4</a></sup> استدلال دیگر این است که سیستمی که برای تعداد کمی مشتری مهم‌تر ساخته شده، اغلب با هزینهٔ نسبی بسیار کمتری برای دیگران هم گسترش می‌یابد. به عبارت دیگر، اگر برای بعضی انجامش می‌دهید، شاید رساندن فایده‌اش به همهٔ کاربران تلاش زیادی نخواهد.</p><p id="id1582" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1582-marker" data-fragment="id1582-marker">5</a></sup> منبع سودمند برای عملیاتی‌کردن، <a href="https://oreil.ly/YtHl-">ارائهٔ Alex Palcuie در SRECon <bdi dir="ltr">2022</bdi> با نام «Going from <bdi dir="ltr">30</bdi> to <bdi dir="ltr">3</bdi> Million SLOs»</a> است.</p><p id="id1591" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1591-marker" data-fragment="id1591-marker">6</a></sup> <a href="https://oreil.ly/ciCpe">John Looney، کارمند سابق Google</a>، در گفت‌وگویی شخصی می‌گوید <span id="id1628" data-type="indexterm" data-anchor=""></span>هر یک تا دو فصل با مصرف‌کنندگان سرویسش گفت‌وگو می‌کرد تا پرسش‌هایی مثل «دارید کم‌کم از SLO ناراضی می‌شوید؟» بپرسد و گاهی چیزی در این مایه‌ها بگوید: «می‌دانید که اغلب بهتر از SLO اعلام‌شده عمل می‌کنیم. خیلی به آن عادت نکنید.»</p><p id="id1624" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1624-marker" data-fragment="id1624-marker">7</a></sup> Code Yellow در Google دومین سطح اولویت برای مشکلات است. وقتی چنین رویدادی رخ دهد، فوراً توسعهٔ قابلیت را متوقف می‌کنیم و تیمی موقت برای رسیدگی به مشکل تشکیل می‌دهیم.</p><p id="id1626" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/id1626-marker" data-fragment="id1626-marker">8</a></sup> مثلاً <a href="https://oreil.ly/YXeoD">برنامهٔ remediation مربوط به Meltdown و Spectre</a> در Microsoft.</p></div></div></section></article>

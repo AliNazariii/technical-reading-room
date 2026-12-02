@@ -1,0 +1,93 @@
+<article><section data-type="appendix" id="block-b50404c84fb03632" data-anchor=""><div id="appg" data-anchor="">
+<h1 id="block-b43a6fbf73c6e398" data-anchor=""><span class="label">Appendix G. </span>Modern Observability: Statistics and ML</h1>
+
+
+<p id="block-c851294564dc07eb" data-anchor="">This appendix provides a deeper look into the statistical and machine
+learning models we use for the intelligent alerting systems
+described in <a data-type="xref" data-chapter="ch09" href="#/read/site-reliability-engineering/ch09/ch09" data-fragment="ch09">Chapter 9</a>. While the chapter
+focuses on the strategic shift away from static thresholds, here we explore the technical underpinnings of how we create alerts
+that are both precise and adaptive.</p>
+
+
+
+
+
+
+<section data-type="sect1" id="block-6e935d4b03421278" data-anchor=""><div id="appn_observability_and_monitoring_appendix_x2_a_statistical_approach_for_error_rates" class="sect1" data-anchor="">
+<h1 id="block-b38c40c34b4d747d" data-anchor="">A Statistical Approach for Error Rates</h1>
+
+<p id="block-87332d998bd57204" data-anchor="">To move away from <span id="id2970" data-type="indexterm" data-anchor=""></span><span id="id2971" data-type="indexterm" data-anchor=""></span><span id="id2972" data-type="indexterm" data-anchor=""></span>static alerting thresholds, we see an opportunity to
+apply a more rigorous statistical approach. Consider one of the most
+common signals: error rates. For any given request, the outcome is
+binary—it either succeeds or fails. This scenario isn’t just a random
+stream of events; it is a classic statistical pattern that we can model
+with a <em>binomial distribution</em>.</p>
+
+<p id="block-c0dce65466850687" data-anchor="">The first step is to teach our system what “normal” looks like for
+each individual service. Instead of a one-size-fits-all threshold, we
+establish a dynamic baseline error probability by analyzing the last two
+weeks of traffic. Without diving too much into mathematical formalisms,
+we use Wilson’s confidence interval to describe the expected
+distribution of errors, and if we go above the maximum expected error
+range, we alert (many statistical methods could be used here with
+similar results, but we have found this one to be robust and easy to
+implement).<sup><a id="id2973-marker" data-type="noteref" data-chapter="app07" href="#/read/site-reliability-engineering/app07/id2973" data-fragment="id2973" role="doc-noteref" data-anchor="">1</a></sup></p>
+
+<p id="block-536ab027e657377b" data-anchor="">This approach is naturally volume-aware. For a low-traffic service, the
+acceptable range of errors is wider, preventing alerts from a few random
+failures. For a high-volume service, the range becomes proportionally
+much tighter, making it sensitive to even minor upticks in the error
+rate that could impact thousands of users. This automatically
+solves the problem our old static thresholds never could, freeing SREs
+from tuning alerts and letting them trust that when an alarm does sound,
+it signifies a real deviation from the norm.</p>
+
+<p id="block-3b67f66bd16e5836" data-anchor="">It is relatively easy to implement and can be done in multiple
+ways, from expressing the binomial test directly in a monitoring system
+query language to building a periodic job that computes the upper bounds of
+the confidence interval and publishes them as a baseline metric for comparison.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-85dbb4d055bcae8b" data-anchor=""><div id="appn_observability_and_monitoring_appendix_x2_handling_cyclical_metrics_with_machine_learning" class="sect1" data-anchor="">
+<h1 id="block-41a92300a24a1935" data-anchor="">Handling Cyclical Metrics with Machine Learning</h1>
+
+<p id="block-07974272b8d07bd3" data-anchor="">In many services, error <span id="id2974" data-type="indexterm" data-anchor=""></span><span id="id2975" data-type="indexterm" data-anchor=""></span>rates are low and typically stable over the
+lifetime of the service. But other metrics, like resource usage (e.g.,
+RAM, CPU), may not be. There may be daily or weekly patterns of peaks and troughs that correspond to how the service is used. How can we alert on unusual behavior for such services? Using simple
+statistical methods like the one described in the previous section won’t work.</p>
+
+<p id="block-318d642b7d63051a" data-anchor="">Instead, we can train a machine learning model that
+predicts what we should expect now based on what was observed in the past. If what we see does not match
+what the model expects, we alert. Models can learn periodic behavior and
+provide confidence bounds. They can be trained for specific types
+of underlying data or be general time-series models, such as <a href="https://oreil.ly/QaS7X">TimesFM</a>.</p>
+
+<p id="block-b8ff9f17955d9841" data-anchor="">ML is incredibly powerful but comes with two important considerations: explainability and
+cost. Not every anomaly is problematic (for example, a one-off event can cause a sudden traffic spike even when the system as a whole is operating as intended), but when it is, it can be difficult
+to explain why. In addition, ML models are significantly more
+expensive than statistical models. Therefore, we can’t simply deploy them
+everywhere and forget about other monitoring approaches.</p>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-e6ac544ef9e80fab" data-anchor=""><div id="a-cost-effective-application:-post-alert-analysis" class="sect1" data-anchor="">
+<h1 id="block-e7dda45606ab0796" data-anchor="">A Cost-Effective Application: Post-Alert Analysis</h1>
+
+<p id="block-3b90e9f9daf01491" data-anchor="">One area where we<span id="id2976" data-type="indexterm" data-anchor=""></span><span id="id2977" data-type="indexterm" data-anchor=""></span> have found ML to be especially effective is
+post-alert analysis of anomalies. In <a data-type="xref" data-chapter="ch10" href="#/read/site-reliability-engineering/ch10/ch10" data-fragment="ch10">Chapter 10</a>, we talked about investigation
+dashboards that are constructed dynamically in response to an alert. At this
+point, we have a strong prior signal (the alert fired), so now
+every anomaly is a potential clue. The cost of using an ML model is
+justified, and also much smaller, as we evaluate only when things are
+broken instead of at regular intervals.</p>
+</div></section>
+<div data-type="footnotes" id="block-509334f2f158eaa6" data-anchor=""><p id="id2973" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="app07" href="#/read/site-reliability-engineering/app07/id2973-marker" data-fragment="id2973-marker">1</a></sup> The Wilson interval score is discussed in the sidebar <a data-type="xref" data-chapter="ch08" href="#/read/site-reliability-engineering/ch08/ch08_using_binomial_testing" data-fragment="ch08_using_binomial_testing">“Using Binomial Testing”</a>.</p></div></div></section></article>

@@ -1,0 +1,534 @@
+<article><section data-type="chapter" id="block-e997fc331cbf0727" data-anchor=""><div id="ch19" class="chapter" data-anchor="">
+<h1 id="block-b67622ab9df4b1b5" data-anchor=""><span class="label">Chapter 19. </span>SRE at the Tipping Point</h1>
+
+
+<p id="block-a9e3b5fc938e06af" data-anchor="">It is now possible to instruct a machine to write code to do an
+arbitrary task using colloquial English. While not perfect, the output
+you get is generally usable, and we expect it will only get
+better.<sup><a id="id2689-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2689" data-fragment="id2689" role="doc-noteref" data-anchor="">1</a></sup> This raises many questions.</p>
+
+<p id="block-3fe564b3950bd83a" data-anchor="">Given that AI
+is redefining much of how we understand and approach software
+development, how is what we currently do in SRE likely to change as a result? As the underlying dynamics of development change, what is likely
+to happen to how software is built, maintained, and operated? How will nonfunctional requirements
+such as reliability and security be handled, and in particular, what will
+happen to production-related work? Or, to put it another way, if the cost
+of generating semi-useful lines of code becomes marginal, what becomes
+costly?</p>
+<div data-type="note" id="block-3f9e43e3fdc16d40" data-anchor=""><h6 id="block-94980fd5b1d74baf" data-anchor="">Note</h6>
+<p id="block-821c28f7af0f9171" data-anchor="">Throughout the rest of this chapter, we will use the term “AI dev” to
+mean AI-driven software development (via CLI tool or editor plug-in,
+in-stream, or otherwise). This is distinct from “AI SRE,” which we
+use to mean production engineering activities conducted with the aid of‚ and perhaps sometimes entirely by, AI.</p>
+</div>
+
+
+
+
+
+
+<section data-type="sect1" id="block-b9fd34922abceeda" data-anchor=""><div id="ch19_the_software_development_lifecycle" class="sect1" data-anchor="">
+<h1 id="block-e798bdd41a8ff1ac" data-anchor="">The Software Development Lifecycle</h1>
+
+<p id="block-fb7ac645850a3bce" data-anchor="">Software, at scale, goes <span id="sdlc" data-type="indexterm" data-anchor=""></span><span id="id2690" data-type="indexterm" data-anchor=""></span>through a lifecycle as it is developed and
+deployed. While the precise details vary between organizations and
+projects, most software engineers are familiar with a prototypical
+model that divides software development into distinct phases,
+roughly along the following lines (as shown in <a data-type="xref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/ch19_fig01" data-fragment="ch19_fig01">Figure 19-1</a>): 
+<span class="keep-together"><em>Plan</em> → <em>Analyze</em> → <em>Design</em> →</span>
+<em>Build</em> → <em>Test</em> → <em>Deploy</em> → <em>Maintain</em>. This is a staged, or phased,
+model of the software development lifecycle; there are also SDLC
+models that are not linear, and of course, in practice, phases tend to
+overlap.</p>
+
+<figure id="ch19_fig01" class="figure" data-anchor="">
+<img data-resource="assets/sre2-1901-fad74b2acbc9.jpg" alt="Diagram illustrating a simple linear software development lifecycle with stages: Plan, Analyze, Design, Build, Test, Deploy, Maintain." id="block-5fee62e210591c8b" data-anchor="">
+<figcaption id="block-fb287a156ff1581b" data-anchor=""><span class="label">Figure 19-1. </span>A simple linear software development lifecycle</figcaption>
+</figure>
+<div data-type="note" id="block-af519017ed162adf" data-anchor=""><h6 id="block-832b3a4e5805531d" data-anchor="">Note</h6>
+<p id="block-3207cb317301e4df" data-anchor="">Although it wasn’t present at the very birth of
+computing, the concept of a lifecycle model for software construction dates back about 60 years. A defining moment in its development was the famous 1968 NATO conference on software engineering, where the term
+“software crisis” was first used.<sup><a id="id2691-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2691" data-fragment="id2691" role="doc-noteref" data-anchor="">2</a></sup>
+Simple but reasonable first-take models started to appear after that,
+probably the best known of them being <a href="https://oreil.ly/xA0Q5">Royce’s waterfall model</a> (1970).<sup><a id="id2692-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2692" data-fragment="id2692" role="doc-noteref" data-anchor="">3</a></sup> A succession of other models emerged over the following decades, including the <a href="https://oreil.ly/sqfSe">spiral model</a>,
+<a href="https://oreil.ly/I81Dl">Lean software development</a>,
+<a href="https://oreil.ly/xVogC">continuous delivery</a>,
+and many others.</p>
+</div>
+
+<p id="block-7fb964ba9f121bc7" data-anchor="">A model discards some aspects of the world in order
+to represent a complex thing as a simpler thing that is easier to reason
+about, allowing us to make and test predictions about the
+world. Ultimately, the job of an SDLC model is to discard some
+details about how software gets done in order to give us ways to
+structure our work. It helps us partition and manage the complexity of a
+very complex task.</p>
+
+<p id="block-fd9940f95a90e541" data-anchor="">Two simple but powerful ideas to take from the SDLC are:</p>
+
+<ul id="block-0b385cb42d89908a" data-anchor="">
+<li id="block-58d164d2fdda533e" data-anchor="">
+<p id="block-0266a0a59d367816" data-anchor="">Work is approximately <em>serialized</em>. There are certain stages that
+should be done before other stages, separating concerns—i.e., you
+shouldn’t need to worry about testing while you’re building, or
+about deployment while you’re designing.</p>
+</li>
+<li id="block-15d6539f067c6b71" data-anchor="">
+<p id="block-1f3beffbdd1125b5" data-anchor="">There will be <em>loops</em>. That is, you might go back to certain earlier
+stages and cycle through them again. This is particularly relevant to the
+maintenance phase.</p>
+</li>
+</ul>
+
+<p id="block-817aa3fb95b22eb5" data-anchor="">Together, these two ideas—though somewhat in tension—describe a good
+deal of the activity we do in software engineering: figuring out what to
+do and then how to do<span id="id2693" data-type="indexterm" data-anchor=""></span> it, doing it, then going back to the beginning
+again.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-18102d4e494d739a" data-anchor=""><div id="ch19_the_sdlc_and_non_functional_attributes" data-anchor="">
+<h2 id="block-3ea31a458f621594" data-anchor="">The SDLC and Non-Functional Requirements</h2>
+
+<p id="block-45e656a55696d53f" data-anchor="">Performance, quality, reliability, security, testability, and so on are all important <em>nonfunctional requirements</em> of software, <span id="id2694" data-type="indexterm" data-anchor=""></span><span id="id2695" data-type="indexterm" data-anchor=""></span><span id="id2696" data-type="indexterm" data-anchor=""></span>whose properties can be destroyed by changing a single line of code.  As a result, those attributes cannot be ensured within the scope of just one phase; the work must take place across many phases.</p>
+
+<p id="block-c8d32b9ed319f79d" data-anchor="">Deciding how reliable something should be is a question of requirements
+gathering and resource optimization. As with functional requirements, these decisions are made during the Plan, Analyze, and Design stages. Ideally, SRE becomes involved during the Design phase (see <a data-type="xref" data-chapter="ch07" href="#/read/site-reliability-engineering/ch07/ch07" data-fragment="ch07">Chapter 7</a>), if not
+earlier.</p>
+
+<p id="block-5ee532f5efeab08d" data-anchor="">Building a system capable of meeting those reliability targets requires work across the Design, Test, and Deploy phases—phases less central to pure functional concerns. SRE is often heavily involved in testing, and it is inherently and deeply engaged in deployment and
+maintenance.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-25a1f9edeb14a968" data-anchor=""><div id="ch19_the_sdlc_under_tension_and_transition" data-anchor="">
+<h2 id="block-578a36ac031d1eec" data-anchor="">The SDLC Under Tension and Transition</h2>
+
+<p id="block-e4dc1149532a72ae" data-anchor="">It appears that <span id="id2697" data-type="indexterm" data-anchor=""></span>the cost of emitting moderately specification-compliant
+lines of code is being driven steadily closer to zero, and the speed of
+emitting those lines is also rising rapidly. What are the implications of these trends?</p>
+
+<p id="block-0dbece83ae82c1dd" data-anchor="">The SDLC phases can help us think about a world in which lines of code are produced much more quickly and cheaply (with, so far, mixed effects on quality). The phases themselves haven’t changed: the same requirements still need to be met. But the time spent in each phase has shrunk, in some cases dramatically. As a result, the overall process creates much more output.</p>
+
+<p id="block-3ce7cf260bf7102f" data-anchor="">The increased speed and volume of software delivery are causing great excitement. However, we also discover a paradoxical effect: before AI dev, the work happening in each phase provided more time for incremental adjustment. A build phase lasting two weeks allowed you to make refinements while you were building, but a build phase of two hours doesn’t.</p>
+
+<p id="block-4be97660c6b2fc51" data-anchor="">Getting software in front of customers still helps answer many
+questions about what actually works, and now this can be done faster than ever before. But this
+helps primarily with the <em>functional</em> requirements, not the nonfunctional ones.
+The code being produced is currently about as reliable as
+it ever was—in fact, at the time of writing, there’s some
+<a href="https://oreil.ly/uC2d-">evidence
+that AI-generated code is less reliable</a>—so the historical dynamics
+around defects ending up in production haven’t changed. In other words, if we don’t make additional changes to the way we work, reliability won’t improve. Things will likely still break, and we’ll still need to fix them.</p>
+
+<p id="block-11f9a55457e609ba" data-anchor="">Will this continue forever? We can assume that the software emitted by
+AI will <span id="ai_stwdev" data-type="indexterm" data-anchor=""></span>remain imperfect—the code will not encompass all possible
+features, cover all possible failure scenarios, or implement all security
+requirements without error. Certainly, superhuman AI coding
+performance may become available—but programs that execute
+successfully and produce the desired output aren’t necessarily secure or
+reliable, and the training corpus probably contains many more examples of software that functions correctly than of software that both functions correctly and is highly reliable in production.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-8db036c32316ede0" data-anchor=""><div id="ch19_the_social_sdlc" data-anchor="">
+<h2 id="block-12046e5690dfbaf1" data-anchor="">The Social SDLC</h2>
+
+<p id="block-7db43afea2f8882e" data-anchor="">The SDLC is as much about<span id="id2698" data-type="indexterm" data-anchor=""></span> social interaction and consensus building as it is about effective software delivery, describing communication paths between teams. This is explicit in the earliest
+stages—for example, the planning and analysis phases are mainly about
+understanding a business process, problem, or job to be done on behalf
+of a user, and almost always involve talking to someone. However, even the phases
+of the SDLC that involve a lot of mechanical support, such as testing, have a social component.</p>
+
+<p id="block-31d588bf51f234a3" data-anchor=""><a href="https://oreil.ly/7SVgy">Conway’s law</a> states <span id="id2699" data-type="indexterm" data-anchor=""></span>that
+communication between humans influences the structure of software. AI
+dev changes this. Communication no longer <em>has</em> to flow between
+teams or individuals to take software through the entire lifecycle: it is now possible for a single human, with the aid of a single agent, to take a specification all the way to production.</p>
+
+<p id="block-c0304405b13b25ea" data-anchor="">Although we try to establish an objective framework for definitions of concepts such as security and reliability, nonfunctional work also has a strong social component, relying on how people perceive them and the trade-offs they’re willing to make. Many
+experienced SREs have sat in a post-incident review meeting
+discussing whether to prioritize paid over unpaid traffic, and there is no
+single objectively correct answer to such a question—it’s often a
+matter of reaching consensus among the people in the room.</p>
+
+<p id="block-8c81e2b8e04407e2" data-anchor="">Adding AI to this situation <em>could</em> change it considerably. For example, in the
+scenario just described, AI could recommend a prioritization strategy that is itself subject to human approval; the entire prioritization process could
+be delegated to it (perhaps opaquely, perhaps not); or it could
+redesign the entire system so that prioritization never has
+to be done. Where social consensus previously shaped conventions that played out across the SDLC, AI-assisted software engineering will likely change this, including
+in production work. More of our work is based on conventions and rules of
+thumb than we often realize, and we should be prepared for AI-assisted software development to expose established ways of working to more rigorous
+scrutiny than they’ve ever received before.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-028b74019af16652" data-anchor=""><div id="ch19_production_work_in_the_era_of_ai_dev" class="sect1" data-anchor="">
+<h1 id="block-963d350e2a97b865" data-anchor="">Production Work in the Era of AI Dev</h1>
+
+<p id="block-70ba1d2c19f6a27e" data-anchor="">SRE is particularly <span id="id2700" data-type="indexterm" data-anchor=""></span><span id="id2701" data-type="indexterm" data-anchor=""></span>interested in the transition from testing to
+deployment. We expect the
+pre-deployment SDLC phases to become increasingly compressed as AI dev makes it easier to
+commingle activities that were previously separate. For
+example, it has long been considered good practice to run unit tests directly
+after writing new code, and many practitioners swore by test-driven
+development (TDD), while more comprehensive testing was left until later.
+However, running previously expensive, resource-hungry full-system
+tests essentially continuously is becoming close to best practice for managing AI
+systems. Automated evaluation is critical to many processes working at
+this speed, since humans no longer have the capacity to directly
+supervise them. In this world, building and testing converge.</p>
+
+<p id="block-526c5bfa851da151" data-anchor="">Other SDLC phases are likely to converge as well. For example, knowledge
+gained during building can and should<sup><a id="id2702-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2702" data-fragment="id2702" role="doc-noteref" data-anchor="">4</a></sup> influence how both humans and
+agents design software, rather than design influencing building unidirectionally.
+Agentic software objects as currently constructed are challenged by the
+need to strongly separate things, so it seems the direction is toward
+mixing them up. But the hard boundary imposed by deployment, and the
+consequences of getting it wrong, are unchanged, even if it’s possible to
+produce lines of code at an accelerated rate. Organizations still need
+to deliver a quality user experience, are still exposed to different
+potential risks, may have certain legal or commercial obligations, want
+to make money from their software, and so on. The post-deployment world
+doesn’t really care whether you are AI-ing or not.</p>
+
+<p id="block-304bb29db728aace" data-anchor="">So if the way we approach production remains unchanged, what does
+change? Here are our best guesses as to what is likely to happen in this
+nondeterministic future.</p>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-f0da587e4fd5f258" data-anchor=""><div id="ch19_the_rate_of_change" data-anchor="">
+<h2 id="block-d1abb913252a9cf1" data-anchor="">Rate of Change</h2>
+
+<p id="block-b281b5e78faf0943" data-anchor="">Under AI dev, we will reach<span id="sdlc_ai_spdsd" data-type="indexterm" data-anchor=""></span><span id="aidev_cdchng_prodprbms" data-type="indexterm" data-anchor=""></span> an important milestone: <em>the rate of code
+changes reaching production will very likely pass the point where human
+timescales allow for action.</em></p>
+
+<p id="block-f98618cf61040867" data-anchor="">Tactically, this acceleration makes traditional cherry-picking
+increasingly difficult as a means of resolving production problems. This technique
+assumes that the development trunk is stable enough to select a
+subset of changes from which to build a custom binary. However, the trunk
+may be moving too fast to be considered stable, making this impractical.
+Rolling forward may become the primary method for changing production, with
+rollbacks less feasible, whether they are executed by humans or machines—the inverse of traditional SRE preference.</p>
+
+<p id="block-c059234df77ac6fb" data-anchor="">Critically, if <em>nothing else changes</em> but you speed up delivery by 10×, with high probability, you’ll get 10× the incidents, 10× the weird
+interactions between subsystems, 10× the resource depletion,
+etc.<sup><a id="id2703-marker" data-type="noteref" data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2703" data-fragment="id2703" role="doc-noteref" data-anchor="">5</a></sup> Expect to see more
+problems more rapidly —and if automation is developed to handle the easy
+cases, SREs will likely see the complex, difficult cases at
+approximately the rate they saw the easy ones in the past. (And how will you learn to handle the hard problems without having practiced on easy ones first?)</p>
+
+<p id="block-5bad0770f4c4fb23" data-anchor="">Of course, AI can help on the preventative side as well. Projects
+that proactively mine system topologies, source code, post-incident
+reports, and so on for ideas and practical approaches that can be applied across the board will likely become more common—perhaps in combination with
+approaches discussed elsewhere in this book, such as STPA. Similarly, we can leverage the stabilizing effects of AI by supplementing human review
+with test frameworks, eval frameworks, LLM cross-judging, and
+direct user feedback to<span id="id2704" data-type="indexterm" data-anchor=""></span><span id="id2705" data-type="indexterm" data-anchor=""></span> help manage risk.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-6d38a185563884e1" data-anchor=""><div id="ch19_strategic_incoherence_and_technical_debt" data-anchor="">
+<h2 id="block-f7aea1bc4eae612f" data-anchor="">Strategic Incoherence and Technical Debt</h2>
+
+<p id="block-1fc29fc6a7bfd2e3" data-anchor="">Software behavior emerges from the interaction of
+services and systems, the data they consume, and user behavior. With
+more software, we’ll likely see more of those emergent effects, and most
+testing approaches are poorly equipped to detect them. A
+key characteristic of today’s AI dev<span id="id2706" data-type="indexterm" data-anchor=""></span><span id="id2707" data-type="indexterm" data-anchor=""></span><span id="id2708" data-type="indexterm" data-anchor=""></span> output is a thing we call
+<em>strategic incoherence</em>: the systems are capable of performing quite
+sophisticated low-context tasks, but as their feature sets are extended again and again, their overall coherence tends to degrade. One common manifestation is that particular implementations get
+reproduced in slightly different ways throughout the codebase (violating the
+<a href="https://oreil.ly/KpRhf">Don’t Repeat
+Yourself principle</a>), but this can occur on a subsystem level as
+well as a class level. There’s also a potential negative feedback loop
+here: as duplication increases, system complexity may grow to
+overload the context window, and AI dev is unable to make meaningful
+progress under these conditions. In this way, AI dev systems can
+become tireless generators of technical debt—and
+technical debt often incurs
+<a href="https://oreil.ly/JeWqE">an
+interest payment in production</a>.</p>
+
+<p id="block-5ab4b2ec51b164f9" data-anchor="">Approaches like specification-driven development are a way to overcome
+purely local optimization and incremental delivery. It’s the same as in
+human-driven software engineering: documenting general design
+principles, system architecture, and so on helps both humans and AI systems stay aligned.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-cf16fe4e99e6c4aa" data-anchor=""><div id="ch19_versioning" data-anchor="">
+<h2 id="block-0a21a975e37e330d" data-anchor="">Versioning</h2>
+
+<p id="block-4a053bdd085f2866" data-anchor="">Similarly, at <em>very</em> rapid change <span id="id2709" data-type="indexterm" data-anchor=""></span><span id="id2710" data-type="indexterm" data-anchor=""></span>application rates, versioning as a way
+of partitioning risk starts to break down. By the time you’ve chosen a
+particular version of things (APIs, binaries, on-the-wire protocols),
+what’s shipping already may have changed. There might have to be
+per-request, per-session, or per-user versioning. Answering questions
+like “What’s actually running?” becomes nontrivial. Production
+resolution techniques that relied on stable versioning are less
+relevant. It is possible to live in such a universe, but it is very
+demanding.</p>
+
+<p id="block-6a91116dfe02a62f" data-anchor="">One approach is revisiting how large-scale production environments were
+handled in the past. We went from one machine being up or down—a
+kind of Boolean model—to a production environment composed of
+hundreds or thousands of machines, some of which are up and some down at any given moment. We might treat the idea of versioning
+similarly: we don’t need everything to be on one version, and in practice that’s rarely
+the case anyway, but we do need to control the circumstances under
+which transitions occur.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a9daa5479aebf099" data-anchor=""><div id="ch19_staging_and_test_environments" data-anchor="">
+<h2 id="block-c44206a6b33cd511" data-anchor="">Staging and Test Environments</h2>
+
+<p id="block-0be44ea85b38aa60" data-anchor="">Staging environments <span id="id2711" data-type="indexterm" data-anchor=""></span><span id="id2712" data-type="indexterm" data-anchor=""></span>may also struggle to produce behavior
+usefully representative of production. If production scales
+substantially in size as well as in the rate and volume of changes (common as the
+total amount of deployed software increases), setting up and maintaining these environments could
+become infeasible.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-a1d3be1b3c77860a" data-anchor=""><div id="ch19_production_debugging" data-anchor="">
+<h2 id="block-8ab999b25890326b" data-anchor="">Production Debugging</h2>
+
+<p id="block-fd545ca576ddbf1a" data-anchor="">Production debugging is <span id="id2713" data-type="indexterm" data-anchor=""></span><span id="id2714" data-type="indexterm" data-anchor=""></span>widely understood as the province of SRE. If the
+pace of change continues to accelerate as it has been, incident
+resolution and information gathering will likely require extensive tooling support. Furthermore, as the amount of deployed software grows exponentially,
+we can no longer rely on humans having read and reviewed enough of the codebase to build the context needed for production debugging.
+Instead, we will need to build that context on the fly, using tools
+(potentially lossy or probabilistic ones) to infer what happened. We will also need to infer the expected behavior on the
+fly, and most likely roll forward to the right behavior while the
+system continues to change underneath us.</p>
+
+<p id="block-7579ec408cfaed28" data-anchor="">If the rate of deployment
+continues to scale indefinitely, it will eventually become too
+problematic to do this manually at all. However, current tools are
+not designed to handle that scale either. This might ultimately motivate the construction of a large number of separate
+production environments, which are automatically deleted and replaced as they fail when automatic recovery attempts are exhausted.</p>
+
+<p id="block-30d01d395f85350a" data-anchor="">Socially and emotionally speaking, there is likely to be some negative
+impact on SREs, who derive part of their professional identity from being able to
+figure things out on their own in high-pressure situations. That said,
+tool-supported investigations may still inspire the same feelings.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-d8af5342f845b813" data-anchor=""><div id="ch19_incidents" data-anchor="">
+<h2 id="block-91e90c60051e69a7" data-anchor="">Incidents</h2>
+
+<p id="block-9806963e0c78b5cc" data-anchor="">Until full artificial general <span id="id2715" data-type="indexterm" data-anchor=""></span><span id="id2716" data-type="indexterm" data-anchor=""></span>intelligence (AGI) is available, we expect
+that humans will remain necessary to both prevent and respond to software
+failures. The primary reason is that software failures are
+inherently unpredictable, and current token-prediction AI techniques do
+not work well on out-of-sample cases. The <a href="https://oreil.ly/DcwDk">unknown unknown category of
+incidents</a> will continue to exist in any system where either the
+software or its inputs are changing, and that’s doubly true when both
+are.</p>
+
+<p id="block-c2f850d12c183e40" data-anchor="">Current-generation LLMs have a nonzero probability of hallucinating,
+especially in complex situations, and public-facing outages often demand
+a certain degree of human accountability and explainability regardless
+of the capabilities of automated systems.</p>
+
+<p id="block-aeb91c6ad4a40f44" data-anchor="">Incidents themselves are likely to take longer to resolve as well, since greater system complexity can result in longer and more complex causal
+chains. The old jokes about
+<a href="https://oreil.ly/Efoki">production
+outages being murder mysteries</a> imply that we are heading more toward
+the world of multiple suspects being involved than lone wolves. Systems that
+track production changes are therefore likely to become even more important.</p>
+
+<p id="block-e8d6ee066c3b5212" data-anchor="">Another potential outcome is that incident response tools become
+so effective at resolving problems quickly that prevention efforts become underresourced. It’s also possible that if responding to failures becomes cheap enough, organizations may start to place less value on systemic prevention, which is relatively more difficult.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-3d01e94d42b43ae2" data-anchor=""><div id="ch19_skill_erosion" data-anchor="">
+<h2 id="block-873b35a041cd1a3d" data-anchor="">Skill Erosion</h2>
+
+<p id="block-3080e896283fb6af" data-anchor="">Unexercised skills naturally lose <span id="id2717" data-type="indexterm" data-anchor=""></span><span id="id2718" data-type="indexterm" data-anchor=""></span>fluency and relevance over time: we
+practice the Wheel
+of Misfortune (see <a data-type="xref" data-chapter="ch05" href="#/read/site-reliability-engineering/ch05/ch05" data-fragment="ch05">Chapter 5</a>) for a reason. New debugging tools and more complex
+scenarios won’t change this.</p>
+
+<p id="block-1513f1eeabcabab9" data-anchor="">Similarly, we may struggle with the difficulties inherent in relying on a machine whose suggestions are right only some proportion of the
+time. It’s definitely easier to just press that button—but
+sometimes as a result, things fail catastrophically. This risk is
+amplified because SREs tend to deal with rare and exceptional events at
+the tail end of the probability distribution. Tools that provide useful
+answers only for common or moderately uncommon events are not necessarily that
+useful for those of us who have to deal regularly with highly unusual events.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-738fb5d85f51b19b" data-anchor=""><div id="ch19_observability_and_monitoring" data-anchor="">
+<h2 id="block-7377be4282db5777" data-anchor="">Observability and Monitoring</h2>
+
+<p id="block-ad4c3d7d92221b13" data-anchor="">A bright spot is<span id="id2719" data-type="indexterm" data-anchor=""></span><span id="id2720" data-type="indexterm" data-anchor=""></span> that the cost of introducing high-quality
+observability is likely to drop substantially. It’s already easier than ever to
+introduce new metrics in code and follow that through to collection, aggregation, display, and so on. However, we are likely to
+see two obvious downsides from this: first, a proliferation of metrics,
+aggregations, and dashboards; and second, duplication of those metrics,
+as AI dev systems are unlikely to consistently deduplicate metric generation at the source. Conversely, AI SRE is
+very likely to become the de facto observability layer on top of a set
+of ever-changing—possibly even dynamically generated—telemetry.</p>
+
+<p id="block-16c9c43903e60fae" data-anchor="">The observability of AI systems themselves remains a hugely
+complex problem. Although it may well get better, there is still considerable work to do before we can reliably understand what agentic systems did, how they did it, and why. The <em>why</em> is, unfortunately, critical to establish for
+production changes, and without that context, the search space for debugging increases
+dramatically.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-36e94bc1030f40e4" data-anchor=""><div id="ch19_formal_methods" data-anchor="">
+<h2 id="block-f7b739681ea704a8" data-anchor="">Formal Methods</h2>
+
+<p id="block-46769654ed19e36a" data-anchor="">Another bright spot is that using formal methods<span id="id2721" data-type="indexterm" data-anchor=""></span> to describe system
+behavior is becoming increasingly tractable and efficient. Systems that are constructed in this way can provide guarantees about certain aspects of their behavior, making them more reliable than systems that are not (although formal methods will still need to be complemented by comprehensive testing). We regard this as a very promising area and talk
+about it more in <a data-type="xref" data-chapter="ch14" href="#/read/site-reliability-engineering/ch14/ch14" data-fragment="ch14">Chapter 14</a>.</p>
+</div></section>
+
+
+
+
+
+
+
+
+<section data-type="sect2" id="block-97ef0e5a641eeb7c" data-anchor=""><div id="ch19_leadership_and_the_interpretation_of_value" data-anchor="">
+<h2 id="block-53d8b2567869ffc7" data-anchor="">Leadership and the Interpretation of Value</h2>
+
+<p id="block-c74696bb0d66d131" data-anchor="">This harks back to <span id="id2722" data-type="indexterm" data-anchor=""></span><span id="id2723" data-type="indexterm" data-anchor=""></span>questions of the social construction of value. To be
+clear, we see nothing that indicates to us that the job of running
+production is going to become less important or less difficult. But we do anticipate that SREs are going to be equipped with many
+more tools to do their jobs. It might well become impossible to do the
+job without those tools. Furthermore, while innovation is
+necessary, it seems unlikely that all of those tools can be
+successfully agentic, at least in the short term.</p>
+
+<p id="block-a3ebd3e486f1c7d6" data-anchor="">However, we are practitioners, and we naturally have a strong bias
+toward valuing that activity. It is possible that as the work mix changes,
+and agentic SRE takes on more of the post-deployment activity, what we
+do may also change. For example, we have
+<a href="https://oreil.ly/mBz-j">previously likened</a>
+the role of the Google SRE to what the outside
+world calls a “staff engineer”: someone who is skilled with code but maintains a holistic view of the software and the teams that build and operate it. Perhaps the
+pre-deployment work of SREs will become even more important.</p>
+</div></section>
+</div></section>
+
+
+
+
+
+
+<section data-type="sect1" id="block-c18306488636342a" data-anchor=""><div id="ch19_conclusion" class="sect1" data-anchor="">
+<h1 id="block-8244023b4d1ff227" data-anchor="">Conclusion</h1>
+
+<p id="block-344c83085ea75252" data-anchor="">The way we make software is likely to continue to change, and the constraints that
+motivate how we do so are becoming less and less relevant. As a result,
+nonfunctional requirements in general, and specifically how SRE ends up
+fulfilling its traditional mission, are also likely to change.</p>
+
+<p id="block-31571a9555bc7b6d" data-anchor="">In the absence of AGI and perfect pull requests, the constraints
+of the production domain are likely here to stay. It is meaningful to
+push something to production. Every time you do so is an opportunity for
+the world model envisioned by the change to fail, and at the time of
+writing, AI dev does not have a great world model itself. AI SRE tooling
+may help with some of that, but there will be more (and more complex)
+unknown unknowns as the size of the complexity space grows exponentially along with the size of the codebase. Incidents are likely to be the front
+lines of this conflict, and it seems likely that even excellent-quality
+agents will be unable to completely avoid creating difficult-to-resolve
+problems—even our best teams struggle with that today. At the moment,
+humans as the understanders-of-last-resort is the best approach we have,
+even if we move from comprehension at the moment of creation to
+comprehension at the moment of failure.</p>
+
+<p id="block-2d5a0750aa4e433a" data-anchor="">Just as the SDLC is now ripe for reworking, SRE itself is at a
+tipping point. The assumptions underlying much of our work are being
+invalidated, and the way forward is not yet fully clear. But we believe
+that certain things are not going to change—the constraints of
+production, in particular—and in a sense, AI SRE is assistance for
+what has always been very demanding work. If as a result we all become more
+like staff engineers—i.e., individuals with a holistic approach to a
+system, people who know it both broadly and deeply—and are still
+professionals steeped in software, we might even welcome that change.</p>
+</div></section>
+<div data-type="footnotes" id="block-650eedbbe217f3d5" data-anchor=""><p id="id2689" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2689-marker" data-fragment="id2689-marker">1</a></sup> Questions remain about how quickly the quality will improve, which domains it works well and poorly for, and the larger social and environmental effects that are likely to flow from all this; this chapter will not tackle them.</p><p id="id2691" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2691-marker" data-fragment="id2691-marker">2</a></sup> See section 7.1.2 in the <a href="https://oreil.ly/5vgH6">conference notes</a>.</p><p id="id2692" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2692-marker" data-fragment="id2692-marker">3</a></sup> Ironically, given its subsequent widespread adoption, Royce explicitly described the waterfall model as “risky and invit[ing] failure,” proposing several other features to mitigate the risks.</p><p id="id2702" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2702-marker" data-fragment="id2702-marker">4</a></sup> Royce argued this in the original <a href="https://oreil.ly/mR1ch">waterfall model paper</a>, for example.</p><p id="id2703" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch19" href="#/read/site-reliability-engineering/ch19/id2703-marker" data-fragment="id2703-marker">5</a></sup> The relationship might not be fully linear, but it seems unlikely that we’ll get lucky with it being sublinear.</p></div></div></section></article>

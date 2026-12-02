@@ -1,0 +1,827 @@
+<article><section data-type="chapter" id="block-c2c3ea6548d93780" data-anchor=""><div id="larger_testing" class="chapter" data-anchor="">
+<h1 id="block-c5982d479faab388" data-anchor=""><span class="label">Chapter 14. </span>Larger Testing</h1>
+
+<p class="byline" id="block-dfac9dbeffa5b5dd" data-anchor="">Written by Joseph Graves</p>
+
+<p class="byline" id="block-b7b3cfd303b0ba41" data-anchor="">Edited by Tom Manshreck</p>
+
+<p id="block-0e59952fcceab1ba" data-anchor="">In previous chapters, we have recounted how a testing culture was established at Google and how small unit tests became a fundamental part of the developer workflow.<span id="ix_lrgtst" data-type="indexterm" data-anchor=""></span> But what about other kinds of tests? It turns out that Google does indeed use many larger tests, and these comprise a significant part of the risk mitigation strategy necessary for healthy software engineering. But these tests present additional challenges to ensure that they are valuable assets and not resource sinks. In this chapter, we’ll discuss what we mean by “larger tests,” when we execute them, and best practices for keeping them effective.<span id="idm46445090616264" data-type="indexterm" data-anchor=""></span></p>
+
+<section data-type="sect1" id="block-9cf320d4b34e2a33" data-anchor=""><div id="what_are_larger_testsquestion_mark" class="sect1" data-anchor="">
+<h1 id="block-f62dd6096acff2e9" data-anchor="">What Are Larger Tests?</h1>
+
+<p id="block-d8e2f613b95a0369" data-anchor="">As mentioned previously, Google has specific notions of test size.<span id="idm46445090612872" data-type="indexterm" data-anchor=""></span> Small tests are restricted to one thread, one process, one machine. Larger tests do not have the same restrictions. <span id="idm46445090611400" data-type="indexterm" data-anchor=""></span>But Google also has notions of test <em>scope</em>. A unit test necessarily is of smaller scope than an integration test.<span id="idm46445090609912" data-type="indexterm" data-anchor=""></span> And the largest-scoped tests (sometimes called end-to-end or system tests) typically involve several real dependencies and fewer test doubles.<span id="idm46445090608648" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-fb0d7694513d163b" data-anchor="">Larger tests are many things that small tests are not. They are not bound by the same constraints; thus, they can exhibit the <span id="idm46445090606904" data-type="indexterm" data-anchor=""></span>following characteristics:</p>
+
+<ul id="block-5c84e4d85a06f6bc" data-anchor="">
+	<li id="block-525c9ea0fc4411a5" data-anchor="">
+	<p id="block-78e254c30512bfd7" data-anchor="">They may be slow. Our large tests have a default timeout of 15 minutes or 1 hour, but we also have tests that run for multiple hours or even days.</p>
+	</li>
+	<li id="block-2213262f8329ffd2" data-anchor="">
+	<p id="block-0996468a23b019b7" data-anchor="">They may be nonhermetic. Large tests may share resources with other tests and traffic.</p>
+	</li>
+	<li id="block-0190e042ddb3e4ef" data-anchor="">
+	<p id="block-5ad482f697567da6" data-anchor="">They may be nondeterministic. If a large test is nonhermetic, it is almost impossible to guarantee determinism: other tests or user state may interfere with it.</p>
+	</li>
+</ul>
+
+<p id="block-6a8749c5070e4e92" data-anchor="">So why have larger tests? Reflect back on your coding process. How do you confirm that the programs you write actually work? <span id="idm46445090602008" data-type="indexterm" data-anchor=""></span><span id="idm46445090600792" data-type="indexterm" data-anchor=""></span>You might be writing and running unit tests as you go, but do you find yourself running the actual binary and trying it out yourself? And when you share this code with others, how do they test it? By running your unit tests, or by trying it out themselves?</p>
+
+<p id="block-eebbdca00576f4a3" data-anchor="">Also, how do you know that your code continues to work during upgrades? Suppose that you have a site that uses the Google Maps API and there’s a new API version. Your unit tests likely won’t help you to know whether there are any compatibility issues. You’d probably run it and try it out to see whether anything broke.</p>
+
+<p id="block-88ededab9073eb92" data-anchor="">Unit tests can give you confidence about individual functions, objects, and modules, but large tests provide more confidence that the overall system works as intended. And having actual automated tests scales in ways that manual testing does not.</p>
+
+<section data-type="sect2" id="block-93ae729ffbdb5f63" data-anchor=""><div id="fidelity" class="sect2" data-anchor="">
+<h2 id="block-45f6c89ba9bc549c" data-anchor="">Fidelity</h2>
+
+<p id="block-ab7bf93ac97ee060" data-anchor="">The primary<span id="idm46445090596072" data-type="indexterm" data-anchor=""></span> reason larger tests exist<span id="idm46445090594728" data-type="indexterm" data-anchor=""></span> is to address <em>fidelity</em>. Fidelity is the property by which a test is reflective of the real behavior<span id="idm46445090593000" data-type="indexterm" data-anchor=""></span> of the system under test (SUT).</p>
+
+<p id="block-5548bcaafbe50eef" data-anchor="">One way of envisioning fidelity is in terms of the environment. As <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/scale_of_increasing_fidelity" data-fragment="scale_of_increasing_fidelity">Figure 14-1</a> illustrates, unit tests bundle a test and a small portion of code together as a runnable unit, which ensures the code is tested but is very different from how production code runs. Production itself is, naturally, the environment of highest fidelity in testing. There is also a spectrum of interim options. A key for larger tests is to find the proper fit, because increasing fidelity also comes with increasing costs and (in the case of production) increasing risk of failure.</p>
+
+<figure id="scale_of_increasing_fidelity" class="figure" data-anchor=""><img data-resource="assets/seag-1401-4bd288717517.png" alt="Scale of increasing fidelity" width="1012" height="153" id="block-e0dfd5259f267bd2" data-anchor="">
+<figcaption id="block-a2d9a47a7b9bf247" data-anchor=""><span class="label">Figure 14-1. </span>Scale of increasing fidelity</figcaption>
+</figure>
+
+<p id="block-c893d042f3fb7039" data-anchor="">Tests can also be measured in terms of how faithful the test content is to reality. Many handcrafted, large tests are dismissed by engineers if the test data itself looks unrealistic. Test data copied from production is much more faithful to reality (having been captured that way), but a big challenge is how to create realistic test traffic <em>before</em> launching the new code. <span id="idm46445090587176" data-type="indexterm" data-anchor=""></span>This is particularly a problem in artificial intelligence (AI), for which the “seed” data often suffers from intrinsic bias. And, because most data for unit tests is handcrafted, it covers a narrow range of cases and tends to conform to the biases of the author. The uncovered scenarios missed by the data represent a fidelity gap in the tests.</p>
+</div></section>
+
+<section data-type="sect2" id="block-7437086dd22eeac2" data-anchor=""><div id="common_gaps_in_unit_tests" class="sect2" data-anchor="">
+<h2 id="block-88f9b02b1305dc7e" data-anchor="">Common Gaps in Unit Tests</h2>
+
+<p id="block-0586f152e428020a" data-anchor="">Larger tests might also be necessary where smaller tests fail. <span id="ix_lrgtstut" data-type="indexterm" data-anchor=""></span><span id="ix_unttst" data-type="indexterm" data-anchor=""></span>The subsections that follow present some particular areas where unit tests do not provide good risk mitigation coverage.</p>
+
+<section data-type="sect3" id="block-06da988511f73888" data-anchor=""><div id="unfaithful_doubles" class="sect3" data-anchor="">
+<h3 id="block-3aa9b0b64781905e" data-anchor="">Unfaithful doubles</h3>
+
+<p id="block-56ac0f9c364f61d4" data-anchor="">A single unit test typically covers one class or module. <span id="idm46445090578920" data-type="indexterm" data-anchor=""></span><span id="idm46445090577704" data-type="indexterm" data-anchor=""></span>Test doubles (as discussed in <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/test_doubles" data-fragment="test_doubles">Chapter 13</a>) are frequently used to eliminate heavyweight or hard-to-test dependencies. But when those dependencies are replaced, it becomes possible that the replacement and the doubled thing do not agree.</p>
+
+<p id="block-520e1139194e1098" data-anchor="">Almost all unit tests at Google are written by the same engineer who is writing the unit under test. When those unit tests need doubles and when the doubles used are mocks, it is the engineer writing the unit test defining the mock and its intended behavior. But that engineer usually did <em>not</em> write the thing being mocked and can be misinformed about its actual behavior. The relationship between the unit under test and a given peer is a behavioral contract, and if the engineer is mistaken about the actual behavior, the understanding of the contract is invalid.</p>
+
+<p id="block-1b92b9b4075797cf" data-anchor="">Moreover, mocks become stale.<span id="idm46445090573304" data-type="indexterm" data-anchor=""></span> If this mock-based unit test is not visible to the author of the real implementation and the real implementation changes, there is no signal that the test (and the code being tested) should be updated to keep up with the changes.</p>
+
+<p id="block-e0b4d7fba5623a6b" data-anchor="">Note that, as mentioned in <a data-type="xref" data-chapter="ch13" href="#/read/software-engineering-at-google/ch13/test_doubles" data-fragment="test_doubles">Chapter 13</a>, if teams provide fakes for their own services, this concern is mostly alleviated.</p>
+</div></section>
+
+<section data-type="sect3" id="block-5b51e728e12984f6" data-anchor=""><div id="configuration_issues" class="sect3" data-anchor="">
+<h3 id="block-853b9ca4276350df" data-anchor="">Configuration issues</h3>
+
+<p id="block-4bbacb28836ff7a2" data-anchor="">Unit tests cover code within a given binary. <span id="idm46445090568904" data-type="indexterm" data-anchor=""></span><span id="idm46445090567928" data-type="indexterm" data-anchor=""></span>But that binary is typically not completely self-sufficient in terms of how it is executed. Usually a binary has some kind of deployment configuration or starter script. Additionally, real end-user-serving production instances have their own configuration files or configuration databases.</p>
+
+<p id="block-2aafa0fc2c9b1050" data-anchor="">If there are issues with these files or the compatibility between the state defined by these stores and the binary in question, these can lead to major user issues. Unit tests alone cannot verify this compatibility.<sup><a id="ch01fn140-marker" data-type="noteref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn140" data-fragment="ch01fn140" role="doc-noteref" data-anchor="">1</a></sup> Incidentally, this is a good reason to ensure that your configuration is in version control as well as your code, because then, changes to configuration can be identified as the source of bugs as opposed to introducing random external flakiness and can be built in to large tests.</p>
+
+<p id="block-1427fe31b55472cc" data-anchor="">At Google, configuration changes are the number one reason for our major outages. This is an area in which we have underperformed and has led to some of our most embarrassing bugs. For example, there was a global Google outage back in 2013 due to a bad network configuration push that was never tested. Configurations tend to be written in configuration languages, not production code languages. They also often have faster production rollout cycles than binaries, and they can be more difficult to test. All of these lead to a higher likelihood of failure. But at least in this case (and others), configuration was version controlled, and we could quickly identify the culprit and mitigate the issue.</p>
+</div></section>
+
+<section data-type="sect3" id="block-6b5239e79b775f60" data-anchor=""><div id="issues_that_arise_under_load" class="sect3" data-anchor="">
+<h3 id="block-d015780a6029711f" data-anchor="">Issues that arise under load</h3>
+
+<p id="block-0e778d19d1518735" data-anchor="">At Google, unit tests are intended to be small<span id="idm46445090559928" data-type="indexterm" data-anchor=""></span> and fast because they need to fit into our standard test execution infrastructure and also be run many times as part of a frictionless developer workflow. But performance, load, and stress testing often require sending large volumes of traffic to a given binary. These volumes become difficult to test in the model of a typical unit test. And our large volumes are big, often thousands or millions of queries per second (in the case of ads, <a href="https://oreil.ly/brV5-">real-time bidding</a>)!</p>
+</div></section>
+
+<section data-type="sect3" id="block-20bcca54815cd4df" data-anchor=""><div id="unanticipated_behaviorscomma_inputscomm" class="sect3" data-anchor="">
+<h3 id="block-a31ee86a75305b1e" data-anchor="">Unanticipated behaviors, inputs, and side effects</h3>
+
+<p id="block-ffd9aa24a7208d28" data-anchor="">Unit tests are limited by the imagination of the engineer writing them.<span id="idm46445090555624" data-type="indexterm" data-anchor=""></span> That is, they can only test for anticipated behaviors and inputs. <span id="idm46445090554040" data-type="indexterm" data-anchor=""></span>However, issues that users find with a product are mostly unanticipated (otherwise it would be unlikely that they would make it to end users as issues). This fact suggests that different test techniques are needed to test for unanticipated behaviors.</p>
+
+<p id="block-600aa4d013712898" data-anchor=""><a href="http://hyrumslaw.com">Hyrum’s Law</a> is an important consideration here: even if we could test 100% for conformance to a strict, specified contract, the effective user contract applies to all visible behaviors, not just a stated contract.<span id="idm46445090551320" data-type="indexterm" data-anchor=""></span> It is unlikely that unit tests alone test for all visible behaviors that are not specified in the public API.</p>
+</div></section>
+
+<section data-type="sect3" id="block-d77ef1e5141b77c4" data-anchor=""><div id="emergent_behaviors_and_the_quotation_ma" class="sect3" data-anchor="">
+<h3 id="block-4692180c33a26022" data-anchor="">Emergent behaviors and the “vacuum effect”</h3>
+
+<p id="block-4a6276df99de8c1a" data-anchor="">Unit tests are limited to the scope that they cover (especially with the widespread use of test doubles), so if behavior changes <span id="idm46445090547784" data-type="indexterm" data-anchor=""></span>in areas outside of this scope, it cannot be detected. And because unit tests are designed to be fast and reliable, they deliberately eliminate the chaos of real dependencies, network, and data. <span id="idm46445090545736" data-type="indexterm" data-anchor=""></span>A unit test is like a problem in theoretical physics: ensconced in a vacuum, neatly hidden from the mess of the real world, which is great for speed and reliability but misses certain<span id="idm46445090544296" data-type="indexterm" data-anchor=""></span> defect <span id="idm46445090542488" data-type="indexterm" data-anchor=""></span><span class="keep-together">categories.</span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-fc9d085c9fed6798" data-anchor=""><div id="why_not_have_larger_testsquestion_mark" class="sect2" data-anchor="">
+<h2 id="block-8b8b17b711058903" data-anchor="">Why Not Have Larger Tests?</h2>
+
+<p id="block-4ac3c3557048488c" data-anchor="">In earlier chapters, we discussed many of the properties of a developer-friendly test. In particular,<span id="idm46445090538152" data-type="indexterm" data-anchor=""></span> it needs to be as follows:</p>
+
+<dl id="block-f1a613db1fc1fbb6" data-anchor="">
+	<dt id="block-694a6fefa39cbc2d" data-anchor="">Reliable</dt>
+	<dd id="block-c7cd71ce3dc15561" data-anchor="">It must not be flaky and it must provide a useful pass/fail signal.</dd>
+	<dt id="block-dc13b96824a7058a" data-anchor="">Fast</dt>
+	<dd id="block-cd538ab02a3d2bae" data-anchor="">It needs to be fast enough to not interrupt the developer workflow.</dd>
+	<dt id="block-a34f7d76fe503088" data-anchor="">Scalable</dt>
+	<dd id="block-3d91d4055a371c6a" data-anchor="">Google needs to be able to run all such useful affected tests efficiently for presubmits and for post-submits.</dd>
+</dl>
+
+<p id="block-7a5bdcb98df9ee89" data-anchor="">Good unit tests exhibit all of these properties.<span id="idm46445090532776" data-type="indexterm" data-anchor=""></span> Larger tests often violate all of these constraints. For example, larger tests are often flakier because they use more infrastructure than does a small unit test. They are also often much slower, both to set up as well as to run. And they have trouble scaling because of the resource and time requirements, but often also because they are not isolated—these tests can collide with one another.</p>
+
+<p id="block-a846f17eed3d7534" data-anchor="">Additionally, larger tests present two other challenges. First, there is a challenge of ownership. A unit test is clearly owned by the engineer (and team) who owns the unit. A larger test spans multiple units and thus can span multiple owners. This presents a long-term ownership challenge: who is responsible for maintaining the test and who is responsible for diagnosing issues when the test breaks? Without clear ownership, a test rots.</p>
+
+<p id="block-06d1c01f3258282b" data-anchor="">The second challenge for larger <span id="idm46445090529576" data-type="indexterm" data-anchor=""></span>tests is one of standardization (or the lack thereof). Unlike unit tests, larger tests suffer a lack of standardization in terms of the infrastructure and process by which they are written, run, and debugged. The approach to larger tests is a product of a system’s architectural decisions, thus introducing variance in the type of tests required. For example, the way we build and run A-B diff regression tests in Google Ads is completely different from the way such tests are built and run in Search backends, which is different again from Drive. They use different platforms, different languages, different infrastructures, different libraries, and competing testing frameworks.</p>
+
+<p id="block-24e9d6d0884a7568" data-anchor="">This lack of standardization has a significant impact. Because larger tests have so many ways of being run, they often are skipped<span id="idm46445090526984" data-type="indexterm" data-anchor=""></span> during large-scale changes. (See <a data-type="xref" data-chapter="ch22" href="#/read/software-engineering-at-google/ch22/large-scale_changes" data-fragment="large-scale_changes">Chapter 22</a>.) The infrastructure does not have a standard way to run those tests, and asking the people executing LSCs to know the local particulars for testing on every team doesn’t scale. Because larger tests differ in implementation from team to team, tests that actually test the integration between those teams require unifying incompatible infrastructures. And because of this lack of standardization, we cannot teach a single approach to Nooglers (new Googlers) or even more experienced engineers, which both perpetuates the situation and also leads to a lack of understanding about the motivations of such tests.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-e5a9129f1cf3c6c9" data-anchor=""><div id="larger_tests_at_google" class="sect1" data-anchor="">
+<h1 id="block-2da86066299d68fe" data-anchor="">Larger Tests at Google</h1>
+
+<p id="block-ae68e06725eab8d7" data-anchor="">When we discussed<span id="ix_lrgtstGoo" data-type="indexterm" data-anchor=""></span> the history of testing at Google earlier (see <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">Chapter 11</a>), we mentioned how Google Web Server (GWS) mandated automated tests in 2003 and how this was a watershed moment. However, we actually had automated tests in use before this point, but a common practice was using automated large and enormous tests. For example, AdWords created an end-to-end test back in 2001 to validate product scenarios. Similarly, in 2002, Search wrote a similar “regression test” for its indexing code, and AdSense (which had not even publicly launched yet) created its variation on the AdWords test.</p>
+
+<p id="block-c8170b4d37d7cfe5" data-anchor="">Other “larger” testing patterns also existed circa 2002. <span id="idm46445090518328" data-type="indexterm" data-anchor=""></span>The Google search frontend relied heavily on manual QA—manual versions of end-to-end test scenarios. And Gmail got its version of a “local demo” environment—a script to bring up an end-to-end Gmail environment locally with some generated test users and mail data for local manual testing.</p>
+
+<p id="block-ef28338940fa16ce" data-anchor="">When C/J Build (our first continuous build framework) launched, it did not distinguish between unit tests and other tests, but there were two critical developments that led to a split. First, Google focused on unit tests because we wanted to encourage the testing pyramid and to ensure the vast majority of written tests were unit tests. Second, when TAP replaced C/J Build as our formal continuous build system, it was only able to do so for tests that met TAP’s eligibility requirements: hermetic tests buildable at a single change that could run on our build/test cluster within a maximum time limit. Although most unit tests satisfied this requirement, larger tests mostly did not. However, this did not stop the need for other kinds of tests, and they have continued to fill the coverage gaps. C/J Build even stuck around for years specifically to handle these kinds of tests until newer systems replaced it.</p>
+
+<section data-type="sect2" id="block-cc2c20f7a8415ef2" data-anchor=""><div id="larger_tests_and_time" class="sect2" data-anchor="">
+<h2 id="block-c86f525d081669fc" data-anchor="">Larger Tests and Time</h2>
+
+<p id="block-1d905cc417af12f7" data-anchor="">Throughout this book, we have looked at the influence<span id="idm46445090512952" data-type="indexterm" data-anchor=""></span> of time on software engineering, because<span id="idm46445090511416" data-type="indexterm" data-anchor=""></span> Google has built software running for more than 20 years. How are larger tests influenced by the time dimension? We know that certain activities make more sense the longer the expected lifespan of code, and testing of various forms is an activity that makes sense at all levels, but the test types that are appropriate change over the expected lifetime of code.</p>
+
+<p id="block-304923c2d5667598" data-anchor="">As we pointed <span id="idm46445090508840" data-type="indexterm" data-anchor=""></span>out before, unit tests begin to make sense for software with an expected lifespan from hours on up. <span id="idm46445090507224" data-type="indexterm" data-anchor=""></span>At the minutes level (for small scripts), manual testing is most common, and the SUT usually runs locally, but the local demo likely <em>is</em> production, especially for one-off scripts, demos, or experiments. At longer lifespans, manual testing continues to exist, but the SUTs usually diverge because the production instance is often cloud hosted instead of locally hosted.</p>
+
+<p id="block-18be291c8fba4636" data-anchor="">The remaining larger tests all provide value for longer-lived software, but the main concern becomes the maintainability of such tests as time increases.</p>
+
+<p id="block-a04f0c03abde2858" data-anchor="">Incidentally, this time impact might be one reason for the development <span id="idm46445090504168" data-type="indexterm" data-anchor=""></span>of the “ice cream cone” testing antipattern, as mentioned in the <a data-type="xref" data-chapter="ch11" href="#/read/software-engineering-at-google/ch11/testing_overview" data-fragment="testing_overview">Chapter 11</a> and shown again in <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/the_ice_cream_cone_testing_antipattern" data-fragment="the_ice_cream_cone_testing_antipattern">Figure 14-2</a>.</p>
+
+<figure id="the_ice_cream_cone_testing_antipattern" class="figure" data-anchor=""><img data-resource="assets/seag-1402-b3e2233a7d85.png" alt="The ice cream cone testing antipattern" width="605" height="791" id="block-116c979889841e4a" data-anchor="">
+<figcaption id="block-7113e5c5ec090363" data-anchor=""><span class="label">Figure 14-2. </span>The ice cream cone testing antipattern</figcaption>
+</figure>
+
+<p id="block-573a76b5ef29ece3" data-anchor="">When development starts with manual testing (when engineers think that code is meant to last only for minutes), those manual tests accumulate and dominate the initial overall testing portfolio. For example, it’s pretty typical to hack on a script or an app and test it out by running it, and then to continue to add features to it but continue to test it out by running it manually. This prototype eventually becomes functional and is shared with others, but no automated tests actually exist for it.</p>
+
+<p id="block-1bd98e710a538642" data-anchor="">Even worse, if the code is difficult to unit test (because of the way it was implemented in the first place), the only automated tests that can be written are end-to-end ones, and we have inadvertently created “legacy code” within days.</p>
+
+<p id="block-2c6afe4a4dbd166b" data-anchor="">It is <em>critical</em> for longer-term health to move toward the test pyramid within the first few days of development by building out unit tests, and then to top it off after that point by introducing automated integration tests and moving away from manual end-to-end tests. We succeeded by making unit tests a requirement for submission, but covering the gap between unit tests and manual tests is necessary for long-term health.</p>
+</div></section>
+
+<section data-type="sect2" id="block-291013d90630ed5f" data-anchor=""><div id="larger_tests_at_google_scale" class="sect2" data-anchor="">
+<h2 id="block-4d12ca4694a0ebe2" data-anchor="">Larger Tests at Google Scale</h2>
+
+<p id="block-6cfcc441dddb321a" data-anchor="">It would seem that larger tests should be more necessary and more appropriate at larger scales of software, but even though <span id="idm46445090493896" data-type="indexterm" data-anchor=""></span>this is so, the complexity of authoring, running, maintaining, and debugging these tests increases with the growth in scale, even more so than with unit tests.</p>
+
+<p id="block-bd069b81dcd6d703" data-anchor="">In a system composed of microservices or separate servers, the pattern of interconnections looks like a graph: let the number of nodes in that graph be our <em>N</em>. Every time a new node is added to this graph, there is a multiplicative effect on the number of distinct execution paths through it.</p>
+
+<p id="block-0d8430627496f217" data-anchor=""><a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/example_of_a_fairly_small_sut_a_social" data-fragment="example_of_a_fairly_small_sut_a_social">Figure 14-3</a> depicts an imagined SUT: this <span id="idm46445090489432" data-type="indexterm" data-anchor=""></span>system consists of a social network with users, a social graph, a stream of posts, and some ads mixed in. The ads are created by advertisers and served in the context of the social stream.<span id="idm46445090487688" data-type="indexterm" data-anchor=""></span> This SUT alone consists of two groups of users, two UIs, three databases, an indexing pipeline, and six servers. There are 14 edges enumerated in the graph. Testing all of the end-to-end possibilities is already difficult. Imagine if we add more services, pipelines, and databases to this mix: photos and images, machine learning photo analysis, and so on?</p>
+
+<figure id="example_of_a_fairly_small_sut_a_social" class="figure" data-anchor=""><img data-resource="assets/seag-1403-0896b1d025e5.png" alt="Example of a fairly small SUT: a social network with advertising" width="1133" height="764" id="block-31dea618f89bfea2" data-anchor="">
+<figcaption id="block-0b8d75fcffb9f0fc" data-anchor=""><span class="label">Figure 14-3. </span>Example of a fairly small SUT: a social network with advertising</figcaption>
+</figure>
+
+<p id="block-049eb525c8939db5" data-anchor="">The rate of distinct scenarios to test in an end-to-end way can grow exponentially or combinitorically depending on the structure of the system under test, and that growth does not scale. Therefore, as the system grows, we must find alternative larger testing strategies to keep things manageable.</p>
+
+<p id="block-5d2672ad861a3040" data-anchor="">However, the value of such tests also increases because of the decisions that were necessary to achieve this scale. This is an impact of fidelity: as we move toward larger-<em>N</em> layers of software, if the service doubles are lower fidelity (1-epsilon), the chance of bugs when putting it all together is exponential in <em>N</em>. Looking at this example SUT again, if we replace the user server and ad server with doubles and those doubles are low fidelity (e.g., 10% inaccurate), the likelihood of a bug is 99% (1 – (0.1 ∗ 0.1)). And that’s just with two low-fidelity doubles.</p>
+
+<p id="block-c6646de23b16b8b0" data-anchor="">Therefore, it becomes critical to implement larger tests in ways that work well at this scale but maintain reasonably high fidelity.</p>
+
+<aside data-type="sidebar" id="block-6f8be68a8d902f31" data-anchor=""><div id="tip_quotation_marksemicolonthe_smallest" class="sidebar" data-anchor="">
+<h5 id="block-51cc2233f1534875" data-anchor="">Tip: “The Smallest Possible Test”</h5>
+
+<p id="block-385d67a08d9779f4" data-anchor="">Even for integration tests, smaller is better—a handful of large tests is preferable to an enormous one. <span id="idm46445090479000" data-type="indexterm" data-anchor=""></span>And, because the scope of a test is often coupled to the scope of the SUT, finding ways to make the SUT smaller help make the test smaller.<span id="idm46445090477496" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-fec0eebe5642ce59" data-anchor="">One way to achieve this test ratio when presented with a user journey that can require contributions from many internal systems is to “chain” tests, as illustrated in <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/chained_tests" data-fragment="chained_tests">Figure 14-4</a>, not specifically in their execution, but to create multiple smaller pairwise integration tests that represent the overall scenario. This is done by ensuring that the output of one test is used as the input to another test by persisting this output to a data repository.</p>
+
+<figure id="chained_tests" class="figure" data-anchor=""><img data-resource="assets/seag-1404-01b339339590.png" alt="Chained tests" width="969" height="176" id="block-a1aab62b38232c0f" data-anchor="">
+<figcaption id="block-37c161909e3792f2" data-anchor=""><span class="label">Figure 14-4. </span>Chained tests</figcaption>
+</figure>
+</div></aside>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-9b74947c2d787f3b" data-anchor=""><div id="structure_of_a_large_test" class="sect1" data-anchor="">
+<h1 id="block-8f9871b0a7d09b1d" data-anchor="">Structure of a Large Test</h1>
+
+<p id="block-93a5391455d1a56d" data-anchor="">Although large tests<span id="idm46445090470856" data-type="indexterm" data-anchor=""></span> are not bound by small <span id="ix_lrgtststrct" data-type="indexterm" data-anchor=""></span>test constraints and could conceivably consist of anything, most large tests exhibit common patterns. Large tests usually consist of a workflow with the following phases:</p>
+
+<ul id="block-47833e44b3750c35" data-anchor="">
+	<li id="block-49162744e6bc5307" data-anchor="">
+	<p id="block-63e83deedad4b31a" data-anchor="">Obtain a system under test</p>
+	</li>
+	<li id="block-9bed28633ab68b18" data-anchor="">
+	<p id="block-1a8effc0331c0253" data-anchor="">Seed necessary test data</p>
+	</li>
+	<li id="block-f8550834106c2f8e" data-anchor="">
+	<p id="block-e425d3ac86ad97d0" data-anchor="">Perform actions using the system under test</p>
+	</li>
+	<li id="block-8dcd066fbce00d79" data-anchor="">
+	<p id="block-0d1d64df891818a4" data-anchor="">Verify behaviors</p>
+	</li>
+</ul>
+
+<section data-type="sect2" id="block-20953393646a0c1f" data-anchor=""><div id="the_system_under_test" class="sect2" data-anchor="">
+<h2 id="block-b9988423e9cb6b2f" data-anchor="">The System Under Test</h2>
+
+<p id="block-1ea0f13aee818148" data-anchor="">One key <span id="ix_SUTs" data-type="indexterm" data-anchor=""></span>component of large tests is the <span id="ix_lrgtststrctSUT" data-type="indexterm" data-anchor=""></span>aforementioned SUT (see <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/an_example_system_under_test_left_paren" data-fragment="an_example_system_under_test_left_paren">Figure 14-5</a>). A typical unit test focuses its attention on one class or module. Moreover, the test code runs in the same process (or Java Virtual Machine [JVM], in the Java case) as the code being tested. For larger tests, the SUT is often very different; one or more separate processes with test code often (but not always) in its own process.</p>
+
+<figure id="an_example_system_under_test_left_paren" class="figure" data-anchor=""><img data-resource="assets/seag-1405-c16243223bfa.png" alt="An example system under test (SUT)" width="1082" height="513" id="block-59bf1530500f4eec" data-anchor="">
+<figcaption id="block-34ae2c8cfd2ae2ab" data-anchor=""><span class="label">Figure 14-5. </span>An example system under test (SUT)</figcaption>
+</figure>
+
+<p id="block-3168239cb62fa265" data-anchor="">At Google, we use many different forms of SUTs, and the scope of the SUT is one of the primary drivers of the scope of the large test itself (the larger the SUT, the larger the test). Each SUT form can be judged based on two primary factors:</p>
+
+<dl id="block-b5e2985ac8d5d1a5" data-anchor="">
+	<dt id="block-e9731b4062c2d525" data-anchor="">Hermeticity</dt>
+	<dd id="block-0c79379c26e52c4a" data-anchor="">This is the SUT’s isolation from usages and interactions from <span id="idm46445090452024" data-type="indexterm" data-anchor=""></span>other components than the test in question. An SUT with high hermeticity will have the least exposure to sources of concurrency and infrastructure flakiness.</dd>
+	<dt id="block-cadf9ba4a43eb13a" data-anchor="">Fidelity</dt>
+	<dd id="block-bb9002382dad07f8" data-anchor="">
+	<p id="block-0273a4d43dcf9cc9" data-anchor="">The SUT’s accuracy in reflecting the production system being tested.<span id="idm46445090449352" data-type="indexterm" data-anchor=""></span> An SUT with high fidelity will consist of binaries that resemble the production versions (rely on similar configurations, use similar infrastructures, and have a similar overall topology).</p>
+	</dd>
+</dl>
+
+<p id="block-442fa6d4931883e1" data-anchor="">Often these two factors are in direct conflict.</p>
+
+<p id="block-b187684c5f023c50" data-anchor="">Following are some examples of SUTs:</p>
+
+<dl id="block-86a5e4d4ccf5735a" data-anchor="">
+	<dt id="block-e7421d315fffdff3" data-anchor="">Single-process SUT</dt>
+	<dd id="block-0a6b69800a2dee4b" data-anchor="">The entire system<span id="idm46445090444696" data-type="indexterm" data-anchor=""></span> under test is<span id="idm46445090443432" data-type="indexterm" data-anchor=""></span> packaged into a single binary (even if in production these are multiple separate binaries). Additionally, the test code can be packaged into the same binary as the SUT. Such a test-SUT combination can be a “small” test if everything is single-threaded, but it is the least faithful to the production topology and configuration.</dd>
+	<dt id="block-8d430e2af007c4ca" data-anchor="">Single-machine SUT</dt>
+	<dd id="block-56c0418dff65919c" data-anchor="">The system under test consists of one or more separate binaries (same as production) and the test is its own binary.<span id="idm46445090440536" data-type="indexterm" data-anchor=""></span> But everything runs on one machine. This is used for “medium” tests. Ideally, we use the production launch configuration of each binary when running those binaries locally for increased fidelity.</dd>
+	<dt id="block-cf20c89a694bab75" data-anchor="">Multimachine SUT</dt>
+	<dd id="block-7ee5d9f174296094" data-anchor="">The system under test is distributed <span id="idm46445090438216" data-type="indexterm" data-anchor=""></span>across multiple machines (much like a production cloud deployment). This is even higher fidelity than the single-machine SUT, but its use makes tests “large” size and the combination is susceptible to increased network and machine flakiness.</dd>
+	<dt id="block-1fce26d6ca1c28e5" data-anchor="">Shared environments (staging and production)</dt>
+	<dd id="block-6554cbb0a2ed9c1a" data-anchor="">Instead of<span id="idm46445090435832" data-type="indexterm" data-anchor=""></span> running a standalone SUT, the test just uses a shared environment. This has the lowest cost because these shared environments usually already exist, but the test might conflict with other simultaneous uses and one must wait for the code to be pushed to those environments. Production also increases the risk of end-user impact.</dd>
+	<dt id="block-87d60f469ac8e617" data-anchor="">Hybrids</dt>
+	<dd id="block-3eb5e13912c47613" data-anchor="">Some SUTs represent a mix: it might be <span id="idm46445090433304" data-type="indexterm" data-anchor=""></span>possible to run some of the SUT but have it interact with a shared environment. Usually the thing being tested is explicitly run but its backends are shared. For a company as expansive as Google, it is practically impossible to run multiple copies of all of Google’s interconnected services, so some hybridization is required.</dd>
+</dl>
+
+<section data-type="sect3" id="block-d871aab11fa617f4" data-anchor=""><div id="the_benefits_of_hermetic_suts" class="sect3" data-anchor="">
+<h3 id="block-2e3b90530b0d4ff9" data-anchor="">The benefits of hermetic SUTs</h3>
+
+<p id="block-ff4513e515758e30" data-anchor="">The SUT in a large test can be a major source of both unreliability and long turnaround time.<span id="idm46445090429800" data-type="indexterm" data-anchor=""></span> For example, an in-production test uses the actual production system deployment. As mentioned earlier, this is popular because there is no extra overhead cost for the environment, but production tests cannot be run until the code reaches that environment, which means those tests cannot themselves block the release of the code to that environment—the SUT is too late, essentially.</p>
+
+<p id="block-feca113058a3a3df" data-anchor="">The most common first alternative is to create a giant shared staging environment and to run tests there. This is usually done as part of some release promotion process, but it again limits test execution to only when the code is available. As an alternative, some teams will allow engineers to “reserve” time in the staging environment and to use that time window to deploy pending code and to run tests, but this does not scale with a growing number of engineers or a growing number of services, because the environment, its number of users, and the likelihood of user conflicts all quickly grow.</p>
+
+<p id="block-32719d51deb5b9df" data-anchor="">The next step is to support cloud-isolated or machine-hermetic SUTs. Such an environment improves the situation by avoiding the conflicts and reservation requirements for code release.</p>
+
+<aside data-type="sidebar" id="block-f847c797f6f1944d" data-anchor=""><div id="callout_risks_of_testing_in_production" class="sidebar" data-anchor="">
+<h5 id="block-666617015d180833" data-anchor="">Case Study: Risks of testing in production and Webdriver Torso</h5>
+
+<p id="block-6c5a96b25feed10f" data-anchor="">We mentioned that testing in production can be risky. <span id="idm46445090424392" data-type="indexterm" data-anchor=""></span><span id="idm46445090423016" data-type="indexterm" data-anchor=""></span>One humorous episode resulting from testing in production<span id="idm46445090421400" data-type="indexterm" data-anchor=""></span> was known as the Webdriver Torso incident. We needed a way to verify that video rendering in YouTube production was working properly and so created automated scripts to generate test videos, upload them, and verify the quality of the upload. This was done in a Google-owned YouTube channel called Webdriver Torso. But this channel was public, as were most of the videos.</p>
+
+<p id="block-772a451469c9625a" data-anchor="">Subsequently, this channel was publicized in <a href="https://oreil.ly/1KxVn">an article at Wired</a>, which led to its spread throughout the media and subsequent efforts to solve the mystery. Finally, <a href="https://oreil.ly/ko_kV">a blogger</a> tied everything back to Google. Eventually, we came clean by having a bit of fun with it, including a Rickroll and an Easter Egg, so everything worked out well. But we do need to think about the possibility of end-user discovery of any test data we include in production and be prepared for it.</p>
+</div></aside>
+</div></section>
+
+<section data-type="sect3" id="block-30856478b2e3d699" data-anchor=""><div id="reducing_the_size_of_your_sut_at_proble" class="sect3" data-anchor="">
+<h3 id="block-a620806d74256cc9" data-anchor="">Reducing the size of your SUT at problem boundaries</h3>
+
+<p id="block-30a1d405d676ba20" data-anchor="">There <span id="idm46445090415448" data-type="indexterm" data-anchor=""></span>are particularly painful testing boundaries that might be worth avoiding. <span id="idm46445090413800" data-type="indexterm" data-anchor=""></span>Tests that involve both frontends and backends become painful because user interface (UI) tests are notoriously unreliable and costly:</p>
+
+<ul id="block-198a40bb321f2a1c" data-anchor="">
+	<li id="block-305ee4bb542fc867" data-anchor="">
+	<p id="block-2f161327a437b7a4" data-anchor="">UIs often change in look-and-feel ways that make UI tests brittle but do not actually impact the underlying behavior.</p>
+	</li>
+	<li id="block-863a7f48d0c0d285" data-anchor="">
+	<p id="block-ee516fdddaf31d44" data-anchor="">UIs often have asynchronous behaviors that are difficult to test.</p>
+	</li>
+</ul>
+
+<p id="block-0037ecf124b96870" data-anchor="">Although it is useful to have end-to-end tests of a UI of a service <span id="idm46445090409336" data-type="indexterm" data-anchor=""></span>all the way to its backend, these tests have a multiplicative maintenance cost for both the UI and the backends. Instead, if the backend provides a public API, it is often easier to split the tests into connected tests at the UI/API boundary and to use the public<span id="idm46445090407448" data-type="indexterm" data-anchor=""></span> API to drive the end-to-end tests. This is true whether the UI is a browser, command-line interface (CLI), desktop app, or mobile app.</p>
+
+<p id="block-a00e25f6bed452c4" data-anchor="">Another special boundary is for third-party dependencies. Third-party systems might not have a public shared environment for testing, and in some cases, there is a cost with sending traffic to a third party. Therefore, it is not recommended to have automated tests use a real third-party API, and that dependency is an important seam at which to split tests.</p>
+
+<p id="block-c7bd5707a36ba828" data-anchor="">To address this issue of size, we have made this SUT smaller by replacing its databases with in-memory databases and removing one of the servers outside the scope of the SUT that we actually care about, as shown in <a data-type="xref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/a_reduced-size_sut" data-fragment="a_reduced-size_sut">Figure 14-6</a>. This SUT is more likely to fit on a single machine.</p>
+
+<figure id="a_reduced-size_sut" class="figure" data-anchor=""><img data-resource="assets/seag-1406-f4d026fff860.png" alt="A reduced-size SUT" width="1237" height="572" id="block-04a9067fea10b3a8" data-anchor="">
+<figcaption id="block-6c49f24afc7d8c00" data-anchor=""><span class="label">Figure 14-6. </span>A reduced-size SUT</figcaption>
+</figure>
+
+<p id="block-4629a7db077c9443" data-anchor="">The key is to identify trade-offs between fidelity and cost/reliability, and to identify reasonable boundaries. If we can run a handful of binaries and a test and pack it all into the same machines that do our regular compiles, links, and unit test executions, we have the easiest and most stable “integration” tests for our engineers.</p>
+</div></section>
+
+<section data-type="sect3" id="block-d51e2aaec10adbb8" data-anchor=""><div id="callout_record-replay_proxies" class="sect3" data-anchor="">
+<h3 id="block-21f5462c1d1942dd" data-anchor="">Record/replay proxies</h3>
+
+<p id="block-523e31ef97b70787" data-anchor="">In the previous chapter, we discussed test doubles and approaches that can be used to decouple the class under test from its difficult-to-test dependencies.<span id="idm46445090398744" data-type="indexterm" data-anchor=""></span><span id="idm46445090397640" data-type="indexterm" data-anchor=""></span> We can also double entire servers and processes by using a mock, stub, or fake server or process with the equivalent API. However, there is no guarantee that the test double used actually conforms to the contract of the real thing that it is replacing.</p>
+
+<p id="block-7f5732d8762929c8" data-anchor="">One way of dealing with an SUT’s dependent but subsidiary services is to use a test double, but how does one know that the double reflects the dependency’s actual behavior? A growing approach outside of Google is to use a framework for <a href="https://oreil.ly/RADVJ">consumer-driven contract</a> tests. <span id="idm46445090394168" data-type="indexterm" data-anchor=""></span>These are tests that define a contract for both the client and the provider of the service, and this contract can drive automated tests. That is, a client defines a mock of the service saying that, for these input arguments, I get a particular output. Then, the real service uses this input/output pair in a real test to ensure that it produces that output given those inputs. Two public tools for consumer-driven contract testing are <a href="https://docs.pact.io">Pact Contract Testing</a> and <a href="https://oreil.ly/szQ4j">Spring Cloud Contracts</a>. Google’s heavy dependency on protocol buffers means that we don’t use these internally.<span id="idm46445090390952" data-type="indexterm" data-anchor=""></span><span id="idm46445090389848" data-type="indexterm" data-anchor=""></span></p>
+
+<p id="block-dcaa0c1ad93edd67" data-anchor="">At Google, we do something a little bit different. <a href="https://oreil.ly/-wvYi">Our most popular approach</a> (for which there is a public API) is to use a larger test to generate a smaller one by recording the traffic to those external services when running the larger test and replaying it when running smaller tests. The larger, or “Record Mode” test runs continuously on post-submit, but its primary purpose is to generate these traffic logs (it must pass, however, for the logs to be generated). The smaller, or “Replay Mode” test is used during development and presubmit testing.</p>
+
+<p id="block-e22d5e5cce67d822" data-anchor="">One of the interesting aspects of how record/replay works is that, because of nondeterminism, requests must be matched via a matcher to determine which response to replay. This makes them very similar to stubs and mocks in that argument matching is used to determine the resulting behavior.</p>
+
+<p id="block-ef7d46baa17ade64" data-anchor="">What happens for new tests or tests where the client behavior changes significantly? In these cases, a request might no longer match what is in the recorded traffic file, so the test cannot pass in Replay mode. In that circumstance, the engineer must run the test in Record mode to generate new traffic, so it is important to make running Record tests easy, fast, and stable.<span id="idm46445090385784" data-type="indexterm" data-anchor=""></span><span id="idm46445090383832" data-type="indexterm" data-anchor=""></span></p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-a337b2bbc56d846f" data-anchor=""><div id="test_data" class="sect2" data-anchor="">
+<h2 id="block-96b14ad4a5b56e1b" data-anchor="">Test Data</h2>
+
+<p id="block-f94252199314ed64" data-anchor="">A test needs data,<span id="idm46445090380760" data-type="indexterm" data-anchor=""></span> and a large test needs two <span id="idm46445090379480" data-type="indexterm" data-anchor=""></span>different kinds of data:</p>
+
+<dl id="block-6b0b27c7e4fd5f34" data-anchor="">
+	<dt id="block-dafefdc3b0f76a3c" data-anchor="">Seeded data</dt>
+	<dd id="block-8158e68164f0eb6f" data-anchor="">Data preinitialized into the system under test reflecting the state of the SUT at the inception of the test<span id="idm46445090376328" data-type="indexterm" data-anchor=""></span></dd>
+	<dt id="block-aad33b117d3a70d6" data-anchor="">Test traffic</dt>
+	<dd id="block-cdc0d9ab43665068" data-anchor="">Data sent to the system under test <span id="idm46445090374312" data-type="indexterm" data-anchor=""></span>by the test itself during its execution</dd>
+</dl>
+
+<p id="block-cd4bad1032fc917c" data-anchor="">Because of<span id="idm46445090372488" data-type="indexterm" data-anchor=""></span> the notion of the separate and larger SUT, the work to seed the SUT state is often orders of magnitude more complex than the setup work done in a unit test. For example:</p>
+
+<dl id="block-cb479ab3fffc6949" data-anchor="">
+	<dt id="block-5c0079e20e586eee" data-anchor="">Domain data</dt>
+	<dd id="block-352b1856a2586148" data-anchor="">Some databases contain data prepopulated into tables and used as configuration for the environment. Actual service binaries using such a database may fail on startup if domain data is not provided.</dd>
+	<dt id="block-84ea386d8e03ca7e" data-anchor="">Realistic baseline</dt>
+	<dd id="block-f4d06077560c0a41" data-anchor="">For an SUT to be perceived as realistic, it might require a realistic set of base data at startup, both in terms of quality and quantity. For example, large tests of a social network likely need a realistic social graph as the base state for tests: enough test users with realistic profiles as well as enough interconnections between those users must exist for the testing to be accepted.</dd>
+	<dt id="block-b286a7d2e3c0da32" data-anchor="">Seeding APIs</dt>
+	<dd id="block-4693c893ee3a21b2" data-anchor="">The APIs by which data is seeded may be complex. It might be possible to directly write to a datastore, but doing so might bypass triggers and checks performed by the actual binaries that perform the writes.</dd>
+</dl>
+
+<p id="block-9a7387133e175170" data-anchor="">Data can be generated in different ways, such as the following:</p>
+
+<dl id="block-767add54c554e140" data-anchor="">
+	<dt id="block-8b058ca0376b2551" data-anchor="">Handcrafted data</dt>
+	<dd id="block-f2be5e45354d5246" data-anchor="">Like for smaller tests, we can create test data for larger tests by hand. But it might require more work to set up data for multiple services in a large SUT, and we might need to create a lot of data for larger tests.</dd>
+	<dt id="block-cb4686ebe4584974" data-anchor="">Copied data</dt>
+	<dd id="block-01b59f1f5bae568c" data-anchor="">We can copy data, typically from production. For example, we might test a map of Earth by starting with a copy of our production map data to provide a baseline and then test our changes to it.</dd>
+	<dt id="block-b852082855fdfef9" data-anchor="">Sampled data</dt>
+	<dd id="block-adff3de7ed9ad02a" data-anchor="">Copying data can provide too much data to reasonably work with. Sampling data can reduce the volume, thus reducing test time and making it easier to reason about. “Smart sampling” consists of techniques to copy the minimum data necessary to achieve maximum coverage.</dd>
+</dl>
+</div></section>
+
+<section data-type="sect2" id="block-6fb4782aa57b3745" data-anchor=""><div id="verification" class="sect2" data-anchor="">
+<h2 id="block-b748c6034e0cb422" data-anchor="">Verification</h2>
+
+<p id="block-9ab14991acb247f8" data-anchor="">After an SUT is running and traffic is sent to it, we must still verify the behavior. There are<span id="idm46445090360520" data-type="indexterm" data-anchor=""></span> a few different<span id="idm46445090359080" data-type="indexterm" data-anchor=""></span> ways to do this:</p>
+
+<dl id="block-b76bceec4e5e5487" data-anchor="">
+	<dt id="block-5571683223ce6fbf" data-anchor="">Manual</dt>
+	<dd id="block-635bdb0dd313e259" data-anchor=""><p id="block-4eec19bf94f4aa91" data-anchor="">Much like when you try out your binary locally, manual verification uses humans to interact with an SUT to determine whether it functions correctly. This verification can consist of testing for regressions by performing actions as defined on a consistent test plan or it can be exploratory, working a way through different interaction paths to identify possible new failures.</p>
+	<p id="block-5b8cf5cdf91ba21f" data-anchor="">Note that manual regression testing does not scale sublinearly: the larger a system grows and the more journeys through it there are, the more human time is needed to manually test.</p></dd>
+	<dt id="block-e772160276c0ab08" data-anchor="">Assertions</dt>
+	<dd id="block-9c3774630bfc20b3" data-anchor="">
+	<p id="block-ba3421de47dbcd80" data-anchor="">Much<span id="idm46445090353560" data-type="indexterm" data-anchor=""></span> like with unit tests, these are explicit checks about the intended behavior of the system. For example, for an integration test of Google search of <code dir="ltr">xyzzy</code>, an assertion might be as follows:</p>
+
+	<pre data-type="programlisting" dir="ltr" id="block-605f859b1d5217cb" data-anchor="">
+assertThat(response.Contains("Colossal Cave"))</pre>
+	</dd>
+	<dt id="block-4d804e9ae3572c59" data-anchor="">A/B comparison (differential)</dt>
+	<dd id="block-500526e7f8dc7766" data-anchor="">Instead of defining explicit assertions, A/B testing involves running two copies of the SUT, sending the same data, and comparing the output.<span id="idm46445090349512" data-type="indexterm" data-anchor=""></span>  The intended behavior is not explicitly defined: a human must manually go through the differences to ensure any changes are intended.<span id="idm46445090347640" data-type="indexterm" data-anchor=""></span></dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-678f38a80966bab3" data-anchor=""><div id="types_of_larger_tests" class="sect1" data-anchor="">
+<h1 id="block-ef9ca1f33c796072" data-anchor="">Types of Larger Tests</h1>
+
+<p id="block-03f8c296208d14aa" data-anchor="">We can now combine these different approaches to the SUT, data, and assertions to create different kinds of large tests.<span id="ix_lrgtsttyp" data-type="indexterm" data-anchor=""></span> Each test then has different properties as to which risks it mitigates; how much toil is required to write, maintain, and debug it; and how much it costs in terms of resources to run.</p>
+
+<p id="block-8ce1cb0a7a797608" data-anchor="">What follows is a list of different kinds of large tests that we use at Google, how they are composed, what purpose they serve, and what their limitations are:</p>
+
+<ul id="block-2e5da56ed7dc3f48" data-anchor="">
+	<li id="block-95859f773bf3fe1c" data-anchor="">
+	<p id="block-a7fc39589da35c9a" data-anchor="">Functional testing of one or more binaries</p>
+	</li>
+	<li id="block-5f4d385fd5fa94d5" data-anchor="">
+	<p id="block-0890b13b86e501b7" data-anchor="">Browser and device testing</p>
+	</li>
+	<li id="block-44868740070ba90a" data-anchor="">
+	<p id="block-ac9758b469b3ffd4" data-anchor="">Performance, load, and stress testing</p>
+	</li>
+	<li id="block-b90c8f8e28982835" data-anchor="">
+	<p id="block-81aa1d787605e872" data-anchor="">Deployment configuration testing</p>
+	</li>
+	<li id="block-fd6d704f52e6686f" data-anchor="">
+	<p id="block-05bbe0b38741da79" data-anchor="">Exploratory testing</p>
+	</li>
+	<li id="block-e02ad33b7fd5a62e" data-anchor="">
+	<p id="block-4a018d4f0fcc4e55" data-anchor="">A/B diff (regression) testing</p>
+	</li>
+	<li id="block-82aa651b567d5ae3" data-anchor="">
+	<p id="block-1402190380ecc3ee" data-anchor="">User acceptance testing (UAT)</p>
+	</li>
+	<li id="block-45faef750ac1f03f" data-anchor="">
+	<p id="block-d77cc016065fec7c" data-anchor="">Probers and canary analysis</p>
+	</li>
+	<li id="block-f04fede4969d2068" data-anchor="">
+	<p id="block-ab4c510b3a1517d4" data-anchor="">Disaster recovery and chaos engineering</p>
+	</li>
+	<li id="block-f9c5e3f7dd8c952f" data-anchor="">
+	<p id="block-f8186eee171be5b3" data-anchor="">User evaluation</p>
+	</li>
+</ul>
+
+<p id="block-c9912dbcc8b4729f" data-anchor="">Given such a wide number of combinations and thus a wide range of tests, how do we manage what to do and when? Part of designing software is drafting the test plan, and a key part of the test plan is a strategic outline of what types of testing are needed and how much of each. This test strategy identifies the primary risk vectors and the necessary testing approaches to mitigate those risk vectors.</p>
+
+<p id="block-942c5d01f586fb40" data-anchor="">At Google, we have a specialized engineering role of “Test Engineer,” and one of the things we look for in a good test engineer is the ability to outline a test strategy for our products.</p>
+
+<section class="pagebreak-before" data-type="sect2" id="block-0a3aaaa5a3aee057" data-anchor=""><div id="functional_testing_of_one_or_more_inter" class="sect2" data-anchor="">
+<h2 class="less_space" id="block-e0575a1ff1819138" data-anchor="">Functional Testing of One or More Interacting Binaries</h2>
+
+<p id="block-5da52c40681933d2" data-anchor="">Tests of these <span id="idm46445090327752" data-type="indexterm" data-anchor=""></span>type have the <span id="idm46445090326120" data-type="indexterm" data-anchor=""></span>following <span id="idm46445090324280" data-type="indexterm" data-anchor=""></span>characteristics:</p>
+
+<ul id="block-4cba467074cdfad7" data-anchor="">
+	<li id="block-9a8e9ffbed7751af" data-anchor="">
+	<p id="block-9511442b719476a6" data-anchor="">SUT: single-machine hermetic<span id="idm46445090321896" data-type="indexterm" data-anchor=""></span> or cloud-deployed isolated</p>
+	</li>
+	<li id="block-a668ac018398d6db" data-anchor="">
+	<p id="block-efef311ed24b10f4" data-anchor="">Data: handcrafted</p>
+	</li>
+	<li id="block-d38ed3daf012a6ac" data-anchor="">
+	<p id="block-835f64e6d43c0d9b" data-anchor="">Verification: assertions</p>
+	</li>
+</ul>
+
+<p id="block-7618f35f3f4ae062" data-anchor="">As we have seen so far, unit tests are not capable of testing a complex system with true fidelity, simply because they are packaged in a different way than the real code is packaged. Many functional testing scenarios interact with a given binary differently than with classes inside that binary, and these functional tests require separate SUTs and thus are canonical, larger tests.</p>
+
+<p id="block-576341bfcbf9e0f2" data-anchor="">Testing the interactions of multiple binaries is, unsurprisingly, even more complicated than testing a single binary. A common use case is within microservices environments when services are deployed as many separate binaries. In this case, a functional test can cover the real interactions between the binaries by bringing up an SUT composed of all the relevant binaries and by interacting with it through a published API.</p>
+</div></section>
+
+<section data-type="sect2" id="block-44b82dd4c050d0b7" data-anchor=""><div id="browser_and_device_testing" class="sect2" data-anchor="">
+<h2 id="block-dc584f03eaf32840" data-anchor="">Browser and Device Testing</h2>
+
+<p id="block-23306609e5f9bdcd" data-anchor="">Testing web UIs<span id="idm46445090314760" data-type="indexterm" data-anchor=""></span> and mobile applications is a special <span id="idm46445090312888" data-type="indexterm" data-anchor=""></span>case of functional testing of one or more interacting binaries. <span id="idm46445090311624" data-type="indexterm" data-anchor=""></span>It is possible to unit test the underlying code, but for the end users, the public API is the application itself. Having tests that interact with the application as a third party through its frontend provides an extra layer of coverage.</p>
+</div></section>
+
+<section data-type="sect2" id="block-0af0c5abdaf4cc6f" data-anchor=""><div id="performancecomma_loadcomma_and_stress_t" class="sect2" data-anchor="">
+<h2 id="block-7ddd6552d1897bbb" data-anchor="">Performance, Load, and Stress testing</h2>
+
+<p id="block-242a832cbc8e7356" data-anchor="">Tests of these type have the <span id="idm46445090307928" data-type="indexterm" data-anchor=""></span>following characteristics:</p>
+
+<ul id="block-75f9acf01cdc3986" data-anchor="">
+	<li id="block-23a9ea67a4c84159" data-anchor="">
+	<p id="block-29ca57432e2b9dbf" data-anchor="">SUT: cloud-deployed isolated</p>
+	</li>
+	<li id="block-079a20cf346a7b44" data-anchor="">
+	<p id="block-6e3b078bae537f23" data-anchor="">Data: handcrafted or multiplexed from production</p>
+	</li>
+	<li id="block-1d0faf6f8222d4c4" data-anchor="">
+	<p id="block-990fdc3b41a2883f" data-anchor="">Verification: diff (performance metrics)</p>
+	</li>
+</ul>
+
+<p id="block-59b209dd77404f9f" data-anchor="">Although it is <span id="idm46445090302520" data-type="indexterm" data-anchor=""></span>possible to <span id="idm46445090300984" data-type="indexterm" data-anchor=""></span>test a small unit in terms <span id="idm46445090299672" data-type="indexterm" data-anchor=""></span>of performance, load, and stress, often such tests require sending simultaneous traffic to an external API. That definition implies that such tests are multithreaded tests that usually test at the scope of a binary under test. However, these tests are critical for ensuring that there is no degradation in performance between versions and that the system can handle expected spikes in traffic.</p>
+
+<p id="block-21eab92ea7f7ef49" data-anchor="">As the scale of the load test grows, the scope of the input data also grows, and it eventually becomes difficult to generate the scale of load required to trigger bugs under load. Load and stress handling are “highly emergent” properties of a system; that is, these complex behaviors belong to the overall system but not the individual members. Therefore, it is important to make these tests look as close to production as possible. Each SUT requires resources akin to what production requires, and it becomes difficult to mitigate noise from the production topology.</p>
+
+<p id="block-75ae2c634e27d71f" data-anchor="">One area of research for eliminating noise in performance tests is in modifying the deployment topology—how the various binaries are distributed across a network of machines. The machine running a binary can affect the performance characteristics; thus, if in a performance diff test, the base version runs on a fast machine (or one with a fast network) and the new version on a slow one, it can appear like a performance regression. This characteristic implies that the optimal deployment is to run both versions on the same machine. If a single machine cannot fit both versions of the binary, an alternative is to calibrate by performing multiple runs and removing peaks and valleys.</p>
+</div></section>
+
+<section data-type="sect2" id="block-577c2fa38d73143a" data-anchor=""><div id="deployment_configuration_testing" class="sect2" data-anchor="">
+<h2 id="block-261be60ac33d35fc" data-anchor="">Deployment Configuration Testing</h2>
+
+<p id="block-0c69b36d6c339f8c" data-anchor="">Tests of these <span id="idm46445090294008" data-type="indexterm" data-anchor=""></span>type have the <span id="idm46445090292680" data-type="indexterm" data-anchor=""></span>following characteristics:</p>
+
+<ul id="block-078b2f088927b321" data-anchor="">
+	<li id="block-09cfced06c2080b7" data-anchor="">
+	<p id="block-dec32f8b26e9d8aa" data-anchor="">SUT: single-machine hermetic or cloud-deployed isolated</p>
+	</li>
+	<li id="block-da8520f077f8784e" data-anchor="">
+	<p id="block-a65badd728eb311e" data-anchor="">Data: none</p>
+	</li>
+	<li id="block-ea8e4c2b9165dc60" data-anchor="">
+	<p id="block-b41d67a8d95133fc" data-anchor="">Verification: assertions (doesn’t crash)</p>
+	</li>
+</ul>
+
+<p id="block-3d818e14ef0f6696" data-anchor="">Many times, it is not the code that is the source of defects but instead configuration: data files, databases, option definitions, and so on. Larger tests can test the integration of the SUT with its configuration files because these configuration files are read during the launch of the given binary.</p>
+
+<p id="block-25a37447fc348c3a" data-anchor="">Such a test is really a smoke test of the SUT without needing much in the way of additional data or verification. If the SUT starts successfully, the test passes. If not, the test fails.</p>
+</div></section>
+
+<section data-type="sect2" id="block-397a49b9d683c5c7" data-anchor=""><div id="exploratory_testing" class="sect2" data-anchor="">
+<h2 id="block-2516c0c01262fb56" data-anchor="">Exploratory Testing</h2>
+
+<p id="block-7b91577941316e25" data-anchor="">Tests of these type<span id="idm46445090284392" data-type="indexterm" data-anchor=""></span> have the following<span id="idm46445090282584" data-type="indexterm" data-anchor=""></span> characteristics:</p>
+
+<ul id="block-6b811bf8aca94a63" data-anchor="">
+	<li id="block-afb0a940689f8e46" data-anchor="">
+	<p id="block-bcdc873f6721c63b" data-anchor="">SUT: production or shared staging</p>
+	</li>
+	<li id="block-70efa8eb95ad1733" data-anchor="">
+	<p id="block-45b175b3b43559e6" data-anchor="">Data: production or a known test universe</p>
+	</li>
+	<li id="block-b54ca08de9e4a2ff" data-anchor="">
+	<p id="block-2296995e366d415e" data-anchor="">Verification: manual</p>
+	</li>
+</ul>
+
+<p id="block-cd657defd6b073a8" data-anchor="">Exploratory testing<sup><a id="ch01fn143-marker" data-type="noteref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn143" data-fragment="ch01fn143" role="doc-noteref" data-anchor="">2</a></sup> is a form of manual testing that focuses not on looking for behavioral regressions by repeating known test flows, but on looking for questionable behavior by trying out new user scenarios. Trained users/testers interact with a product through its public APIs, looking for new paths through the system and for which behavior deviates from either expected or intuitive behavior, or if there are security vulnerabilities.</p>
+
+<p id="block-0c785daf05d1ed5a" data-anchor="">Exploratory testing is useful for both new and launched systems to uncover unanticipated behaviors and side effects. By having testers follow different reachable paths through the system, we can increase the system coverage and, when these testers identify bugs, capture new automated functional tests. In a sense, this is a bit like a manual “fuzz testing” version of functional integration testing.</p>
+
+<section data-type="sect3" id="block-afc1e1b143a1da73" data-anchor=""><div id="limitations-id00059" class="sect3" data-anchor="">
+<h3 id="block-aa518d312cf33e94" data-anchor="">Limitations</h3>
+
+<p id="block-3e4e28e346c27854" data-anchor="">Manual testing does not scale sublinearly; that is, it requires human time to perform the manual tests. Any defects found by exploratory tests should be replicated with an automated test that can run much more frequently.</p>
+</div></section>
+
+<section data-type="sect3" id="block-1d89417c8674c6cd" data-anchor=""><div id="bug_bashes" class="sect3" data-anchor="">
+<h3 id="block-54fc7f736a79f317" data-anchor="">Bug bashes</h3>
+
+<p id="block-baed768d4a28a6cf" data-anchor="">One common approach we use for manual<span id="idm46445090271160" data-type="indexterm" data-anchor=""></span> exploratory testing is the <a href="https://oreil.ly/zRLyA">bug bash</a>. A team of engineers and related personnel (managers, product managers, test engineers, anyone with familiarity with the product) schedules a “meeting,” but at this session, everyone involved manually tests the product. There can be some published guidelines as to particular focus areas for the bug bash and/or starting points for using the system, but the goal is to provide enough interaction variety to document questionable product behaviors and outright bugs.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-e9836d76b56f7ddc" data-anchor=""><div id="asolidusb_diff_regression_testing" class="sect2" data-anchor="">
+<h2 id="block-20d968d32157e823" data-anchor="">A/B Diff Regression Testing</h2>
+
+<p id="block-e4e62eff3423d49a" data-anchor="">Tests of <span id="idm46445090266696" data-type="indexterm" data-anchor=""></span>these type have <span id="idm46445090264888" data-type="indexterm" data-anchor=""></span>the following <span id="idm46445090263624" data-type="indexterm" data-anchor=""></span>characteristics:</p>
+
+<ul id="block-7e51a8617a128e16" data-anchor="">
+	<li id="block-b234273a6d029357" data-anchor="">
+	<p id="block-9493c6011314db72" data-anchor="">SUT: two cloud-deployed isolated environments</p>
+	</li>
+	<li id="block-b074f2303f1a0063" data-anchor="">
+	<p id="block-336d382b1bc7ef1d" data-anchor="">Data: usually multiplexed from production or sampled</p>
+	</li>
+	<li id="block-eb017798f465a214" data-anchor="">
+	<p id="block-3763c3ce98464210" data-anchor="">Verification: A/B diff comparison</p>
+	</li>
+</ul>
+
+<p id="block-9f9bdcc92c64e0f9" data-anchor="">Unit tests cover expected behavior paths for a small section of code. But it is impossible to predict many of the possible failure modes for a given publicly facing product. Additionally, as Hyrum’s Law states, the actual public API is not the declared one but all user-visible aspects of a product. Given those two properties, it is no surprise that A/B diff tests are possibly the most common form of larger testing at Google. This approach conceptually dates back to 1998. At Google, we have been running tests based on this model since 2001 for most of our products, starting with Ads, Search, and Maps.</p>
+
+<p id="block-618750ffba30fa9f" data-anchor="">A/B diff tests operate by sending traffic to a public API and comparing the responses between old and new versions (especially during migrations). Any deviations in behavior must be reconciled as either anticipated or unanticipated (regressions). In this case, the SUT is composed of two sets of real binaries: one running at the candidate version and the other running at the base version. A third binary sends traffic and compares the results.</p>
+
+<p id="block-2868dba1458c328c" data-anchor="">There are other variants. We use A-A testing (comparing a system to itself) to identify nondeterministic behavior, noise, and flakiness, and to help remove those from A-B diffs. We also occasionally use A-B-C testing, comparing the last production version, the baseline build, and a pending change, to make it easy at one glance to see not only the impact of an immediate change, but also the accumulated impacts of what would be the next-to-release version.</p>
+
+<p id="block-b8db916dab4633a0" data-anchor="">A/B diff tests are a cheap but automatable way to detect unanticipated side effects for any launched system.</p>
+
+<section data-type="sect3" id="block-392555062ac4ea81" data-anchor=""><div id="limitations-id00060" class="sect3" data-anchor="">
+<h3 id="block-7776676a4b1b4f47" data-anchor="">Limitations</h3>
+
+<p id="block-4cd97dfaab65590a" data-anchor="">Diff testing does introduce a few <span id="idm46445090253704" data-type="indexterm" data-anchor=""></span>challenges to solve:</p>
+
+<dl id="block-4531dc245727e3b9" data-anchor="">
+	<dt id="block-0da4360b2233dc47" data-anchor="">Approval</dt>
+	<dd id="block-320922bc63340774" data-anchor="">Someone must understand the results enough to know whether any differences are expected. Unlike a typical test, it is not clear whether diffs are a good or bad thing (or whether the baseline version is actually even valid), and so there is often a manual step in the process.</dd>
+	<dt id="block-b0be9a561a1cc2b7" data-anchor="">Noise</dt>
+	<dd id="block-9a1c3381a9c7d5fd" data-anchor="">For a diff test, anything that introduces unanticipated noise into the results leads to more manual investigation of the results. It becomes necessary to remediate noise, and this is a large source of complexity in building a good diff test.</dd>
+	<dt id="block-494f5cf4cd3fd14f" data-anchor="">Coverage</dt>
+	<dd id="block-cd9806499c419793" data-anchor="">Generating enough useful traffic for a diff test can be a challenging problem. The test data must cover enough scenarios to identify corner-case differences, but it is difficult to manually curate such data.</dd>
+	<dt id="block-190b28c68e88ed6e" data-anchor="">Setup</dt>
+	<dd id="block-1d36dc7f6c98c7dc" data-anchor="">Configuring and maintaining one SUT is fairly challenging. Creating two at a time can double the complexity, especially if these share interdependencies.</dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-e721de2a09c8db1d" data-anchor=""><div id="uat" class="sect2" data-anchor="">
+<h2 id="block-199263dbb7e591b1" data-anchor="">UAT</h2>
+
+<p id="block-0bf15b92f8c61966" data-anchor="">Tests of these type have the<span id="idm46445090245192" data-type="indexterm" data-anchor=""></span> following <span id="idm46445090243416" data-type="indexterm" data-anchor=""></span>characteristics:</p>
+
+<ul id="block-7750032533730293" data-anchor="">
+	<li id="block-773a4b7a40936c94" data-anchor="">
+	<p id="block-b899a2057a29efd6" data-anchor="">SUT: machine-hermetic or cloud-deployed isolated</p>
+	</li>
+	<li id="block-65e63523945ec2f9" data-anchor="">
+	<p id="block-fcdb0039911fadf2" data-anchor="">Data: handcrafted</p>
+	</li>
+	<li id="block-ba68cd11edd91843" data-anchor="">
+	<p id="block-61c1c48d31a329a1" data-anchor="">Verification: assertions</p>
+	</li>
+</ul>
+
+<p id="block-eade7dee90888853" data-anchor="">A key aspect of unit tests is that they are written by the developer writing the code under test. But that makes it quite likely that misunderstandings about the <em>intended</em> behavior of a product are reflected not only in the code, but also the unit tests. Such unit tests verify that code is “Working as implemented” instead of “Working as intended.”</p>
+
+<p id="block-161a756de52ced15" data-anchor="">For cases in which there is either a specific end customer or a customer proxy (a customer committee or even a product manager), UATs are automated tests that exercise the product through public APIs to ensure the overall behavior for specific <a href="https://oreil.ly/lOaOq">user journeys</a> is as intended. Multiple public frameworks exist (e.g., Cucumber and RSpec) to make such tests writable/readable in a user-friendly language, often in the context of “runnable specifications.”</p>
+
+<p id="block-cbf1841fcf538690" data-anchor="">Google does not actually do a lot of automated UAT and does not use specification languages very much. Many of Google’s products historically have been created by the software engineers themselves. There has been little need for runnable specification languages because those defining the intended product behavior are often fluent in the actual coding languages themselves.</p>
+</div></section>
+
+<section data-type="sect2" id="block-de45241f70a5e619" data-anchor=""><div id="probers_and_canary_analysis" class="sect2" data-anchor="">
+<h2 id="block-69d673ec1a94e02a" data-anchor="">Probers and Canary Analysis</h2>
+
+<p id="block-56a78c4182602f3a" data-anchor="">Tests of these type have the <span id="idm46445090233480" data-type="indexterm" data-anchor=""></span>following characteristics:</p>
+
+<ul id="block-90ecc9b58234c9a1" data-anchor="">
+	<li id="block-c0229b4900d7dd42" data-anchor="">
+	<p id="block-18cb37867f5989bf" data-anchor="">SUT: production</p>
+	</li>
+	<li id="block-0f0ca5d05a2c947d" data-anchor="">
+	<p id="block-c0c59bff03067215" data-anchor="">Data: production</p>
+	</li>
+	<li id="block-ef56d79409081cce" data-anchor="">
+	<p id="block-c66e699fafde31c1" data-anchor="">Verification: assertions and A/B diff (of metrics)</p>
+	</li>
+</ul>
+
+<p id="block-ce965462c29c25c7" data-anchor="">Probers and canary analysis are ways to ensure<span id="idm46445090227992" data-type="indexterm" data-anchor=""></span> that the production environment itself is healthy.<span id="idm46445090226696" data-type="indexterm" data-anchor=""></span> In these respects, they are a form of production monitoring, but they are structurally very similar to other large tests.</p>
+
+<p id="block-fd28b384e34af136" data-anchor="">Probers are functional tests that run encoded assertions against the production environment. Usually these tests perform well-known and deterministic read-only actions so that the assertions hold even though the production data changes over time. For example, a prober might perform a Google search at <a href="http://www.google.com">www.google.com</a> and verify that a result is returned, but not actually verify the contents of the result. In that respect, they are “smoke tests” of the production system, but they provide early detection of major issues.</p>
+
+<p id="block-97893b56e6bf9cbd" data-anchor="">Canary analysis is similar, except that it focuses on when a release is being pushed to the production environment. If the release is staged over time, we can run both prober assertions targeting the upgraded (canary) services as well as compare health metrics of both the canary and baseline parts of production and make sure that they are not out of line.</p>
+
+<p id="block-96de5a9ba5c4adab" data-anchor="">Probers should be used in any live system. If the production rollout process includes a phase in which the binary is deployed to a limited subset of the production machines (a canary phase), canary analysis should be used during that procedure.</p>
+
+<section data-type="sect3" id="block-35c8af4630dcad9f" data-anchor=""><div id="limitations-id00062" class="sect3" data-anchor="">
+<h3 id="block-a97c6c2c5643d9f0" data-anchor="">Limitations</h3>
+
+<p id="block-4b39c51921fcf561" data-anchor="">Any issues caught at this point in time (in production) are already affecting end users.</p>
+
+<p id="block-43836b954378615f" data-anchor="">If a prober performs a mutable (write) action, it will modify the state of production. This could lead to one of three outcomes: nondeterminism and failure of the assertions, failure of the ability to write in the future, or user-visible side effects.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-e5fa3c8376be90cf" data-anchor=""><div id="disaster_recovery_and_chaos_engineering" class="sect2" data-anchor="">
+<h2 id="block-0920193797217aa5" data-anchor="">Disaster Recovery and Chaos Engineering</h2>
+
+<p id="block-a88482f94120aa36" data-anchor="">Tests of these type have the<span id="idm46445090217624" data-type="indexterm" data-anchor=""></span> following characteristics:</p>
+
+<ul id="block-ac9dacc726c0ac57" data-anchor="">
+	<li id="block-9557b106d964b3d9" data-anchor="">
+	<p id="block-8e274f4738d8b481" data-anchor="">SUT: production</p>
+	</li>
+	<li id="block-8f159d2c32b6cad2" data-anchor="">
+	<p id="block-27c3b4ab84124273" data-anchor="">Data: production and user-crafted (fault injection)</p>
+	</li>
+	<li id="block-444a23d8ffc14818" data-anchor="">
+	<p id="block-e1edac7bc3e04859" data-anchor="">Verification: manual and A/B diff (metrics)</p>
+	</li>
+</ul>
+
+<p id="block-b6f66787c8ed9244" data-anchor="">These test how well your systems will react to unexpected changes or failures.</p>
+
+<p id="block-ae21242bd6857e26" data-anchor="">For years, Google has run <span id="idm46445090211608" data-type="indexterm" data-anchor=""></span>an annual war game called <a href="https://oreil.ly/17ffL">DiRT</a> (Disaster Recovery Testing) during which faults are injected into our infrastructure at a nearly planetary scale. We simulate everything from datacenter fires to malicious attacks. In one memorable case, we simulated an earthquake that completely isolated our headquarters in Mountain View, California, from the rest of the company. Doing so exposed not only technical shortcomings but also revealed the challenge of running a company when all the key decision makers were unreachable.<sup><a id="ch01fn144-marker" data-type="noteref" data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn144" data-fragment="ch01fn144" role="doc-noteref" data-anchor="">3</a></sup></p>
+
+<p id="block-4d8916c94ef25ddf" data-anchor="">The impacts of DiRT tests require a lot of coordination across the company; by contrast, chaos engineering is more of a “continuous testing” for your technical infrastructure.<span id="idm46445090207512" data-type="indexterm" data-anchor=""></span> <a href="https://oreil.ly/BCwdM">Made popular by Netflix</a>, chaos engineering involves writing programs that continuously introduce a background level of faults into your systems and seeing what happens. Some of the faults can be quite large, but in most cases, chaos testing tools are designed to restore functionality before things get out of hand. The goal of chaos engineering is to help teams break assumptions of stability and reliability and help them grapple with the challenges of building resiliency in. Today, teams at Google perform thousands of chaos tests each week using our own home-grown system called Catzilla.</p>
+
+<p id="block-d4ad40d1f63992cd" data-anchor="">These kinds of fault and negative tests make sense for live production systems that have enough theoretical fault tolerance to support them and for which the costs and risks of the tests themselves are affordable.</p>
+
+<section data-type="sect3" id="block-fb3dd19cf5767399" data-anchor=""><div id="limitations-id00069" class="sect3" data-anchor="">
+<h3 id="block-0cd875ce14c4480a" data-anchor="">Limitations</h3>
+
+<p id="block-6b73d84419ff5a02" data-anchor="">Any issues caught at this point in time (in production) are already affecting end users.</p>
+
+<p id="block-af674e8fa43ced66" data-anchor="">DiRT is quite expensive to run, and therefore we run a coordinated exercise on an infrequent scale. When we create this level of outage, we actually cause pain and negatively impact employee performance.</p>
+
+<p id="block-ce9f259c274ed099" data-anchor="">If a prober performs a mutable (write) action, it will modify the state of production. This could lead to either nondeterminism and failure of the assertions, failure of the ability to write in the future, or user-visible side effects.</p>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-30fbb8c62afb9f31" data-anchor=""><div id="user_evaluation" class="sect2" data-anchor="">
+<h2 id="block-a8abd957639ecd09" data-anchor="">User Evaluation</h2>
+
+<p id="block-d8e678d461808e7d" data-anchor="">Tests of these<span id="idm46445090199096" data-type="indexterm" data-anchor=""></span> type have the <span id="idm46445090197288" data-type="indexterm" data-anchor=""></span>following characteristics:</p>
+
+<ul id="block-716f9e923eb2c27a" data-anchor="">
+	<li id="block-063984ec02d75655" data-anchor="">
+	<p id="block-a593e9cd6055904e" data-anchor="">SUT: production</p>
+	</li>
+	<li id="block-96b622dbc163d4f0" data-anchor="">
+	<p id="block-87e1732300b8af1a" data-anchor="">Data: production</p>
+	</li>
+	<li id="block-69c20d5bf749a4f1" data-anchor="">
+	<p id="block-1c597870411c7eb9" data-anchor="">Verification: manual and A/B diffs (of metrics)</p>
+	</li>
+</ul>
+
+<p id="block-ede80978f9dbfed6" data-anchor="">Production-based testing makes it possible to collect a lot of data about user behavior. We have a few different ways to collect metrics about the popularity of and issues with upcoming features, which provides us with an alternative to UAT:</p>
+
+<dl id="block-c6609fe413f46f8a" data-anchor="">
+	<dt id="block-f9e577bbf82f3edb" data-anchor="">Dogfooding</dt>
+	<dd id="block-cd2586abcb07fb22" data-anchor="">It’s possible using limited rollouts and experiments to make features in production available to a subset of users. We do this with our own staff sometimes (eat our own dogfood), and they give us valuable feedback in the real deployment environment.</dd>
+	<dt id="block-955cfc111312a371" data-anchor="">Experimentation</dt>
+	<dd id="block-a1dd5b844122ea32" data-anchor=""><p id="block-305973eb5a60b504" data-anchor="">A new behavior is made available as an experiment to a subset of users without their knowing. Then, the experiment group is compared to the control group at an aggregate level in terms of some desired metric. For example, in YouTube, we had a limited experiment changing the way video upvotes worked (eliminating the downvote), and only a portion of the user base saw this change.</p>
+	<p id="block-a8d89498a348f192" data-anchor="">This is a <a href="https://oreil.ly/OAvqF">massively important approach for Google</a>. One of the first stories a Noogler hears upon joining the company is about the time Google launched an experiment changing the background shading color for AdWords ads in Google Search and noticed a significant increase in ad clicks for users in the experimental group versus the control group.</p></dd>
+	<dt id="block-43a504f774a7bc1b" data-anchor="">Rater evaluation</dt>
+	<dd id="block-825f2f746a440233" data-anchor="">Human raters are presented with results for a given operation and choose which one is “better” and why. This feedback is then used to determine whether a given change is positive, neutral, or negative. For example, Google has historically used rater evaluation for search queries (we have published the guidelines we give our raters). In some cases, the feedback from this ratings data can help determine launch go/no-go for algorithm changes. Rater evaluation is critical for nondeterministic systems like machine learning systems for which there is no clear correct answer, only a notion of better or worse.<span id="idm46445090186200" data-type="indexterm" data-anchor=""></span></dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-784d12aca3dd3320" data-anchor=""><div id="large_tests_and_the_developer_workflow" class="sect1" data-anchor="">
+<h1 id="block-4bbb078e73baf244" data-anchor="">Large Tests and the Developer Workflow</h1>
+
+<p id="block-ad355caca80d9255" data-anchor="">We’ve talked about what <span id="ix_devwk" data-type="indexterm" data-anchor=""></span>large tests are, why to have<span id="ix_lrgtstdev" data-type="indexterm" data-anchor=""></span> them, when to have them, and how much to have, but we have not said much about the who. Who writes the tests? Who runs the tests and investigates the failures? Who owns the tests? And how do we make this tolerable?</p>
+
+<p id="block-c7e5d7dcdb550696" data-anchor="">Although standard unit test infrastructure might not apply, it is still critical to integrate larger tests into the developer workflow. One way of doing this is to ensure that automated mechanisms for presubmit and post-submit execution exist, even if these are different mechanisms than the unit test ones. At Google, many of these large tests do not belong in TAP. They are nonhermetic, too flaky, and/or too resource intensive. But we still need to keep them from breaking or else they provide no signal and become too difficult to triage. What we do, then, is to have a separate post-submit continuous build for these. We also encourage running these tests presubmit, because that provides feedback directly to the author.</p>
+
+<p id="block-66762050db95e917" data-anchor="">A/B diff tests that require manual blessing of diffs can also be incorporated into such a workflow.<span id="idm46445090177592" data-type="indexterm" data-anchor=""></span> For presubmit, it can be a code-review requirement to approve any diffs in the UI before approving the change. One such test we have files release-blocking bugs automatically if code is submitted with unresolved diffs.</p>
+
+<p id="block-308cc4241df6339a" data-anchor="">In some cases, tests are so large or painful that presubmit execution adds too much developer friction. These tests still run post-submit and are also run as part of the release process. The drawback to not running these presubmit is that the taint makes it into the monorepo and we need to identify the culprit change to roll it back. But we need to make the trade-off between developer pain and the incurred change latency and the reliability of the continuous build.</p>
+
+<section data-type="sect2" id="block-cdda4560d1687d02" data-anchor=""><div id="authoring_large_tests" class="sect2" data-anchor="">
+<h2 id="block-33088a25a7a41a84" data-anchor="">Authoring Large Tests</h2>
+
+<p id="block-477055b4b421e993" data-anchor="">Although the<span id="idm46445090173048" data-type="indexterm" data-anchor=""></span> structure of large tests is fairly standard, there<span id="idm46445090171432" data-type="indexterm" data-anchor=""></span> is still a challenge with creating such a test, especially <span id="idm46445090170200" data-type="indexterm" data-anchor=""></span>if it is the first time someone on the team has done so.</p>
+
+<p id="block-d5f50677acea66db" data-anchor="">The best way to make it possible to write such tests is to have clear libraries, documentation, and examples. Unit tests are easy to write because of native language support (JUnit was once esoteric but is now mainstream).<span id="idm46445090167592" data-type="indexterm" data-anchor=""></span> We reuse these assertion libraries for functional integration tests, but we also have created over time libraries for interacting with SUTs, for running A/B diffs, for seeding test data, and for orchestrating test workflows. </p>
+
+<p id="block-9bce80ee2dad3ca9" data-anchor="">Larger tests are more expensive to maintain, in both resources and human time, but not all large tests are created equal. One reason that A/B diff tests are popular is that they have less human cost in maintaining the verification step. Similarly, production SUTs have less maintenance cost than isolated hermetic SUTs.<span id="idm46445090165368" data-type="indexterm" data-anchor=""></span> And because all of this authored infrastructure and code must be maintained, the cost savings can <span class="keep-together">compound.</span></p>
+
+<p id="block-fe0c9c327ad793b4" data-anchor="">However, this cost must be looked at holistically. If the cost of manually reconciling diffs or of supporting and safeguarding production testing outweighs the savings, it becomes ineffective.</p>
+</div></section>
+
+<section data-type="sect2" id="block-04a13bcf9aee45e4" data-anchor=""><div id="running_large_tests" class="sect2" data-anchor="">
+<h2 id="block-3660a6395b5bde8e" data-anchor="">Running Large Tests</h2>
+
+<p id="block-d2361872ad907bd7" data-anchor="">We mentioned above how our larger tests don’t fit in TAP and so we have alternate continuous builds and presubmits for them.<span id="ix_devwkrun" data-type="indexterm" data-anchor=""></span><span id="ix_lrgtstdevrun" data-type="indexterm" data-anchor=""></span><span id="idm46445090156936" data-type="indexterm" data-anchor=""></span> One of the initial challenges for our engineers is how to even run nonstandard tests and how to iterate on them.</p>
+
+<p id="block-99f984cbc4771c46" data-anchor="">As much as possible, we have tried to make our larger tests run in ways familiar for our engineers. Our presubmit infrastructure puts a common API in front of running both these tests and running TAP tests, and our code review infrastructure shows both sets of results. But many large tests are bespoke and thus need specific documentation for how to run them on demand. This can be a source of frustration for unfamiliar engineers.</p>
+
+<section data-type="sect3" id="block-5b892604dae1f0b9" data-anchor=""><div id="speeding_up_tests" class="sect3" data-anchor="">
+<h3 id="block-d395a3bb8d39e1b0" data-anchor="">Speeding up tests</h3>
+
+<p id="block-9ea187866b9a7fdb" data-anchor="">Engineers<span id="idm46445090152520" data-type="indexterm" data-anchor=""></span> don’t wait for slow tests.<span id="idm46445090150696" data-type="indexterm" data-anchor=""></span><span id="idm46445090149320" data-type="indexterm" data-anchor=""></span><span id="idm46445090148216" data-type="indexterm" data-anchor=""></span> The slower a test is, the less frequently an engineer will run it, and the longer the wait after a failure until it is passing again.</p>
+
+<p id="block-743c7dc119ae5e08" data-anchor="">The best way to speed up a test is often to reduce its scope or to split a large test into two smaller tests that can run in parallel. But there are some other tricks that you can do to speed up larger tests.</p>
+
+<p id="block-81e439991cd4b573" data-anchor="">Some naive tests will use time-based sleeps to wait for nondeterministic action to occur, and this is quite common in larger tests. However, these tests do not have thread limitations, and real production users want to wait as little as possible, so it is best for tests to react the way real production users would. Approaches include the following:</p>
+
+<ul id="block-70379327deb6f46a" data-anchor="">
+	<li id="block-fd6cf09860627f8f" data-anchor="">
+	<p id="block-357dc9d411dbc8c3" data-anchor="">Polling for a state transition repeatedly over a time window for an event to complete with a frequency closer to microseconds. You can combine this with a timeout value in case a test fails to reach a stable state.</p>
+	</li>
+	<li id="block-c77a57870759f033" data-anchor="">
+	<p id="block-22177aa65c1e232a" data-anchor="">Implementing an event handler.</p>
+	</li>
+	<li id="block-4ef8057e937223b9" data-anchor="">
+	<p id="block-e112ffaa88f82e33" data-anchor="">Subscribing to a notification system for an event completion.</p>
+	</li>
+</ul>
+
+<p id="block-5b495af73395f63b" data-anchor="">Note that tests that rely on sleeps and timeouts will all start failing when the fleet running those tests becomes overloaded, which spirals because those tests need to be rerun more often, increasing the load further.</p>
+
+<dl id="block-0b856740bf33760e" data-anchor="">
+	<dt id="block-cc3164e5dc406f8f" data-anchor="">Lower internal system timeouts and delays</dt>
+	<dd id="block-164705b261040490" data-anchor="">
+	<p id="block-57c139dcc8d1a34e" data-anchor="">A production system is usually configured assuming a distributed deployment topology, but an SUT might be deployed on a single machine (or at least a cluster of colocated machines). If there are hardcoded timeouts or (especially) sleep statements in the production code to account for production system delay, these should be made tunable and reduced when running tests.</p>
+	</dd>
+	<dt id="block-eaf657aae885cb2c" data-anchor="">Optimize test build time</dt>
+	<dd id="block-aa39f05e2fa1be61" data-anchor="">
+	<p id="block-33dd7da81f58d646" data-anchor="">One downside of our monorepo is that all of the dependencies for a large test are built and provided as inputs, but this might not be necessary for some larger tests. If the SUT is composed of a core part that is truly the focus of the test and some other necessary peer binary dependencies, it might be possible to use prebuilt versions of those other binaries at a known good version. Our build system (based on the monorepo) does not support this model easily, but the approach is actually more reflective of production in which different services release at different versions.</p>
+	</dd>
+</dl>
+</div></section>
+
+<section data-type="sect3" id="block-cebcbe37a59ebe38" data-anchor=""><div id="driving_out_flakiness" class="sect3" data-anchor="">
+<h3 id="block-a61b1327cc513d52" data-anchor="">Driving out flakiness</h3>
+
+<p id="block-c45b5532dc339ff3" data-anchor="">Flakiness is bad enough<span id="idm46445090135080" data-type="indexterm" data-anchor=""></span> for unit tests, but for larger tests, it can make them unusable.<span id="idm46445090133256" data-type="indexterm" data-anchor=""></span> A team should view eliminating flakiness of such tests as a high priority. But how can flakiness be removed from such tests?</p>
+
+<p class="pagebreak-before" id="block-e00f3015ff72338f" data-anchor="">Minimizing flakiness starts with reducing the scope of the test—a hermetic SUT will not be at risk of the kinds of multiuser and real-world flakiness of production or a shared staging environment, and a single-machine hermetic SUT will not have the network and deployment flakiness issues of a distributed SUT. But you can mitigate other flakiness issues through test design and implementation and other techniques. In some cases, you will need to balance these with test speed.</p>
+
+<p id="block-5920af538b5cf1bc" data-anchor="">Just as making tests reactive or event driven can speed them up, it can also remove flakiness. Timed sleeps require timeout maintenance, and these timeouts can be embedded in the test code. Increasing internal system timeouts can reduce flakiness, whereas reducing internal timeouts can lead to flakiness if the system behaves in a nondeterministic way. The key here is to identify a trade-off that defines both a tolerable system behavior for end users (e.g., our maximum allowable timeout is <em>n</em> seconds) but handles flaky test execution behaviors well.</p>
+
+<p id="block-2f2fa9cba649b51d" data-anchor="">A bigger problem with internal system timeouts is that exceeding them can lead to difficult errors to triage. A production system will often try to limit end-user exposure to catastrophic failure by handling possible internal system issues gracefully. For example, if Google cannot serve an ad in a given time limit, we don’t return a 500, we just don’t serve an ad. But this looks to a test runner as if the ad-serving code might be broken when there is just a flaky timeout issue. It’s important to make the failure mode obvious in this case and to make it easy to tune such internal timeouts for test scenarios.</p>
+</div></section>
+
+<section data-type="sect3" id="block-74150172dbd9065e" data-anchor=""><div id="making_tests_understandable" class="sect3" data-anchor="">
+<h3 id="block-d0f0c44f165f59b8" data-anchor="">Making tests understandable</h3>
+
+<p id="block-b7368f83d7be49e5" data-anchor="">A specific case for <span id="idm46445090126008" data-type="indexterm" data-anchor=""></span>which it can be difficult <span id="idm46445090124120" data-type="indexterm" data-anchor=""></span>to integrate <span id="idm46445090122616" data-type="indexterm" data-anchor=""></span>tests into the developer workflow is when those tests produce results that are unintelligible to the engineer running the tests. Even unit tests can produce some confusion—if my change breaks your test, it can be difficult to understand why if I am generally unfamiliar with your code—but for larger tests, such confusion can be insurmountable. Tests that are assertive must provide a clear pass/fail signal and must provide meaningful error output to help triage the source of failure. Tests that require human investigation, like A/B diff tests, require special handling to be meaningful or else risk being skipped during presubmit.</p>
+
+<p id="block-80589527cdc27c03" data-anchor="">How does this work in practice? A good<span id="idm46445090119944" data-type="indexterm" data-anchor=""></span> large test that fails should do the following:</p>
+
+<dl id="block-bf1c4b664d869cc6" data-anchor="">
+	<dt id="block-479bb3fb296efe3e" data-anchor="">Have a message that clearly identifies what the failure is</dt>
+	<dd id="block-20af90cc0407b8e8" data-anchor="">The worst-case scenario is to have an error that just says “Assertion failed” and a stack trace. A good error anticipates the test runner’s unfamiliarity with the code and provides a message that gives context: “In test_ReturnsOneFullPageOfSearchResultsForAPopularQuery, expected 10 search results but got 1.” For a performance or A/B diff test that fails, there should be a clear explanation in the output of what is being measured and why the behavior is considered suspect.</dd>
+	<dt id="block-8c6bf9f0d85288af" data-anchor="">Minimize the effort necessary to identify the root cause of the discrepancy</dt>
+	<dd id="block-d8b8800676fc2981" data-anchor="">A stack trace is not useful for larger tests because the call chain can span multiple process boundaries. Instead, it’s necessary to produce a trace across the call chain or to invest in automation that can narrow down the culprit. The test should produce some kind of artifact to this effect. For example, <a href="https://oreil.ly/FXzbv">Dapper</a> is a framework used by Google to associate a single request ID with all the requests in an RPC call chain, and all of the associated logs for that request can be correlated by that ID to facilitate tracing.</dd>
+	<dt id="block-3acd319251d75893" data-anchor="">Provide support and contact information.</dt>
+	<dd id="block-0e9ab16fe9744125" data-anchor="">It should be easy for the test runner to get help by making the owners and supporters of the test easy to contact.<span id="idm46445090113336" data-type="indexterm" data-anchor=""></span><span id="idm46445090111400" data-type="indexterm" data-anchor=""></span></dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect2" id="block-2e3bbd86ba8d7f7e" data-anchor=""><div id="owning_large_tests" class="sect2" data-anchor="">
+<h2 id="block-506db02064128bbb" data-anchor="">Owning Large Tests</h2>
+
+<p id="block-bcb0c5b29657173b" data-anchor="">Larger tests must have <span id="idm46445090107864" data-type="indexterm" data-anchor=""></span>documented <span id="idm46445090106088" data-type="indexterm" data-anchor=""></span>owners—engineers who can adequately review changes to the test and who can be counted on to provide support in the case of test failures. Without proper ownership, a test can fall victim to the following:</p>
+
+<ul id="block-fb701c8bb786f671" data-anchor="">
+	<li id="block-e23b1f28cc0078d2" data-anchor="">
+	<p id="block-d150ba75d0249bca" data-anchor="">It becomes more difficult for contributors to modify and update the test</p>
+	</li>
+	<li id="block-b82b1199aa696147" data-anchor="">
+	<p id="block-b20cce63146596df" data-anchor="">It takes longer to resolve test failures</p>
+	</li>
+</ul>
+
+<p id="block-8e7bcdbc4595c190" data-anchor="">And the test rots.</p>
+
+<p id="block-03ae3297f50eea6b" data-anchor="">Integration tests of components within a particular project should be owned by the project lead. Feature-focused tests (tests that cover a particular business feature across a set of services) should be owned by a “feature owner”; in some cases, this owner might be a software engineer responsible for the feature implementation end to end; in other cases it might be a product manager or a “test engineer” who owns the description of the business scenario. Whoever owns the test must be empowered to ensure its overall health and must have both the ability to support its maintenance and the incentives to do so.</p>
+
+<p id="block-09e5c16231246870" data-anchor="">It is possible to build automation around test owners if this information is recorded in a structured way. Some approaches that we use include the following:</p>
+
+<dl id="block-94f17890b0af0836" data-anchor="">
+	<dt id="block-321a59814da60652" data-anchor="">Regular code ownership</dt>
+	<dd id="block-1e17fc30c28078e3" data-anchor="">In many cases, a larger test is a standalone code artifact that lives in a particular location in our codebase. In that case, we can use the OWNERS (<a data-type="xref" data-chapter="ch09" href="#/read/software-engineering-at-google/ch09/code_review-id00002" data-fragment="code_review-id00002">Chapter 9</a>) information already present in the monorepo to hint to automation that the owner(s) of a particular test are the owners of the test code.</dd>
+	<dt id="block-229a131b78e4da10" data-anchor="">Per-test annotations</dt>
+	<dd id="block-b95bcdbe89e2dcb6" data-anchor="">In some cases, multiple test methods <span id="idm46445090096472" data-type="indexterm" data-anchor=""></span>can be added to a single test class or module, and each of these test methods can have a different feature owner. We use per-language structured annotations to document the test owner in each of these cases so that if a particular test method fails, we can identify the owner to contact.<span id="idm46445090094840" data-type="indexterm" data-anchor=""></span><span id="idm46445090093448" data-type="indexterm" data-anchor=""></span></dd>
+</dl>
+</div></section>
+</div></section>
+
+<section data-type="sect1" id="block-5a723e10223e3237" data-anchor=""><div id="conclusion-id00018" class="sect1" data-anchor="">
+<h1 id="block-dae7bf8af95928a8" data-anchor="">Conclusion</h1>
+
+<p id="block-380b8a9e632906b8" data-anchor="">A comprehensive test suite requires larger tests, both to ensure that tests match the fidelity of the system under test and to address issues that unit tests cannot adequately cover. Because such tests are necessarily more complex and slower to run, care must be taken to ensure such larger tests are properly owned, well maintained, and run when necessary (such as before deployments to production). Overall, such larger tests must still be made as small as possible (while still retaining fidelity) to avoid developer friction. A comprehensive test strategy that identifies the risks of a system, and the larger tests that address them, is necessary for most software projects.</p>
+</div></section>
+
+<section data-type="sect1" id="block-ca88a82085c76aec" data-anchor=""><div id="tlsemicolondrs-id00118" class="sect1" data-anchor="">
+<h1 id="block-39f5cfcecc04f61b" data-anchor="">TL;DRs</h1>
+
+<ul id="block-1d44f3b57bcdca34" data-anchor="">
+	<li id="block-b9ae1cf8cfdb24fb" data-anchor="">
+	<p id="block-bc1835e3678cc77c" data-anchor="">Larger tests cover things unit tests cannot.</p>
+	</li>
+	<li id="block-d8e37d99ed8a14c7" data-anchor="">
+	<p id="block-aeb016cba9c711a4" data-anchor="">Large tests are composed of a System Under Test, Data, Action, and Verification.</p>
+	</li>
+	<li id="block-b078da77b4bad411" data-anchor="">
+	<p id="block-0ea411398745379c" data-anchor="">A good design includes a test strategy that identifies risks and larger tests that mitigate them.</p>
+	</li>
+	<li id="block-832a23e33af8a682" data-anchor="">
+	<p id="block-0c858b657902df8c" data-anchor="">Extra effort must be made with larger tests to keep them from creating friction in the developer workflow.<span id="idm46445090083720" data-type="indexterm" data-anchor=""></span></p>
+	</li>
+</ul>
+</div></section>
+<div data-type="footnotes" id="block-4b7cc82218e9b50f" data-anchor=""><p id="ch01fn140" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn140-marker" data-fragment="ch01fn140-marker">1</a></sup> See <a data-type="xref" data-chapter="ch23" href="#/read/software-engineering-at-google/ch23/continuous_delivery" data-fragment="continuous_delivery">“Continuous Delivery”</a> and <a data-type="xref" data-chapter="ch25" href="#/read/software-engineering-at-google/ch25/compute_as_a_service" data-fragment="compute_as_a_service">Chapter 25</a> for more information.</p><p id="ch01fn143" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn143-marker" data-fragment="ch01fn143-marker">2</a></sup> James A. Whittaker, <em>Exploratory Software Testing: Tips, Tricks, Tours, and Techniques to Guide Test Design</em> (New York: Addison-Wesley Professional, 2009).</p><p id="ch01fn144" data-type="footnote" role="doc-footnote" data-anchor=""><sup><a data-chapter="ch14" href="#/read/software-engineering-at-google/ch14/ch01fn144-marker" data-fragment="ch01fn144-marker">3</a></sup> During this test, almost no one could get anything done, so many people gave up on work and went to one of our many cafes, and in doing so, we ended up creating a DDoS attack on our cafe teams!</p></div></div></section></article>
