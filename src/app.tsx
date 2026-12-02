@@ -57,7 +57,7 @@ type ShelfBook = { overview: BookOverview; cover?: Blob; publicBook?: PublicBook
 function LibraryBook({ book, position }: { book: ShelfBook; position?: Position }) {
   const { overview: manifest, cover, publicBook } = book;
   const section = manifest.readingOrder.find(item => item.id === position?.section);
-  const language = position?.language ?? 'en';
+  const language = position?.preferredLanguage ?? 'fa';
   const displayTitle = manifest.titleFa ?? manifest.title;
   return <article className="shelf-card" data-testid="book-card" data-book-id={manifest.id}>
     <div className="cover-shell">

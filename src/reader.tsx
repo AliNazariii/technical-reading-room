@@ -197,8 +197,9 @@ interface ReaderProps {
 }
 
 export function Reader({ manifest, archive, route, routeHash, historyAnchor, position, onPosition }: ReaderProps) {
-  const [language, setLanguage] = useState<Language>(() => manifest.languages.includes(position?.language ?? 'en')
-    ? position?.language ?? 'en' : 'en');
+  // Old positions stored the active language, including the previous English default.
+  const [preferredLanguage, setPreferredLanguage] = useState(position?.preferredLanguage);
+  const language = manifest.languages.includes('fa') && preferredLanguage !== 'en' ? 'fa' : 'en';
   const [sideVisible, setSideVisible] = useState(true);
   const [mobileContents, setMobileContents] = useState(false);
   const [zoomed, setZoomed] = useState<ZoomedImage>();
@@ -242,8 +243,8 @@ export function Reader({ manifest, archive, route, routeHash, historyAnchor, pos
 
   const save = useCallback((id?: string) => {
     const previous = lastPosition.current;
-    if (previous?.section === sectionId && previous.language === language && previous.anchor === id) return;
-    const next: Position = { bookId: manifest.id, section: sectionId, anchor: id, language, updatedAt: Date.now() };
+    if (previous?.section === sectionId && previous.preferredLanguage === preferredLanguage && previous.anchor === id) return;
+    const next: Position = { bookId: manifest.id, section: sectionId, anchor: id, preferredLanguage, updatedAt: Date.now() };
     lastPosition.current = next;
     setVisibleAnchor(article.current && id ? outlineLocation(article.current, outline, id) : undefined);
     onPosition(next);
@@ -251,7 +252,7 @@ export function Reader({ manifest, archive, route, routeHash, historyAnchor, pos
       try { history.replaceState({ ...history.state, readingHash: routeHash, readingAnchor: id }, ''); }
       catch { /* The current anchor is already saved locally if the browser throttles history writes. */ }
     }
-  }, [language, manifest.id, onPosition, outline, routeHash, sectionId]);
+  }, [manifest.id, onPosition, outline, preferredLanguage, routeHash, sectionId]);
 
   const currentAnchor = useCallback(() => {
     const host = article.current;
@@ -345,7 +346,7 @@ export function Reader({ manifest, archive, route, routeHash, historyAnchor, pos
       top: element?.getBoundingClientRect().top,
       lowerAnchor: host && !explicitAnchor.current ? lastVisibleAnchor(host) : undefined,
     };
-    setLanguage(next);
+    setPreferredLanguage(next);
   }
 
   function handleLink(event: ReactMouseEvent<HTMLElement>) {

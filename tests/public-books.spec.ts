@@ -85,9 +85,13 @@ test('the white default and the saved theme work in the library and both reading
 
     await page.getByTestId('book-card').getByRole('link').click();
     const content = page.getByTestId('reading-content');
+    await expect(content).toHaveAttribute('lang', 'fa');
+    await expect(persianTheme).toHaveAttribute('aria-pressed', 'true');
+    await page.getByTestId('language-en').click();
     await expect(content).toHaveAttribute('lang', 'en');
     await expect(englishTheme).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
+    await expect(content).toHaveAttribute('lang', 'en');
     await expect(root).toHaveCSS('background-color', charcoal);
     await expect(englishTheme).toHaveAttribute('aria-pressed', 'true');
 
@@ -123,13 +127,17 @@ test('a regular public URL opens books directly, loads only the requested chapte
 
     await card.getByRole('link', { name: /شروع مطالعه/ }).click();
     const content = page.getByTestId('reading-content');
-    await expect(content).toContainText('Each record describes a change that can be replayed.');
+    await expect(content).toHaveAttribute('lang', 'fa');
+    await expect(content).toContainText('لاگ دنباله‌ای از رکوردهاست.');
     expect([...new Set(requests.filter((path) => path.startsWith(prefix + 'books/')))].sort())
-      .toEqual([catalog, root + cover, root + 'manifest.json', root + first.files.en].sort());
+      .toEqual([catalog, root + cover, root + 'manifest.json', root + first.files.fa].sort());
     expect(picked).toBe(false);
 
     await page.goto(read('log', 'fig-commit-window'));
     const figure = content.locator('#fig-commit-window');
+    await expect(figure).toBeInViewport();
+    await page.getByTestId('language-en').click();
+    await expect(content).toHaveAttribute('lang', 'en');
     await expect(figure).toBeInViewport();
     await page.reload();
     await expect(figure).toBeInViewport();
@@ -174,5 +182,36 @@ test('a regular public URL opens books directly, loads only the requested chapte
     expect(requests.filter((path) => /\.(?:sealed|zip)$/u.test(path))).toEqual([]);
   } finally {
     await fixture.close();
+  }
+});
+
+test('a saved position from the old English default resumes in Persian at the same place', async ({ page }) => {
+  const { url, book, close } = await servePublishedFixture();
+  try {
+    await page.goto(url);
+    const card = page.getByTestId('book-card');
+    await expect(card).toBeVisible();
+    await page.evaluate((bookId) => new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open('technical-reading-room');
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const database = request.result;
+        const transaction = database.transaction('positions', 'readwrite');
+        transaction.oncomplete = () => { database.close(); resolve(); };
+        transaction.onabort = () => { database.close(); reject(transaction.error); };
+        transaction.objectStore('positions').put({
+          bookId, section: 'log', anchor: 'fig-commit-window', language: 'en', updatedAt: Date.now(),
+        });
+      };
+    }), book.id);
+
+    await page.reload();
+    await expect(card).toContainText('لاگ ثبت تغییرات');
+    await card.getByRole('link', { name: /ادامهٔ مطالعه/ }).click();
+    const content = page.getByTestId('reading-content');
+    await expect(content).toHaveAttribute('lang', 'fa');
+    await expect(content.locator('#fig-commit-window')).toBeInViewport();
+  } finally {
+    await close();
   }
 });

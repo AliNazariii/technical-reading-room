@@ -43,7 +43,7 @@ export interface Position {
   bookId: string;
   section: string;
   anchor?: string;
-  language: Language;
+  preferredLanguage?: Language;
   updatedAt: number;
 }
 
