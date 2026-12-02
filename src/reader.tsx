@@ -133,25 +133,6 @@ function nearestAnchor(element: Element): string | undefined {
   return closest?.id ?? following?.id;
 }
 
-function lastVisibleAnchor(article: Element): string | undefined {
-  let id: string | undefined;
-  let bottom = 0;
-  for (const candidate of article.querySelectorAll<HTMLElement>('[data-anchor][id]')) {
-    const rect = candidate.getBoundingClientRect();
-    if (rect.top > bottom && rect.top < window.innerHeight - 8 && (rect.width || rect.height)) {
-      id = candidate.id;
-      bottom = rect.top;
-    }
-  }
-  return id;
-}
-
-interface LanguageAnchor {
-  anchor?: string;
-  top?: number;
-  lowerAnchor?: string;
-}
-
 function findAnchor(article: Element, id: string): Element | null {
   return article.querySelector('#' + CSS.escape(id));
 }
@@ -197,9 +178,9 @@ interface ReaderProps {
 }
 
 export function Reader({ manifest, archive, route, routeHash, historyAnchor, position, onPosition }: ReaderProps) {
-  // Old positions stored the active language, including the previous English default.
-  const [preferredLanguage, setPreferredLanguage] = useState(position?.preferredLanguage);
-  const language = manifest.languages.includes('fa') && preferredLanguage !== 'en' ? 'fa' : 'en';
+  const language = manifest.languages.includes('fa') ? 'fa' : 'en';
+  // Keep the saved preference available for when language selection returns.
+  const preferredLanguage = position?.preferredLanguage;
   const [sideVisible, setSideVisible] = useState(true);
   const [mobileContents, setMobileContents] = useState(false);
   const [zoomed, setZoomed] = useState<ZoomedImage>();
@@ -216,7 +197,6 @@ export function Reader({ manifest, archive, route, routeHash, historyAnchor, pos
   const path = section ? localized(section.files, language) : undefined;
   const html = reading?.path === path ? reading?.html : undefined;
   const outline = useMemo(() => chapterOutline(manifest.toc, sectionId), [manifest.toc, sectionId]);
-  const pendingLanguageAnchor = useRef<LanguageAnchor | undefined>(undefined);
   const explicitAnchor = useRef<{ id: string; y: number } | undefined>(undefined);
   const lastPosition = useRef<Position | undefined>(undefined);
   const initialPosition = useRef(position);
@@ -266,11 +246,9 @@ export function Reader({ manifest, archive, route, routeHash, historyAnchor, pos
   useLayoutEffect(() => {
     const host = article.current;
     if (!host || html === undefined) return;
-    const languageAnchor = pendingLanguageAnchor.current;
-    pendingLanguageAnchor.current = undefined;
     const restored = !route.section && initialPosition.current?.section === sectionId
       ? initialPosition.current.anchor : undefined;
-    const targetId = languageAnchor ? languageAnchor.anchor : historyAnchor ?? route.anchor ?? restored;
+    const targetId = historyAnchor ?? route.anchor ?? restored;
     const target = targetId && findAnchor(host, targetId);
     if (!target || !targetId) {
       window.scrollTo(0, 0);
@@ -281,18 +259,7 @@ export function Reader({ manifest, archive, route, routeHash, historyAnchor, pos
 
     const place = () => {
       if (location.hash !== routeHash) return;
-      if (languageAnchor?.top !== undefined) {
-        const rect = target.getBoundingClientRect();
-        const lower = languageAnchor.lowerAnchor && findAnchor(host, languageAnchor.lowerAnchor);
-        let shift = rect.top - languageAnchor.top;
-        if (lower) {
-          const minimumShift = lower.getBoundingClientRect().top - window.innerHeight + 25;
-          if (minimumShift <= rect.bottom - 86) shift = Math.max(shift, minimumShift);
-        }
-        window.scrollBy(0, shift);
-      } else {
-        target.scrollIntoView({ block: 'start' });
-      }
+      target.scrollIntoView({ block: 'start' });
       explicitAnchor.current = { id: targetId, y: window.scrollY };
       save(targetId);
     };
@@ -335,19 +302,6 @@ export function Reader({ manifest, archive, route, routeHash, historyAnchor, pos
       window.removeEventListener('pagehide', measure);
     };
   }, [currentAnchor, html, routeHash, save]);
-
-  function switchLanguage(next: Language) {
-    if (language === next) return;
-    const anchor = currentAnchor();
-    const host = article.current;
-    const element = anchor && host ? findAnchor(host, anchor) : undefined;
-    pendingLanguageAnchor.current = {
-      anchor,
-      top: element?.getBoundingClientRect().top,
-      lowerAnchor: host && !explicitAnchor.current ? lastVisibleAnchor(host) : undefined,
-    };
-    setPreferredLanguage(next);
-  }
 
   function handleLink(event: ReactMouseEvent<HTMLElement>) {
     const target = event.target instanceof Element ? event.target.closest('a[href]') : null;
@@ -402,13 +356,6 @@ export function Reader({ manifest, archive, route, routeHash, historyAnchor, pos
           <span className="reader-book-title">{language === 'fa' ? manifest.titleFa ?? manifest.title : manifest.title}</span>
         </div>
         <div className="reader-bar-end">
-          <div className="language-switch" role="group" aria-label={text.language} dir="ltr">
-            {manifest.languages.map(item => <button type="button" key={item} data-testid={'language-' + item}
-              lang={item} dir={direction(item)} aria-pressed={language === item} onClick={() => switchLanguage(item)}>
-              {item === 'en' ? 'English' : 'فارسی'}
-              {item === 'fa' && manifest.translationStatus === 'partial' && <small className="language-preview">آزمایشی</small>}
-            </button>)}
-          </div>
           <ThemeToggle language={language} />
         </div>
       </div>

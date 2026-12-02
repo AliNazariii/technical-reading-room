@@ -66,13 +66,12 @@ async function servePublishedFixture() {
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-test('the white default and the saved theme work in the library and both reading languages', async ({ page }) => {
+test('the white default and the saved theme work in the library and Persian reader', async ({ page }) => {
   const fixture = await servePublishedFixture();
   const root = page.locator('html');
   const paper = 'rgb(255, 255, 255)';
   const charcoal = 'rgb(24, 27, 26)';
   const persianTheme = page.getByRole('button', { name: 'حالت تاریک' });
-  const englishTheme = page.getByRole('button', { name: 'Dark mode' });
 
   try {
     await page.emulateMedia({ colorScheme: 'dark' });
@@ -86,17 +85,11 @@ test('the white default and the saved theme work in the library and both reading
     await page.getByTestId('book-card').getByRole('link').click();
     const content = page.getByTestId('reading-content');
     await expect(content).toHaveAttribute('lang', 'fa');
+    await expect(page.locator('[data-testid^="language-"]')).toHaveCount(0);
     await expect(persianTheme).toHaveAttribute('aria-pressed', 'true');
-    await page.getByTestId('language-en').click();
-    await expect(content).toHaveAttribute('lang', 'en');
-    await expect(englishTheme).toHaveAttribute('aria-pressed', 'true');
     await page.reload();
-    await expect(content).toHaveAttribute('lang', 'en');
-    await expect(root).toHaveCSS('background-color', charcoal);
-    await expect(englishTheme).toHaveAttribute('aria-pressed', 'true');
-
-    await page.getByTestId('language-fa').click();
     await expect(content).toHaveAttribute('lang', 'fa');
+    await expect(root).toHaveCSS('background-color', charcoal);
     await expect(persianTheme).toHaveAttribute('aria-pressed', 'true');
     await persianTheme.click();
     await expect(root).toHaveCSS('background-color', paper);
@@ -136,13 +129,7 @@ test('a regular public URL opens books directly, loads only the requested chapte
     await page.goto(read('log', 'fig-commit-window'));
     const figure = content.locator('#fig-commit-window');
     await expect(figure).toBeInViewport();
-    await page.getByTestId('language-en').click();
-    await expect(content).toHaveAttribute('lang', 'en');
-    await expect(figure).toBeInViewport();
     await page.reload();
-    await expect(figure).toBeInViewport();
-    await expect(figure.locator('figcaption')).toContainText('A synced record can be replayed');
-    await page.getByTestId('language-fa').click();
     await expect(content).toHaveAttribute('lang', 'fa');
     await expect(figure).toBeInViewport();
     await expect(figure.locator('figcaption')).toContainText(/شکل [1۱]/u);
@@ -179,13 +166,14 @@ test('a regular public URL opens books directly, loads only the requested chapte
     await expect(offline).toHaveURL(current => current.hash === `#/read/${book.id}`);
     await expect(offline.getByTestId('install-complete')).toHaveCount(0);
     await expect(offline.getByTestId('install-error')).toHaveCount(0);
+    expect(requests.filter((path) => path.startsWith(root + 'sections/en/'))).toEqual([]);
     expect(requests.filter((path) => /\.(?:sealed|zip)$/u.test(path))).toEqual([]);
   } finally {
     await fixture.close();
   }
 });
 
-test('a saved position from the old English default resumes in Persian at the same place', async ({ page }) => {
+test('a saved English preference resumes in Persian at the same place', async ({ page }) => {
   const { url, book, close } = await servePublishedFixture();
   try {
     await page.goto(url);
@@ -200,7 +188,7 @@ test('a saved position from the old English default resumes in Persian at the sa
         transaction.oncomplete = () => { database.close(); resolve(); };
         transaction.onabort = () => { database.close(); reject(transaction.error); };
         transaction.objectStore('positions').put({
-          bookId, section: 'log', anchor: 'fig-commit-window', language: 'en', updatedAt: Date.now(),
+          bookId, section: 'log', anchor: 'fig-commit-window', preferredLanguage: 'en', updatedAt: Date.now(),
         });
       };
     }), book.id);

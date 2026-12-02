@@ -57,7 +57,6 @@ type ShelfBook = { overview: BookOverview; cover?: Blob; publicBook?: PublicBook
 function LibraryBook({ book, position }: { book: ShelfBook; position?: Position }) {
   const { overview: manifest, cover, publicBook } = book;
   const section = manifest.readingOrder.find(item => item.id === position?.section);
-  const language = position?.preferredLanguage ?? 'fa';
   const displayTitle = manifest.titleFa ?? manifest.title;
   return <article className="shelf-card" data-testid="book-card" data-book-id={manifest.id}>
     <div className="cover-shell">
@@ -75,7 +74,7 @@ function LibraryBook({ book, position }: { book: ShelfBook; position?: Position 
       {!!manifest.authors.length && <p dir="auto" className="book-authors">{manifest.authors.join(' · ')}</p>}
       <div className="book-progress">
         <span>{section ? 'آخرین بخش' : 'آغاز مطالعه'}</span>
-        <bdi>{section ? localized(section.title, language) : localized(manifest.readingOrder[0].title, language)}</bdi>
+        <bdi>{localized((section ?? manifest.readingOrder[0]).title, 'fa')}</bdi>
       </div>
       <a href={readerLink(manifest.id, section?.id, section ? position?.anchor : undefined)} className="button secondary">
         {section ? 'ادامهٔ مطالعه' : 'شروع مطالعه'}<Icon name="left" size={17} />

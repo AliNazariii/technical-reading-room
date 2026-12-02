@@ -8,7 +8,7 @@ const labels = {
     close: 'Close', zoomIn: 'Increase zoom', zoomOut: 'Fit to window',
     imageUnavailable: 'This image is unavailable.', opening: 'Opening section…', failed: 'The section could not be opened.',
     offlineUnread: 'This section is not saved for offline reading. Connect to the internet and try again.', retry: 'Try again',
-    notFound: 'This section is unavailable in this edition.', language: 'Reading language',
+    notFound: 'This section is unavailable in this edition.',
     start: 'Beginning of chapter', darkMode: 'Dark mode', lightMode: 'Light mode',
   },
   fa: {
@@ -18,7 +18,7 @@ const labels = {
     close: 'بستن', zoomIn: 'افزایش بزرگ‌نمایی', zoomOut: 'اندازهٔ پنجره',
     imageUnavailable: 'این تصویر در دسترس نیست.', opening: 'در حال باز کردن بخش…', failed: 'این بخش باز نشد.',
     offlineUnread: 'این بخش برای مطالعهٔ آفلاین ذخیره نشده است. به اینترنت وصل شوید و دوباره تلاش کنید.', retry: 'تلاش دوباره',
-    notFound: 'این بخش در این ویرایش در دسترس نیست.', language: 'زبان مطالعه',
+    notFound: 'این بخش در این ویرایش در دسترس نیست.',
     start: 'ابتدای فصل', darkMode: 'حالت تاریک', lightMode: 'حالت روشن',
   },
 };

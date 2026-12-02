@@ -14,11 +14,6 @@ async function addBook(page: Page, path: string) {
   await page.locator('input[type=file]').first().setInputFiles(path);
 }
 
-async function setLanguage(page: Page, language: 'en' | 'fa') {
-  await page.getByTestId(`language-${language}`).click();
-  await expect(content(page)).toHaveAttribute('lang', language);
-}
-
 async function waitForOfflineShell(page: Page) {
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
 }
@@ -101,7 +96,7 @@ test('a deep link waits for import, survives a reload, and follows nested and fo
   await expect(page).toHaveURL(/\/log\/durability-mark$/);
 });
 
-test('a reopened tab retains language and position through reimport and update', async ({ page, context }) => {
+test('a reopened tab retains its reading position through reimport and update', async ({ page, context }) => {
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'اولین کتاب را اضافه کنید' })).toBeVisible();
   await capture(page, 'library-empty-desktop.png');
@@ -114,8 +109,6 @@ test('a reopened tab retains language and position through reimport and update',
   await expect(content(page).locator('#fig-commit-window')).toBeInViewport();
   await expect(content(page).locator('figcaption')).toContainText(/شکل [1۱]/);
   await capture(page, 'reader-fa-desktop.png');
-  await setLanguage(page, 'en');
-  await expect(content(page).locator('#fig-commit-window')).toBeInViewport();
   await page.close();
 
   const reopened = await context.newPage();
@@ -125,7 +118,7 @@ test('a reopened tab retains language and position through reimport and update',
   await expect.poll(() => storedVersion(reopened, 'durable-logs')).toBe('2');
   await expect(card(reopened)).toHaveCount(1);
   await card(reopened).locator('a, button').filter({ hasText: /ادامه|مطالعه|read/i }).first().click();
-  await expect(content(reopened)).toHaveAttribute('lang', 'en');
+  await expect(content(reopened)).toHaveAttribute('lang', 'fa');
   await expect(content(reopened).locator('#fig-commit-window')).toBeInViewport();
 
   await reopened.goto('./');
@@ -184,7 +177,7 @@ test('an imported ZIP persists if IndexedDB refuses to store blobs', async ({ pa
   await expect(content(page)).toContainText('لاگ دنباله‌ای از رکوردهاست.');
 });
 
-test('an imported book opens an unread chapter and its inline figure offline in both languages', async ({ page, context }) => {
+test('an imported book opens an unread Persian chapter and its inline figure offline', async ({ page, context }) => {
   const id = 'durable-logs-illustrated';
   await page.goto('./');
   await addBook(page, process.env.TEST_BOOK_ILLUSTRATED!);
@@ -209,11 +202,6 @@ test('an imported book opens an unread chapter and its inline figure offline in 
   await expect(figure).toContainText(/شکل [1۱]/);
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(560);
   await expect(offline.getByTestId('chapter-figures')).toHaveCount(0);
-  await setLanguage(offline, 'en');
-  await expect(figure).toContainText('A synced record can be replayed');
-  await setLanguage(offline, 'fa');
-  await expect(figure).toContainText(/شکل [1۱]/);
-  await expect(figure).toBeInViewport();
   await image.press('Enter');
   await expect(offline.getByRole('dialog')).toBeVisible();
   await offline.keyboard.press('Escape');
@@ -222,16 +210,14 @@ test('an imported book opens an unread chapter and its inline figure offline in 
   await capture(offline, 'inline-figure-fa-desktop.png');
 
   await offline.goto(read(id, 'recovery'));
-  await expect(content(offline)).toHaveAttribute('lang', 'fa');
-  await setLanguage(offline, 'en');
-  await expect(content(offline).getByRole('heading', { name: 'Recovery' })).toBeVisible();
+  await expect(content(offline).getByRole('heading', { name: 'بازیابی' })).toBeVisible();
   await expect(content(offline).locator('figure')).toHaveCount(0);
 });
 
 test.describe('390-pixel reader', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-  test('bilingual anchors, direction, inner overflow, and mobile contents', async ({ page }) => {
+  test('Persian anchors, direction, inner overflow, and mobile contents', async ({ page }) => {
     await page.goto('./');
     await addBook(page, process.env.TEST_BOOK!);
     await expect(card(page)).toHaveCount(1);
@@ -240,33 +226,27 @@ test.describe('390-pixel reader', () => {
     const code = content(page).locator('#example-code');
     const table = content(page).locator('#states');
     const footnote = content(page).locator('#note-1');
-    for (const [index, anchor] of [paragraph, code, table, footnote].entries()) {
-      if (anchor === footnote) await page.goto(read('durable-logs', 'log', 'note-1'));
-      else await anchor.scrollIntoViewIfNeeded();
-      await expect(anchor).toBeInViewport();
-      await setLanguage(page, 'fa');
-      await expect(anchor).toBeInViewport();
-      await expect(content(page)).toHaveAttribute('dir', 'rtl');
-      await expect(paragraph.locator('code')).toHaveText('fsync');
-      await expect(code).toContainText('os.fsync(log_file.fileno())');
-      expect(await code.evaluate((element) => getComputedStyle(element).direction)).toBe('ltr');
-      expect(await hasHorizontalScroll(code)).toBe(true);
-      expect(await hasHorizontalScroll(table)).toBe(true);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= 391)).toBe(true);
-      if (index === 0) await capture(page, 'reader-fa-mobile.png');
-      await setLanguage(page, 'en');
-      await expect(content(page)).toHaveAttribute('dir', 'ltr');
-      await expect(anchor).toBeInViewport();
-      if (index === 0) await capture(page, 'reader-en-mobile.png');
-    }
+    await expect(content(page)).toHaveAttribute('dir', 'rtl');
+    await expect(paragraph.locator('code')).toHaveText('fsync');
+    await expect(code).toContainText('os.fsync(log_file.fileno())');
+    expect(await code.evaluate((element) => getComputedStyle(element).direction)).toBe('ltr');
+    expect(await hasHorizontalScroll(code)).toBe(true);
+    expect(await hasHorizontalScroll(table)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= 391)).toBe(true);
+    await expect(paragraph).toBeInViewport();
+    await capture(page, 'reader-fa-mobile.png');
 
-    const languageButton = page.getByTestId('language-fa');
-    await expect(languageButton).toHaveCSS('font-size', '14px');
-    expect(await languageButton.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+    for (const anchor of [code, table]) {
+      await anchor.scrollIntoViewIfNeeded();
+      await expect(anchor).toBeInViewport();
+    }
+    await page.goto(read('durable-logs', 'log', 'note-1'));
+    await expect(footnote).toBeInViewport();
+
     const toggle = page.getByTestId('contents-toggle');
     await toggle.press('Enter');
-    await expect(page.getByRole('navigation').filter({ has: page.getByText('Durability boundaries', { exact: true }) })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Durability boundaries', exact: true })).toHaveCSS('font-size', '15px');
+    await expect(page.getByRole('navigation').filter({ has: page.getByText('مرزهای ماندگاری', { exact: true }) })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'مرزهای ماندگاری', exact: true })).toHaveCSS('font-size', '15px');
     await page.keyboard.press('Escape');
     await expect(toggle).toBeFocused();
   });
@@ -284,10 +264,6 @@ test.describe('390-pixel reader', () => {
 
     const paragraph = content(page).locator('#block-0d0cc276b5bd655c');
     await page.goto(read(manifest.id, 'ch06', 'block-0d0cc276b5bd655c'));
-    await setLanguage(page, 'en');
-    await expect(paragraph).toBeInViewport();
-    await capture(page, 'ddia-reader-en-mobile.png');
-    await setLanguage(page, 'fa');
     await expect(paragraph).toBeInViewport();
     if (manifest.translationStatus === 'partial') {
       await expect(page.getByText(/ترجمهٔ فارسی در حال تکمیل است/)).toBeVisible();
@@ -295,18 +271,13 @@ test.describe('390-pixel reader', () => {
     await expect(paragraph).toContainText(/\p{Script=Arabic}/u);
     await expect(paragraph).toContainText(/[a-zA-Z]/);
     await capture(page, 'ddia-reader-fa-mobile.png');
-    await setLanguage(page, 'en');
-    await expect(paragraph).toBeInViewport();
 
     await page.goto(read(manifest.id, 'ch06', 'block-914922cdf158a806'));
     const reference = content(page).locator('#block-914922cdf158a806 [data-type="noteref"]').first();
-    await setLanguage(page, 'fa');
     const referencePath = (await reference.getAttribute('href'))!;
     const referenceId = decodeURIComponent(referencePath.split('/').at(-1)!);
     await reference.click();
     const footnote = content(page).locator(`[id=${JSON.stringify(referenceId)}]`);
-    await expect(footnote).toBeInViewport();
-    await setLanguage(page, 'en');
     await expect(footnote).toBeInViewport();
     await page.goBack();
     await expect(reference).toBeInViewport();
@@ -314,14 +285,10 @@ test.describe('390-pixel reader', () => {
     await page.goto(read(manifest.id, 'ch01', 'tab_oltp_vs_olap'));
     const table = content(page).locator('#tab_oltp_vs_olap');
     await expect(table).toBeInViewport();
-    await setLanguage(page, 'fa');
-    await expect(table).toBeInViewport();
     await expect(table.locator('tbody')).toContainText(/\p{Script=Arabic}/u);
     await expect(table.locator('..')).toHaveCSS('overflow-x', 'auto');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= 391)).toBe(true);
     await capture(page, 'ddia-table-fa-mobile.png');
-    await setLanguage(page, 'en');
-    await expect(table).toBeInViewport();
 
     await page.goto(read(manifest.id, 'ch08'));
     const examples = content(page).locator('pre[id]');
@@ -333,11 +300,7 @@ test.describe('390-pixel reader', () => {
     const code = content(page).locator(`[id=${JSON.stringify(codeId)}]`);
     await page.goto(read(manifest.id, 'ch08', codeId));
     await expect(code).toBeInViewport();
-    const source = await code.textContent();
-    expect(source).toMatch(/\b(SELECT|UPDATE|DELETE|INSERT|CREATE)\b/i);
-    await setLanguage(page, 'fa');
-    await expect(code).toBeInViewport();
-    expect(await code.textContent()).toBe(source);
+    await expect(code).toContainText(/\b(SELECT|UPDATE|DELETE|INSERT|CREATE)\b/i);
     expect(await code.evaluate((element) => getComputedStyle(element).direction)).toBe('ltr');
     expect(await hasHorizontalScroll(code)).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= 391)).toBe(true);
@@ -359,6 +322,7 @@ test('the private DDIA package matches the EPUB and opens chapter six and its fi
   test.skip(!packagePath, 'Set DDIA_PACKAGE to a local DDIA package to run this check.');
   test.setTimeout(90_000);
   const manifest = readPackageManifest(packagePath!);
+  const language = manifest.languages.includes('fa') ? 'fa' : 'en';
   expect(manifest.readingOrder).toHaveLength(25);
   const chapter = manifest.readingOrder.find((section) => section.figures?.some((figure) => figure.id === 'fig_replication_read_your_writes'))!;
   expect(chapter.figures).toHaveLength(16);
@@ -370,22 +334,16 @@ test('the private DDIA package matches the EPUB and opens chapter six and its fi
   await expect(card(page)).toHaveCount(1, { timeout: 45_000 });
   await waitForOfflineShell(page);
   await page.goto(read(manifest.id, chapter.id, figure.id));
-  await setLanguage(page, 'en');
   const selected = content(page).locator(`#${figure.id}`);
   const figures = content(page).locator('figure');
   await expect(selected).toBeInViewport();
-  await capture(page, 'ddia-reader-en-desktop.png');
+  await capture(page, `ddia-reader-${language}-desktop.png`);
   await page.reload();
   await expect(selected).toBeInViewport();
   await expect(figures).toHaveCount(16);
   expect(await figures.evaluateAll((nodes) => nodes.map((node) => node.id))).toEqual(chapter.figures!.map((entry) => entry.id));
   for (const [index, entry] of chapter.figures!.entries()) {
-    await expect(figures.nth(index).locator('figcaption')).toContainText(entry.caption.en);
-  }
-  if (chapter.files.fa) await setLanguage(page, 'fa');
-  await expect(selected).toBeInViewport();
-  for (const [index, entry] of chapter.figures!.entries()) {
-    await expect(figures.nth(index).locator('figcaption')).toContainText((chapter.files.fa && entry.caption.fa) || entry.caption.en);
+    await expect(figures.nth(index).locator('figcaption')).toContainText(entry.caption[language] ?? entry.caption.en);
   }
   await expect(page.getByTestId('chapter-figures')).toHaveCount(0);
   const image = selected.locator('img[data-zoom]');
@@ -400,7 +358,6 @@ test('the private DDIA package matches the EPUB and opens chapter six and its fi
   await expect(image).toBeFocused();
   await expect(selected).toBeInViewport();
 
-  const language = chapter.files.fa ? 'fa' : 'en';
   await page.close();
   page = await context.newPage();
   await page.goto('./');
@@ -423,16 +380,11 @@ test('the private DDIA package matches the EPUB and opens chapter six and its fi
   await context.setOffline(true);
   const reopened = await context.newPage();
   await reopened.goto(read(manifest.id, unseen.id));
-  const savedLanguage = unseen.files.fa && chapter.files.fa ? 'fa' : 'en';
-  await expect(content(reopened)).toHaveAttribute('lang', savedLanguage);
-  const languages = unseen.files.fa ? (['en', 'fa'] as const) : (['en'] as const);
-  for (const language of languages) {
-    await setLanguage(reopened, language);
-    await expect(content(reopened).locator('figure')).toHaveCount(unseen.figures!.length);
-    const first = content(reopened).locator('figure').first();
-    await first.scrollIntoViewIfNeeded();
-    const caption = unseen.figures![0].caption;
-    await expect(first.locator('figcaption')).toContainText(caption[language] ?? caption.en);
-    await expect.poll(() => first.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
-  }
+  await expect(content(reopened)).toHaveAttribute('lang', language);
+  await expect(content(reopened).locator('figure')).toHaveCount(unseen.figures!.length);
+  const first = content(reopened).locator('figure').first();
+  await first.scrollIntoViewIfNeeded();
+  const caption = unseen.figures![0].caption;
+  await expect(first.locator('figcaption')).toContainText(caption[language] ?? caption.en);
+  await expect.poll(() => first.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
 });

@@ -86,4 +86,4 @@ npx playwright install chromium
 npm test
 ```
 
-The tests exercise EPUB package creation, bilingual navigation, and on-demand and offline reading with a generated public-book fixture. Persian text uses Vazirmatn. For English text, the reader uses OpenAI Sans if it is installed on the reader's device and otherwise loads Inter. Vazirmatn and Inter are bundled with their licenses in `public/fonts/`.
+The tests exercise EPUB package creation, Persian chapter navigation, and on-demand and offline reading with a generated public-book fixture. Persian text uses Vazirmatn. For English text, the reader uses OpenAI Sans if it is installed on the reader's device and otherwise loads Inter. Vazirmatn and Inter are bundled with their licenses in `public/fonts/`.
